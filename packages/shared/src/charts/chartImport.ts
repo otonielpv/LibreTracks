@@ -75,7 +75,9 @@ export const proportionalMeasure: MeasureText = (text) => {
 
 const META_RE =
   /\bccli\b|©|\(c\)\s*\d{4}|copyright|derechos reservados|all rights reserved|www\.|https?:\/\/|[\w.+-]+@[\w-]+\.[\w.]+|\bprohib|uso (?:exclusivo|privado|personal)|fines comerciales|personal use only|educational purposes|^\s*(?:page|p[aá]gina|p[aá]g\.?)\s*\d+|^\s*\d+\s*(?:\/|of|de)\s*\d+\s*$|^\s*\d{1,3}\s*$|^\s*-\s*\d+\s*-\s*$/i;
-const KEY_RE = /^\s*(?:key|tono|tonalidad|clave)\s*[:=-]\s*([A-G](?:#|b)?m?|(?:Do|Re|Mi|Fa|Sol|La|Si)(?:#|b)?m?)\b/i;
+/** "[*TOCAR EN GoA]", "(Capo 2)": a whole line in brackets or parentheses. */
+const PREAMBLE_NOTE_RE = /^\s*[[(]\s*([^\])]+?)\s*[\])]\s*$/;
+const KEY_RE =/^\s*(?:key|tono|tonalidad|clave)\s*[:=-]\s*([A-G](?:#|b)?m?|(?:Do|Re|Mi|Fa|Sol|La|Si)(?:#|b)?m?)\b/i;
 
 function lineText(line: SourceLine): string {
   return line.fragments
@@ -372,10 +374,19 @@ export function analyzeSongSheet(lines: readonly SourceLine[], measure: MeasureT
     ({ kind }) => kind.type === "header" || kind.type === "chords" || kind.type === "inline",
   );
   const preamble = classified.slice(0, firstContent < 0 ? Math.min(3, classified.length) : firstContent);
-  const preambleLyrics = preamble.filter(
-    ({ kind, line }) => kind.type === "lyrics" && /\p{L}{2}/u.test(lineText(line)),
-  );
   const consumed = new Set<SourceLine>();
+  // A whole line in brackets before the content ("[*TOCAR EN GoA]") is a note
+  // for the band, never the title: it goes as a comment at the first section.
+  const pendingNotes: string[] = [];
+  for (const { kind, line } of preamble) {
+    const note = kind.type === "lyrics" ? PREAMBLE_NOTE_RE.exec(lineText(line)) : null;
+    if (!note || !/\p{L}{2}/u.test(note[1])) continue;
+    pendingNotes.push(note[1].replace(/^\*+\s*/, "").trim());
+    consumed.add(line);
+  }
+  const preambleLyrics = preamble.filter(
+    ({ kind, line }) => kind.type === "lyrics" && !consumed.has(line) && /\p{L}{2}/u.test(lineText(line)),
+  );
   if (preambleLyrics.length > 0) {
     const biggest = preambleLyrics.reduce((best, entry) => (entry.line.size > best.line.size ? entry : best));
     const others = preambleLyrics.filter((entry) => entry !== biggest);
@@ -415,6 +426,7 @@ export function analyzeSongSheet(lines: readonly SourceLine[], measure: MeasureT
   const open = (label: string): ChartSection => {
     const header = parseSectionHeader(label);
     current = { label, kind: header?.kind ?? null, number: header?.number ?? null, lines: [] };
+    for (const note of pendingNotes.splice(0)) current.lines.push({ kind: "comment", text: note });
     doc.sections.push(current);
     return current;
   };
