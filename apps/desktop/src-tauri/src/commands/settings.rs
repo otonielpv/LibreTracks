@@ -107,6 +107,28 @@ pub fn update_audio_settings(
     Ok(next_settings)
 }
 
+/// Store + persist settings applied by a realtime command, and emit
+/// `settings:updated` when they changed. Without the event a network guest,
+/// the web remote and a redundancy backup never saw the host's own changes
+/// made through these commands (voice-guide or pad routing, say), because
+/// they follow the session through that event.
+pub(crate) fn store_settings_and_notify(
+    app: &AppHandle,
+    settings_store: &AppSettingsStore,
+    settings: &AppSettings,
+) -> Result<(), String> {
+    let previous = settings_store.current().map_err(|error| error.to_string())?;
+    settings_store
+        .set(settings.clone())
+        .map_err(|error| error.to_string())?;
+    save_app_settings(app, settings).map_err(|error| error.to_string())?;
+    if &previous != settings {
+        app.emit("settings:updated", settings.clone())
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn set_metronome_enabled_realtime(
     enabled: bool,
@@ -161,10 +183,7 @@ pub fn set_metronome_sound_realtime(
         .audio
         .replace_settings(settings.clone())
         .map_err(|error| error.to_string())?;
-    settings_store
-        .set(settings.clone())
-        .map_err(|error| error.to_string())?;
-    save_app_settings(&app, &settings).map_err(|error| error.to_string())?;
+    store_settings_and_notify(&app, &settings_store, &settings)?;
     Ok(settings)
 }
 
@@ -228,10 +247,7 @@ pub fn set_voice_guide_config_realtime(
         .audio
         .replace_settings(settings.clone())
         .map_err(|error| error.to_string())?;
-    settings_store
-        .set(settings.clone())
-        .map_err(|error| error.to_string())?;
-    save_app_settings(&app, &settings).map_err(|error| error.to_string())?;
+    store_settings_and_notify(&app, &settings_store, &settings)?;
     Ok(settings)
 }
 

@@ -313,6 +313,7 @@ import {
 import { snapshotAgeSeconds } from "./snapshotRoundTrip";
 import {
   buildAudioRoutingOptions,
+  routingOutputChannels,
   buildMemoizedClipsByTrack,
   clamp,
   clipDisplayName,
@@ -6339,9 +6340,10 @@ export function TransportPanelContent() {
   audioDeviceDescriptorsRef.current = audioDeviceDescriptors;
   const effectiveEnabledOutputChannels = useMemo(
     () =>
-      normalizeEnabledOutputChannelsForOutputCount(
+      routingOutputChannels(
         appSettings.enabledOutputChannels,
         selectedOutputChannelCount,
+        isGuestMirrorMode(),
       ),
     [appSettings.enabledOutputChannels, selectedOutputChannelCount],
   );

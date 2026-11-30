@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::infra::error::DesktopError;
-use crate::infra::settings::{save_app_settings, AppSettings, AppSettingsStore};
+use crate::infra::settings::{AppSettings, AppSettingsStore};
 use crate::state::DesktopState;
 
 /// Where the pad catalog lives. Host-agnostic: point this at a small JSON file
@@ -1069,10 +1069,7 @@ pub fn delete_pad(
         settings.pad_enabled = false;
         // Clear the live pad in the engine.
         let _ = state.audio.set_pad_config_realtime(&settings);
-        settings_store
-            .set(settings.clone())
-            .map_err(|e| e.to_string())?;
-        save_app_settings(&app, &settings).map_err(|e| e.to_string())?;
+        crate::commands::settings::store_settings_and_notify(&app, &settings_store, &settings)?;
     }
     Ok(settings)
 }
@@ -1098,10 +1095,7 @@ pub fn set_pad_config_realtime(
         .audio
         .replace_settings(settings.clone())
         .map_err(|e| e.to_string())?;
-    settings_store
-        .set(settings.clone())
-        .map_err(|e| e.to_string())?;
-    save_app_settings(&app, &settings).map_err(|e| e.to_string())?;
+    crate::commands::settings::store_settings_and_notify(&app, &settings_store, &settings)?;
     Ok(settings)
 }
 
@@ -1180,10 +1174,7 @@ pub async fn load_pad_key(
         .audio
         .replace_settings(settings.clone())
         .map_err(|e| e.to_string())?;
-    settings_store
-        .set(settings.clone())
-        .map_err(|e| e.to_string())?;
-    save_app_settings(&app, &settings).map_err(|e| e.to_string())?;
+    crate::commands::settings::store_settings_and_notify(&app, &settings_store, &settings)?;
     Ok(settings)
 }
 
