@@ -284,6 +284,30 @@ function extension(name: string): string {
           <p>{labels.mobileNote}</p>
           <StoreBadges lang={lang} />
         </div>
+        {/* Show the big button for the visitor's system. Purely a shortcut:
+            every installer is listed below whatever this guesses. Kept as a
+            separate classic ES5 script, run right here so there is no flash:
+            inside the bundled module, syntax an older Safari cannot parse
+            (`?.`, Safari < 13.1) killed the whole script and Macs on Mojave
+            and earlier were left on the Windows default. */}
+        <script is:inline>
+          (function () {
+            var agent = navigator.userAgent || "";
+            var hint = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+            var touch = navigator.maxTouchPoints || 0;
+            var system = null;
+            if (/android|iphone|ipad|ipod/i.test(agent) || (/mac/i.test(hint + agent) && touch > 1)) system = "mobile";
+            else if (/win/i.test(hint) || /windows/i.test(agent)) system = "windows";
+            else if (/mac/i.test(hint) || /macintosh|mac os x/i.test(agent)) system = "macos";
+            else if (/linux|x11|cros/i.test(hint + agent)) system = "linux";
+            if (!system) return;
+            var mains = document.querySelectorAll("[data-main]");
+            var found = false;
+            for (var i = 0; i < mains.length; i++) if (mains[i].getAttribute("data-main") === system) found = true;
+            if (!found) return;
+            for (var j = 0; j < mains.length; j++) mains[j].hidden = mains[j].getAttribute("data-main") !== system;
+          })();
+        </script>
         {latest.date ? <p class="dl-hero-note">{labels.published}: {latest.date}</p> : null}
         <ul class="dl-perks">
           {labels.perks.map((perk) => (
@@ -418,25 +442,6 @@ function extension(name: string): string {
   }
 
   bindDownloadLinks();
-
-  // Show the big button for the system the visitor is on. Purely a
-  // shortcut: every installer is listed right below whatever this guesses.
-  const agent = navigator.userAgent;
-  const system = /android|iphone|ipad|ipod/i.test(agent) || (/macintosh/i.test(agent) && navigator.maxTouchPoints > 1)
-    ? "mobile"
-    : /windows/i.test(agent)
-      ? "windows"
-      : /macintosh|mac os x/i.test(agent)
-        ? "macos"
-        : /linux|x11/i.test(agent)
-          ? "linux"
-          : null;
-  const mains = document.querySelectorAll<HTMLElement>("[data-main]");
-  if (system && [...mains].some((main) => main.dataset.main === system)) {
-    mains.forEach((main) => {
-      main.hidden = main.dataset.main !== system;
-    });
-  }
 
   const closeButtons = document.querySelectorAll("[data-donation-close]");
   closeButtons.forEach((button) => {
