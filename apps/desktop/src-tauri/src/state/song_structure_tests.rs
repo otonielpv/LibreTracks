@@ -1152,3 +1152,31 @@ fn an_arrangement_from_a_stale_original_is_refused_and_the_song_is_untouched() {
     assert!(result.is_err(), "no se aplica un arreglo con bloques perdidos");
     assert_eq!(serde_json::to_string(&song_of(&session)).expect("json"), before);
 }
+
+#[test]
+fn a_same_meter_time_signature_marker_restarts_the_bar_for_off_beat_warnings() {
+    // "Analizar canción" pone un 4/4 sobre otro 4/4 donde el click se salta un
+    // tiempo: el compás vuelve a empezar ahí, como en el metrónomo y la regla.
+    let mut song = base_song();
+    song.time_signature_markers.push(libretracks_core::TimeSignatureMarker {
+        id: "ts".into(),
+        start_seconds: 17.5,
+        signature: "4/4".into(),
+    });
+    song.section_markers[1].start_seconds = 17.5;
+    close(next_downbeat_after_in_view_timeline(&song, 17.0), 17.5, "la marca es tiempo fuerte");
+    close(next_downbeat_after_in_view_timeline(&song, 18.0), 19.5, "compás desde la marca");
+    let mut session = session_with(song, vec![]);
+    let audio = AudioController::default();
+    let result = session
+        .capture_song_structure("r2", &audio)
+        .expect("capture");
+    assert!(
+        !result
+            .warnings
+            .iter()
+            .any(|w| w.kind == "offBeatSection" && w.marker_id == "b"),
+        "{:?}",
+        result.warnings
+    );
+}

@@ -404,11 +404,20 @@ pub(super) fn next_downbeat_after_in_view_timeline(song: &Song, position_seconds
     let mut segment_time_signature = song.time_signature.as_str();
     let mut cumulative_bars = 0.0_f64;
     let mut segment_end_seconds = f64::INFINITY;
+    // A time signature marker ahead is a downbeat itself (the bar restarts
+    // there): the next downbeat is never past it.
+    let mut next_signature_seconds = f64::INFINITY;
 
     for boundary in boundaries {
         if boundary.start_seconds > position_seconds {
-            segment_end_seconds = boundary.start_seconds;
-            break;
+            if segment_end_seconds.is_infinite() {
+                segment_end_seconds = boundary.start_seconds;
+            }
+            if boundary.time_signature.is_some() {
+                next_signature_seconds = boundary.start_seconds;
+                break;
+            }
+            continue;
         }
         if boundary.start_seconds > segment_start_seconds {
             let span = view_tempo_span(song, segment_start_seconds, boundary.start_seconds);
@@ -417,9 +426,10 @@ pub(super) fn next_downbeat_after_in_view_timeline(song: &Song, position_seconds
             segment_start_seconds = boundary.start_seconds;
         }
         if let Some(next_signature) = boundary.time_signature {
-            if next_signature != segment_time_signature {
-                cumulative_bars = (cumulative_bars - 1e-9).ceil();
-            }
+            // Any time signature marker restarts the bar, same meter or not,
+            // like the engine's metronome and the timeline grid: the song
+            // analysis puts one where the click skips a beat.
+            cumulative_bars = (cumulative_bars - 1e-9).ceil();
             segment_time_signature = next_signature;
         }
     }
@@ -435,6 +445,7 @@ pub(super) fn next_downbeat_after_in_view_timeline(song: &Song, position_seconds
         segment_start_seconds,
         (target_total_bars - cumulative_bars) * per_bar,
     )
+    .min(next_signature_seconds)
 }
 
 fn quarters_per_bar(time_signature: &str) -> f64 {
