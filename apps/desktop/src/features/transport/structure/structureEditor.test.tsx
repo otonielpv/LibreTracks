@@ -525,6 +525,35 @@ describe("structure editor — the original as one more choice", () => {
     expect(capture).toHaveBeenCalledWith("r1");
   });
 
+  it("the working copy restarts from the recaptured original when it reaches the song", async () => {
+    // The recapture's new structure reaches the song store after the command
+    // returns (the song view is fetched again): the copy built in between
+    // must not keep the old section ids.
+    const desktopApi = await import("../desktopApi");
+    vi.spyOn(desktopApi, "captureSongStructure").mockResolvedValue({
+      snapshot: null as never,
+      warnings: [],
+      droppedBlocks: [],
+    });
+    const stale = { ...STRUCTURE, appliedArrangementId: null };
+    const freshIds = ["intro_nuevo", "verso_nuevo", "coro_nuevo"];
+    useSongStore.setState({ song: songWith(stale, freshIds) });
+    openStructureEditor("r1");
+    render(<SongStructurePanel handlers={handlersSpy()} variant="desktop" />);
+    await waitFor(() => expect(sections(useStructureStore.getState().draft!)).toEqual(["intro", "verso", "coro"]));
+    const fresh: SongStructureSummary = {
+      ...stale,
+      sections: [
+        section("intro_nuevo", "Intro", 0, 8),
+        section("verso_nuevo", "Verso", 8, 24),
+        section("coro_nuevo", "Coro", 24, 40),
+      ],
+      arrangements: [],
+    };
+    act(() => useSongStore.setState({ song: songWith(fresh, freshIds) }));
+    await waitFor(() => expect(sections(useStructureStore.getState().draft!)).toEqual(freshIds));
+  });
+
   it("an original that matches the song is not saved again on opening", async () => {
     const desktopApi = await import("../desktopApi");
     const capture = vi.spyOn(desktopApi, "captureSongStructure");
