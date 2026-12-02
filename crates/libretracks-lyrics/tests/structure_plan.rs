@@ -126,6 +126,7 @@ fn marker(id: &str, kind: MarkerKind, variant: Option<u8>, start: f64) -> Marker
         variant,
         color: None,
         category_override: None,
+        cue_name: None,
     }
 }
 

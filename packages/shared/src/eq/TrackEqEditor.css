@@ -486,3 +486,48 @@
   color: rgb(var(--lt-c-ffffff, 255 255 255) / 0.45);
   pointer-events: none;
 }
+
+/* Compresor y reverb bajo las bandas (solo en la DAW). */
+.lt-fx-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.lt-fx-unit {
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.lt-fx-unit-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.lt-fx-sliders {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lt-fx-slider {
+  display: grid;
+  grid-template-columns: 90px 1fr 70px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.lt-fx-slider input[type="range"] {
+  width: 100%;
+}
+
+.lt-fx-slider-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}

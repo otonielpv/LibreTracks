@@ -33,6 +33,7 @@
 #include <cstdint>
 
 #include <lt_engine/render/track_eq_params.h>
+#include <lt_engine/render/track_fx.h>
 
 #include <signalsmith-dsp/filters.h>
 
@@ -81,8 +82,12 @@ public:
     // parámetros ni fundidos.
     void reset() noexcept;
 
-    // EQ apagado y fundido terminado: `process` no toca la señal.
+    // EQ, compresor y reverb apagados y fundidos terminados: `process` no
+    // toca la señal.
     bool is_transparent() const noexcept;
+
+    // Reducción de ganancia del compresor ahora (dB, >= 0).
+    double compressor_reduction_db() const noexcept { return compressor_.gain_reduction_db(); }
 
     const TrackEqParams& target() const noexcept { return target_; }
 
@@ -121,6 +126,8 @@ private:
     void advance_ramps(std::size_t frames) noexcept;
     void settle_after_chunk() noexcept;
     void process_chunk(float* left, float* right, std::size_t frames) noexcept;
+    void reset_filters() noexcept;
+    bool bands_transparent() const noexcept;
 
     double sample_rate_ = 48000.0;
     std::size_t ramp_frames_ = 480;
@@ -130,6 +137,9 @@ private:
     std::array<Band, kTrackEqMaxBands> bands_{};
     double global_mix_ = 0.0;
     double global_mix_target_ = 0.0;
+
+    TrackCompressor compressor_;
+    TrackReverb reverb_;
 
 #if defined(LT_ENGINE_TEST_HOOKS)
     std::uint64_t coefficient_updates_ = 0;

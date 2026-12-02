@@ -241,6 +241,7 @@ fn set_song_markers_round_trip() {
             kind: "verse".into(),
             variant: 0,
             category_override: None,
+            custom_cue: None,
         }],
     };
     let json = serde_json::to_string(&cmd).unwrap();
@@ -365,10 +366,13 @@ fn set_song_timeline_window_round_trip() {
             transpose_semitones: -2,
             warp_enabled: true,
             warp_source_bpm: 100.0,
+            warp_segments: Vec::new(),
+            pitch_changes: Vec::new(),
             master_gain: 1.0,
             fade_in_frames: 0,
             fade_out_frames: 0,
             voice_guide_count_style: -1,
+            flows_into_next: false,
         }],
         markers: vec![MarkerUpdate {
             id: "section_a".into(),
@@ -377,6 +381,7 @@ fn set_song_timeline_window_round_trip() {
             kind: "verse".into(),
             variant: 0,
             category_override: None,
+            custom_cue: None,
         }],
         bpm: 111.0,
         beats_per_bar: 4,
@@ -824,10 +829,13 @@ fn set_song_regions_round_trips_region_updates() {
             transpose_semitones: 3,
             warp_enabled: false,
             warp_source_bpm: 0.0,
+            warp_segments: Vec::new(),
+            pitch_changes: Vec::new(),
             master_gain: 1.0,
             fade_in_frames: 4_800,
             fade_out_frames: 9_600,
             voice_guide_count_style: 1,
+            flows_into_next: false,
         }],
     };
     assert_eq!(round_trip_type(&cmd), "SetSongRegions");
@@ -1006,4 +1014,45 @@ fn track_upsert_carries_eq_only_when_present() {
     assert!(without.get("eq").is_none());
     let with = serde_json::to_value(TrackUpsert { eq: Some(sample_eq()), ..base }).unwrap();
     assert_eq!(with["eq"], sample_eq());
+}
+
+#[test]
+fn region_update_carries_warp_segments_only_when_present() {
+    let mut region = RegionUpdate {
+        id: "r".into(),
+        name: "R".into(),
+        start_frame: 0,
+        end_frame: 480_000,
+        transpose_semitones: 0,
+        warp_enabled: true,
+        warp_source_bpm: 120.0,
+        warp_segments: Vec::new(),
+        pitch_changes: Vec::new(),
+        master_gain: 1.0,
+        fade_in_frames: 0,
+        fade_out_frames: 0,
+        voice_guide_count_style: -1,
+        flows_into_next: false,
+    };
+    // Sin automatización no se escribe: el motor sigue con su ritmo único.
+    let json = serde_json::to_value(&region).unwrap();
+    assert!(json.get("warp_segments").is_none());
+
+    region.warp_segments.push(WarpSegmentUpdate {
+        view_start: 1_440_000.0,
+        view_end: 2_880_000.0,
+        source_start: 1_440_000.0,
+        source_end: 2_160_000.0,
+        target_start_bpm: 60.0,
+        target_end_bpm: 60.0,
+        source_start_bpm: 120.0,
+        source_end_bpm: 120.0,
+    });
+    let json = serde_json::to_value(&region).unwrap();
+    let segment = &json["warp_segments"][0];
+    assert_eq!(segment["view_start"], 1_440_000.0);
+    assert_eq!(segment["target_start_bpm"], 60.0);
+    assert_eq!(segment["source_end_bpm"], 120.0);
+    let back: RegionUpdate = serde_json::from_value(json).unwrap();
+    assert_eq!(back.warp_segments, region.warp_segments);
 }

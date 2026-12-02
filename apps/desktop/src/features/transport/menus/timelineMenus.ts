@@ -24,8 +24,10 @@ import {
 import { clientToZoomedCoords } from "../../../shared/uiZoom";
 import { songSettingsSubmenus } from "../songs/songSubmenus";
 import { lyricsSongMenuItems } from "../../lyrics/lyricsSongMenu";
+import { medleyMenuItems } from "../medley/medleyMenus";
 import { chartSourceSongMenuItems } from "../../chartSources/chartSourceSongMenu";
 import { createAutomationMenus } from "./automationMenus";
+import { createTempoLaneMenus } from "./tempoLaneMenus";
 import { songStepReorderIndex } from "../timeline/songDropReorder";
 import {
   parseBpmDraft,
@@ -50,10 +52,10 @@ import {
   updateSongRegion,
   updateSongRegionKey,
   updateSongRegionWarp,
-  updateSongTempo,
   updateSongTimeSignature,
   updateTrack,
   upsertSongTempoMarker,
+  setSongClickTempoAt,
   upsertSongTimeSignatureMarker,
   SONG_KEY_OPTIONS,
 } from "../desktopApi";
@@ -98,6 +100,7 @@ import type { ExportSongTarget } from "../panels/ExportSongModal";
 import { openRenderSong } from "../render/renderStore";
 import { isGuestMirrorMode } from "../desktopApi";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
+import { openSongInfo } from "../songInfo/songInfoStore";
 import { openStructureEditor } from "../structure/structureEditor";
 import { tempoRampAction } from "../tempo/tempoRampAction";
 import { createKeyChangeCallbacks, keyChangeAtCursorAction } from "../keyChanges/keyChangeMenus";
@@ -391,15 +394,28 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         },
       ]),
       ...menuSection(t("transport.menu.groups.tempoMeter"), [
-        {
-          label: t("transport.menu.changeTimelineBpm"),
-          disabled: !song,
-          onSelect: () => changeTimelineBpmAt(positionSeconds),
-        },
+        ...tempoLaneMenus.rulerTempoItems(positionSeconds, getEffectiveBpmAt(song, positionSeconds)),
         {
           label: t("transport.menu.createTimeSignatureMarker"),
           disabled: !song,
           onSelect: () => createTimeSignatureMarkerAt(positionSeconds),
+        },
+        {
+          // La envolvente de tempo (como en Ableton): puntos que cambian la
+          // velocidad del audio. Ver tempo/TempoLaneOverlay.
+          label: useTimelineUIStore.getState().tempoLaneVisible
+            ? t("transport.tempoLane.hide")
+            : t("transport.tempoLane.show"),
+          disabled: !song,
+          onSelect: () => {
+            const ui = useTimelineUIStore.getState();
+            ui.setTempoLaneVisible(!ui.tempoLaneVisible);
+          },
+        },
+        {
+          label: t(useTimelineUIStore.getState().pitchLaneVisible ? "transport.pitchLane.hide" : "transport.pitchLane.show"),
+          disabled: !song,
+          onSelect: () => useTimelineUIStore.getState().setPitchLaneVisible(!useTimelineUIStore.getState().pitchLaneVisible),
         },
       ]),
       {
@@ -429,10 +445,9 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
     }
 
     await d.runAction(async () => {
-      const nextSnapshot =
-        positionSeconds <= 0.0001
-          ? await updateSongTempo(nextBpm)
-          : await upsertSongTempoMarker(positionSeconds, nextBpm);
+      // Solo el clic y la cuadrícula: nunca cambia la velocidad del audio
+      // (eso es «Cambiar la velocidad de la pista desde aquí»).
+      const nextSnapshot = await setSongClickTempoAt(positionSeconds, nextBpm);
       d.optimisticallyAppliedRevisionsRef.current.add(
         nextSnapshot.projectRevision,
       );
@@ -603,6 +618,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           label: t("transport.structure.menuItem"),
           onSelect: () => openStructureEditor(region.id),
         },
+        ...medleyMenuItems(region, (d.songRef.current ?? d.song)?.regions ?? [], t),
         ...lyricsSongMenuItems(region, t),
         ...chartSourceSongMenuItems(region, t),
         {
@@ -659,6 +675,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
               },
             ]
           : []),
+        { label: t("transport.songInfo.menu"), onSelect: () => openSongInfo(region.id) },
       ]),
       {
         label: t("transport.menu.deleteSong"),
@@ -851,6 +868,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
     const canEditMarker = Boolean(section);
 
     return [
+      ...tempoLaneMenus.sectionPitchActions(section),
       ...menuSection(t("transport.menu.groups.navigate"), [
         {
           label: t("transport.menu.jumpToMarker"),
@@ -958,6 +976,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
     setAutomationTrackOn,
     openMixScenes,
   } = createAutomationMenus(getDeps);
+  const tempoLaneMenus = createTempoLaneMenus(getDeps, createTimeSignatureMarkerAt);
   const {
     moveMidiClip,
     openMidiRouteEditor,
@@ -1388,6 +1407,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
     songRegionContextMenu,
     tempoMarkerContextMenu,
     timeSignatureMarkerContextMenu,
+    ...tempoLaneMenus,
     sectionContextMenu,
     automationTrackContextMenu,
     moveAutomationCue,

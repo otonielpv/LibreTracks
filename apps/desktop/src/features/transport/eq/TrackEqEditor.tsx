@@ -12,6 +12,8 @@ import {
 import { MidiMappable } from "../midi/MidiMappable";
 import { trackTarget, type EqControl } from "../midi/controllerTargets";
 import { useDismissOnBack } from "../mobile/backNavigation";
+import { useTimelineUIStore } from "../uiStore";
+import { TrackFxPanel } from "./TrackFxPanel";
 import { useTrackEqStore } from "./trackEqStore";
 
 /**
@@ -32,6 +34,8 @@ export function TrackEqEditor({
   midiLearn?: boolean;
 }) {
   const { t } = useTranslation();
+  // El compresor y la reverb solo se ponen en la DAW (suenan en todas).
+  const inDaw = useTimelineUIStore((state) => state.viewMode === "daw");
   const close = useCallback(() => handlers.close(), [handlers]);
   useDismissOnBack(close, true);
   const targetCount = useTrackEqStore((state) =>
@@ -54,6 +58,11 @@ export function TrackEqEditor({
       sampleRate={sampleRate}
       targetCount={targetCount}
       mappable={midiLearn ? mappable : undefined}
+      fxPanel={
+        midiLearn && inDaw
+          ? (eq, commit, live) => <TrackFxPanel eq={eq} commit={commit} live={live} />
+          : undefined
+      }
     />
   );
 }

@@ -120,7 +120,7 @@ pub fn factory_presets() -> Vec<EqPreset> {
     let preset = |id: &str, name: &str, bands: Vec<EqBand>| EqPreset {
         id: format!("{FACTORY_PRESET_PREFIX}{id}"),
         name: name.to_string(),
-        eq: TrackEq { enabled: true, bands },
+        eq: TrackEq { enabled: true, bands, compressor: None, reverb: None },
         factory: true,
     };
     vec![

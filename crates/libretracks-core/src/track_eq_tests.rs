@@ -135,3 +135,43 @@ fn missing_band_fields_take_their_defaults() {
     assert_eq!(eq.bands[0].frequency_hz, 1000.0);
     assert_eq!(eq.bands[0].slope, 12);
 }
+
+#[test]
+fn an_eq_saved_before_the_compressor_and_reverb_has_neither() {
+    let eq: TrackEq = serde_json::from_value(json!({ "enabled": true, "bands": [] })).unwrap();
+    assert_eq!(eq.compressor, None);
+    assert_eq!(eq.reverb, None);
+    // Y se sigue guardando igual: sin los campos.
+    let saved = serde_json::to_value(&eq).unwrap();
+    assert!(saved.get("compressor").is_none());
+    assert!(saved.get("reverb").is_none());
+}
+
+#[test]
+fn compressor_and_reverb_round_trip_in_camel_case_and_are_clamped() {
+    use crate::track_eq::{TrackCompressor, TrackReverb};
+    let eq: TrackEq = serde_json::from_value(json!({
+        "enabled": false,
+        "bands": [],
+        "compressor": { "enabled": true, "thresholdDb": -90, "ratio": 4, "attackMs": 5,
+                        "releaseMs": 150, "makeupDb": 30 },
+        "reverb": { "enabled": true, "mix": 0.3, "size": 1.5, "damping": -1 }
+    }))
+    .unwrap();
+    let clean = eq.sanitized();
+    let compressor = clean.compressor.clone().unwrap();
+    assert_eq!(compressor.threshold_db, -60.0);
+    assert_eq!(compressor.ratio, 4.0);
+    assert_eq!(compressor.makeup_db, 24.0);
+    let reverb = clean.reverb.clone().unwrap();
+    assert_eq!(reverb.mix, 0.3);
+    assert_eq!(reverb.size, 1.0);
+    assert_eq!(reverb.damping, 0.0);
+
+    let saved = serde_json::to_value(&clean).unwrap();
+    assert_eq!(saved["compressor"]["thresholdDb"], json!(-60.0));
+    assert_eq!(saved["reverb"]["size"], json!(1.0));
+    // Valores por defecto razonables al encenderlos.
+    assert!(TrackCompressor::default().enabled);
+    assert_eq!(TrackReverb::default().mix, 0.25);
+}

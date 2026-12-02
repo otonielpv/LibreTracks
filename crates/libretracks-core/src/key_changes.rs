@@ -226,6 +226,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             key_changes: vec![change(180.0, "E")],
+            pitch_changes: Vec::new(),
+            medley: None,
         };
         assert_eq!(region.key_at(190.0), Some("E"));
         region.start_seconds = 4.0;

@@ -148,7 +148,8 @@ private:
                                Semitones            effective_semitones,
                                double               warp_time_ratio,
                                const Id&            track_id,
-                               bool                 track_is_silent) noexcept;
+                               bool                 track_is_silent,
+                               const Song*          song = nullptr) noexcept;
 
     // Apply fades and accumulate into the output mix bus.
     void finalise_clip_block(const ClipBlock& cb,

@@ -214,6 +214,7 @@ pub(super) fn scale_region_tempo(
             start_seconds: next_start,
             bpm: effective_bpm_at(song, next_start),
             ramp: false,
+            source_bpm: None,
         });
     }
 
@@ -234,6 +235,7 @@ pub(super) fn scale_region_tempo(
             start_seconds: start,
             bpm: target_bpm,
             ramp: false,
+            source_bpm: None,
         });
     }
     song.tempo_markers.sort_by(|left, right| {
@@ -649,12 +651,14 @@ pub(super) fn add_varispeed_tempo_boundaries(source_song: &Song, runtime: &mut S
             start_seconds: view_start,
             bpm: effective_bpm_at(source_song, region.start_seconds) * scale,
             ramp: in_ramp(region.start_seconds),
+            source_bpm: None,
         });
         synthetic_markers.push(TempoMarker {
             id: format!("{}_varispeed_end", region.id),
             start_seconds: view_end,
             bpm: effective_bpm_at(source_song, region.end_seconds),
             ramp: in_ramp(region.end_seconds),
+            source_bpm: None,
         });
     }
     runtime.tempo_markers.extend(synthetic_markers);
@@ -738,7 +742,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 name: region.name.clone(),
                 start_seconds: region.start_seconds,
                 end_seconds: replacement.start_seconds,
-                transpose_semitones: region.transpose_semitones,
+                transpose_semitones: region.pitch_between(region.start_seconds, replacement.start_seconds).0,
                 key: keys.key,
                 key_changes: keys.changes,
                 warp_enabled: region.warp_enabled,
@@ -749,6 +753,8 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 cover_image: region.cover_image.clone(),
                 voice_guide_count_style: region.voice_guide_count_style,
                 structure: None,
+                pitch_changes: region.pitch_between(region.start_seconds, replacement.start_seconds).1,
+                medley: region.medley.clone(),
             });
         }
 
@@ -767,7 +773,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 name: region.name.clone(),
                 start_seconds: replacement.end_seconds,
                 end_seconds: region.end_seconds,
-                transpose_semitones: region.transpose_semitones,
+                transpose_semitones: region.pitch_between(replacement.end_seconds, region.end_seconds).0,
                 key: keys.key,
                 key_changes: keys.changes,
                 warp_enabled: region.warp_enabled,
@@ -778,6 +784,8 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 cover_image: region.cover_image.clone(),
                 voice_guide_count_style: region.voice_guide_count_style,
                 structure: None,
+                pitch_changes: region.pitch_between(replacement.end_seconds, region.end_seconds).1,
+                medley: region.medley.clone(),
             });
         }
     }
@@ -967,6 +975,8 @@ mod snap_regions_after_to_downbeats_tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 

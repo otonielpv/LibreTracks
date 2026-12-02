@@ -26,8 +26,31 @@ export type EqBand = {
 
 /** Mirrors Rust `TrackEq`: bypass global y hasta 6 bandas. */
 export type TrackEq = {
+  /** Bypass de las bandas del EQ (el compresor y la reverb van aparte). */
   enabled: boolean;
   bands: EqBand[];
+  /** Compresor detrás del EQ; ausente = sin compresor. */
+  compressor?: TrackCompressor | null;
+  /** Reverb detrás del compresor; ausente = sin reverb. */
+  reverb?: TrackReverb | null;
+};
+
+/** Compresor de picos de la pista (espejo de Rust `TrackCompressor`). */
+export type TrackCompressor = {
+  enabled: boolean;
+  thresholdDb: number;
+  ratio: number;
+  attackMs: number;
+  releaseMs: number;
+  makeupDb: number;
+};
+
+/** Reverb de sala de la pista (espejo de Rust `TrackReverb`); todo 0..1. */
+export type TrackReverb = {
+  enabled: boolean;
+  mix: number;
+  size: number;
+  damping: number;
 };
 
 /**
@@ -114,6 +137,10 @@ export type MarkerKind =
   | "loud"
   | "here_we_go"
   | "horns"
+  // Anuncio personalizado: un WAV de la carpeta de cues, por su nombre
+  // (`cueName` en la marca). No está en CUE_KINDS: el menú ofrece cada
+  // archivo, no un tipo genérico.
+  | "custom_cue"
   | "custom";
 
 /** Whether a marker behaves as a song section (Verse, Chorus — name + count-in)
@@ -157,7 +184,7 @@ export const CUE_KINDS: readonly MarkerKind[] = [
   "count",
 ] as const;
 
-const CUE_KIND_SET: ReadonlySet<MarkerKind> = new Set(CUE_KINDS);
+const CUE_KIND_SET: ReadonlySet<MarkerKind> = new Set<MarkerKind>([...CUE_KINDS, "custom_cue"]);
 
 /** Whether a kind is a dynamic cue or a song section (mirrors Rust
  * `MarkerKind::category`). `custom` and any unknown value count as a section. */
@@ -252,6 +279,7 @@ const MARKER_KIND_COLORS: Record<MarkerKind, string> = {
   here_we_go: "#e6bd6a",
   // Horns sits with the other instrument cues, a brassier shade of their tan.
   horns: "#d4a85a",
+  custom_cue: "#ff9f6e",
 };
 
 /** Resting-state colour for a kind. Falls back to the custom grey for unknown
@@ -287,6 +315,17 @@ export type SectionMarkerSummary = {
    * Absent — the default, and what every marker created before this feature has
    * — means "wherever my kind belongs". Read it via {@link markerCategory}. */
   categoryOverride?: MarkerCategory | null;
+  /** Anuncio personalizado (`kind === "custom_cue"`): el nombre de su WAV en
+   * la carpeta de cues (sin extensión). */
+  cueName?: string | null;
+};
+
+/** Un anuncio personalizado disponible (ver `listCustomVoiceCues`). */
+export type CustomVoiceCue = {
+  /** Nombre del WAV sin extensión: lo que guarda la marca en `cueName`. */
+  name: string;
+  /** «subir_intensidad_fuerte» → «Subir intensidad fuerte». */
+  label: string;
 };
 
 export type SongMasterSummary = {
@@ -329,6 +368,28 @@ export type KeyChangeSummary = {
   key: string;
 };
 
+/** Un cambio de tono audible (ver `SongRegionSummary.pitchChanges`). */
+export type PitchChangeSummary = {
+  id: string;
+  startSeconds: number;
+  /** Transposición total desde aquí (no relativa al cambio anterior). */
+  semitones: number;
+};
+
+/** La transposición que suena en `seconds` dentro de una canción: la del
+ * último cambio de tono en o antes de él, o la de la canción. */
+export function regionTransposeAt(
+  region: Pick<SongRegionSummary, "transposeSemitones" | "pitchChanges">,
+  seconds: number,
+): number {
+  let semitones = region.transposeSemitones;
+  for (const change of [...(region.pitchChanges ?? [])].sort((a, b) => a.startSeconds - b.startSeconds)) {
+    if (change.startSeconds > seconds + 1e-6) break;
+    semitones = change.semitones;
+  }
+  return semitones;
+}
+
 export type SongRegionSummary = {
   id: string;
   coverImage?: string | null;
@@ -345,6 +406,9 @@ export type SongRegionSummary = {
    * view seconds, like every other position here) until the next. Absent from
    * hosts that predate the feature. See `regionKeyAt`. */
   keyChanges?: KeyChangeSummary[];
+  /** Cambios de tono AUDIBLES dentro de la canción (segundos de vista): desde
+   * cada uno suena con esa transposición total, sin cambiar la velocidad. */
+  pitchChanges?: PitchChangeSummary[];
   /** Loop de batería propio de la canción (plan drum-loops). Ausente si no
    * tiene o si el host es anterior. */
   loop?: RegionLoop | null;
@@ -378,6 +442,11 @@ export type SongRegionSummary = {
   /** Si alguna pista de guía de la secuencia suena en la canción (por nombre
    * o elegida a mano). Ausente = desconocido (no se avisa). */
   hasGuideTrack?: boolean;
+  /** Medley al que pertenece la canción: las seguidas con el mismo nombre
+   * suenan de corrido, sin pausa entre ellas. Ausente = canción suelta. */
+  medley?: string;
+  /** La canción sigue de corrido en la siguiente (misma medley). */
+  flowsIntoNext?: boolean;
 };
 
 /**
@@ -524,6 +593,11 @@ export type TempoMarkerSummary = {
   /** The tempo glides from `bpm` to the next tempo marker's, reached there
    * (a ramp, as a sloped segment of Ableton's tempo automation). */
   ramp?: boolean;
+  /** Punto de velocidad (automatización de tempo): el tempo de la grabación
+   * desde aquí, a velocidad original. Con él, `bpm` es el tempo que SUENA y el
+   * audio se estira (`bpm / sourceBpm`). Ausente: la marca solo describe la
+   * grabación y no cambia la velocidad del audio. */
+  sourceBpm?: number;
 };
 
 export type TimeSignatureMarkerSummary = {
@@ -912,6 +986,13 @@ export function formatBpm(bpm: number): string {
 /** Punto de control de la curva de un fade; (0.5, 0.5) es la recta. */
 export type FadeCurve = { x: number; y: number };
 
+export type ClipWarpPiece = {
+  viewOffsetSeconds: number;
+  viewLengthSeconds: number;
+  sourceOffsetSeconds: number;
+  sourceLengthSeconds: number;
+};
+
 export type ClipSummary = {
   id: string;
   trackId: string;
@@ -938,6 +1019,10 @@ export type ClipSummary = {
   /** Modo de canal de su pista (ausente = estéreo): la onda pinta solo el
    * canal que suena. */
   channelMode?: TrackChannelMode;
+  /** Automatización de tempo dentro del clip: trozos de estiramiento
+   * uniforme (relativos al clip) para dibujar la forma de onda donde suena.
+   * Ausente cuando el clip se estira igual de principio a fin. */
+  warpPieces?: ClipWarpPiece[];
 };
 
 /** Mirrors Rust `MidiEventKind` (serde camelCase, internally tagged on `type`). */

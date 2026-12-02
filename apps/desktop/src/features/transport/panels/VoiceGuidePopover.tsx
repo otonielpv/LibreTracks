@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { NetworkControls } from "../../network/NetworkControls";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
@@ -23,6 +23,7 @@ import {
   regionsMissingGuide,
   useGuideTrackPromptStore,
 } from "../voiceGuide/guideTrackPrompt";
+import { useCustomCuesStore } from "../voiceGuide/customCuesStore";
 
 type RouteOption = { value: string; label: string };
 
@@ -39,6 +40,34 @@ type Props = {
 };
 
 type ControlsProps = Omit<Props, "open" | "anchorRef" | "onClose">;
+
+/** Anuncios personalizados: cuántos hay en la carpeta, abrirla para meter WAV
+ * y actualizar la lista (y el banco de voces) sin reiniciar. */
+function CustomCuesField() {
+  const { t } = useTranslation();
+  const cues = useCustomCuesStore((state) => state.cues);
+  const refresh = useCustomCuesStore((state) => state.refresh);
+  const openFolder = useCustomCuesStore((state) => state.openFolder);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return (
+    <div className="lt-pads-field lt-voice-guide-custom-cues">
+      <span className="lt-pads-field-label">
+        {t("transport.customCues.count", { count: cues.length })}
+      </span>
+      <span className="lt-voice-guide-custom-cues-hint">{t("transport.customCues.hint")}</span>
+      <div className="lt-voice-guide-custom-cues-actions">
+        <button type="button" className="lt-pads-manage-btn" onClick={() => void openFolder()}>
+          {t("transport.customCues.openFolder")}
+        </button>
+        <button type="button" className="lt-pads-manage-btn" onClick={() => void refresh()}>
+          {t("transport.customCues.refresh")}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** The voice guide's controls without the popover around them: the DAW's
  * popover wraps them, and the Setlist console shows them inline. */
@@ -123,6 +152,8 @@ export function VoiceGuideControls({
                 </button>
               </div>
             ) : null}
+
+            <CustomCuesField />
 
             <div className="lt-pads-field">
               <span className="lt-pads-field-label">

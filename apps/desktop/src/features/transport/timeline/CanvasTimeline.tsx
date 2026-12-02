@@ -69,6 +69,7 @@ import { createTimelineVerticalScroller } from "./timelineVerticalScroll";
 import { isMobileApp } from "../desktopApi";
 import { consumeVideoRepaint } from "../video/videoCanvasState";
 import { consumeClipFadeRepaint } from "../clipFades/clipFadeCanvasState";
+import { consumeClipTrimRepaint } from "../clipTrim/clipTrimDrag";
 import { useTimelineUIStore } from "../uiStore";
 import {
   cancelGatedFrame,
@@ -1160,7 +1161,8 @@ export function TimelineTrackCanvas({
           const drainedTiles = drainWaveformTileWork();
           const videoChanged = consumeVideoRepaint();
           const fadesChanged = consumeClipFadeRepaint();
-          return drainedTiles || videoChanged || fadesChanged;
+          const trimChanged = consumeClipTrimRepaint();
+          return drainedTiles || videoChanged || fadesChanged || trimChanged;
         },
       },
     );

@@ -675,6 +675,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 
@@ -908,6 +910,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
         assert!(matches!(
             validate_song(&song),
@@ -928,6 +931,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
             Marker {
                 id: "m2".into(),
@@ -938,6 +942,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
         ];
         assert!(matches!(
@@ -961,6 +966,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
             Marker {
                 id: "cue".into(),
@@ -971,6 +977,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
         ];
         assert!(validate_song(&song).is_ok());
@@ -990,6 +997,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
             Marker {
                 id: "s2".into(),
@@ -1000,6 +1008,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
         ];
         assert!(matches!(
@@ -1020,6 +1029,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
         assert!(matches!(
             validate_song(&song),

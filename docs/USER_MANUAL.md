@@ -178,6 +178,15 @@ This is the fastest way to adjust the arrangement without touching the original 
 
 Keep `Snap to Grid` enabled when you want clips, cursor moves, and edits to land on musical divisions. Disable it only when you need to place something freely outside the grid.
 
+Next to the magnet is the **Grid** menu (like Ableton's), which decides where clips snap when you move, trim or split them:
+
+- **Adaptive grid** (`Widest`, `Wide`, `Medium`, `Narrow`, `Narrowest`): the step follows the zoom; zoomed in it reaches eighths or sixteenths. `Medium` is the classic one.
+- **Fixed grid** (`8 Bars` … `1/32`): always the same step, whatever the zoom.
+- **Off**: move clips freely, no snapping (same as turning the magnet off).
+- **Triplet grid**: the step becomes triplets.
+
+With anything but `Off`, clips are **tied to the tempo**: they land on the song's real grid even when the tempo or time signature changes midway. The choice is remembered and applies in every view (DAW, Setlist…). Grid lines are more visible than before; to make them softer or stronger, use `Grid line intensity` in Settings.
+
 ![Snap to Grid button](../screenshots/Snap-To-Grid-Button.png)
 
 ## 5. Live Control: Navigation and Jumps
@@ -208,6 +217,17 @@ LibreTracks can display markers with a numeric prefix such as `1. Intro`. In the
 
 ![Create a marker](../screenshots/Create-Marker.gif)
 
+### Custom voice guide announcements
+
+Besides the built-in instructions (“Build”, “All In”…), you can add your own, in your own voice:
+
+1. Record the instruction as a WAV named after what it says, with underscores: `build_up_strong.wav`.
+2. In the `Voice guide` panel, press `Open announcements folder` and copy the file there. The voice pack's `cues` folder works too: any WAV whose name is not a built-in one counts.
+3. Press `Refresh list`.
+4. Create a marker (or change a marker's type) and pick `Custom announcements ▸` > `Build up strong`.
+
+The announcement plays once at the marker, like any cue, and is also rendered in exports that include the voice guide. The user folder lives in the app data and survives LibreTracks updates. If you remove the file, the marker keeps its name but stays silent.
+
 ### `Time Signature Change`
 
 You can change the time signature on the timeline:
@@ -221,6 +241,83 @@ You can change the time signature on the timeline:
 ### Pitch and tempo
 
 Changing a song's pitch or tempo automatically enables warp to keep pitch and speed independent. An unchanged song does not enable warp; restoring both the original pitch and tempo turns it off again. Turn off `Automatic warp` in Settings to show the manual warp control and use varispeed when changing pitch. Changing this preference does not modify existing songs.
+
+### Tempo lane (tempo automation)
+
+Like Ableton's tempo envelope: raise or lower the tempo anywhere in a song and the audio changes speed from there, without changing its pitch.
+
+1. Right-click the ruler and choose `Show tempo lane`. A `Tempo` track appears at the top.
+2. **Add a point:** double-click the curve, or right-click > `Add tempo point here`.
+3. **Change the tempo:** drag the point up or down (hold `Shift` for fine control). While dragging you see the BPM and the percentage of the recorded speed. On release, the audio, the click, the voice guide and the timeline follow the new tempo.
+4. **Move it:** drag it sideways, within its song.
+5. **Ramp:** right-click the point > `Ramp to the next point`. The tempo glides up or down to the next point.
+6. **Time signature change:** right-click the lane > `Time signature change here…`. Time signature changes show at the bottom of the lane.
+
+The square at the start of each song is its starting tempo. Filled points change the audio speed. Hollow ones are markers that only describe the recorded tempo (for example, the song analysis ones) and do not change it; dragging one turns it into a speed point. `Go back to the previous speed` turns the point back into a describing marker and the audio returns to its previous pace. There is no curve outside songs: audio is only stretched inside them. Every change undoes in one step.
+
+### Import an Ableton (`.als`) or Reaper (`.rpp`) project
+
+Drag the `.als` onto the timeline (or use `Import Reaper/Ableton`). It comes in as one song with its tracks and clips, plus:
+
+- **Markers (Locators)** → sections, with their names.
+- The master's **tempo automation** → points on the **tempo lane**, with its steps and ramps. Clips and markers land on the same second as in Ableton.
+  - If the Ableton tracks are **warped** (they follow the tempo), the song comes in with warp and **speed points**: the audio speeds up and slows down just like in Ableton.
+  - If they are **unwarped** (they play as recorded), the points only move the grid, click and voice guide to the recording's tempo; the audio is not stretched.
+- **Time signature changes** from the master's automation → time signature changes (for example, a bridge in 3/4).
+
+It works with projects from Live 8 to Live 12. Afterwards you can edit everything on the tempo lane as usual.
+
+### Two tempo functions, kept apart
+
+Right-click the ruler, `Tempo & meter` section:
+
+- **`Fit the click to the track's tempo here…`**: tells LibreTracks the tempo the track was recorded at from that point. The grid, click and voice guide move; **the audio never changes**, even if the song has warp. Use it to make the click follow a recording with tempo changes.
+- **`Change the track's speed from here…`**: the audio speeds up or slows down from that point without changing pitch (a point on the tempo lane).
+
+### Change tempo or key from any point (“From here”)
+
+A separate option; the topbar BPM and the song transpose keep working as before.
+
+1. Put the playhead where the change should start, inside a song.
+2. In the topbar, next to `TAP`, press **`From here`**. It is in every view: DAW, Setlist, Compact and Live.
+3. Type the **tempo** and press `Apply tempo`: the audio speeds up or slows down from there without changing its key.
+4. Or pick the **key** in semitones (the resulting key shows in brackets when the song has one) and press `Apply key`: the audio goes up or down from there without changing its speed.
+5. `Apply tempo and key` does both.
+
+Tempo changes show and can be edited in the tempo lane. Key changes show in that lane as a purple tag (`♯ +2`) and are removed from the panel's own list. Every change undoes in one step.
+
+### Song details (tempo, time signature and key)
+
+When a new song without a key is loaded, LibreTracks asks for its **tempo**, **time signature** and **key** (12 major and 12 minor). The key tells where transposing starts from. You can `Save`, `Analyze automatically` (the “Analyze song” tool) or choose `Not now`, and tick “Don't ask again”. To open it any time: right-click the song → `Song details…`.
+
+### Cutting tracks in the DAW view
+
+To remove an extra bit or align a track: select the clip (or several), put the playhead where you want to cut and press **`S`** (or right-click → `Split At Cursor`). Select the leftover piece, delete it, and drag the rest into place. With `Snap` on, the playhead and clips align to the grid; turn it off to cut anywhere.
+
+You can also **trim by dragging**: move the mouse to a clip's left or right edge (the cursor turns into ↔) and drag it to shorten or lengthen the clip, without cutting.
+
+### Key lane (transpose by semitones)
+
+Like the tempo lane, but for pitch: raise or lower the key from any point (for example, the last chorus a whole step up) without changing the speed.
+
+1. Right-click the ruler → `Show key lane`. A lilac `Key` track appears at the top, above the tempo one.
+2. **Add a change:** double-click the lane at the height you want, or right-click → `Key change here` and pick the semitones (−2 to +2 directly, or `Other…` up to ±12).
+3. **From a section:** right-click the section marker (the chorus, say) → `Key from this section`.
+4. **Change it:** drag the point up or down one semitone at a time (you see the semitones and the key that will sound). Drag it sideways to move it.
+5. **Remove it:** right-click the point → `Remove this key change`.
+
+A change holds until the next point or the end of the song, and sounds the same in every view. Changing the whole song's transpose shifts its pitch changes with it. Arrangements keep each section's pitch: move the chorus and its pitch goes with it.
+
+### Per-track compressor and reverb
+
+Besides the equalizer, every audio track (and every folder) has a **compressor** and a **reverb**. They are set in the DAW view and sound in every view, live and on export.
+
+1. In the DAW view, open the track's `EQ` (the `EQ` button on its header).
+2. Under the bands, switch on **Compressor** and/or **Reverb**.
+3. **Compressor:** `Threshold` (the level it acts from), `Ratio` (how much it compresses), `Attack`, `Release` and `Makeup` (to win back level).
+4. **Reverb:** `Amount` (how much room is added), `Size` (small or large room) and `Damping` (darker or brighter).
+
+You hear a control while you move it; letting go saves it (one undo step). The `EQ` button lights up when the track has an equalizer, compressor or reverb. `Reset` and `Remove EQ` only touch the bands: the compressor and reverb stay.
 
 ### `Jump` modes
 
@@ -327,6 +424,24 @@ Open it from the view switcher or with `Tab`, which cycles DAW, Setlist, Compact
 - **Reorder**: drag the card. The whole song moves, with its audio, markers and tempo.
 - **Menu** (right-click, or long-press on mobile): the same song menu as in the DAW, with `Open in the DAW` first to go to the song framed on the timeline.
 
+### Medleys
+
+A medley is several songs that play **straight through**: inside the medley, "Pause at song end" and the vamp between songs do not stop; after the last one everything works as usual.
+
+1. Right-click a song → **Create medley…** (in the DAW, the Setlist view or the compact view). It opens with that song and the next one.
+2. **Songs**: add more with "Add song" and order them with ↑ ↓. When the medley is created they are placed back to back in that order, where the first one was.
+3. **Sections**: each song's "Whole song" button shows its sections; switch off the ones you do not want (for example, keep only chorus and bridge). They are saved as a "Medley: name" arrangement: the original is never lost and you can go back to it from the arrangement editor.
+4. **Keys**:
+   - *Each song in its own key*: nothing is transposed.
+   - *All in the first song's key*: each song is transposed the least it takes (or stays in its relative minor/major).
+   - *Smooth link*: each song comes in on the same key, a fifth or a fourth above where the previous one ended (the Camelot-wheel neighbours DJs use), moving it as little as possible.
+   - *Staircase*: each song comes in a half or whole step above the previous one, so the medley keeps lifting.
+   Next to each song you see the result, e.g. `A → G (-2)`. The song needs its key set (menu → "Song details…").
+5. **Tempo**: each song at its own, all at the first song's or all at a tempo you type. Each song **starts** at that tempo (the audio changes speed, not pitch).
+6. **Join the songs** removes the silence between them.
+
+It is all one undo step. Medley songs show a "Medley: name" tag in the Setlist and compact views. From the menu of any of them: **Edit medley** (reopens the assistant with its songs) or **Undo medley** (they stop playing straight through; their sections, keys and tempos stay).
+
 ### The song map
 
 Each block is a section, with its colour and bar count. The playing block fills as it goes and the next one is marked. Cues show as labels at the bottom of the waveform and key changes as a lilac mark. Right-clicking a block opens the DAW's section menu, and the arrangement picker sits over the waveform.
@@ -388,6 +503,14 @@ Use `Import song` from the top `File` section when you want to bring another Lib
 - `Shift + 0-9`: arm a jump to the selected song. `0` is the first song, `1` the second, `2` the third, and so on.
 
 If you arm the wrong section, press `Esc` immediately. If there is no marker for that slot, LibreTracks reports that no marker is available for that digit.
+
+### Compress the setlist, upload it to the cloud and import it again
+
+`Export session` saves the whole setlist (songs, arrangements, medleys, tempos, keys, EQ, compressor and reverb) in **one compressed `.ltset` file** (a zip inside). When exporting you can **upload it to your** Dropbox, OneDrive or Google Drive account. To get it back on another computer: `Import` → **choose from what you have uploaded** (or open the `.ltset` from disk).
+
+### Clean up session data
+
+`Settings` → `Storage` → **Clean up session data** shows the library audio no song uses (nor anything undo could bring back) and how much space it takes. `Delete unused audio…` shows the list and asks before deleting. That makes the session lighter to export or upload. Right above, `Clear cache` empties the decoded-audio cache.
 
 ## Video
 

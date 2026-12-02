@@ -72,6 +72,7 @@ pub(super) fn reconcile_song_structures(
     drop_deleted_tracks_from_originals(song);
     propagate_marker_renames(previous, song);
     propagate_single_key_edits(previous, song);
+    propagate_transpose_edits(previous, song);
     absorb_block_edits(previous, song)?;
     check_applied_regions(previous, song)
 }
@@ -168,6 +169,33 @@ fn propagate_single_key_edits(previous: &Song, song: &mut Song) {
         if let Some(keys) = structure.original.keys.as_mut() {
             if keys.changes.is_empty() {
                 keys.key = region.key.clone();
+            }
+        }
+    }
+}
+
+/// Transponer una canción arreglada entera (sus botones de siempre) desplaza
+/// también sus cambios de tono; se apunta igual en el original, para que
+/// volver a aplicar el arreglo no lo deshaga.
+fn propagate_transpose_edits(previous: &Song, song: &mut Song) {
+    for region in &mut song.regions {
+        let Some(old) = previous.regions.iter().find(|old| old.id == region.id) else {
+            continue;
+        };
+        let delta = region.transpose_semitones - old.transpose_semitones;
+        if delta == 0 {
+            continue;
+        }
+        let Some(structure) = region.structure.as_mut() else {
+            continue;
+        };
+        if structure.applied_arrangement_id.is_none() {
+            continue;
+        }
+        if let Some(pitch) = structure.original.pitch.as_mut() {
+            pitch.transpose += delta;
+            for change in &mut pitch.changes {
+                change.semitones = (change.semitones + delta).clamp(-12, 12);
             }
         }
     }
@@ -281,6 +309,16 @@ fn shape_matches(
             keys.key == region.key
                 && same_items(&keys.changes, region.key_changes.iter(), |c: &KeyChange| &c.id)
         })
+        && same_pitch_changes(expected.pitch.as_ref(), region)
+}
+
+/// Los cambios de tono de la región son los que construye el arreglo. La
+/// transposición de arranque no se compara: transponer la canción entera se
+/// apunta también en el original (`propagate_transpose_edits`).
+fn same_pitch_changes(expected: Option<&libretracks_core::PitchMap>, region: &libretracks_core::SongRegion) -> bool {
+    expected.is_none_or(|pitch| {
+        same_items(&pitch.changes, region.pitch_changes.iter(), |c: &libretracks_core::PitchChange| &c.id)
+    })
 }
 
 /// El contenido de un bloque en `items` (sus cues, siempre las construidas:
@@ -512,7 +550,7 @@ fn check_applied_regions(previous: &Song, song: &Song) -> Result<(), DesktopErro
         ) && expected.keys.as_ref().is_none_or(|keys| {
             keys.key == region.key
                 && same_items(&keys.changes, region.key_changes.iter(), |c: &KeyChange| &c.id)
-        });
+        }) && same_pitch_changes(expected.pitch.as_ref(), region);
         if !matches {
             return Err(locked());
         }

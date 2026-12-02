@@ -169,6 +169,11 @@ pub enum EngineCommand {
     LoadVoiceGuideBank {
         voices_dir: String,
         lang: String,
+        /// Anuncios personalizados: los WAV de la carpeta de cues que una
+        /// marca `custom_cue` dice por su nombre. Ver
+        /// `libretracks_core::custom_cues`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        custom_cues: Vec<CustomCueSource>,
     },
 
     /// Pause the transport by itself on the exact frame where a song (region)
@@ -438,6 +443,16 @@ pub struct RegionUpdate {
     /// warp is disabled and the user has not configured a source BPM yet.
     #[serde(default)]
     pub warp_source_bpm: f64,
+    /// Automatización de tempo dentro de la región (marcas que cambian la
+    /// velocidad del audio), en fotogramas del motor. Vacío = un solo ritmo
+    /// para toda la región. Ver `libretracks_core::warp_map` y
+    /// `session/warp_map.h`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warp_segments: Vec<WarpSegmentUpdate>,
+    /// Cambios de tono audibles dentro de la región, en fotogramas del motor
+    /// (línea de tiempo). Vacío = una sola transposición.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pitch_changes: Vec<PitchChangeUpdate>,
     /// Per-song master fader gain. Defaults to unity if absent for back-compat
     /// with engine snapshots that predate the master fader.
     #[serde(default = "default_region_master_gain")]
@@ -451,6 +466,32 @@ pub struct RegionUpdate {
     /// -1 to follow the global `SetVoiceGuideConfig::count_style`.
     #[serde(default = "default_region_voice_guide_count_style")]
     pub voice_guide_count_style: i32,
+    /// La canción sigue de corrido en la siguiente (un medley): ni la pausa
+    /// al final de la canción ni el vamp entre canciones se paran aquí.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flows_into_next: bool,
+}
+
+/// Un cambio de tono audible: desde `frame`, la región suena a `semitones`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PitchChangeUpdate {
+    pub frame: i64,
+    pub semitones: i32,
+}
+
+/// Un tramo del mapa de warp en fotogramas del motor: la grabación de
+/// `[source_start, source_end)` suena en `[view_start, view_end)`, con el
+/// tempo que suena (lineal en vista) y el grabado (lineal en fuente).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WarpSegmentUpdate {
+    pub view_start: f64,
+    pub view_end: f64,
+    pub source_start: f64,
+    pub source_end: f64,
+    pub target_start_bpm: f64,
+    pub target_end_bpm: f64,
+    pub source_start_bpm: f64,
+    pub source_end_bpm: f64,
 }
 
 fn default_region_voice_guide_count_style() -> i32 {
@@ -604,6 +645,16 @@ pub struct MarkerUpdate {
     /// — without changing which clip plays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category_override: Option<String>,
+    /// Anuncio personalizado (kind `"custom_cue"`): el nombre de su WAV.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_cue: Option<String>,
+}
+
+/// Un anuncio personalizado para el banco de voces: su nombre y su archivo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomCueSource {
+    pub name: String,
+    pub path: String,
 }
 
 fn default_marker_kind() -> String {

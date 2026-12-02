@@ -2,6 +2,8 @@
 
 #include <lt_engine/core/types.h>
 #include <lt_engine/session/session.h>
+#include <lt_engine/session/custom_cue.h>
+#include <utility>
 
 #include <array>
 #include <atomic>
@@ -38,7 +40,7 @@ struct VoiceGuideSection {
 };
 
 struct VoiceGuideClipBank {
-    static constexpr int kKindCount = 54;   // MarkerKind values incl. cues + Custom
+    static constexpr int kKindCount = 55;   // MarkerKind values incl. cues + Custom
     static constexpr int kMaxCount  = 17;   // supports up to 16-beat bars + slack
 
     double sample_rate = 0.0;               // sample rate the clips were decoded at
@@ -48,6 +50,10 @@ struct VoiceGuideClipBank {
     // slot (sections/Custom stay empty); a one-shot spoken instruction with no
     // numbered variants and no count-in.
     std::array<VoiceGuideClip, kKindCount>    cues{};
+    // Anuncios personalizados (MarkerKind::CustomCue), ordenados por nombre:
+    // los WAV que el usuario metió en la carpeta de cues. Se buscan por el
+    // nombre de la marca sin reservar memoria (búsqueda binaria).
+    std::vector<std::pair<std::string, VoiceGuideClip>> custom_cues;
 
     // Resolve a section's clip for the given variant, falling back to the base
     // clip when the numbered variant is absent. `variant <= 0` means base.
@@ -57,6 +63,11 @@ struct VoiceGuideClipBank {
     // no recording in this bank (e.g. an English-only or Spanish-only cue).
     // `variant` matters only for Count, whose clip is counts[variant].
     const VoiceGuideClip* cue_for(MarkerKind kind, int variant = 0) const noexcept;
+    // El clip de un anuncio personalizado por su nombre, o nullptr.
+    const VoiceGuideClip* custom_cue_for(const std::string& name) const noexcept;
+    // El clip que dice una marca de cue: el personalizado por su nombre o el
+    // de su tipo. Es lo que deben preguntar quienes disparan cues.
+    const VoiceGuideClip* cue_for_marker(const Marker& marker) const noexcept;
 };
 
 // Decode a language's voice bank from disk into memory. Expects the asset tree
@@ -67,7 +78,8 @@ struct VoiceGuideClipBank {
 // partial bank is valid. Runs off the audio thread. Returns a bank even if some
 // clips are absent; returns nullptr only if the language directory is unusable.
 std::shared_ptr<VoiceGuideClipBank> load_voice_guide_bank(
-    const std::string& voices_dir, const std::string& lang, int target_sample_rate);
+    const std::string& voices_dir, const std::string& lang, int target_sample_rate,
+    const std::vector<CustomCueSource>& custom_cues = {});
 
 // How the spoken count-in is laid out over the lead bars. The integer values
 // cross the FFI (SetVoiceGuideConfig.count_style, region

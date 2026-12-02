@@ -486,7 +486,8 @@ impl DesktopSession {
         } else {
             for tempo_marker in &project.tempo_markers {
                 let marker_start_seconds = insert_at_seconds + tempo_marker.start_seconds.max(0.0);
-                if is_empty_session && marker_start_seconds <= 0.0001 {
+                // Una rampa necesita su marca aunque arranque en el 0.
+                if is_empty_session && marker_start_seconds <= 0.0001 && !tempo_marker.ramp {
                     next_song.bpm = tempo_marker.bpm;
                 } else {
                     upsert_imported_tempo_marker(
@@ -494,6 +495,16 @@ impl DesktopSession {
                         marker_start_seconds,
                         tempo_marker.bpm,
                     );
+                    // Rampas y puntos de velocidad (Ableton): como en el carril
+                    // de tempo.
+                    if let Some(marker) = next_song
+                        .tempo_markers
+                        .iter_mut()
+                        .find(|marker| (marker.start_seconds - marker_start_seconds).abs() <= 0.0001)
+                    {
+                        marker.ramp = tempo_marker.ramp;
+                        marker.source_bpm = tempo_marker.source_bpm;
+                    }
                 }
             }
         }
@@ -546,14 +557,16 @@ impl DesktopSession {
                 end_seconds: insert_at_seconds + project.duration_seconds.max(1.0),
                 transpose_semitones: 0,
                 key: None,
-                warp_enabled: false,
-                warp_source_bpm: None,
+                warp_enabled: project.warp_source_bpm.is_some(),
+                warp_source_bpm: project.warp_source_bpm,
                 master: libretracks_core::SongMaster::default(),
                 compact_column_width_rem: None,
                 chart: None,
                 cover_image: None,
                 voice_guide_count_style: None,
                 structure: None,
+                pitch_changes: Vec::new(),
+                medley: None,
             });
         } else {
             for imported_region in &project.regions {
@@ -570,14 +583,16 @@ impl DesktopSession {
                             .max(imported_region.start_seconds + 0.001),
                     transpose_semitones: 0,
                     key: None,
-                    warp_enabled: false,
-                    warp_source_bpm: None,
+                    warp_enabled: project.warp_source_bpm.is_some(),
+                    warp_source_bpm: project.warp_source_bpm,
                     master: libretracks_core::SongMaster::default(),
                     compact_column_width_rem: None,
                     chart: None,
                     cover_image: None,
                     voice_guide_count_style: None,
                     structure: None,
+                    pitch_changes: Vec::new(),
+                    medley: None,
                 });
             }
         }
@@ -862,6 +877,7 @@ fn upsert_imported_tempo_marker(song: &mut Song, start_seconds: f64, bpm: f64) {
         start_seconds,
         bpm,
         ramp: false,
+        source_bpm: None,
     });
     song.tempo_markers.sort_by(|left, right| {
         left.start_seconds
@@ -926,6 +942,7 @@ fn append_imported_section_marker(song: &mut Song, start_seconds: f64, name: &st
         variant,
         color: None,
         category_override: None,
+        cue_name: None,
     });
 }
 
@@ -1140,5 +1157,74 @@ mod tests {
         assert_eq!(clip.events.len(), 2);
         // Same channel as the track: no per-event override.
         assert!(clip.events.iter().all(|event| event.channel.is_none()));
+    }
+
+    /// An Ableton song whose tempo automation ramps up, with warped stems,
+    /// lands as one song with warp and speed points: the audio speeds up like
+    /// it does in Ableton, and the tempo lane shows the curve.
+    #[test]
+    fn an_ableton_tempo_ramp_on_warped_stems_imports_as_speed_points() {
+        let song: Song = serde_json::from_value(serde_json::json!({
+            "id": "ableton-tempo", "title": "Vacia", "durationSeconds": 10.0,
+            "bpm": 120.0, "timeSignature": "4/4",
+            "tracks": [], "clips": [], "sectionMarkers": [], "regions": []
+        }))
+        .expect("empty song");
+        let mut session = crate::state::tests::session_with_song_dir("ableton-tempo", song);
+        let temp = tempfile::tempdir().expect("tempdir");
+        crate::state::tests::write_silent_test_wav(&temp.path().join("Bass.wav"), 20);
+        let project = temp.path().join("song.als");
+        fs::write(
+            &project,
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<Ableton MajorVersion="5" Creator="Ableton Live 11.3"><LiveSet>
+  <Tracks><AudioTrack><Name><EffectiveName Value="Bass" /></Name>
+    <DeviceChain><MainSequencer><Sample><ArrangerAutomation><Events>
+      <AudioClip Time="0">
+        <CurrentStart Value="0" /><CurrentEnd Value="32" />
+        <Loop><LoopStart Value="0" /><LoopEnd Value="32" /><StartRelative Value="0" /><LoopOn Value="false" /></Loop>
+        <WarpMarkers><WarpMarker Id="0" SecTime="0" BeatTime="0" /><WarpMarker Id="1" SecTime="16" BeatTime="32" /></WarpMarkers>
+        <SampleRef><FileRef><Name Value="Bass.wav" /></FileRef></SampleRef>
+        <IsWarped Value="true" />
+      </AudioClip>
+    </Events></ArrangerAutomation></Sample></MainSequencer></DeviceChain>
+  </AudioTrack></Tracks>
+  <MasterTrack>
+    <AutomationEnvelopes><Envelopes>
+      <AutomationEnvelope Id="0"><EnvelopeTarget><PointeeId Value="8" /></EnvelopeTarget>
+        <Automation><Events>
+          <FloatEvent Id="1" Time="-63072000" Value="120" />
+          <FloatEvent Id="2" Time="16" Value="120" />
+          <FloatEvent Id="3" Time="16" Value="150" />
+        </Events></Automation></AutomationEnvelope>
+    </Envelopes></AutomationEnvelopes>
+    <DeviceChain><Mixer>
+      <Tempo><Manual Value="120" /><AutomationTarget Id="8"><LockEnvelope Value="0" /></AutomationTarget></Tempo>
+    </Mixer></DeviceChain>
+  </MasterTrack>
+</LiveSet></Ableton>"#,
+        )
+        .expect("write als");
+
+        let audio = crate::audio::engine::AudioController::default();
+        session
+            .import_external_project(project.to_str().expect("utf8"), 0.0, &audio)
+            .expect("the Ableton project imports");
+
+        let song = session.engine.song().expect("song");
+        let region = &song.regions[0];
+        assert!(region.warp_enabled, "warped stems follow the tempo");
+        assert_eq!(region.warp_source_bpm, Some(120.0));
+        let speed = song
+            .tempo_markers
+            .iter()
+            .find(|marker| marker.source_bpm.is_some())
+            .expect("a speed point");
+        assert!((speed.start_seconds - 8.0).abs() < 1e-6, "{}", speed.start_seconds);
+        assert!((speed.bpm - 150.0).abs() < 1e-6);
+        // From the change on the audio plays faster: the 8 recorded seconds
+        // after it take 8 * 120 / 150 = 6.4 s.
+        let view_end = libretracks_core::warp_timeline_seconds_at(song, 16.0);
+        assert!((view_end - 14.4).abs() < 1e-3, "{view_end}");
     }
 }

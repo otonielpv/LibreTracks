@@ -829,6 +829,8 @@ fn region_at(id: &str, name: &str, start: f64, end: f64) -> SongRegion {
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 

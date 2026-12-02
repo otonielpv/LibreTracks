@@ -38,8 +38,15 @@ Semitones clamp_supported_semitones(Semitones semitones) noexcept {
 
 Semitones resolve_region_transpose(const Song& song, Frame timeline_frame) noexcept {
     for (const auto& region : song.regions) {
-        if (timeline_frame >= region.start_frame && timeline_frame < region.end_frame)
-            return region.transpose_semitones;
+        if (timeline_frame >= region.start_frame && timeline_frame < region.end_frame) {
+            // Cambios de tono audibles: el último en o antes de este instante.
+            Semitones semitones = region.transpose_semitones;
+            for (const auto& change : region.pitch_changes) {
+                if (change.frame > timeline_frame) break;
+                semitones = change.semitones;
+            }
+            return semitones;
+        }
     }
     return song.transpose_semitones;
 }
@@ -144,6 +151,15 @@ bool is_neutral_warp(const Track& track,
     if (clip.prerendered)
         return true;
 
+    // Con automatización de tempo el ritmo cambia dentro de la región: aunque
+    // aquí valga 1, el clip ha de ir siempre por Bungee (Direct leería la
+    // fuente como si nunca hubiera cambiado de velocidad).
+    if (!region->warp_segments.empty())
+        return false;
+    // Igual con cambios de tono: aunque aquí no transponga, más adelante sí.
+    if (!region->pitch_changes.empty())
+        return false;
+
     const double ratio = resolve_warp_time_ratio(song, timeline_frame);
     if (!std::isfinite(ratio) || ratio != kNeutralWarpRatio)
         return false;
@@ -171,9 +187,45 @@ double resolve_warp_time_ratio(const Song& song, Frame timeline_frame) noexcept 
     if (!region->warp_enabled) return 1.0;
     const double source = region->warp_source_bpm;
     if (!(source > 0.0) || !std::isfinite(source)) return 1.0;
+    // Automatización de tempo: el ritmo de ESTE instante.
+    if (!region->warp_segments.empty()) {
+        const double ratio = warp_map_ratio_at_view(
+            region->warp_segments, static_cast<double>(timeline_frame));
+        if (ratio > 0.0) return ratio;
+    }
     const double target = effective_bpm_at_frame(song, region->start_frame);
     if (!(target > 0.0) || !std::isfinite(target)) return 1.0;
     return target / source;
 }
 
+const Region* warp_map_region_at(const Song& song, Frame frame) noexcept {
+    const Region* region = region_at_frame(song, frame);
+    if (!region || !region->warp_enabled || region->warp_segments.empty()) return nullptr;
+    if (!(region->warp_source_bpm > 0.0) || !std::isfinite(region->warp_source_bpm)) return nullptr;
+    return region;
+}
+
+double clip_source_offset_frames(const Song& song, const Clip& clip,
+                                 Frame timeline_frame, double ratio) noexcept {
+    const double linear = static_cast<double>(timeline_frame - clip.timeline_start_frame) * ratio;
+    if (clip.prerendered) return linear;
+    // La región del último fotograma consumido: el final de un bloque puede
+    // caer justo en el borde de la región siguiente.
+    const Frame probe = std::max(clip.timeline_start_frame, timeline_frame - 1);
+    const Region* region = warp_map_region_at(song, probe);
+    if (!region) return linear;
+    return warp_map_source_offset_frames(region->warp_segments,
+                                         static_cast<double>(clip.timeline_start_frame),
+                                         static_cast<double>(timeline_frame));
+}
+
+double stable_warp_ratio(const Song& song, Frame timeline_frame, double ratio) noexcept {
+    const Region* region = warp_map_region_at(song, timeline_frame);
+    if (!region) return ratio;
+    const double at_start = warp_map_ratio_at_view(
+        region->warp_segments, region->warp_segments.front().view_start);
+    return at_start > 0.0 ? at_start : ratio;
+}
+
 } // namespace lt
+

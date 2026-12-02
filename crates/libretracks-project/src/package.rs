@@ -1494,6 +1494,8 @@ pub fn merge_extracted_song_package(
                 remap_structure_ids(structure, &target_track_id_by_manifest_id, &clip_id_by_manifest_id)
             })
             .transpose()?,
+            pitch_changes: Vec::new(),
+            medley: None,
     });
     next_song.regions.sort_by(|left, right| {
         left.start_seconds
@@ -1519,6 +1521,7 @@ pub fn merge_extracted_song_package(
             start_seconds: insert_at_seconds,
             bpm: injected_bpm,
             ramp: false,
+            source_bpm: None,
         });
     }
     for marker in &manifest.tempo_markers {
@@ -1719,6 +1722,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 
@@ -1747,6 +1752,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             }],
         }
     }
@@ -1776,12 +1782,14 @@ mod tests {
                 start_seconds: 0.0,
                 bpm: 100.0,
                 ramp: false,
+                source_bpm: None,
             },
             TempoMarker {
                 id: "b".into(),
                 start_seconds: 10.0,
                 bpm: 140.0,
                 ramp: false,
+                source_bpm: None,
             },
         ];
         assert_eq!(song_bpm_at(&s, 5.0), 100.0);
@@ -1907,6 +1915,7 @@ mod tests {
             start_seconds: 2.0,
             bpm: 90.0,
             ramp: false,
+            source_bpm: None,
         }];
         source.time_signature_markers = vec![TimeSignatureMarker {
             id: "ts".into(),

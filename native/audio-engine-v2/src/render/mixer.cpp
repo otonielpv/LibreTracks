@@ -2303,6 +2303,8 @@ std::optional<Frame> Mixer::song_end_pause_frame(const Session* session,
     std::optional<Frame> earliest;
     for (const auto& song : session->songs) {
         for (const auto& region : song.regions) {
+            // Dentro de un medley la canción sigue de corrido en la siguiente.
+            if (region.flows_into_next) continue;
             if (region.end_frame > cur && region.end_frame <= block_end
                 && (!earliest || region.end_frame < *earliest))
                 earliest = region.end_frame;

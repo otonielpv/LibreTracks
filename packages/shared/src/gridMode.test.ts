@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { DEFAULT_GRID_SETTING, gridStepBeats, setGridSetting, type FixedGridValue, type GridSetting } from "./gridMode";
+import { buildVisibleTimelineGrid, snapToTimelineGrid } from "./timelineMath";
+
+afterEach(() => setGridSetting(DEFAULT_GRID_SETTING));
+
+const fixed = (value: FixedGridValue, triplet = false): GridSetting => ({
+  mode: "fixed",
+  value,
+  triplet,
+});
+
+describe("paso de la rejilla", () => {
+  it("las figuras fijas en 4/4 y en 6/8", () => {
+    expect(gridStepBeats(fixed("1/4"), 4, 4, 50)).toBe(1);
+    expect(gridStepBeats(fixed("1/16"), 4, 4, 50)).toBe(0.25);
+    expect(gridStepBeats(fixed("2bars"), 4, 4, 50)).toBe(8);
+    expect(gridStepBeats(fixed("1/8"), 6, 8, 50)).toBe(1);
+    expect(gridStepBeats(fixed("1bar"), 6, 8, 50)).toBe(6);
+  });
+
+  it("los tresillos son 2/3 del paso", () => {
+    expect(gridStepBeats(fixed("1/8", true), 4, 4, 50)).toBeCloseTo(1 / 3);
+  });
+
+  it("off no ajusta", () => {
+    expect(gridStepBeats({ mode: "off", triplet: false }, 4, 4, 50)).toBeNull();
+  });
+
+  it("la adaptable se ensancha al alejar y se estrecha al acercar", () => {
+    const narrow: GridSetting = { mode: "adaptive", width: "narrow", triplet: false };
+    // Un tiempo a 100 px: caben dieciseisavos (25 px ≥ 12).
+    expect(gridStepBeats(narrow, 4, 4, 100)).toBe(0.25);
+    // A 10 px el tiempo no llega a 12: el compás (40 px).
+    expect(gridStepBeats(narrow, 4, 4, 10)).toBe(4);
+    // La media nunca baja del tiempo: es la de siempre.
+    expect(gridStepBeats(DEFAULT_GRID_SETTING, 4, 4, 400)).toBe(1);
+  });
+});
+
+describe("ajustar con la rejilla elegida", () => {
+  // 120 BPM: un tiempo = 0,5 s; un compás = 2 s.
+  const snap = (seconds: number) => snapToTimelineGrid(seconds, 120, "4/4", 5, 100);
+
+  it("a 1/16 un clip cae en el dieciseisavo más cercano", () => {
+    setGridSetting(fixed("1/16"));
+    expect(snap(0.3)).toBeCloseTo(0.25);
+    expect(snap(0.33)).toBeCloseTo(0.375);
+  });
+
+  it("a 1 compás cae en el compás", () => {
+    setGridSetting(fixed("1bar"));
+    expect(snap(3.1)).toBeCloseTo(4);
+  });
+
+  it("sigue los cambios de tempo de la canción", () => {
+    setGridSetting(fixed("1bar"));
+    // De 0 a 8 s a 120 (4 compases); desde el 8, a 60 (compás de 4 s).
+    const regions = [
+      { startSeconds: 0, endSeconds: 8, bpm: 120, timeSignature: "4/4" },
+      { startSeconds: 8, endSeconds: 40, bpm: 60, timeSignature: "4/4" },
+    ];
+    expect(snapToTimelineGrid(13.5, 120, "4/4", 5, 100, regions)).toBeCloseTo(12);
+    expect(snapToTimelineGrid(14.5, 120, "4/4", 5, 100, regions)).toBeCloseTo(16);
+  });
+
+  it("la rejilla dibuja las divisiones finas", () => {
+    setGridSetting(fixed("1/16"));
+    const grid = buildVisibleTimelineGrid({
+      durationSeconds: 4,
+      bpm: 120,
+      timeSignature: "4/4",
+      zoomLevel: 5,
+      pixelsPerSecond: 200,
+      viewportStartSeconds: 0,
+      viewportEndSeconds: 2,
+    });
+    expect(grid.subdivisions.length).toBeGreaterThan(0);
+    expect(grid.snapIntervalSeconds).toBeCloseTo(0.125);
+  });
+});

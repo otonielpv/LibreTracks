@@ -230,6 +230,94 @@ export function TrackHeadersPane({
           const rowHeight = trackLayout.heightOf(track.id);
           const trackDensityClass = densityFromHeight(rowHeight);
 
+          if (track.isTempo) {
+            // Carril de automatización de tempo: sin mezcla ni arrastre (va
+            // siempre arriba); solo su nombre y el botón para ocultarlo.
+            return (
+              <div
+                key={track.id}
+                className="lt-track-header-row"
+                data-track-id={track.id}
+                data-area-skip
+                style={{ height: rowHeight }}
+              >
+                <div
+                  className={`lt-track-header lt-midi-track-header ${trackDensityClass} is-tempo`}
+                  style={{ height: rowHeight, paddingLeft: 8 }}
+                  aria-label={t("transport.tempoLane.trackHeaderAria")}
+                >
+                  <div className="lt-track-header-body">
+                    <div className="lt-midi-header-row">
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        speed
+                      </span>
+                      <div className="lt-midi-header-text">
+                        <strong>{t("transport.tempoLane.trackName")}</strong>
+                        <span className="lt-track-meta">{t("transport.tempoLane.trackMeta")}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="lt-midi-power"
+                        aria-label={t("transport.tempoLane.hide")}
+                        title={t("transport.tempoLane.hide")}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          useTimelineUIStore.getState().setTempoLaneVisible(false);
+                        }}
+                      >
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          if (track.isPitch) {
+            // Carril de automatización de tempo: sin mezcla ni arrastre (va
+            // siempre arriba); solo su nombre y el botón para ocultarlo.
+            return (
+              <div
+                key={track.id}
+                className="lt-track-header-row"
+                data-track-id={track.id}
+                data-area-skip
+                style={{ height: rowHeight }}
+              >
+                <div
+                  className={`lt-track-header lt-midi-track-header ${trackDensityClass} is-pitch`}
+                  style={{ height: rowHeight, paddingLeft: 8 }}
+                  aria-label={t("transport.pitchLane.trackHeaderAria")}
+                >
+                  <div className="lt-track-header-body">
+                    <div className="lt-midi-header-row">
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        music_note
+                      </span>
+                      <div className="lt-midi-header-text">
+                        <strong>{t("transport.pitchLane.trackName")}</strong>
+                        <span className="lt-track-meta">{t("transport.pitchLane.trackMeta")}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="lt-midi-power"
+                        aria-label={t("transport.pitchLane.hide")}
+                        title={t("transport.pitchLane.hide")}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          useTimelineUIStore.getState().setPitchLaneVisible(false);
+                        }}
+                      >
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
           if (track.isAutomation) {
             return (
               <div

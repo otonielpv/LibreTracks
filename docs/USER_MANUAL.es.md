@@ -180,6 +180,15 @@ Es la forma más rápida de ajustar la estructura sin tocar el WAV original.
 
 Mantén `Snap to Grid` activado cuando quieras que clips, cursor y ediciones caigan sobre divisiones musicales. Desactívalo solo cuando necesites colocar algo libremente fuera de la rejilla.
 
+Junto al imán está el menú **Rejilla** (como el de Ableton), que decide a dónde se ajustan los clips al moverlos, recortarlos o cortarlos:
+
+- **Rejilla adaptable** (`La más ancha`, `Ancha`, `Media`, `Estrecha`, `La más estrecha`): el paso cambia con el zoom; al acercarte llega a corcheas o semicorcheas. `Media` es la de siempre.
+- **Rejilla fija** (`8 compases` … `1/32`): siempre el mismo paso, haga el zoom que haga.
+- **Off**: mover los clips libremente, sin ajuste (es lo mismo que apagar el imán).
+- **Rejilla de tresillos**: el paso pasa a tresillos.
+
+Con cualquier opción que no sea `Off`, los clips quedan **ligados al tempo**: caen en la cuadrícula real de la canción aunque el tempo o el compás cambien a mitad. La elección se guarda y vale en todas las vistas (DAW, Setlist…). Las líneas de la rejilla se ven más que antes; si las quieres más suaves o más marcadas, ajusta `Intensidad de la línea de la rejilla` en Ajustes.
+
 ![Boton SnapToGrid](../screenshots/Snap-To-Grid-Button.png)
 
 ## 5. Control en Vivo: Navegación y Saltos
@@ -210,6 +219,17 @@ LibreTracks puede mostrar marcas con prefijo numérico, por ejemplo `1. Intro`. 
 
 ![Crear una Marca](../screenshots/Create-Marker.gif)
 
+### Anuncios personalizados de la voz guía
+
+Además de las instrucciones de serie («Sube Intensidad», «Toda La Banda»…), puedes crear las tuyas con tu propia voz:
+
+1. Graba la instrucción en un WAV y ponle de nombre lo que dice, con guiones bajos: `subir_intensidad_fuerte.wav`.
+2. En el panel `Voz guía`, pulsa `Abrir carpeta de anuncios` y copia ahí el archivo. También vale la carpeta `cues` del paquete de voces: cualquier WAV con un nombre que no sea de serie cuenta.
+3. Pulsa `Actualizar lista`.
+4. Crea una marca (o cambia el tipo de una) y elige `Anuncios personalizados ▸` > `Subir intensidad fuerte`.
+
+El anuncio suena una vez en la marca, como cualquier aviso, y también sale en la exportación con la voz guía. La carpeta del usuario está dentro de los datos de la app y no se borra al actualizar LibreTracks. Si quitas el archivo, la marca se queda con su nombre pero calla.
+
 ### `Cambio de Tipo de Compas`
 
 Puedes cambiar el tipo de compas en el timeline para ello:
@@ -223,6 +243,83 @@ Puedes cambiar el tipo de compas en el timeline para ello:
 ### Tono y tempo
 
 Al cambiar el tono o el tempo de una canción, LibreTracks activa warp automáticamente para mantener el tono y la velocidad independientes. Una canción sin cambios no activa warp; al devolver el tono y el tempo a sus valores originales, warp se desactiva de nuevo. Puedes desactivar `Warp automático` en Ajustes para mostrar el control manual de warp y usar varispeed al cambiar el tono. Cambiar esta preferencia no modifica las canciones existentes.
+
+### Carril de tempo (automatización de tempo)
+
+Como la envolvente de tempo de Ableton: sube o baja el tempo en cualquier punto de una canción y el audio cambia de velocidad desde ahí, sin cambiar el tono.
+
+1. Haz clic derecho en la regla y elige `Mostrar carril de tempo`. Aparece la pista `Tempo` arriba del todo.
+2. **Añadir un punto:** doble clic sobre la curva, o clic derecho > `Añadir punto de tempo aquí`.
+3. **Cambiar el tempo:** arrastra el punto hacia arriba o hacia abajo (con `Mayúsculas`, ajuste fino). Mientras lo arrastras ves el BPM y el porcentaje de la velocidad grabada. Al soltarlo, el audio, el clic, la voz guía y la línea de tiempo siguen el tempo nuevo.
+4. **Moverlo:** arrástralo a los lados, dentro de su canción.
+5. **Rampa:** clic derecho en el punto > `Rampa hasta el siguiente punto`. El tempo sube o baja de forma gradual hasta el punto siguiente.
+6. **Cambio de compás:** clic derecho en el carril > `Cambio de compás aquí…`. Los cambios de compás aparecen en la parte baja del carril.
+
+El cuadrado al principio de cada canción es su tempo de arranque. Los puntos rellenos cambian la velocidad del audio. Los huecos son marcas que solo describen el tempo grabado (por ejemplo, las del análisis de la canción) y no la cambian; si arrastras uno, pasa a cambiar la velocidad. `Volver a la velocidad anterior` deja el punto como marca descriptiva y el audio recupera el ritmo que traía. Fuera de las canciones no hay curva: el audio solo se estira dentro de ellas. Cada cambio se deshace en un solo paso.
+
+### Importar un proyecto de Ableton (`.als`) o Reaper (`.rpp`)
+
+Arrastra el `.als` a la línea de tiempo (o usa `Importar Reaper/Ableton`). Entra como una canción con sus pistas y clips, y además:
+
+- **Marcadores (Locators)** → secciones, con su nombre.
+- **Automatización de tempo** del máster → puntos del **carril de tempo**, con sus escalones y rampas. Clips y marcadores caen en el mismo segundo que en Ableton.
+  - Si las pistas de Ableton están **en warp** (siguen el tempo), la canción entra con warp y **puntos de velocidad**: el audio acelera y frena igual que en Ableton.
+  - Si están **sin warp** (suenan tal cual), los puntos solo mueven la cuadrícula, el clic y la voz guía al tempo de la grabación; el audio no se estira.
+- **Cambios de compás** de la automatización del máster → cambios de compás (por ejemplo, un puente en 3/4).
+
+Funciona con proyectos de Live 8 a Live 12. Después puedes editar todo en el carril de tempo como siempre.
+
+### Dos funciones de tempo, separadas
+
+Clic derecho en la regla, sección `Tempo y compás`:
+
+- **`Ajustar el clic al tempo de la pista aquí…`**: dice a qué tempo está grabada la pista desde ese punto. Se mueven la cuadrícula, el clic y la voz guía; **el audio no cambia nunca**, aunque la canción tenga warp. Úsalo para que el clic siga a una grabación con cambios de tempo.
+- **`Cambiar la velocidad de la pista desde aquí…`**: el audio acelera o frena desde ese punto, sin cambiar de tono (es un punto del carril de tempo).
+
+### Cambiar el tempo o el tono desde cualquier punto («Desde aquí»)
+
+Una opción aparte de las de siempre: el BPM de la barra superior y la transposición de la canción siguen funcionando igual.
+
+1. Pon el cabezal donde quieras que empiece el cambio, dentro de una canción.
+2. En la barra superior, junto a `TAP`, pulsa **`Desde aquí`**. Está en todas las vistas: DAW, Setlist, Compacta y Live.
+3. Escribe el **tempo** y pulsa `Aplicar tempo`: el audio acelera o frena desde ahí sin cambiar el tono.
+4. O elige el **tono** en semitonos (entre paréntesis ves la escala que sonará si la canción tiene escala) y pulsa `Aplicar tono`: el audio sube o baja desde ahí sin cambiar la velocidad.
+5. `Aplicar tempo y tono` hace las dos cosas a la vez.
+
+Los cambios de tempo se ven y se editan en el carril de tempo. Los de tono se ven en ese carril como una etiqueta lila (`♯ +2`) y se quitan desde la lista del propio panel. Cada cambio se deshace en un solo paso.
+
+### Datos de la canción (tempo, compás y escala)
+
+Al cargar una canción nueva sin escala, LibreTracks pregunta su **tempo**, su **compás** y su **escala** (las 12 mayores y las 12 menores). Con la escala se sabe desde dónde se transpone. Puedes `Guardar`, `Analizar automáticamente` (la herramienta «Analizar canción») o dejarlo para `Ahora no`, y marcar «No volver a preguntar». Para abrirlo cuando quieras: clic derecho en la canción → `Datos de la canción…`.
+
+### Cortar pistas en la vista DAW
+
+Para quitar un trozo que sobra o alinear una pista: selecciona el clip (o varios), pon el cabezal donde quieras cortar y pulsa **`S`** (o clic derecho → `Cortar en cursor`). Selecciona el trozo que sobra y bórralo con `Supr`, y arrastra el resto a su sitio. Con `Snap` encendido el cabezal y los clips se ajustan a la cuadrícula; apágalo para cortar en cualquier punto.
+
+También puedes **recortar deslizando**: acerca el ratón al borde izquierdo o derecho de un clip (el cursor cambia a ↔) y arrástralo para acortarlo o alargarlo, sin cortar.
+
+### Carril de tono (transposición por semitonos)
+
+Como el carril de tempo, pero para el tono: sube o baja el tono desde cualquier punto (por ejemplo, el último coro un tono más arriba) sin cambiar la velocidad.
+
+1. Clic derecho en la regla → `Mostrar carril de tono`. Aparece la pista lila `Tono` arriba, encima de la de tempo.
+2. **Añadir un cambio:** doble clic en el carril a la altura que quieras, o clic derecho → `Cambio de tono aquí` y elige los semitonos (−2 a +2 directos, u `Otro…` hasta ±12).
+3. **Desde una sección:** clic derecho en la marca de sección (el coro, por ejemplo) → `Tono desde esta sección`.
+4. **Cambiarlo:** arrastra el punto arriba o abajo, de semitono en semitono (ves los semitonos y la escala que sonará). Arrástralo a los lados para moverlo.
+5. **Quitarlo:** clic derecho en el punto → `Quitar este cambio de tono`.
+
+El cambio rige hasta el siguiente punto o hasta el final de la canción, y suena igual en todas las vistas. Si cambias la transposición de toda la canción, sus cambios de tono se desplazan con ella. Los arreglos conservan el tono de cada sección: si mueves el coro, se lleva su tono.
+
+### Compresor y reverb por pista
+
+Además del ecualizador, cada pista de audio (y cada carpeta) tiene un **compresor** y una **reverb**. Se ponen en la vista DAW y suenan en todas las vistas, en el directo y al exportar.
+
+1. En la vista DAW, abre el `EQ` de la pista (botón `EQ` de su cabecera).
+2. Debajo de las bandas, enciende **Compresor** y/o **Reverb**.
+3. **Compresor:** `Umbral` (desde qué nivel actúa), `Ratio` (cuánto comprime), `Ataque`, `Liberación` y `Ganancia` (para recuperar volumen).
+4. **Reverb:** `Cantidad` (cuánta sala se suma), `Tamaño` (sala pequeña o grande) y `Amortiguación` (más oscura o más brillante).
+
+Mientras mueves un control lo oyes; al soltarlo se guarda (un paso de deshacer). El botón `EQ` se ilumina si la pista tiene ecualizador, compresor o reverb. `Reiniciar` y `Quitar EQ` solo tocan las bandas: el compresor y la reverb se quedan.
 
 ### Modos de `Salto`
 
@@ -329,6 +426,24 @@ Se abre desde el selector de vistas o con `Tab`, que recorre DAW, Setlist, Compa
 - **Reordenar**: arrastra la tarjeta. La canción se mueve entera, con su audio, sus marcas y su tempo.
 - **Menú** (clic derecho o mantener pulsado en el móvil): el mismo menú de la canción que en la DAW, con `Abrir en la DAW` al principio para ir a la canción encuadrada en la línea de tiempo.
 
+### Medleys
+
+Un medley son varias canciones que suenan **de corrido**: dentro del medley, «Pausa al final de la canción» y el vamp entre canciones no se paran; al acabar la última, todo vuelve a ser como siempre.
+
+1. Clic derecho en una canción → **Crear medley…** (en la DAW, en la Vista Setlist o en la compacta). Se abre con esa canción y la siguiente.
+2. **Canciones**: añade más con «Añadir canción» y ordénalas con ↑ ↓. Al crear el medley se colocan seguidas en ese orden, donde estaba la primera.
+3. **Secciones**: el botón «Toda la canción» de cada una despliega sus secciones; apaga las que no quieras (por ejemplo, deja solo el coro y el puente). Se guardan como un arreglo «Medley: nombre»: el original no se pierde y vuelves a él desde el editor de arreglos.
+4. **Tonos**:
+   - *Cada canción en su tono*: no se transpone nada.
+   - *Todas en el tono de la primera*: cada canción se transpone lo mínimo (o queda en su relativo menor/mayor).
+   - *Enlace suave*: cada canción entra en el mismo tono, una quinta o una cuarta por encima de donde acabó la anterior (los «vecinos» de la rueda Camelot que usan los DJ), moviéndola lo menos posible.
+   - *Escalera*: cada canción entra medio tono o un tono por encima de la anterior, para que el medley vaya subiendo.
+   Al lado de cada canción ves cómo quedará, por ejemplo `A → G (-2)`. Hace falta que la canción tenga su escala (menú → «Datos de la canción…»).
+5. **Tempo**: cada canción con el suyo, todas al de la primera o todas a un tempo que escribas. Cada canción **arranca** a ese tempo (el audio cambia de velocidad, no de tono).
+6. **Pegar las canciones** quita el silencio entre ellas.
+
+Todo es un solo paso de deshacer. Las canciones del medley llevan la etiqueta «Medley: nombre» en la Vista Setlist y en la compacta. Desde el menú de una de ellas: **Editar medley** (vuelve a abrir el asistente con sus canciones) o **Deshacer medley** (dejan de sonar de corrido; las secciones, tonos y tempos que tengan se quedan).
+
 ### El mapa de la canción
 
 Cada bloque es una sección, con su color y sus compases. El bloque que suena se rellena según avanza y el siguiente queda marcado. Los avisos se ven como etiquetas en la parte baja de la onda y los cambios de nota como una marca lila. El clic derecho en un bloque abre el menú de sección de la DAW, y sobre la onda puedes elegir el arreglo de la canción.
@@ -390,6 +505,14 @@ Usa `Importar cancion` desde la sección `Archivo` en la parte superior cuando q
 - `Shift + 0-9`: arma un salto hacia la canción seleccionada. El 0 se corresponde con la primera cación, 1 la segunda, 2 la tercera...
 
 Si armas la sección equivocada, pulsa `Esc` inmediatamente. Si no existe una marca para ese hueco, LibreTracks avisará de que no hay una marca disponible para ese dígito.
+
+### Comprimir el setlist, subirlo a la nube y volver a importarlo
+
+`Exportar sesión` guarda todo el setlist (canciones, arreglos, medleys, tempos, tonos, EQ, compresor y reverb) en **un solo archivo comprimido `.ltset`** (por dentro es un zip). Al exportar puedes elegir **subirlo a tu cuenta** de Dropbox, OneDrive o Google Drive. Para recuperarlo en otro equipo: `Importar` → **elegir de lo que tienes subido** (o abrir el `.ltset` desde el disco).
+
+### Limpiar datos de la sesión
+
+`Ajustes` → `Almacenamiento` → **Limpiar datos de la sesión** muestra el audio de la biblioteca que ninguna canción usa (ni lo que se podría recuperar con deshacer) y cuánto ocupa. `Borrar audio sin usar…` te enseña la lista y pide confirmación antes de borrar. Así la sesión pesa menos al exportarla o subirla a la nube. Justo encima, `Vaciar caché` borra la caché de audio decodificado.
 
 ## Vídeo
 

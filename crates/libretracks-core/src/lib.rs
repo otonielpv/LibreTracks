@@ -1,5 +1,6 @@
 pub mod audio_clock;
 pub mod automation;
+pub mod custom_cues;
 pub mod drum_loop_resolve;
 pub mod drum_loops;
 pub mod guide_track;
@@ -7,6 +8,7 @@ pub mod key_changes;
 pub mod lead_plan;
 pub mod lead_time;
 pub mod lyrics_config;
+pub mod medley;
 pub mod lyrics_match;
 pub mod lyrics_schedule;
 pub mod midi_control;
@@ -20,12 +22,14 @@ pub mod redundancy;
 pub mod section_vocab;
 pub mod session_fingerprint;
 pub mod song_structure;
+pub mod tempo_automation;
 pub mod tempo_ramp;
 pub mod track_eq;
 pub mod track_matching;
 pub mod validation;
 pub mod video_schedule;
 pub mod warp;
+pub mod warp_map;
 
 pub use automation::{
     AutomationAction, AutomationCue, AutomationJumpTarget, AutomationTransition,
@@ -34,12 +38,12 @@ pub use automation::{
 pub use model::{
     default_audio_to, LyricsLink, LyricsSoftware, LyricsStep, OverrideTarget, RegionLyrics, SectionLead, SectionOverride, SectionTiming, SlideSelection, SlideTiming, StartTarget, StepMode, implicit_start_section_id, Arrangement, ArrangementBlock, BlockContent, ChannelMode, OriginalSection,
     OriginalSnapshot, SongStructure, SongChart, ChartLink, ChartSource, ChartFollow, FollowFocus, chart_link_marker_id, parse_audio_output_route, Clip, FadeCurve, Marker, MarkerCategory, MarkerKind, MidiClip,
-    KeyChange, KeyMap, MidiEvent, MidiEventKind, Project, Song, SongMaster, SongRegion, TempoMarker, TempoMetadata,
+    KeyChange, KeyMap, PitchChange, PitchMap, MidiEvent, MidiEventKind, Project, Song, SongMaster, SongRegion, TempoMarker, TempoMetadata,
     is_video_file_path, TempoSource, TimeSignatureMarker, Track, TrackKind, VideoAssetInfo, VideoClip,
     VideoFit, VoiceGuideCountStyle, MAX_MIDI_CHANNEL, MAX_MIDI_DATA_VALUE, MIN_MIDI_CHANNEL,
     SLOW_SEEK_KEYFRAME_INTERVAL_SECONDS, VIDEO_FILE_EXTENSIONS,
 };
-pub use track_eq::{EqBand, EqBandKind, TrackEq, TRACK_EQ_MAX_BANDS};
+pub use track_eq::{EqBand, EqBandKind, TrackCompressor, TrackEq, TrackReverb, TRACK_EQ_MAX_BANDS};
 pub use validation::{
     validate_song, validate_song_structure, DomainError, MAX_COMPACT_COLUMN_WIDTH_REM, MAX_TRANSPOSE_SEMITONES,
     MAX_WARP_SOURCE_BPM, MIN_CLIP_DURATION_SECONDS, MIN_COMPACT_COLUMN_WIDTH_REM, MIN_TRANSPOSE_SEMITONES,
@@ -50,6 +54,7 @@ pub use warp::{
     semitones_to_pitch_scale, source_seconds_at_view, warp_timeline_duration_seconds,
     warp_timeline_seconds_at,
 };
+pub use warp_map::{clip_warp_pieces, region_has_tempo_automation, song_has_tempo_automation, ClipWarpPiece, WarpMap, WarpSegment};
 
 #[cfg(test)]
 mod tests {
@@ -87,6 +92,8 @@ mod tests {
                 cover_image: None,
                 voice_guide_count_style: None,
                 structure: None,
+                pitch_changes: Vec::new(),
+                medley: None,
             }],
             tracks: vec![
                 Track {
@@ -163,6 +170,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             }],
         }
     }
@@ -194,6 +202,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
 
         assert!(validate_song(&song).is_ok());
@@ -255,6 +265,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
         // Clip starts inside region_intro [0, 240) but extends past 240.
         song.clips[0].timeline_start_seconds = 230.0;
@@ -289,6 +301,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
         song.clips[0].timeline_start_seconds = 0.0;
         song.clips[0].duration_seconds = 10.0000005;
@@ -460,6 +474,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         });
 
         let error = validate_song(&song).expect_err("song should be invalid");
@@ -478,6 +493,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         });
 
         assert!(validate_song(&song).is_ok());
@@ -496,6 +512,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
             Marker {
                 id: "section_outro".into(),
@@ -506,6 +523,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
         ];
 
@@ -531,6 +549,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
             Marker {
                 id: "section_outro".into(),
@@ -541,6 +560,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             },
         ];
 
@@ -564,6 +584,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         });
 
         assert_eq!(song.next_marker_name(), "Marker 2");

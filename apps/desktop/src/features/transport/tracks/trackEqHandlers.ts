@@ -10,6 +10,7 @@ import { useTrackEqStore } from "../eq/trackEqStore";
 import {
   defaultTrackEq,
   sanitizeTrackEq,
+  trackFxOf,
   trackKindTakesEq,
 } from "@libretracks/shared/eq/trackEqModel";
 
@@ -169,11 +170,16 @@ export function createTrackEqHandlers(deps: TrackEqHandlerDeps) {
     return commit(trackId, { ...current, enabled: !current.enabled });
   };
 
+  // Restablecer y quitar tocan las BANDAS: el compresor y la reverb se quedan.
+  const fxOf = (trackId: string) => trackFxOf(deps.findTrack(trackId)?.eq);
   /** Vuelve a las 6 bandas por defecto (D2). */
-  const reset = (trackId: string) => commit(trackId, defaultTrackEq());
+  const reset = (trackId: string) => commit(trackId, { ...defaultTrackEq(), ...fxOf(trackId) });
 
   /** Quita el EQ de la pista (vuelve a no tener, coste cero en el motor). */
-  const remove = (trackId: string) => commit(trackId, null);
+  const remove = (trackId: string) => {
+    const fx = fxOf(trackId);
+    return commit(trackId, fx.compressor || fx.reverb ? { ...defaultTrackEq(), enabled: false, ...fx } : null);
+  };
 
   /** RTA: el motor empieza a analizar la pista (después de su EQ). */
   const startAnalyzer = (trackId: string) => {

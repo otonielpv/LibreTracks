@@ -61,6 +61,9 @@ pub struct RenderVoiceGuide {
     pub count_style: i32,
     pub voices_dir: String,
     pub lang: String,
+    /// Anuncios personalizados (ver `LoadVoiceGuideBank::custom_cues`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_cues: Vec<crate::commands::CustomCueSource>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

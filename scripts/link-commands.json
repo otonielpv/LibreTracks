@@ -1,6 +1,7 @@
 {
   "$comment": "Network sessions, guest mirror mode (docs/plans/completed/network-sessions). Every command the desktop UI invokes is classified here, the single source for both sides: `npm run gen:link-proxy` writes packages/shared/src/guestCommandTable.ts (what the guest UI keeps local or sends to the host) and apps/desktop/src-tauri/src/link/proxy_dispatch.rs (what the host runs and which role it needs). local: about THIS device, never leaves it. view/control/edit: run on the host, minimum role. blocked: needs the host's files, dialogs or devices; refused in guest mode. custom: proxied, but the host runs a hand-written handler (see link/proxy.rs). events: app events about the SESSION that the host relays to guests; a guest UI listens to them under the link-mirror:// prefix.",
   "local": [
+    "open_custom_cues_folder",
     "allow_remote_through_firewall",
     "append_debug_log",
     "assign_pad_key",
@@ -24,6 +25,8 @@
     "delete_drum_kit",
     "delete_eq_preset",
     "delete_library_asset",
+    "delete_unused_library_assets",
+    "list_unused_library_assets",
     "delete_library_folder",
     "delete_loop_pattern",
     "delete_pad",
@@ -116,6 +119,8 @@
     "video_test_pattern"
   ],
   "view": [
+    "list_custom_voice_cues",
+    "get_song_sections_preview",
     "get_missing_media",
     "get_pads_catalog",
     "get_project_load_progress_snapshot",
@@ -232,6 +237,17 @@
     "set_song_region_key_changes",
     "set_song_region_tempo",
     "set_song_tempo_marker_ramp",
+    "insert_song_speed_point",
+    "apply_song_changes_at",
+    "set_song_click_tempo_at",
+    "create_medley",
+    "set_songs_medley",
+    "set_song_region_info",
+    "delete_song_pitch_change",
+    "update_song_pitch_change",
+    "set_song_speed_bpm",
+    "set_song_tempo_marker_speed",
+    "move_song_speed_point",
     "set_voice_guide_config_realtime",
     "set_voice_guide_volume_realtime",
     "split_clip",

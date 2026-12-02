@@ -101,6 +101,8 @@ type TimelineTopbarProps = {
   onTempoDraftChange: (nextTempoDraft: string) => void;
   onTempoDraftFocus?: () => void;
   onTapTempo: () => void;
+  /** «Desde aquí»: tempo y tono audibles desde el cabezal (todas las vistas). */
+  changesFromHere?: ReactNode;
   onTempoCommit: () => void;
   onTimeSignatureDraftChange: (nextSignatureDraft: string) => void;
   onTimeSignatureCommit: () => void;
@@ -164,6 +166,7 @@ export function TimelineTopbar({
   onTempoDraftChange,
   onTempoDraftFocus,
   onTapTempo,
+  changesFromHere,
   onTempoCommit,
   onTimeSignatureDraftChange,
   onTimeSignatureCommit,
@@ -613,6 +616,8 @@ export function TimelineTopbar({
             <span>{t("timelineTopbar.tapTempoShort")}</span>
           </button>
           </MidiMappable>
+
+          {changesFromHere}
 
           <label className="lt-bpm-control" data-lt-tour={TOUR_TARGETS.topbarTimeSignature}>
             <span>{t("timelineTopbar.timeSignatureLabel")}</span>

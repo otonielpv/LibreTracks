@@ -103,6 +103,20 @@ TrackEqParams clamp_params(const TrackEqParams& params) noexcept {
         band.q = std::clamp(finite_or(band.q, kTrackEqDefaultQ), kTrackEqMinQ, kTrackEqMaxQ);
         band.slope_db_per_octave = band.slope_db_per_octave >= 18 ? 24 : 12;
     }
+    auto& comp = out.compressor;
+    comp.threshold_db = std::clamp(finite_or(comp.threshold_db, -18.0f),
+                                   kCompressorMinThresholdDb, kCompressorMaxThresholdDb);
+    comp.ratio = std::clamp(finite_or(comp.ratio, 3.0f), kCompressorMinRatio, kCompressorMaxRatio);
+    comp.attack_ms = std::clamp(finite_or(comp.attack_ms, 10.0f),
+                                kCompressorMinAttackMs, kCompressorMaxAttackMs);
+    comp.release_ms = std::clamp(finite_or(comp.release_ms, 120.0f),
+                                 kCompressorMinReleaseMs, kCompressorMaxReleaseMs);
+    comp.makeup_db = std::clamp(finite_or(comp.makeup_db, 0.0f),
+                                kCompressorMinMakeupDb, kCompressorMaxMakeupDb);
+    auto& reverb = out.reverb;
+    reverb.mix = std::clamp(finite_or(reverb.mix, 0.25f), 0.0f, 1.0f);
+    reverb.size = std::clamp(finite_or(reverb.size, 0.6f), 0.0f, 1.0f);
+    reverb.damping = std::clamp(finite_or(reverb.damping, 0.5f), 0.0f, 1.0f);
     return out;
 }
 
@@ -136,6 +150,8 @@ void TrackEq::prepare(double sample_rate) noexcept {
     bands_ = {};
     global_mix_ = 0.0;
     global_mix_target_ = 0.0;
+    compressor_.prepare(sample_rate_);
+    reverb_.prepare(sample_rate_);
 }
 
 void TrackEq::configure_band(Band& band) noexcept {
@@ -202,6 +218,8 @@ void TrackEq::set_target(const TrackEqParams& raw, std::size_t smoothing_frames)
     if (params == target_)
         return;
     const std::size_t ramp_frames = smoothing_frames > 0 ? smoothing_frames : ramp_frames_;
+    compressor_.set_target(params.compressor);
+    reverb_.set_target(params.reverb);
     target_ = params;
     global_mix_target_ = params.enabled ? 1.0 : 0.0;
     for (std::size_t i = 0; i < kTrackEqMaxBands; ++i) {
@@ -218,6 +236,8 @@ void TrackEq::set_target(const TrackEqParams& raw, std::size_t smoothing_frames)
 void TrackEq::snap_to_target() noexcept {
     global_mix_ = global_mix_target_;
     snap_bands();
+    compressor_.snap_to_target();
+    reverb_.snap_to_target();
 }
 
 void TrackEq::snap_bands() noexcept {
@@ -242,14 +262,24 @@ void TrackEq::snap_bands() noexcept {
 }
 
 void TrackEq::reset() noexcept {
+    reset_filters();
+    compressor_.reset();
+    reverb_.reset();
+}
+
+void TrackEq::reset_filters() noexcept {
     for (auto& band : bands_)
         for (auto& stage : band.filters)
             for (auto& filter : stage)
                 filter.reset();
 }
 
-bool TrackEq::is_transparent() const noexcept {
+bool TrackEq::bands_transparent() const noexcept {
     return global_mix_ == 0.0 && global_mix_target_ == 0.0;
+}
+
+bool TrackEq::is_transparent() const noexcept {
+    return bands_transparent() && compressor_.is_transparent() && reverb_.is_transparent();
 }
 
 void TrackEq::advance_ramps(std::size_t frames) noexcept {
@@ -300,7 +330,7 @@ void TrackEq::settle_after_chunk() noexcept {
         }
     }
     if (global_mix_ == 0.0 && global_mix_target_ == 0.0)
-        reset();
+        reset_filters();
 }
 
 void TrackEq::process_chunk(float* left, float* right, std::size_t frames) noexcept {
@@ -371,15 +401,16 @@ void TrackEq::process(float* left, float* right, std::size_t frames) noexcept {
     if (is_transparent() || left == nullptr || right == nullptr)
         return;
     std::size_t offset = 0;
-    while (offset < frames) {
+    while (offset < frames && !bands_transparent()) {
         const std::size_t chunk = std::min(kSubBlockFrames, frames - offset);
         advance_ramps(chunk);
         process_chunk(left + offset, right + offset, chunk);
         settle_after_chunk();
         offset += chunk;
-        if (is_transparent())
-            return;
     }
+    // Detrás del EQ: compresor y reverb (render/track_fx.h).
+    compressor_.process(left, right, frames);
+    reverb_.process(left, right, frames);
 }
 
 } // namespace lt

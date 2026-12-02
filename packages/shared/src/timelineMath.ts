@@ -1,3 +1,5 @@
+import { DEFAULT_GRID_SETTING, getGridSetting, gridStepBeats, type GridSetting } from "./gridMode";
+
 export const BASE_PIXELS_PER_SECOND = 18;
 export const TIMELINE_TIMEBASE_HZ = 48_000;
 export const TIMELINE_ZOOM_MULTIPLIER = 1.15;
@@ -600,11 +602,18 @@ export function buildVisibleTimelineGrid(params: TimelineGridParams): TimelineGr
   const beatDuration = primaryVisibleRegion?.beatDurationSeconds ?? timebaseFramesToSeconds(beatFrames);
   const beatPixels = beatDuration * safePixelsPerSecond;
   const barPixels = beatPixels * beatsPerBar;
-  const subdivisionPerBeat = 1;
-  const snapIntervalSeconds = beatDuration;
+  // La rejilla elegida (menú «Rejilla»). Sin ajuste (off) se dibuja la de
+  // siempre; la adaptable media ES la de siempre, así que con ella nada cambia.
+  const setting = drawableGridSetting(getGridSetting());
+  const customGrid = !isDefaultGrid(setting);
+  const beatUnit = primaryVisibleRegion ? 4 / primaryVisibleRegion.quartersPerBeat : parseTimeSignature(params.timeSignature).beatUnit;
+  const stepBeats = gridStepBeats(setting, beatsPerBar, beatUnit, beatPixels) ?? 1;
+  const subdivisionPerBeat = stepBeats < 1 ? Math.round(1 / stepBeats) : 1;
+  const snapIntervalSeconds = customGrid ? beatDuration * stepBeats : beatDuration;
   const showBeatLabels = beatPixels >= 120 && params.zoomLevel >= 9;
-  const showBeatGridLines =
-    timelineGridResolution(beatDuration, safePixelsPerSecond) === "beat";
+  const showBeatGridLines = customGrid
+    ? stepBeats < beatsPerBar && beatPixels >= 4
+    : timelineGridResolution(beatDuration, safePixelsPerSecond) === "beat";
   const barLabelStep =
     showBeatLabels ? 1 : barPixels >= 240 ? 1 : barPixels >= 120 ? 2 : barPixels >= 64 ? 4 : 8;
 
@@ -618,6 +627,7 @@ export function buildVisibleTimelineGrid(params: TimelineGridParams): TimelineGr
   const bars: number[] = [];
   const barNumbers: number[] = [];
   const beats: number[] = [];
+  const subdivisions: number[] = [];
   const markers: TimelineGrid["markers"] = [];
 
   for (const region of resolvedRegions) {
@@ -667,14 +677,29 @@ export function buildVisibleTimelineGrid(params: TimelineGridParams): TimelineGr
         beats.push(seconds);
       }
     }
+
+    // Líneas más finas que el tiempo (1/8, 1/16, tresillos…): solo si el
+    // paso de la rejilla no cae en tiempos enteros y se distinguen en pantalla.
+    if (customGrid && !Number.isInteger(stepBeats) && stepBeats * region.beatDurationSeconds * safePixelsPerSecond >= 4) {
+      const firstStep = Math.ceil((totalBeatsStart + Math.max(0, regionBeatsAt(region, regionVisibleStart))) / stepBeats);
+      const lastStep = Math.floor((totalBeatsStart + Math.max(0, regionBeatsAt(region, regionVisibleEnd))) / stepBeats);
+      for (let index = firstStep; index <= lastStep && subdivisions.length < 20000; index += 1) {
+        const totalBeats = index * stepBeats;
+        if (Math.abs(totalBeats - Math.round(totalBeats)) < 1e-6) continue;
+        const seconds = regionSecondsAtBeats(region, totalBeats - totalBeatsStart);
+        if (seconds >= region.startSeconds && seconds < region.endSeconds) subdivisions.push(seconds);
+      }
+    }
   }
 
   return {
     bars,
     barNumbers,
-    barLineStep: timelineBarLineStep(barPixels),
+    barLineStep: customGrid && stepBeats >= beatsPerBar
+      ? Math.max(timelineBarLineStep(barPixels), Math.round(stepBeats / beatsPerBar))
+      : timelineBarLineStep(barPixels),
     beats,
-    subdivisions: [],
+    subdivisions,
     markers,
     beatsPerBar,
     beatDurationSeconds: beatDuration,
@@ -745,6 +770,12 @@ export function snapToTimelineGrid(
   pixelsPerSecond: number,
   regions: TimelineRegion[] = [],
 ) {
+  // Con una rejilla elegida en el menú «Rejilla», su paso; con la de siempre,
+  // el cálculo de siempre (abajo).
+  const setting = drawableGridSetting(getGridSetting());
+  if (!isDefaultGrid(setting)) {
+    return snapToGridStep(seconds, bpm, timeSignature, pixelsPerSecond, regions, setting);
+  }
   // Ajusta a lo que el usuario VE. Alejado, las lineas de beat no se dibujan
   // (ver MIN_BEAT_GRID_PIXELS) y ajustar a ellas dejaba el contenido en una
   // rejilla invisible; ahi el compas es la unidad visible.
@@ -787,6 +818,59 @@ export function snapToTimelineGrid(
   const beatFrames = getBeatFrames(bpm, timeSignature);
   const positionFrames = secondsToSignedTimebaseFrames(seconds);
   return timebaseFrameDeltaToSeconds(Math.round(positionFrames / beatFrames) * beatFrames);
+}
+
+/** «Off» quita el ajuste (lo decide `snapEnabled`), pero la rejilla se sigue
+ * dibujando: la de siempre. */
+function drawableGridSetting(setting: GridSetting): GridSetting {
+  return setting.mode === "off" ? DEFAULT_GRID_SETTING : setting;
+}
+
+function isDefaultGrid(setting: GridSetting): boolean {
+  return setting.mode === "adaptive" && setting.width === "medium" && !setting.triplet;
+}
+
+/** Ajusta al paso de la rejilla elegida, en tiempos de la canción: sigue los
+ * cambios de tempo y de compás. */
+function snapToGridStep(
+  seconds: number,
+  bpm: number,
+  timeSignature: string,
+  pixelsPerSecond: number,
+  regions: TimelineRegion[],
+  setting: GridSetting,
+): number {
+  if (regions.length > 0) {
+    const resolvedRegions = normalizeTimelineRegions({
+      durationSeconds: Math.max(0, ...regions.map((region) => region.endSeconds), seconds),
+      bpm,
+      timeSignature,
+      regions,
+    });
+    const firstRegion = resolvedRegions[0];
+    const region =
+      firstRegion && seconds < firstRegion.startSeconds
+        ? null
+        : (resolveTimelineRegionAtSeconds(seconds, resolvedRegions) ?? firstRegion);
+    if (region) {
+      const step =
+        gridStepBeats(setting, region.beatsPerBar, 4 / region.quartersPerBeat, region.beatDurationSeconds * pixelsPerSecond) ?? 1;
+      const totalBeatsStart = region.cumulativeBarsStart * region.beatsPerBar;
+      const totalBeats = totalBeatsStart + Math.max(0, regionBeatsAt(region, seconds));
+      const snapped = Math.round(totalBeats / step) * step;
+      return clamp(
+        Math.max(region.startSeconds, regionSecondsAtBeats(region, snapped - totalBeatsStart)),
+        region.startSeconds,
+        region.endSeconds,
+      );
+    }
+  }
+  const { beatsPerBar, beatUnit } = parseTimeSignature(timeSignature);
+  const beatFrames = getBeatFrames(bpm, timeSignature);
+  const step = gridStepBeats(setting, beatsPerBar, beatUnit, timebaseFramesToSeconds(beatFrames) * pixelsPerSecond) ?? 1;
+  const stepFrames = beatFrames * step;
+  const positionFrames = secondsToSignedTimebaseFrames(seconds);
+  return timebaseFrameDeltaToSeconds(Math.round(positionFrames / stepFrames) * stepFrames);
 }
 
 /**

@@ -88,6 +88,7 @@ pub(super) fn apply_tempo_analysis_to_song(
                 start_seconds: marker.start_seconds.max(0.0),
                 bpm: marker.bpm,
                 ramp: marker.ramp,
+                source_bpm: None,
             });
         }
     }
@@ -176,6 +177,7 @@ pub(super) fn apply_sections_to_song(
             category_override: section
                 .category_override
                 .filter(|lane| *lane != section.kind.category()),
+                cue_name: None,
         };
         // Two markers on one spot of a lane fail validation ("markers are out
         // of order") and the whole analysis with them: the first one stays.

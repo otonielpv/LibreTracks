@@ -64,11 +64,15 @@ add_executable(lt_engine_tests
     test_one_shot_renderer.cpp
     test_loop_mixer.cpp
     test_track_eq.cpp
+    test_track_fx.cpp
     test_mixer_track_eq.cpp
     test_mixer_folder_eq.cpp
     test_mixer_master_eq.cpp
     test_mixer_eq_baseline.cpp
     test_spectrum_analyzer.cpp
+    test_warp_map.cpp
+    test_custom_cues.cpp
+    test_pitch_changes.cpp
 )
 
 target_link_libraries(lt_engine_tests

@@ -69,9 +69,102 @@ impl Default for EqBand {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TrackEq {
-    /// Bypass global: apagado, la pista suena exactamente como sin EQ.
+    /// Bypass de las bandas: apagado, el EQ suena exactamente como sin EQ. El
+    /// compresor y la reverb tienen su propio interruptor.
     pub enabled: bool,
     pub bands: Vec<EqBand>,
+    /// Compresor detrás del EQ. `None` —y las sesiones de antes— = sin
+    /// compresor. Se omite al guardar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compressor: Option<TrackCompressor>,
+    /// Reverb detrás del compresor. `None` = sin reverb. Se omite al guardar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reverb: Option<TrackReverb>,
+}
+
+pub const COMPRESSOR_MIN_THRESHOLD_DB: f64 = -60.0;
+pub const COMPRESSOR_MAX_THRESHOLD_DB: f64 = 0.0;
+pub const COMPRESSOR_MIN_RATIO: f64 = 1.0;
+pub const COMPRESSOR_MAX_RATIO: f64 = 20.0;
+pub const COMPRESSOR_MIN_ATTACK_MS: f64 = 0.1;
+pub const COMPRESSOR_MAX_ATTACK_MS: f64 = 200.0;
+pub const COMPRESSOR_MIN_RELEASE_MS: f64 = 10.0;
+pub const COMPRESSOR_MAX_RELEASE_MS: f64 = 2000.0;
+pub const COMPRESSOR_MAX_MAKEUP_DB: f64 = 24.0;
+
+/// Compresor de picos de la pista (motor: `render/track_fx.h`). Mismos rangos
+/// que `lt::clamp_params`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TrackCompressor {
+    pub enabled: bool,
+    pub threshold_db: f64,
+    pub ratio: f64,
+    pub attack_ms: f64,
+    pub release_ms: f64,
+    pub makeup_db: f64,
+}
+
+impl Default for TrackCompressor {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            threshold_db: -18.0,
+            ratio: 3.0,
+            attack_ms: 10.0,
+            release_ms: 120.0,
+            makeup_db: 0.0,
+        }
+    }
+}
+
+impl TrackCompressor {
+    pub fn sanitized(&self) -> Self {
+        Self {
+            enabled: self.enabled,
+            threshold_db: finite_or(self.threshold_db, -18.0)
+                .clamp(COMPRESSOR_MIN_THRESHOLD_DB, COMPRESSOR_MAX_THRESHOLD_DB),
+            ratio: finite_or(self.ratio, 3.0).clamp(COMPRESSOR_MIN_RATIO, COMPRESSOR_MAX_RATIO),
+            attack_ms: finite_or(self.attack_ms, 10.0)
+                .clamp(COMPRESSOR_MIN_ATTACK_MS, COMPRESSOR_MAX_ATTACK_MS),
+            release_ms: finite_or(self.release_ms, 120.0)
+                .clamp(COMPRESSOR_MIN_RELEASE_MS, COMPRESSOR_MAX_RELEASE_MS),
+            makeup_db: finite_or(self.makeup_db, 0.0).clamp(0.0, COMPRESSOR_MAX_MAKEUP_DB),
+        }
+    }
+}
+
+/// Reverb de sala de la pista (motor: `render/track_fx.h`). Todo en 0..1:
+/// `mix` es la cantidad que se suma a la señal.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TrackReverb {
+    pub enabled: bool,
+    pub mix: f64,
+    pub size: f64,
+    pub damping: f64,
+}
+
+impl Default for TrackReverb {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            mix: 0.25,
+            size: 0.6,
+            damping: 0.5,
+        }
+    }
+}
+
+impl TrackReverb {
+    pub fn sanitized(&self) -> Self {
+        Self {
+            enabled: self.enabled,
+            mix: finite_or(self.mix, 0.25).clamp(0.0, 1.0),
+            size: finite_or(self.size, 0.6).clamp(0.0, 1.0),
+            damping: finite_or(self.damping, 0.5).clamp(0.0, 1.0),
+        }
+    }
 }
 
 impl Default for TrackEq {
@@ -80,6 +173,8 @@ impl Default for TrackEq {
         Self {
             enabled: true,
             bands: Self::default_bands(),
+            compressor: None,
+            reverb: None,
         }
     }
 }
@@ -142,6 +237,8 @@ impl TrackEq {
         Self {
             enabled: self.enabled,
             bands,
+            compressor: self.compressor.as_ref().map(TrackCompressor::sanitized),
+            reverb: self.reverb.as_ref().map(TrackReverb::sanitized),
         }
     }
 

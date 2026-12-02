@@ -175,8 +175,8 @@ std::vector<PrepSpec> enumerate_prep_specs(const Song& song,
         target_timeline_frame - clip.timeline_start_frame;
     spec.target_source_frame  = clip.source_start_frame
         + (decision.warp_active
-            ? static_cast<Frame>(
-                static_cast<double>(timeline_offset) * decision.warp_time_ratio)
+            ? static_cast<Frame>(clip_source_offset_frames(
+                song, clip, target_timeline_frame, decision.warp_time_ratio))
             : timeline_offset);
     spec.effective_semitones  = decision.effective_semitones;
     spec.time_ratio           = decision.warp_active

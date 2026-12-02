@@ -1160,6 +1160,8 @@ mod tests {
                 cover_image: None,
                 voice_guide_count_style: None,
                 structure: None,
+                pitch_changes: Vec::new(),
+                medley: None,
             }],
             tracks: vec![
                 Track {
@@ -1301,6 +1303,7 @@ mod tests {
                     variant: None,
                     color: None,
                     category_override: None,
+                    cue_name: None,
                 },
                 Marker {
                     id: "section_break".into(),
@@ -1311,6 +1314,7 @@ mod tests {
                     variant: None,
                     color: None,
                     category_override: None,
+                    cue_name: None,
                 },
                 Marker {
                     id: "section_outro".into(),
@@ -1321,6 +1325,7 @@ mod tests {
                     variant: None,
                     color: None,
                     category_override: None,
+                    cue_name: None,
                 },
             ],
         }
@@ -1341,12 +1346,14 @@ mod tests {
                     start_seconds: 8.0,
                     bpm: 120.0,
                     ramp: false,
+                    source_bpm: None,
                 },
                 libretracks_core::TempoMarker {
                     id: "tempo_outro".into(),
                     start_seconds: 14.0,
                     bpm: 60.0,
                     ramp: false,
+                    source_bpm: None,
                 },
             ],
             time_signature_markers: vec![],
@@ -1369,6 +1376,8 @@ mod tests {
                     cover_image: None,
                     voice_guide_count_style: None,
                     structure: None,
+                    pitch_changes: Vec::new(),
+                    medley: None,
                 },
                 SongRegion {
                     drum_loop: None,
@@ -1388,6 +1397,8 @@ mod tests {
                     cover_image: None,
                     voice_guide_count_style: None,
                     structure: None,
+                    pitch_changes: Vec::new(),
+                    medley: None,
                 },
                 SongRegion {
                     drum_loop: None,
@@ -1407,6 +1418,8 @@ mod tests {
                     cover_image: None,
                     voice_guide_count_style: None,
                     structure: None,
+                    pitch_changes: Vec::new(),
+                    medley: None,
                 },
             ],
             tracks: vec![Track {
@@ -1492,6 +1505,7 @@ mod tests {
                     variant: None,
                     color: None,
                     category_override: None,
+                    cue_name: None,
                 },
                 Marker {
                     id: "section_outro".into(),
@@ -1502,6 +1516,7 @@ mod tests {
                     variant: None,
                     color: None,
                     category_override: None,
+                    cue_name: None,
                 },
             ],
         }
@@ -1832,6 +1847,7 @@ mod tests {
             start_seconds: 1.25,
             bpm: 60.0,
             ramp: false,
+            source_bpm: None,
         }];
         song.section_markers = vec![Marker {
             id: "section_target".into(),
@@ -1842,6 +1858,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
 
         let mut engine = AudioEngine::new();
@@ -1874,12 +1891,14 @@ mod tests {
                 start_seconds: 0.0,
                 bpm: 60.0,
                 ramp: true,
+                source_bpm: None,
             },
             libretracks_core::TempoMarker {
                 id: "fast".into(),
                 start_seconds: 10.0,
                 bpm: 120.0,
                 ramp: false,
+                source_bpm: None,
             },
         ];
         song.section_markers = vec![Marker {
@@ -1891,6 +1910,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
 
         let mut engine = AudioEngine::new();
@@ -1934,6 +1954,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
 
         let mut engine = AudioEngine::new();
@@ -1976,6 +1997,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
 
         let mut engine = AudioEngine::new();
@@ -2214,6 +2236,7 @@ mod tests {
             start_seconds: 12.0,
             bpm: 60.0,
             ramp: false,
+            source_bpm: None,
         }];
         song.section_markers = vec![Marker {
             id: "section_target".into(),
@@ -2224,6 +2247,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }];
 
         let mut engine = AudioEngine::new();

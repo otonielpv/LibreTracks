@@ -74,6 +74,15 @@ pub fn region_warp_ratio_in_song(region: &SongRegion, song: &Song) -> f64 {
 ///     `transpose_enabled=false` ignore varispeed audibly but still follow
 ///     the grid (handled by the renderer).
 pub fn warp_timeline_seconds_at(song: &Song, seconds: f64) -> f64 {
+    // Con marcas de velocidad, el mapa por tramos (ver `warp_map`). Sin ellas,
+    // el cálculo de siempre, tal cual: las sesiones existentes no cambian.
+    if crate::warp_map::song_has_tempo_automation(song) {
+        return crate::warp_map::WarpMap::build(song).view_at_source(seconds);
+    }
+    legacy_warp_timeline_seconds_at(song, seconds)
+}
+
+fn legacy_warp_timeline_seconds_at(song: &Song, seconds: f64) -> f64 {
     if !seconds.is_finite() {
         return seconds;
     }
@@ -133,6 +142,15 @@ pub fn warp_timeline_seconds_at(song: &Song, seconds: f64) -> f64 {
 /// Returns `seconds` unchanged when the value is non-finite or when there
 /// are no time-stretching regions before it.
 pub fn source_seconds_at_view(song: &Song, view_seconds: f64) -> f64 {
+    // Con marcas de velocidad, el mapa por tramos (ver `warp_map`). Sin ellas,
+    // el cálculo de siempre, tal cual: las sesiones existentes no cambian.
+    if crate::warp_map::song_has_tempo_automation(song) {
+        return crate::warp_map::WarpMap::build(song).source_at_view(view_seconds);
+    }
+    legacy_source_seconds_at_view(song, view_seconds)
+}
+
+fn legacy_source_seconds_at_view(song: &Song, view_seconds: f64) -> f64 {
     if !view_seconds.is_finite() {
         return view_seconds;
     }
@@ -264,6 +282,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 
@@ -378,12 +398,14 @@ mod tests {
                     start_seconds: 2.0,
                     bpm: 90.0,
                     ramp: false,
+                    source_bpm: None,
                 },
                 TempoMarker {
                     id: "m2".into(),
                     start_seconds: 5.0,
                     bpm: 140.0,
                     ramp: false,
+                    source_bpm: None,
                 },
             ],
         );
@@ -401,6 +423,7 @@ mod tests {
                 start_seconds: 4.0,
                 bpm: 140.0,
                 ramp: false,
+                source_bpm: None,
             }],
         );
         // Region starting at 5.0 inherits 140 BPM from the marker.
@@ -422,6 +445,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         };
         s.regions.push(r.clone());
         let ratio = region_warp_ratio_in_song(&r, &s);
@@ -452,6 +477,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
 
         assert!((warp_timeline_seconds_at(&s, 10.0) - 10.0).abs() < 1e-9);
@@ -483,6 +510,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
         s
     }
@@ -556,6 +585,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
 
         // Before the region: identity.
@@ -591,6 +622,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
 
         // Mid-region: view 12.5 = local view 2.5 → source = 10 + 2.5 * 2 = 15.
@@ -624,6 +657,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
         assert!((warp_timeline_seconds_at(&s, 10.0) - 10.0).abs() < 1e-9);
         assert!((warp_timeline_seconds_at(&s, 20.0) - 15.0).abs() < 1e-9);
@@ -651,6 +686,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         });
 
         let duration = warp_timeline_duration_seconds(&s, 0.0, 12.0);

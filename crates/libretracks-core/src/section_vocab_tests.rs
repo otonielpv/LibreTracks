@@ -77,6 +77,7 @@ fn markers_read_kind_and_variant_not_the_label() {
         variant,
         color: None,
         category_override: None,
+        cue_name: None,
     };
     // The label is whatever language the marker was created in.
     assert_eq!(

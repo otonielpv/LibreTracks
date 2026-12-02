@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { useSongStore } from "../songStore";
 import { openTrackEq, trackTakesEq } from "../tracks/trackEqHandlers";
-import { trackEqIsActive } from "@libretracks/shared/eq/trackEqModel";
+import { trackEqIsActive, trackFxIsActive } from "@libretracks/shared/eq/trackEqModel";
 import "./TrackEqButton.css";
 
 /**
@@ -29,7 +29,7 @@ export function TrackEqButton({
     (state) => state.song?.tracks.find((candidate) => candidate.id === trackId) ?? null,
   );
   if (!track || !trackTakesEq(track)) return null;
-  const active = trackEqIsActive(track.eq);
+  const active = trackEqIsActive(track.eq) || trackFxIsActive(track.eq);
   return (
     <button
       type="button"

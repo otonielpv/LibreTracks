@@ -65,6 +65,26 @@ std::optional<TrackEqParams> parse_track_eq_json(const nlohmann::json& value) no
                 params.bands[params.band_count++] = out;
             }
         }
+        // Compresor y reverb (ausentes = apagados, como en las sesiones de
+        // antes).
+        const auto compressor = value.find("compressor");
+        if (compressor != value.end() && compressor->is_object()) {
+            auto& comp = params.compressor;
+            comp.enabled = bool_or(*compressor, "enabled", true);
+            comp.threshold_db = number_or<float>(*compressor, "thresholdDb", comp.threshold_db);
+            comp.ratio = number_or<float>(*compressor, "ratio", comp.ratio);
+            comp.attack_ms = number_or<float>(*compressor, "attackMs", comp.attack_ms);
+            comp.release_ms = number_or<float>(*compressor, "releaseMs", comp.release_ms);
+            comp.makeup_db = number_or<float>(*compressor, "makeupDb", comp.makeup_db);
+        }
+        const auto reverb = value.find("reverb");
+        if (reverb != value.end() && reverb->is_object()) {
+            auto& out = params.reverb;
+            out.enabled = bool_or(*reverb, "enabled", true);
+            out.mix = number_or<float>(*reverb, "mix", out.mix);
+            out.size = number_or<float>(*reverb, "size", out.size);
+            out.damping = number_or<float>(*reverb, "damping", out.damping);
+        }
         return clamp_params(params);
     } catch (...) {
         return std::nullopt;

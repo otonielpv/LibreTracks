@@ -13,6 +13,9 @@ import { clamp, secondsToScreenX } from "../timeline/timelineMath";
 import { isMobileApp } from "../desktopApi";
 import { useVideoStore } from "../video/videoStore";
 import { drawVideoLane } from "./drawVideoLane";
+import { drawTempoLane } from "./drawTempoLane";
+import { drawPitchLane } from "./drawPitchLane";
+import { clipWithTrimPreview } from "../clipTrim/clipTrimDrag";
 import { visibleTrackWindow, type TrackRowLayout } from "../tracks/trackLayout";
 import {
   drawWaveformSketch,
@@ -790,6 +793,16 @@ export function drawTrackClipsLayer(
       continue;
     }
 
+    if (track.isTempo) {
+      drawTempoLane(context, snapshot, trackTop, rowHeight);
+      continue;
+    }
+
+    if (track.isPitch) {
+      drawPitchLane(context, snapshot, trackTop, rowHeight);
+      continue;
+    }
+
     if (track.kind === "midi") {
       drawMidiLane(context, snapshot, trackTop, track.id, rowHeight);
       continue;
@@ -926,7 +939,9 @@ export function drawTrackClipsLayer(
     }
 
     const trackClips = snapshot.clipsByTrack[track.id] ?? [];
-    for (const clip of trackClips) {
+    for (const storedClip of trackClips) {
+      // Un borde que se está arrastrando (clipTrim): el clip ya recortado.
+      const clip = clipWithTrimPreview(storedClip);
       const previewStartSeconds = snapshot.clipPreviewSecondsRef.current[clip.id] ?? clip.timelineStartSeconds;
       const { left, width } = clipScreenBounds(
         clip,
@@ -1042,96 +1057,137 @@ export function drawTrackClipsLayer(
         context.beginPath();
         context.roundRect(clippedLeft, clipTop, visibleWidth, clipHeight, 2);
         context.clip();
-        const visiblePixelStart = Math.max(0, -left);
-        const visiblePixelEnd = Math.min(width, snapshot.width - left);
-        // El namespace sigue el zoom VISIBLE, cuantizado por la caché. Usar el
-        // valor confirmado por React dejaba el mismo bitmap estirándose durante
-        // todo el debounce de rueda/pinza: era el difuminado de ~100 ms que se
-        // veía antes de que la onda volviese a enfocarse.
-        const renderPixelsPerSecond = getWaveformRenderPixelsPerSecond(
-          snapshot.zoomLevel,
-        );
-        const renderScale = snapshot.zoomLevel / renderPixelsPerSecond;
-        const renderClipPixelWidth = Math.max(1, clip.durationSeconds * renderPixelsPerSecond);
-        const visibleRenderPixelStart = visiblePixelStart / renderScale;
-        const visibleRenderPixelEnd = visiblePixelEnd / renderScale;
-        const startTileIndex = Math.max(0, Math.floor(visibleRenderPixelStart / WAVEFORM_TILE_WIDTH_PX));
-        const endTileIndex = Math.max(
-          startTileIndex,
-          Math.ceil(visibleRenderPixelEnd / WAVEFORM_TILE_WIDTH_PX) - 1,
-        );
-
-        for (let tileIndex = startTileIndex; tileIndex <= endTileIndex; tileIndex += 1) {
-          const tileStartPixel = tileIndex * WAVEFORM_TILE_WIDTH_PX;
-          const tileEndPixel = Math.min(
-            renderClipPixelWidth,
-            tileStartPixel + WAVEFORM_TILE_WIDTH_PX,
+        // Dibuja la onda de `tileClip` en [tileLeft, tileLeft + tileWidth). Un
+        // clip con automatización de tempo se pinta trozo a trozo (cada trozo,
+        // un clip con su propio estiramiento): así cada golpe cae donde suena.
+        const drawWaveformTiles = (
+          tileClip: TimelineClipSummary,
+          tileLeft: number,
+          tileWidth: number,
+        ) => {
+          const clip = tileClip;
+          const left = tileLeft;
+          const width = tileWidth;
+          const visiblePixelStart = Math.max(0, -left);
+          const visiblePixelEnd = Math.min(width, snapshot.width - left);
+          // El namespace sigue el zoom VISIBLE, cuantizado por la caché. Usar el
+          // valor confirmado por React dejaba el mismo bitmap estirándose durante
+          // todo el debounce de rueda/pinza: era el difuminado de ~100 ms que se
+          // veía antes de que la onda volviese a enfocarse.
+          const renderPixelsPerSecond = getWaveformRenderPixelsPerSecond(
+            snapshot.zoomLevel,
           );
-          const tileCenterX =
-            left + ((tileStartPixel + tileEndPixel) / 2) * renderScale;
-          const priority = Math.abs(tileCenterX - snapshot.width / 2);
-          const tile = waveformTileCache.getTile({
-            clip,
-            waveform,
-            pixelsPerSecond: renderPixelsPerSecond,
-            clipPixelWidth: renderClipPixelWidth,
-            tileIndex,
-            laneHeightPx: clipHeight * waveformTilePixelRatio(),
-            pixelRatio: waveformTilePixelRatio(),
-            priority,
-          });
+          const renderScale = snapshot.zoomLevel / renderPixelsPerSecond;
+          const renderClipPixelWidth = Math.max(1, clip.durationSeconds * renderPixelsPerSecond);
+          const visibleRenderPixelStart = visiblePixelStart / renderScale;
+          const visibleRenderPixelEnd = visiblePixelEnd / renderScale;
+          const startTileIndex = Math.max(0, Math.floor(visibleRenderPixelStart / WAVEFORM_TILE_WIDTH_PX));
+          const endTileIndex = Math.max(
+            startTileIndex,
+            Math.ceil(visibleRenderPixelEnd / WAVEFORM_TILE_WIDTH_PX) - 1,
+          );
 
-          if (tile) {
-            context.drawImage(
-              tile.canvas,
-              left + tile.tileStartPixel * renderScale,
-              clipTop,
-              tile.tileWidth * renderScale,
-              clipHeight,
+          for (let tileIndex = startTileIndex; tileIndex <= endTileIndex; tileIndex += 1) {
+            const tileStartPixel = tileIndex * WAVEFORM_TILE_WIDTH_PX;
+            const tileEndPixel = Math.min(
+              renderClipPixelWidth,
+              tileStartPixel + WAVEFORM_TILE_WIDTH_PX,
             );
-            continue;
-          }
+            const tileCenterX =
+              left + ((tileStartPixel + tileEndPixel) / 2) * renderScale;
+            const priority = Math.abs(tileCenterX - snapshot.width / 2);
+            const tile = waveformTileCache.getTile({
+              clip,
+              waveform,
+              pixelsPerSecond: renderPixelsPerSecond,
+              clipPixelWidth: renderClipPixelWidth,
+              tileIndex,
+              laneHeightPx: clipHeight * waveformTilePixelRatio(),
+              pixelRatio: waveformTilePixelRatio(),
+              priority,
+            });
 
-          const fallbackSlices = waveformTileCache.getFallbackTileSlices({
-            clip,
-            waveform,
-            pixelsPerSecond: renderPixelsPerSecond,
-            clipPixelWidth: renderClipPixelWidth,
-            tileIndex,
-            laneHeightPx: clipHeight * waveformTilePixelRatio(),
-            pixelRatio: waveformTilePixelRatio(),
-            priority,
-          });
-          if (fallbackSlices) {
-            for (const slice of fallbackSlices) {
+            if (tile) {
               context.drawImage(
-                slice.canvas,
-                slice.sourceX,
-                0,
-                slice.sourceWidth,
-                slice.canvas.height,
-                left + slice.targetStartPixel * renderScale,
+                tile.canvas,
+                left + tile.tileStartPixel * renderScale,
                 clipTop,
-                slice.targetWidth * renderScale,
+                tile.tileWidth * renderScale,
                 clipHeight,
               );
+              continue;
             }
-            continue;
-          }
 
-          // Carga fría: no existe ningún nivel vecino todavía. Sólo en ese
-          // caso se usa la envolvente barata mientras llega el primer tile.
-          if (tileEndPixel <= tileStartPixel) {
-            continue;
+            const fallbackSlices = waveformTileCache.getFallbackTileSlices({
+              clip,
+              waveform,
+              pixelsPerSecond: renderPixelsPerSecond,
+              clipPixelWidth: renderClipPixelWidth,
+              tileIndex,
+              laneHeightPx: clipHeight * waveformTilePixelRatio(),
+              pixelRatio: waveformTilePixelRatio(),
+              priority,
+            });
+            if (fallbackSlices) {
+              for (const slice of fallbackSlices) {
+                context.drawImage(
+                  slice.canvas,
+                  slice.sourceX,
+                  0,
+                  slice.sourceWidth,
+                  slice.canvas.height,
+                  left + slice.targetStartPixel * renderScale,
+                  clipTop,
+                  slice.targetWidth * renderScale,
+                  clipHeight,
+                );
+              }
+              continue;
+            }
+
+            // Carga fría: no existe ningún nivel vecino todavía. Sólo en ese
+            // caso se usa la envolvente barata mientras llega el primer tile.
+            if (tileEndPixel <= tileStartPixel) {
+              continue;
+            }
+            drawWaveformSketch(context, clip, waveform, {
+              fromRatio: tileStartPixel / renderClipPixelWidth,
+              toRatio: tileEndPixel / renderClipPixelWidth,
+              left: left + tileStartPixel * renderScale,
+              width: (tileEndPixel - tileStartPixel) * renderScale,
+              top: clipTop,
+              height: clipHeight,
+            });
           }
-          drawWaveformSketch(context, clip, waveform, {
-            fromRatio: tileStartPixel / renderClipPixelWidth,
-            toRatio: tileEndPixel / renderClipPixelWidth,
-            left: left + tileStartPixel * renderScale,
-            width: (tileEndPixel - tileStartPixel) * renderScale,
-            top: clipTop,
-            height: clipHeight,
-          });
+        };
+
+        const warpPieces = clip.warpPieces;
+        if (!warpPieces || warpPieces.length === 0) {
+          drawWaveformTiles(clip, left, width);
+        } else {
+          for (const piece of warpPieces) {
+            const pieceLeft = left + piece.viewOffsetSeconds * snapshot.zoomLevel;
+            const pieceWidth = piece.viewLengthSeconds * snapshot.zoomLevel;
+            if (pieceLeft + pieceWidth < 0 || pieceLeft > snapshot.width || pieceWidth <= 0) {
+              continue;
+            }
+            context.save();
+            context.beginPath();
+            context.rect(pieceLeft, clipTop, pieceWidth, clipHeight);
+            context.clip();
+            drawWaveformTiles(
+              {
+                ...clip,
+                warpPieces: undefined,
+                sourceStartSeconds: clip.sourceStartSeconds + piece.sourceOffsetSeconds,
+                sourceWindowDurationSeconds: piece.sourceLengthSeconds,
+                durationSeconds: piece.viewLengthSeconds,
+              },
+              pieceLeft,
+              pieceWidth,
+            );
+            context.restore();
+          }
         }
         context.restore();
 

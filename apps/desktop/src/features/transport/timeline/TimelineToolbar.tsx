@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { GridMenuButton } from "../grid/GridMenuButton";
 
 import {
   formatBpm,
@@ -514,6 +515,7 @@ export function TimelineToolbar({
           >
             <SnapIcon enabled={snapEnabled} />
           </button>
+          <GridMenuButton />
 
           {viewMode === "daw" ? (
             <button

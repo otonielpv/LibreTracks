@@ -224,6 +224,10 @@ type Props = {
   /** A cuántas pistas va cada cambio (varias seleccionadas); 1 = sin aviso. */
   targetCount?: number;
   mappable?: EqMappable;
+  /** Compresor y reverb (u otros insertos) bajo las bandas: recibe el
+   * borrador, cómo guardarlo (un deshacer, como las bandas) y cómo oírlo en
+   * vivo mientras se arrastra un control (sin guardar). */
+  fxPanel?: (eq: TrackEq, commit: (next: TrackEq) => void, live: (next: TrackEq) => void) => ReactNode;
 };
 
 export function TrackEqEditor({
@@ -234,6 +238,7 @@ export function TrackEqEditor({
   sampleRate = 48000,
   targetCount = 1,
   mappable = noMappable,
+  fxPanel,
 }: Props) {
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
@@ -582,7 +587,14 @@ export function TrackEqEditor({
                 getCurrent={() => draftRef.current}
                 onLoad={(next) => {
                   absorbPendingWheel();
-                  commit(next);
+                  // Un preset solo de bandas no quita el compresor ni la
+                  // reverb que ya tenga la pista.
+                  const current = draftRef.current;
+                  commit({
+                    ...next,
+                    compressor: next.compressor ?? current.compressor,
+                    reverb: next.reverb ?? current.reverb,
+                  });
                 }}
               />
             ) : null}
@@ -801,6 +813,20 @@ export function TrackEqEditor({
             ))}
           </div>
         )}
+        {fxPanel
+          ? fxPanel(
+              eq,
+              (next) => {
+                absorbPendingWheel();
+                flushFrame();
+                commit(next);
+              },
+              (next) => {
+                draftRef.current = sanitizeTrackEq(next);
+                scheduleFrame();
+              },
+            )
+          : null}
       </section>
     </div>
   );

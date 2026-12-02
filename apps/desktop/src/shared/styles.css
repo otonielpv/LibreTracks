@@ -15677,3 +15677,364 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
 .lt-disk-space-toast .lt-link-button {
   flex: none;
 }
+
+/* ── Carril de automatización de tempo (tempo/TempoLaneOverlay) ─────────────
+   Global como el de automatismos, en el color de acento: la curva y los
+   puntos los pinta el canvas (Renderer/drawTempoLane); esta capa solo recibe
+   el puntero y enseña el punto mientras se arrastra. */
+.lt-track-header.lt-midi-track-header.is-tempo {
+  background:
+    linear-gradient(180deg, rgb(var(--lt-accent-rgb) / 0.14) 0%, rgb(var(--lt-accent-rgb) / 0.07) 100%);
+  border-right-color: rgb(var(--lt-accent-rgb) / 0.25);
+  border-bottom-color: rgb(var(--lt-accent-rgb) / 0.2);
+  cursor: default;
+}
+
+.lt-track-header.is-tempo .lt-midi-header-row > .material-symbols-outlined {
+  color: var(--lt-accent);
+  font-size: 18px;
+}
+
+.lt-track-lane.is-tempo {
+  padding-top: 0;
+  border-top: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+  border-bottom: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+}
+
+.lt-tempo-lane-overlay {
+  touch-action: none;
+}
+
+.lt-tempo-drag-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.lt-tempo-drag-ghost-dot {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lt-accent);
+  box-shadow: 0 0 0 3px rgb(var(--lt-accent-rgb) / 0.3);
+}
+
+.lt-tempo-drag-ghost-label {
+  position: absolute;
+  left: 10px;
+  top: -24px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  font: 700 11px "Space Grotesk", sans-serif;
+  color: #000000;
+  background: var(--lt-accent);
+}
+
+/* Anuncios personalizados en el panel de la voz guía (voiceGuide/customCuesStore). */
+.lt-voice-guide-custom-cues {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lt-voice-guide-custom-cues-hint {
+  flex-basis: 100%;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.lt-voice-guide-custom-cues-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* «Desde aquí» (tempo/ChangesFromHere): tempo y tono audibles desde el cabezal. */
+.lt-changes-from-here-hint {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.lt-changes-from-here-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lt-changes-from-here-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+/* «Datos de la canción» (songInfo/SongInfoPrompt). */
+.lt-song-info-fields {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.lt-song-info-field {
+  display: grid;
+  gap: 4px;
+}
+
+.lt-song-info-field small {
+  opacity: 0.7;
+}
+
+.lt-song-info-never {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* Carril de tono (tempo/PitchLaneOverlay): lila, como los cambios de tono. */
+.lt-track-header.lt-midi-track-header.is-pitch {
+  background: linear-gradient(180deg, rgb(178 140 255 / 0.16) 0%, rgb(178 140 255 / 0.07) 100%);
+  border-right-color: rgb(178 140 255 / 0.28);
+  border-bottom-color: rgb(178 140 255 / 0.22);
+  cursor: default;
+}
+
+.lt-track-header.is-pitch .lt-midi-header-row > .material-symbols-outlined {
+  color: rgb(178 140 255);
+  font-size: 18px;
+}
+
+.lt-track-lane.is-pitch {
+  padding-top: 0;
+  border-top: 1px solid rgb(178 140 255 / 0.2);
+  border-bottom: 1px solid rgb(178 140 255 / 0.2);
+}
+
+.lt-pitch-drag-ghost .lt-tempo-drag-ghost-dot,
+.lt-pitch-drag-ghost .lt-tempo-drag-ghost-label {
+  background: rgb(178 140 255);
+}
+
+/* Asistente de medley */
+.lt-medley-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.lt-medley-songs {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.lt-medley-song {
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.lt-medley-song-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lt-medley-song-index {
+  min-width: 18px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-medley-song-name {
+  flex: 1 1 140px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt-medley-song-key {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.lt-medley-icon-button {
+  background: transparent;
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 6px;
+  color: inherit;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lt-medley-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lt-medley-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.lt-medley-section-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  background: transparent;
+  border: 1px dashed var(--lt-border, rgba(127, 127, 127, 0.4));
+  border-radius: 999px;
+  color: inherit;
+  padding: 2px 10px;
+  font-size: 12px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.lt-medley-section-chip.is-on {
+  border-style: solid;
+  border-color: var(--lt-accent, currentColor);
+  opacity: 1;
+}
+
+.lt-medley-section-chip small {
+  opacity: 0.7;
+}
+
+.lt-medley-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 1px 7px;
+  border: 1px solid var(--lt-accent, currentColor);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.lt-cleanup-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* Menú «Rejilla» (como el de Ableton) */
+.lt-grid-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.lt-grid-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgb(var(--lt-c-bacac5, 186 202 197) / 0.18);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lt-grid-menu-trigger.is-active {
+  border-color: rgb(var(--lt-accent-rgb) / 0.55);
+}
+
+.lt-grid-menu-trigger .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.lt-grid-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 470px;
+  padding: 10px 12px;
+  border: 1px solid rgb(var(--lt-c-bacac5, 186 202 197) / 0.25);
+  border-radius: 6px;
+  background: rgb(var(--lt-c-201f1f, 32 31 31));
+  box-shadow: 0 10px 28px rgb(var(--lt-shadow-rgb, 0 0 0) / calc(0.45 * var(--lt-shadow-alpha, 1)));
+}
+
+.lt-grid-menu-heading {
+  margin: 4px 0 2px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.lt-grid-menu-options {
+  display: grid;
+  gap: 2px 8px;
+  padding-left: 10px;
+}
+
+.lt-grid-menu-options.is-adaptive {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.lt-grid-menu-options.is-fixed {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.lt-grid-menu-options button,
+.lt-grid-menu-triplet {
+  position: relative;
+  white-space: nowrap;
+  padding: 3px 4px 3px 14px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lt-grid-menu-options button:hover,
+.lt-grid-menu-triplet:hover:not(:disabled) {
+  background: rgb(var(--lt-c-ffffff, 255 255 255) / 0.08);
+}
+
+.lt-grid-menu-options button.is-checked::before,
+.lt-grid-menu-triplet.is-checked::before {
+  content: "✓";
+  position: absolute;
+  left: 2px;
+}
+
+.lt-grid-menu-separator {
+  height: 1px;
+  margin: 8px 0 4px;
+  background: rgb(var(--lt-c-bacac5, 186 202 197) / 0.2);
+}
+
+.lt-grid-menu-triplet:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lt-grid-menu-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  opacity: 0.7;
+}

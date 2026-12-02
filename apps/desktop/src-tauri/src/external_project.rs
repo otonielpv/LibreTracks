@@ -8,6 +8,8 @@ use quick_xml::Reader;
 
 use libretracks_core::MidiEventKind;
 
+use crate::ableton_tempo::{decode_ableton_time_signature, AbletonTempoMap, TempoPoint};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExternalProjectKind {
     Reaper,
@@ -25,6 +27,11 @@ pub struct ReaperProject {
     pub tempo_markers: Vec<ReaperTempoMarker>,
     pub time_signature_markers: Vec<ReaperTimeSignatureMarker>,
     pub tracks: Vec<ReaperTrack>,
+    /// Tempo grabado del audio cuando el proyecto lo estira con su curva de
+    /// tempo (Ableton con clips en warp): la canción importada lleva warp y
+    /// las marcas de tempo cambian la velocidad. `None` = el audio suena tal
+    /// cual y las marcas solo describen el tempo.
+    pub warp_source_bpm: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -44,6 +51,10 @@ pub struct ReaperRegion {
 pub struct ReaperTempoMarker {
     pub start_seconds: f64,
     pub bpm: f64,
+    /// Rampa lineal hasta la marca siguiente.
+    pub ramp: bool,
+    /// Marca de velocidad (ver `TempoMarker::source_bpm`).
+    pub source_bpm: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -102,23 +113,29 @@ pub struct ExternalMidiEvent {
 }
 
 impl ExternalMidiItem {
-    /// Multiplies every time in the item (Ableton reads in beats first).
-    fn scale_time(&mut self, factor: f64) {
-        self.position_seconds *= factor;
-        self.length_seconds *= factor;
+    /// Pasa a segundos un clip leído en beats (Ableton) con la curva de tempo
+    /// `to_seconds` (beat absoluto → segundo).
+    fn map_beats(&mut self, to_seconds: &dyn Fn(f64) -> f64) {
+        let start_beat = self.position_seconds;
+        let start = to_seconds(start_beat);
+        self.length_seconds = (to_seconds(start_beat + self.length_seconds) - start).max(0.0);
+        self.position_seconds = start;
         for event in &mut self.events {
-            event.at_seconds *= factor;
+            let at_beat = start_beat + event.at_seconds;
+            let at = to_seconds(at_beat);
+            event.at_seconds = at - start;
             match &mut event.kind {
                 MidiEventKind::Note {
                     duration_seconds, ..
                 }
                 | MidiEventKind::ControlCurve {
                     duration_seconds, ..
-                } => *duration_seconds *= factor,
+                } => *duration_seconds = (to_seconds(at_beat + *duration_seconds) - at).max(0.0),
                 MidiEventKind::ControlChange { .. } | MidiEventKind::ProgramChange { .. } => {}
             }
         }
     }
+
 }
 
 #[derive(Debug, Clone)]
@@ -284,6 +301,8 @@ pub fn parse_reaper_project(path: &Path) -> Result<ReaperProject, String> {
                     tempo_markers.push(ReaperTempoMarker {
                         start_seconds: point.start_seconds,
                         bpm: point.bpm,
+                        ramp: false,
+                        source_bpm: None,
                     });
                     if let Some(signature) = point.signature {
                         time_signature_markers.push(ReaperTimeSignatureMarker {
@@ -669,6 +688,7 @@ pub fn parse_reaper_project(path: &Path) -> Result<ReaperProject, String> {
         tempo_markers,
         time_signature_markers,
         tracks,
+        warp_source_bpm: None,
     })
 }
 
@@ -688,6 +708,7 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
     let mut current_clip: Option<AbletonClipBuilder> = None;
     let mut current_midi_clip: Option<AbletonMidiClipBuilder> = None;
     let mut current_locator: Option<AbletonLocatorBuilder> = None;
+    let mut automation = AbletonAutomation::default();
 
     let mut title: Option<String> = None;
     let mut bpm: Option<f64> = None;
@@ -703,6 +724,7 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
             Ok(Event::Start(start)) => {
                 let tag = decode_tag_name(start.name().as_ref());
                 let attributes = collect_attributes(&start);
+                automation.observe(&stack, &tag, &attributes);
 
                 handle_ableton_node(
                     &stack,
@@ -727,6 +749,7 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
             Ok(Event::Empty(empty)) => {
                 let tag = decode_tag_name(empty.name().as_ref());
                 let attributes = collect_attributes(&empty);
+                automation.observe(&stack, &tag, &attributes);
 
                 handle_ableton_node(
                     &stack,
@@ -748,6 +771,9 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
             }
             Ok(Event::End(end)) => {
                 let tag = decode_tag_name(end.name().as_ref());
+                if tag.eq_ignore_ascii_case("AutomationEnvelope") {
+                    automation.finish_envelope();
+                }
                 if tag.eq_ignore_ascii_case("AudioClip") {
                     if let (Some(track), Some(clip)) = (current_track.as_mut(), current_clip.take()) {
                         if let Some(item) = build_ableton_item(root, clip) {
@@ -810,36 +836,76 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         }
     }
 
-    // Resolve the project tempo BEFORE converting any timing. Ableton stores the
-    // arrangement positions (clip start/end, locator times, tempo/time-signature
-    // event times) in BEATS, not seconds — so until now every value above is a
-    // beat count (except an unwarped clip's audio markers, see `AbletonItem`).
-    // We need the BPM to turn them into seconds.
-    if bpm.is_none() {
-        bpm = tempo_markers
+    // Ableton stores the arrangement positions (clip start/end, locator times,
+    // tempo/time-signature event times) in BEATS, not seconds — so until now
+    // every value above is a beat count (except an unwarped clip's audio
+    // markers, see `AbletonItem`).
+    //
+    // The tempo curve: the master track's automation (an `AutomationEnvelope`
+    // whose `PointeeId` is the `Tempo` target), or, in old sets, the events
+    // nested under `Tempo`. Beats become seconds by integrating that curve, like
+    // Ableton does (see `ableton_tempo`).
+    let tempo_points: Vec<TempoPoint> = match automation.tempo_points() {
+        Some(points) => points,
+        None => tempo_markers
             .iter()
-            .find(|marker| marker.start_seconds <= 0.0001)
-            .map(|marker| marker.bpm)
-            .or_else(|| tempo_markers.first().map(|marker| marker.bpm));
-    }
+            .map(|marker| TempoPoint {
+                beat: marker.start_seconds,
+                bpm: marker.bpm,
+            })
+            .collect(),
+    };
+    let fallback_bpm = bpm.unwrap_or(120.0).max(20.0);
+    let tempo_map = AbletonTempoMap::new(&tempo_points, fallback_bpm);
+    let start_bpm = tempo_map.bpm_at(0.0);
+    bpm = Some(start_bpm);
 
-    // Convert the whole project from beats to seconds. We use the base tempo for
-    // the linear mapping `seconds = beats * 60 / bpm`. Tempo automation (a
-    // changing BPM across the arrangement) would need piecewise integration of
-    // the tempo map; that is a TODO — single-tempo projects (the common case)
-    // are exact, variable-tempo projects are approximate but no longer wildly
-    // wrong (they used to be off by a factor of `bpm/60`).
-    let beats_to_seconds = 60.0 / bpm.unwrap_or(120.0).max(20.0);
+    // With a changing tempo, warped clips follow it (their audio speeds up and
+    // slows down) and unwarped ones don't. When most audio clips are warped the
+    // song is imported with warp and SPEED markers, in the audio's recorded
+    // time; otherwise the audio plays as is and the markers only describe the
+    // tempo, at their real seconds.
+    let audio_items: Vec<&AbletonItem> = track_builders
+        .iter()
+        .flat_map(|track| track.items.iter())
+        .collect();
+    let warped_count = audio_items.iter().filter(|entry| entry.warped).count();
+    let recorded_bpm = {
+        let mut natives: Vec<f64> = audio_items
+            .iter()
+            .filter(|entry| entry.warped)
+            .filter_map(|entry| entry.native_bpm)
+            .collect();
+        natives.sort_by(f64::total_cmp);
+        natives.get(natives.len() / 2).copied().unwrap_or(start_bpm)
+    };
+    let speed_mode = !tempo_map.is_constant() && warped_count * 2 > audio_items.len();
+    let to_seconds = |beat: f64| {
+        if speed_mode {
+            beat * 60.0 / recorded_bpm
+        } else {
+            tempo_map.seconds_at(beat)
+        }
+    };
+
     for track in &mut track_builders {
         for entry in &mut track.items {
-            entry.item.position_seconds *= beats_to_seconds;
+            let start_beat = entry.item.position_seconds;
+            entry.item.position_seconds = to_seconds(start_beat);
             if !entry.audio_in_seconds {
-                entry.item.length_seconds *= beats_to_seconds;
-                entry.item.source_start_seconds *= beats_to_seconds;
+                let end_beat = start_beat + entry.item.length_seconds;
+                entry.item.length_seconds =
+                    (to_seconds(end_beat) - entry.item.position_seconds).max(0.0);
+                // The offset into the file is in the clip's beats, at the tempo
+                // the audio was recorded at.
+                let clip_bpm = entry
+                    .native_bpm
+                    .unwrap_or(if speed_mode { recorded_bpm } else { start_bpm });
+                entry.item.source_start_seconds *= 60.0 / clip_bpm;
             }
         }
         for item in &mut track.midi_items {
-            item.scale_time(beats_to_seconds);
+            item.map_beats(&to_seconds);
         }
     }
 
@@ -854,7 +920,17 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         return Err("el proyecto Ableton no contiene pistas de audio ni MIDI importables".to_string());
     }
 
-    if let (Some(numerator), Some(denominator)) = (signature_numerator, signature_denominator) {
+    // Time signatures: the master's automation (encoded numbers) or its manual
+    // value; old sets keep `TimeSignatureEvent`s / numerator and denominator.
+    if let Some(changes) = automation.time_signature_changes() {
+        time_signature_markers = changes;
+    } else if let Some(signature) = automation.manual_time_signature() {
+        time_signature_markers.retain(|marker| marker.start_seconds > 0.0001);
+        time_signature_markers.push(ReaperTimeSignatureMarker {
+            start_seconds: 0.0,
+            signature,
+        });
+    } else if let (Some(numerator), Some(denominator)) = (signature_numerator, signature_denominator) {
         time_signature_markers.push(ReaperTimeSignatureMarker {
             start_seconds: 0.0,
             signature: format!("{numerator}/{denominator}"),
@@ -862,14 +938,26 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
     }
 
     for marker in &mut section_markers {
-        marker.start_seconds *= beats_to_seconds;
-    }
-    for marker in &mut tempo_markers {
-        marker.start_seconds *= beats_to_seconds;
+        marker.start_seconds = to_seconds(marker.start_seconds);
     }
     for marker in &mut time_signature_markers {
-        marker.start_seconds *= beats_to_seconds;
+        marker.start_seconds = to_seconds(marker.start_seconds);
     }
+    let imported_tempo = if speed_mode {
+        tempo_map.speed_markers(recorded_bpm)
+    } else {
+        tempo_map.describing_markers()
+    };
+    tempo_markers = imported_tempo
+        .into_iter()
+        .map(|marker| ReaperTempoMarker {
+            start_seconds: marker.start_seconds,
+            bpm: marker.bpm,
+            ramp: marker.ramp,
+            source_bpm: marker.source_bpm,
+        })
+        .collect();
+    let warp_source_bpm = speed_mode.then_some(recorded_bpm);
 
     normalize_section_markers(&mut section_markers);
     normalize_tempo_markers(&mut tempo_markers);
@@ -961,11 +1049,143 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         tempo_markers,
         time_signature_markers,
         tracks,
+        warp_source_bpm,
     })
+}
+
+/// La automatización del máster que importa: la curva de tempo y los cambios
+/// de compás. Ableton (10, 11, 12) la guarda en `AutomationEnvelopes`, cada
+/// una apuntando con `PointeeId` al `AutomationTarget` del parámetro.
+#[derive(Debug, Default)]
+struct AbletonAutomation {
+    tempo_target: Option<String>,
+    signature_target: Option<String>,
+    signature_manual: Option<i64>,
+    envelopes: Vec<AbletonEnvelope>,
+    current: Option<AbletonEnvelope>,
+}
+
+#[derive(Debug, Default)]
+struct AbletonEnvelope {
+    pointee: Option<String>,
+    floats: Vec<(f64, f64)>,
+    enums: Vec<(f64, i64)>,
+}
+
+impl AbletonAutomation {
+    fn observe(&mut self, stack: &[String], tag: &str, attributes: &[(String, String)]) {
+        let value = attributes
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case("Value"))
+            .map(|(_, value)| value.as_str());
+        if tag.eq_ignore_ascii_case("AutomationEnvelope") {
+            self.current = Some(AbletonEnvelope::default());
+            return;
+        }
+        if let Some(envelope) = self.current.as_mut() {
+            if tag.eq_ignore_ascii_case("PointeeId") {
+                envelope.pointee = value.map(str::to_string);
+            } else if tag.eq_ignore_ascii_case("FloatEvent") {
+                if let (Some(time), Some(value)) =
+                    (attr_f64(attributes, "Time"), attr_f64(attributes, "Value"))
+                {
+                    envelope.floats.push((time, value));
+                }
+            } else if tag.eq_ignore_ascii_case("EnumEvent") {
+                if let (Some(time), Some(value)) =
+                    (attr_f64(attributes, "Time"), attr_f64(attributes, "Value"))
+                {
+                    envelope.enums.push((time, value.round() as i64));
+                }
+            }
+            return;
+        }
+        let in_main_track =
+            stack_contains(stack, "MasterTrack") || stack_contains(stack, "MainTrack");
+        if !in_main_track {
+            return;
+        }
+        let id = attributes
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case("Id"))
+            .map(|(_, id)| id.clone());
+        if tag.eq_ignore_ascii_case("AutomationTarget") {
+            if parent_is(stack, "Tempo") {
+                self.tempo_target = id;
+            } else if parent_is(stack, "TimeSignature") {
+                self.signature_target = id;
+            }
+        } else if tag.eq_ignore_ascii_case("Manual") && parent_is(stack, "TimeSignature") {
+            self.signature_manual = value
+                .and_then(|value| value.parse::<f64>().ok())
+                .map(|value| value.round() as i64);
+        }
+    }
+
+    fn finish_envelope(&mut self) {
+        if let Some(envelope) = self.current.take() {
+            self.envelopes.push(envelope);
+        }
+    }
+
+    fn envelope_for(&self, target: &Option<String>) -> Option<&AbletonEnvelope> {
+        let target = target.as_deref()?;
+        self.envelopes
+            .iter()
+            .find(|envelope| envelope.pointee.as_deref() == Some(target))
+    }
+
+    /// Los puntos de la curva de tempo, en beats. `None` sin automatización.
+    fn tempo_points(&self) -> Option<Vec<TempoPoint>> {
+        let envelope = self.envelope_for(&self.tempo_target)?;
+        let points: Vec<TempoPoint> = envelope
+            .floats
+            .iter()
+            .map(|&(beat, bpm)| TempoPoint { beat, bpm })
+            .collect();
+        (!points.is_empty()).then_some(points)
+    }
+
+    /// Cambios de compás de la automatización, en beats (aún sin pasar a
+    /// segundos). `None` sin automatización.
+    fn time_signature_changes(&self) -> Option<Vec<ReaperTimeSignatureMarker>> {
+        let envelope = self.envelope_for(&self.signature_target)?;
+        let mut changes: Vec<ReaperTimeSignatureMarker> = envelope
+            .enums
+            .iter()
+            .filter_map(|&(beat, value)| {
+                Some(ReaperTimeSignatureMarker {
+                    start_seconds: beat.max(0.0),
+                    signature: decode_ableton_time_signature(value)?,
+                })
+            })
+            .collect();
+        if changes.is_empty() {
+            return None;
+        }
+        // Varios en el mismo beat (el inicial en tiempo negativo y uno en el
+        // 0): manda el último.
+        changes.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
+        let mut deduped: Vec<ReaperTimeSignatureMarker> = Vec::new();
+        for change in changes {
+            match deduped.last_mut() {
+                Some(last) if (last.start_seconds - change.start_seconds).abs() < 1e-6 => {
+                    *last = change
+                }
+                _ => deduped.push(change),
+            }
+        }
+        Some(deduped)
+    }
+
+    fn manual_time_signature(&self) -> Option<String> {
+        decode_ableton_time_signature(self.signature_manual?)
+    }
 }
 
 #[derive(Debug, Clone)]
 struct AbletonTrackBuilder {
+
     name: Option<String>,
     volume: f64,
     pan: f64,
@@ -1043,6 +1263,10 @@ struct AbletonMidiClipBuilder {
 struct AbletonItem {
     item: ReaperItem,
     audio_in_seconds: bool,
+    /// El clip sigue al tempo del proyecto (warp).
+    warped: bool,
+    /// Tempo al que está grabado el audio según sus marcas de warp.
+    native_bpm: Option<f64>,
 }
 
 impl Default for AbletonTrackBuilder {
@@ -1072,6 +1296,8 @@ struct AbletonClipBuilder {
     loop_start: Option<f64>,
     loop_end: Option<f64>,
     start_relative: f64,
+    /// `(SecTime, BeatTime)` de cada `<WarpMarker>`.
+    warp_markers: Vec<(f64, f64)>,
 }
 
 impl Default for AbletonClipBuilder {
@@ -1087,6 +1313,7 @@ impl Default for AbletonClipBuilder {
             loop_start: None,
             loop_end: None,
             start_relative: 0.0,
+            warp_markers: Vec::new(),
         }
     }
 }
@@ -1216,6 +1443,8 @@ fn handle_ableton_node(
                 tempo_markers.push(ReaperTempoMarker {
                     start_seconds: time.max(0.0),
                     bpm: marker_bpm,
+                    ramp: false,
+                    source_bpm: None,
                 });
             }
         }
@@ -1282,6 +1511,13 @@ fn handle_ableton_node(
     }
 
     if let Some(clip) = current_clip.as_mut() {
+        if tag.eq_ignore_ascii_case("WarpMarker") {
+            if let (Some(sec), Some(beat)) =
+                (attr_f64(attributes, "SecTime"), attr_f64(attributes, "BeatTime"))
+            {
+                clip.warp_markers.push((sec, beat));
+            }
+        }
         if tag.eq_ignore_ascii_case("FileRef") {
             clip.file_refs.push(AbletonFileRef::default());
         }
@@ -1396,6 +1632,8 @@ fn handle_ableton_node(
 fn build_ableton_item(root: &Path, builder: AbletonClipBuilder) -> Option<AbletonItem> {
     let file_path = resolve_ableton_clip_path(root, &builder.file_refs)?;
     let position = builder.current_start.unwrap_or(0.0).max(0.0);
+    let warped = builder.is_warped != Some(false);
+    let native_bpm = native_bpm_of(&builder.warp_markers);
 
     // An unwarped clip plays its file at its own speed, whatever the tempo:
     // its start and end markers are seconds of the audio, and with the loop
@@ -1417,6 +1655,8 @@ fn build_ableton_item(root: &Path, builder: AbletonClipBuilder) -> Option<Ableto
                         muted: false,
                     },
                     audio_in_seconds: true,
+                    warped,
+                    native_bpm,
                 });
             }
         }
@@ -1438,7 +1678,21 @@ fn build_ableton_item(root: &Path, builder: AbletonClipBuilder) -> Option<Ableto
             muted: false,
         },
         audio_in_seconds: false,
+        warped,
+        native_bpm,
     })
+}
+
+/// Tempo de grabación de un clip según sus marcas de warp: beats entre la
+/// primera y la última partido por los segundos de audio entre ellas.
+fn native_bpm_of(markers: &[(f64, f64)]) -> Option<f64> {
+    let first = markers.first()?;
+    let last = markers.last()?;
+    let seconds = last.0 - first.0;
+    let beats = last.1 - first.1;
+    (seconds > 0.01 && beats > 0.0)
+        .then(|| 60.0 * beats / seconds)
+        .filter(|bpm| (20.0..=300.0).contains(bpm))
 }
 
 fn build_ableton_locator(locator: AbletonLocatorBuilder) -> Option<ReaperSectionMarker> {
@@ -3320,6 +3574,146 @@ mod tests {
                 // 8 beats at 120 bpm.
                 assert!((parsed.tracks[0].items[0].length_seconds - 4.0).abs() < 0.001);
         }
+
+    // ---- Tempo and time-signature automation (Live 10/11/12) --------------
+
+    fn write_project(dir: &std::path::Path, clips: &str, master: &str) -> std::path::PathBuf {
+        fs::write(dir.join("Bass.wav"), b"wav").expect("write wav");
+        let project_path = dir.join("song.als");
+        let als = format!(
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<Ableton MajorVersion="5" Creator="Ableton Live 11.3"><LiveSet>
+  <Tracks><AudioTrack><Name><EffectiveName Value="Bass" /></Name>
+    <DeviceChain><MainSequencer><Sample><ArrangerAutomation><Events>{clips}</Events></ArrangerAutomation></Sample></MainSequencer></DeviceChain>
+  </AudioTrack></Tracks>
+  <MasterTrack>{master}</MasterTrack>
+  <Locators><Locators>
+    <Locator Id="1"><Time Value="20" /><Name Value="Coro" /></Locator>
+  </Locators></Locators>
+</LiveSet></Ableton>"#
+        );
+        fs::write(&project_path, als).expect("write als");
+        project_path
+    }
+
+    /// The master as Live 11 writes it: the tempo and time-signature curves
+    /// live in `AutomationEnvelopes`, pointing at the parameters' targets.
+    fn master_with(tempo_events: &str, signature_events: &str) -> String {
+        format!(
+            r#"<AutomationEnvelopes><Envelopes>
+      <AutomationEnvelope Id="0"><EnvelopeTarget><PointeeId Value="8" /></EnvelopeTarget>
+        <Automation><Events>{tempo_events}</Events></Automation></AutomationEnvelope>
+      <AutomationEnvelope Id="1"><EnvelopeTarget><PointeeId Value="9" /></EnvelopeTarget>
+        <Automation><Events>{signature_events}</Events></Automation></AutomationEnvelope>
+    </Envelopes></AutomationEnvelopes>
+    <DeviceChain><Mixer>
+      <Tempo><Manual Value="120" /><AutomationTarget Id="8"><LockEnvelope Value="0" /></AutomationTarget></Tempo>
+      <TimeSignature><Manual Value="201" /><AutomationTarget Id="9"><LockEnvelope Value="0" /></AutomationTarget></TimeSignature>
+    </Mixer></DeviceChain>"#
+        )
+    }
+
+    const UNWARPED_CLIP: &str = r#"<AudioClip Time="0">
+      <CurrentStart Value="0" /><CurrentEnd Value="30" />
+      <Loop><LoopStart Value="0" /><LoopEnd Value="30" /><StartRelative Value="0" /><LoopOn Value="false" /></Loop>
+      <SampleRef><FileRef><Name Value="Bass.wav" /></FileRef></SampleRef>
+      <IsWarped Value="false" />
+    </AudioClip>"#;
+
+    #[test]
+    fn ableton_tempo_steps_and_time_signatures_from_the_master_automation() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let master = master_with(
+            r#"<FloatEvent Id="1" Time="-63072000" Value="120" />
+               <FloatEvent Id="2" Time="16" Value="120" />
+               <FloatEvent Id="3" Time="16" Value="60" />"#,
+            r#"<EnumEvent Id="4" Time="-63072000" Value="201" />
+               <EnumEvent Id="5" Time="8" Value="200" />"#,
+        );
+        let project = write_project(temp.path(), UNWARPED_CLIP, &master);
+        let parsed = parse_ableton_project(&project).expect("parse ableton");
+
+        // Unwarped audio: it plays as is, the markers only describe the tempo.
+        assert_eq!(parsed.warp_source_bpm, None);
+        let tempo: Vec<(f64, f64, bool)> = parsed
+            .tempo_markers
+            .iter()
+            .map(|m| (m.start_seconds, m.bpm, m.ramp))
+            .collect();
+        assert_eq!(tempo.len(), 2, "{tempo:?}");
+        assert!(approx(tempo[0].0, 0.0) && approx(tempo[0].1, 120.0));
+        // Beat 16 at 120 bpm = 8 s, then 60 bpm.
+        assert!(approx(tempo[1].0, 8.0) && approx(tempo[1].1, 60.0) && !tempo[1].2);
+        assert!(parsed.tempo_markers.iter().all(|m| m.source_bpm.is_none()));
+
+        let signatures: Vec<(f64, &str)> = parsed
+            .time_signature_markers
+            .iter()
+            .map(|m| (m.start_seconds, m.signature.as_str()))
+            .collect();
+        assert_eq!(signatures.len(), 2, "{signatures:?}");
+        assert!(approx(signatures[0].0, 0.0) && signatures[0].1 == "4/4");
+        // Beat 8 at 120 bpm = 4 s.
+        assert!(approx(signatures[1].0, 4.0) && signatures[1].1 == "3/4");
+
+        // The locator at beat 20: 16 beats at 120 (8 s) + 4 at 60 (4 s).
+        let chorus = parsed.section_markers.iter().find(|m| m.name == "Coro").expect("coro");
+        assert!(approx(chorus.start_seconds, 12.0), "{}", chorus.start_seconds);
+        // The unwarped clip keeps its 30 s of audio.
+        assert!(approx(parsed.tracks[0].items[0].length_seconds, 30.0));
+    }
+
+    #[test]
+    fn ableton_warped_song_with_a_ramp_imports_speed_points() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let master = master_with(
+            r#"<FloatEvent Id="1" Time="-63072000" Value="120" />
+               <FloatEvent Id="2" Time="0" Value="120" />
+               <FloatEvent Id="3" Time="16" Value="140" />"#,
+            r#"<EnumEvent Id="4" Time="-63072000" Value="201" />"#,
+        );
+        // A stem recorded at 120 bpm (32 beats in 16 s), warped.
+        let clip = r#"<AudioClip Time="0">
+      <CurrentStart Value="0" /><CurrentEnd Value="32" />
+      <Loop><LoopStart Value="0" /><LoopEnd Value="32" /><StartRelative Value="0" /><LoopOn Value="false" /></Loop>
+      <WarpMarkers><WarpMarker Id="0" SecTime="0" BeatTime="0" /><WarpMarker Id="1" SecTime="16" BeatTime="32" /></WarpMarkers>
+      <SampleRef><FileRef><Name Value="Bass.wav" /></FileRef></SampleRef>
+      <IsWarped Value="true" />
+    </AudioClip>"#;
+        let project = write_project(temp.path(), clip, &master);
+        let parsed = parse_ableton_project(&project).expect("parse ableton");
+
+        // The audio follows the tempo, like in Ableton: warp at its recorded
+        // tempo and speed points.
+        assert_eq!(parsed.warp_source_bpm, Some(120.0));
+        let item = &parsed.tracks[0].items[0];
+        assert!(approx(item.length_seconds, 16.0), "{}", item.length_seconds);
+        let tempo = &parsed.tempo_markers;
+        assert_eq!(tempo.len(), 2, "{tempo:?}");
+        assert!(approx(tempo[0].bpm, 120.0) && tempo[0].ramp && tempo[0].source_bpm.is_none());
+        // Beat 16 of audio recorded at 120 = 8 s; from there 140.
+        assert!(approx(tempo[1].start_seconds, 8.0));
+        assert!(approx(tempo[1].bpm, 140.0));
+        assert_eq!(tempo[1].source_bpm, Some(120.0));
+    }
+
+    #[test]
+    fn ableton_live12_main_track_is_read_too() {
+        // Live 12 renamed MasterTrack to MainTrack.
+        let temp = tempfile::tempdir().expect("tempdir");
+        let master = master_with(
+            r#"<FloatEvent Id="1" Time="-63072000" Value="90" />"#,
+            r#"<EnumEvent Id="4" Time="-63072000" Value="302" />"#,
+        );
+        let project = write_project(temp.path(), UNWARPED_CLIP, &master);
+        let xml = fs::read_to_string(&project)
+            .expect("read")
+            .replace("MasterTrack", "MainTrack");
+        fs::write(&project, xml).expect("write");
+        let parsed = parse_ableton_project(&project).expect("parse ableton");
+        assert_eq!(parsed.bpm, Some(90.0));
+        assert_eq!(parsed.time_signature.as_deref(), Some("6/8"));
+    }
 
     // ---- MIDI import -------------------------------------------------------
 

@@ -182,6 +182,22 @@ const VoiceGuideClip* VoiceGuideClipBank::count_for(int beat_number) const noexc
     return clip.samples.empty() ? nullptr : &clip;
 }
 
+const VoiceGuideClip* VoiceGuideClipBank::custom_cue_for(const std::string& name) const noexcept {
+    if (name.empty()) return nullptr;
+    auto it = std::lower_bound(
+        custom_cues.begin(), custom_cues.end(), name,
+        [](const std::pair<std::string, VoiceGuideClip>& entry, const std::string& key) {
+            return entry.first < key;
+        });
+    if (it == custom_cues.end() || it->first != name || it->second.samples.empty()) return nullptr;
+    return &it->second;
+}
+
+const VoiceGuideClip* VoiceGuideClipBank::cue_for_marker(const Marker& marker) const noexcept {
+    if (marker.kind == MarkerKind::CustomCue) return custom_cue_for(marker.custom_cue);
+    return cue_for(marker.kind, marker.variant);
+}
+
 const VoiceGuideClip* VoiceGuideClipBank::cue_for(MarkerKind kind, int variant) const noexcept {
     const int idx = static_cast<int>(kind);
     if (idx < 0 || idx >= kKindCount) return nullptr;
@@ -324,7 +340,8 @@ const char* cue_filename(int kind_index) noexcept {
 } // namespace
 
 std::shared_ptr<VoiceGuideClipBank> load_voice_guide_bank(
-    const std::string& voices_dir, const std::string& lang, int target_sample_rate) {
+    const std::string& voices_dir, const std::string& lang, int target_sample_rate,
+    const std::vector<CustomCueSource>& custom_cues) {
     if (voices_dir.empty() || lang.empty() || target_sample_rate <= 0) return nullptr;
 
     auto bank = std::make_shared<VoiceGuideClipBank>();
@@ -355,6 +372,16 @@ std::shared_ptr<VoiceGuideClipBank> load_voice_guide_bank(
         bank->cues[static_cast<std::size_t>(k)].samples =
             decode_mono(cues_dir + name + ".wav", target_sample_rate);
     }
+    // Anuncios personalizados: cada uno de su archivo, ordenados por nombre
+    // para buscarlos sin reservar memoria en el hilo de audio.
+    bank->custom_cues.reserve(custom_cues.size());
+    for (const auto& cue : custom_cues) {
+        VoiceGuideClip clip;
+        clip.samples = decode_mono(cue.path, target_sample_rate);
+        if (!clip.samples.empty()) bank->custom_cues.emplace_back(cue.name, std::move(clip));
+    }
+    std::sort(bank->custom_cues.begin(), bank->custom_cues.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
     return bank;
 }
 
@@ -834,7 +861,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                             if (cue.kind == MarkerKind::Count) continue;
                             if (cue.frame < cue_window_start || cue.frame > cue_anchor_frame)
                                 continue;
-                            const VoiceGuideClip* clip = bank->cue_for(cue.kind, cue.variant);
+                            const VoiceGuideClip* clip = bank->cue_for_marker(cue);
                             if (!clip) continue;            // no recording in this lang
                             if (chained_count >= kMaxChainedCues) break;
                             // Insertion sort by marker frame (small N).
@@ -1027,7 +1054,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                         // Only count an announcement when there is actually a clip
                         // for this cue in the loaded language (an absent recording
                         // is a silent slot, not a fired announcement).
-                        if (const VoiceGuideClip* clip = bank->cue_for(cue->kind, cue->variant)) {
+                        if (const VoiceGuideClip* clip = bank->cue_for_marker(*cue)) {
                             trigger_clip(clip, 0.9f, sample_rate, bank);
                             announcements_fired_.fetch_add(1, std::memory_order_relaxed);
                         }
