@@ -35,6 +35,16 @@ const song = {
 } as SongView;
 
 describe("formatTransportError", () => {
+  it("explains a pad key that failed to load instead of a raw engine error", () => {
+    const message = formatTransportError(
+      "audio command failed: pad clip failed to load: pad 'organic' key 3 in '/x/pads'",
+      translator(es),
+      song,
+    );
+    expect(message).toBe(es.transport.errors.padLoadFailed);
+    expect(message).not.toContain("organic");
+  });
+
   it("explains a varispeed duration collision in Spanish using song names", () => {
     const message = formatTransportError(
       "region duration change would overlap: region_a with region_b",

@@ -1130,6 +1130,7 @@ pub async fn load_pad_key(
     // `pad_enabled`, so "follow song key" re-arms the pad automatically once the
     // playhead reaches a region whose key IS present.
     let mut key_present = false;
+    let mut load_error: Option<String> = None;
     if !settings.pad_id.is_empty() {
         if let Ok(base) = pads_install_dir(&app) {
             let pad_dir = base.join(&settings.pad_id);
@@ -1149,10 +1150,17 @@ pub async fn load_pad_key(
                     // to the engine's command thread (which owns the decode); we
                     // still hop onto a blocking task so awaiting it never parks
                     // the async runtime under the fader.
-                    let _ = tokio::task::spawn_blocking(move || {
+                    // A failed decode used to be dropped here, so the pad showed
+                    // as on and stayed silent with nothing to go on.
+                    load_error = match tokio::task::spawn_blocking(move || {
                         audio.load_pad_clip(&dir, &pad_id, key)
                     })
-                    .await;
+                    .await
+                    {
+                        Ok(Ok(())) => None,
+                        Ok(Err(error)) => Some(error.to_string()),
+                        Err(error) => Some(format!("pad clip failed to load: {error}")),
+                    };
                 }
             }
         }
@@ -1175,6 +1183,11 @@ pub async fn load_pad_key(
         .replace_settings(settings.clone())
         .map_err(|e| e.to_string())?;
     crate::commands::settings::store_settings_and_notify(&app, &settings_store, &settings)?;
+    if let Some(error) = load_error {
+        // Into errors.log too: the status banner hides itself, and this is what
+        // a user report needs.
+        return Err(crate::infra::error_log::log_command_err("load_pad_key", error));
+    }
     Ok(settings)
 }
 

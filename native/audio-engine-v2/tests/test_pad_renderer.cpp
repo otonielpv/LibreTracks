@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <memory>
 #include <vector>
 
@@ -394,4 +397,37 @@ TEST_CASE("empty clip yields silence and a muted reason") {
     auto out = render_block(pad, 2, 256);
     CHECK(max_abs(out[0]) == doctest::Approx(0.0f));
     CHECK(pad.diagnostics().clip_loaded == false);
+}
+
+TEST_CASE("pad source signature tracks the key file the loader would decode") {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "lt_pad_signature_test";
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root / "warm");
+    const std::string dir = root.string();
+
+    // No file for the key: nothing to compare, the engine always decodes.
+    CHECK(pad_clip_source_signature(dir, "warm", 0).empty());
+    CHECK(pad_clip_source_signature(dir, "missing", 0).empty());
+
+    auto write = [&](const char* name, std::size_t bytes) {
+        std::ofstream out(root / "warm" / name, std::ios::binary | std::ios::trunc);
+        out << std::string(bytes, 'x');
+    };
+    write("C.mp3", 10);
+    const std::string mp3 = pad_clip_source_signature(dir, "warm", 0);
+    CHECK_FALSE(mp3.empty());
+    CHECK(pad_clip_source_signature(dir, "warm", 0) == mp3);  // stable
+    CHECK(pad_clip_source_signature(dir, "warm", 1).empty());  // other key
+
+    // A re-download / re-assigned key changes it, so a stale clip is not kept.
+    write("C.mp3", 20);
+    CHECK(pad_clip_source_signature(dir, "warm", 0) != mp3);
+
+    // The WAV the download installs wins over the compressed source.
+    write("C.wav", 30);
+    CHECK(pad_clip_source_signature(dir, "warm", 0).find("C.wav") != std::string::npos);
+
+    fs::remove_all(root, ec);
 }

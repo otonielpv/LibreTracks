@@ -137,7 +137,7 @@ extern "C" {
         pad_id: *const c_char,
         key: i32,
         sample_rate: i32,
-    );
+    ) -> i32;
     pub fn lt_audio_engine_render_offline(
         request_json: *const c_char,
         on_progress: Option<LtRenderProgressCallback>,
@@ -409,7 +409,8 @@ pub unsafe fn lt_audio_engine_load_pad_clip(
     _: *const c_char,
     _: i32,
     _: i32,
-) {
+) -> i32 {
+    1
 }
 #[cfg(any(
     feature = "no-link",

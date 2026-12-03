@@ -1566,6 +1566,8 @@ const en = {
         "The device ran out of storage while writing. Free up space and try again.",
       invalidPackage:
         "The file is damaged or incomplete. If it came from the cloud or a transfer, download it again and try again.",
+      padLoadFailed:
+        "This pad's audio could not be loaded for that key. Open the Pad manager, delete the pack and download it again.",
       audioDecodeFailed:
         "LibreTracks could not decode this audio file. The file may be damaged or use an unsupported codec.",
       importSkippedFiles_one:

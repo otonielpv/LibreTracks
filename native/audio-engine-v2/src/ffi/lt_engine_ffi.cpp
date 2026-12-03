@@ -337,19 +337,21 @@ LT_API const char* lt_audio_engine_render_offline(const char* request_json,
     return buf.c_str();
 }
 
-LT_API void lt_audio_engine_load_pad_clip(LtEngine* engine,
-                                          const char* pads_dir,
-                                          const char* pad_id,
-                                          int32_t key,
-                                          int32_t sample_rate) {
-    if (!engine || !pads_dir || !pad_id) return;
+LT_API int32_t lt_audio_engine_load_pad_clip(LtEngine* engine,
+                                             const char* pads_dir,
+                                             const char* pad_id,
+                                             int32_t key,
+                                             int32_t sample_rate) {
+    if (!engine || !pads_dir || !pad_id) return 0;
     try {
-        as_impl(engine)->load_pad_clip_now(pads_dir, pad_id,
-                                           static_cast<int>(key),
-                                           static_cast<int>(sample_rate));
+        return as_impl(engine)->load_pad_clip_now(pads_dir, pad_id,
+                                                  static_cast<int>(key),
+                                                  static_cast<int>(sample_rate))
+                   ? 1
+                   : 0;
     } catch (...) {
-        // A failed decode leaves the previous clip untouched; never throw across
-        // the FFI boundary.
+        // Never throw across the FFI boundary.
+        return 0;
     }
 }
 

@@ -75,7 +75,12 @@ public:
     // Rust side calls this WITHOUT holding its state lock, so playback/snapshots
     // never stall. The swap itself is a realtime-safe atomic shared_ptr store.
     // `sample_rate <= 0` uses the current device rate.
-    void load_pad_clip_now(const std::string& pads_dir,
+    // Returns true when the renderer holds a playable clip for that key
+    // afterwards, false when the file is missing or failed to decode. A key
+    // that is already loaded from the same unchanged file at the same rate is
+    // not decoded again (turning the pad off and on used to re-decode the whole
+    // ~15-minute file every time).
+    bool load_pad_clip_now(const std::string& pads_dir,
                            const std::string& pad_id,
                            int key,
                            int sample_rate);
@@ -161,6 +166,13 @@ private:
     std::string                         pad_pads_dir_;
     std::string                         pad_loaded_pad_id_;
     int                                 pad_loaded_key_ = -1;
+    // What is in the renderer now: the source file signature and the rate it
+    // was decoded at, empty / 0 when nothing playable is loaded. Guarded, with
+    // the fields above, by pad_load_mutex_: loads come from worker threads
+    // (manual change, automation cue, remote) and the SR-change reload.
+    std::string                         pad_loaded_signature_;
+    int                                 pad_loaded_rate_ = 0;
+    std::mutex                          pad_load_mutex_;
     // The raw project JSON of the currently loaded session, kept so the whole
     // timeline can be re-parsed at a new sample rate when the device changes.
     // Markers/clips/regions/tempo are baked from seconds → frames using the SR

@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <system_error>
 #include <string>
 
 namespace lt {
@@ -69,6 +71,23 @@ bool file_exists(const std::string& path) noexcept {
     return false;
 }
 
+// The file decoded for a key. Probes the shipped/decodable formats in
+// preference order: WAV first (what a download or a user key installs, cheaper
+// to decode than MP3), then the compressed ones. Empty when none exists.
+std::string resolve_pad_key_path(const std::string& pads_dir,
+                                 const std::string& pad_id,
+                                 int key) {
+    const char* stem = key_stem(key);
+    if (pads_dir.empty() || pad_id.empty() || !stem) return {};
+    const std::string base = pads_dir + "/" + pad_id + "/" + stem;
+    static const char* kExts[] = {".wav", ".flac", ".mp3", ".ogg", ".m4a", ".aac"};
+    for (const char* ext : kExts) {
+        std::string candidate = base + ext;
+        if (file_exists(candidate)) return candidate;
+    }
+    return {};
+}
+
 } // namespace
 
 // ── Clip loading (off the audio thread) ──────────────────────────────────────
@@ -85,16 +104,7 @@ std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
     if (pads_dir.empty() || pad_id.empty() || !stem || target_sample_rate <= 0)
         return clip;  // empty
 
-    const std::string base = pads_dir + "/" + pad_id + "/" + stem;
-    // Probe the shipped/decodable formats in preference order. WAV first so a
-    // post-download re-encode (cheaper to decode than MP3) is preferred if
-    // present; MP3/OGG/FLAC follow.
-    static const char* kExts[] = {".wav", ".flac", ".mp3", ".ogg", ".m4a", ".aac"};
-    std::string path;
-    for (const char* ext : kExts) {
-        std::string candidate = base + ext;
-        if (file_exists(candidate)) { path = std::move(candidate); break; }
-    }
+    const std::string path = resolve_pad_key_path(pads_dir, pad_id, key);
     if (path.empty()) return clip;  // no file for this key
 
     int channels = 0;
@@ -127,6 +137,22 @@ std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
         clip->channels = 2;
     }
     return clip;
+}
+
+std::string pad_clip_source_signature(const std::string& pads_dir,
+                                      const std::string& pad_id,
+                                      int key) {
+    const std::string path = resolve_pad_key_path(pads_dir, pad_id, key);
+    if (path.empty()) return {};
+    // Same narrow-string path as the fopen above, so both see the same file.
+    std::error_code ec;
+    const std::filesystem::path fs_path(path);
+    const auto size = std::filesystem::file_size(fs_path, ec);
+    if (ec) return {};
+    const auto mtime = std::filesystem::last_write_time(fs_path, ec);
+    if (ec) return {};
+    return path + "|" + std::to_string(size) + "|" +
+           std::to_string(mtime.time_since_epoch().count());
 }
 
 // ── Config ───────────────────────────────────────────────────────────────────

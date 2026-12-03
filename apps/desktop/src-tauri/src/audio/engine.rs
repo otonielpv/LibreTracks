@@ -2058,7 +2058,11 @@ impl AudioController {
             if let Some(pads_dir) = pads_dir {
                 let pad_id = settings.pad_id.clone();
                 let key = settings.pad_key;
-                std::thread::spawn(move || loader.load(&pads_dir, &pad_id, key, 0));
+                std::thread::spawn(move || {
+                    if !loader.load(&pads_dir, &pad_id, key, 0) {
+                        eprintln!("[pads] cue could not load key {key} of pad '{pad_id}'");
+                    }
+                });
             }
         }
         Ok(())
@@ -2100,8 +2104,16 @@ impl AudioController {
         };
         // Slow decode + atomic swap, OFF the lock. sample_rate=0 → engine uses
         // its current device rate.
-        loader.load(pads_dir, pad_id, key, 0);
-        Ok(())
+        if loader.load(pads_dir, pad_id, key, 0) {
+            Ok(())
+        } else {
+            // The pad would be "on" and silent with no hint why (a Mac user's
+            // downloaded pads stopped sounding and nothing said so). The prefix
+            // is what the UI translates.
+            Err(DesktopError::AudioCommand(format!(
+                "pad clip failed to load: pad '{pad_id}' key {key} in '{pads_dir}'"
+            )))
+        }
     }
 
     pub fn realtime_control_diagnostics(&self) -> RealtimeControlDiagnostics {

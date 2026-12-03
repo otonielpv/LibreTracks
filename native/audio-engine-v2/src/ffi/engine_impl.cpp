@@ -1690,19 +1690,40 @@ void EngineImpl::reload_pad_clip_for_new_sample_rate() {
     const int rate = clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000;
     // Decode on the command/dispatch thread; the mixer swaps the clip in via an
     // atomic shared_ptr.
+    std::lock_guard<std::mutex> lock(pad_load_mutex_);
     auto clip = load_pad_clip(pad_pads_dir_, pad_loaded_pad_id_, pad_loaded_key_, rate);
+    const bool ok = clip && !clip->empty();
+    pad_loaded_signature_ =
+        ok ? pad_clip_source_signature(pad_pads_dir_, pad_loaded_pad_id_, pad_loaded_key_)
+           : std::string();
+    pad_loaded_rate_ = ok ? rate : 0;
     mixer_->set_pad_clip(std::move(clip));
 }
 
-void EngineImpl::load_pad_clip_now(const std::string& pads_dir,
+bool EngineImpl::load_pad_clip_now(const std::string& pads_dir,
                                    const std::string& pad_id,
                                    int key,
                                    int sample_rate) {
-    if (!mixer_) return;
+    if (!mixer_) return false;
     const int rate = sample_rate > 0
         ? sample_rate
         : (clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000);
     const int clamped_key = std::clamp(key, 0, 11);
+    // One load at a time: two 15-minute decodes in parallel double the RAM peak
+    // and the last one to finish, not the last one asked for, would win.
+    std::lock_guard<std::mutex> lock(pad_load_mutex_);
+
+    // Already in the renderer from the same file at this rate: nothing to do.
+    // This is the common "turn the pad back on" case, which used to make the
+    // user wait for a full decode (and a resample when the device rate differs
+    // from the file's) before the pad came in.
+    const std::string signature = pad_clip_source_signature(pads_dir, pad_id, clamped_key);
+    if (!signature.empty() && signature == pad_loaded_signature_ &&
+        rate == pad_loaded_rate_ && pad_pads_dir_ == pads_dir &&
+        pad_loaded_pad_id_ == pad_id && pad_loaded_key_ == clamped_key) {
+        return true;
+    }
+
     // Remember the source params so the active key can be re-decoded on a device
     // SR change (matches the command-path bookkeeping).
     pad_pads_dir_ = pads_dir;
@@ -1712,7 +1733,11 @@ void EngineImpl::load_pad_clip_now(const std::string& pads_dir,
     // does NOT hold its engine lock here), so decoding a 15-min MP3 never stalls
     // playback or snapshots. The swap below is realtime-safe.
     auto clip = load_pad_clip(pads_dir, pad_id, clamped_key, rate);
+    const bool ok = clip && !clip->empty();
+    pad_loaded_signature_ = ok ? signature : std::string();
+    pad_loaded_rate_ = ok ? rate : 0;
     mixer_->set_pad_clip(std::move(clip));
+    return ok;
 }
 
 int EngineImpl::trigger(int kind, int index, int value) noexcept {

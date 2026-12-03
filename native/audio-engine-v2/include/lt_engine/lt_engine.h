@@ -234,11 +234,11 @@ LT_API const char* lt_audio_engine_render_offline(const char* request_json,
  *  called WITHOUT holding the host's engine lock, so the multi-second MP3
  *  decode of a long pad never stalls playback. `sample_rate <= 0` uses the
  *  current device rate. The swap itself is realtime-safe. */
-LT_API void lt_audio_engine_load_pad_clip(LtEngine* engine,
-                                          const char* pads_dir,
-                                          const char* pad_id,
-                                          int32_t key,
-                                          int32_t sample_rate);
+LT_API int32_t lt_audio_engine_load_pad_clip(LtEngine* engine,
+                                             const char* pads_dir,
+                                             const char* pad_id,
+                                             int32_t key,
+                                             int32_t sample_rate);
 
 /** Plan drum-loops: decode the drum-loop / one-shot samples and publish a new
  *  sample bank. Request: {"samples":[{"slot","path"}],"maxBytes"?,"sampleRate"?}.

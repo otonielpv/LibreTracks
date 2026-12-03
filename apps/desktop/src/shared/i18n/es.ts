@@ -1584,6 +1584,8 @@ const es = {
         "El dispositivo se quedó sin espacio mientras se escribía. Libera espacio y vuelve a intentarlo.",
       invalidPackage:
         "El archivo está dañado o incompleto. Si viene de la nube o de una transferencia, descárgalo de nuevo y vuelve a intentarlo.",
+      padLoadFailed:
+        "No se pudo cargar el audio de este pad en esa nota. Abre el Gestor de pads, borra el pack y descárgalo de nuevo.",
       audioDecodeFailed:
         "LibreTracks no pudo decodificar este audio. Puede estar dañado o usar un códec no compatible.",
       importSkippedFiles_one:

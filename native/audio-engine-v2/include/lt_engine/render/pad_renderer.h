@@ -40,6 +40,14 @@ std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
                                        int key,
                                        int target_sample_rate);
 
+// Identity of the file load_pad_clip would decode for this key: its path, size
+// and modification time. Empty when there is no file (or it cannot be read).
+// Lets the engine skip re-decoding a 15-minute key that is already loaded, and
+// still notice a re-downloaded pack or a re-assigned user key.
+std::string pad_clip_source_signature(const std::string& pads_dir,
+                                      const std::string& pad_id,
+                                      int key);
+
 struct PadConfig {
     bool  enabled = false;
     float volume = 1.0f;

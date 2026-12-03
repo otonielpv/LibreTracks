@@ -99,6 +99,11 @@ export function formatTransportError(
     return storage;
   }
 
+  // The pad key's file is missing or would not decode (load_pad_key).
+  if (lower.includes("pad clip failed to load")) {
+    return t("transport.errors.padLoadFailed");
+  }
+
   const durationOverlap = raw.match(DURATION_OVERLAP_PATTERN);
   if (durationOverlap) {
     return t("transport.errors.regionDurationOverlap", {
