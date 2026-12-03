@@ -749,8 +749,6 @@ const en = {
       referenceImportedAudioHint:
         "The session points at your original files instead of duplicating them, the way desktop does. Takes far less space. If you move or delete an original, that track goes silent and shows up under Missing files.",
       autoColorNewTracks: "Colour new tracks automatically",
-      autoWarp: "Automatic warp",
-      autoWarpHint: "Enable warp when changing pitch or tempo to keep them independent. Turn this off to control warp manually and use varispeed.",
       prerenderedPitch: "Prepared pitch changes (slow devices)",
       prerenderedPitchHint: "When you change pitch or tempo with warp, you pick the value and press Apply; the audio is prepared in the background while the previous version keeps playing. Playback uses far less CPU and avoids dropouts on low-end devices. Uses up to 8 GB of disk space (about 1 GB per transposed song).",
       prerenderedPitchConfirm: "Prepared pitch changes save a copy of the audio of every song whose pitch or tempo you change: about 1 GB for a 5-minute song with 20 tracks, and up to 8 GB in total (the oldest is deleted automatically). You can free it with \"Clear cache\". Turn it on?",
@@ -1754,7 +1752,6 @@ const en = {
       tracksSortedByGroup: "Tracks sorted by group.",
       tracksAlreadySortedByGroup: "Tracks were already sorted by group.",
       noTrackGroupRecognized: "No track changed: they already had their group colour or their name matches no group.",
-      autoWarpUpdated: "Automatic warp updated.",
       prerenderedPitchUpdated: "Prepared pitch changes updated.",
       autoSaveUpdated: "Autosave updated.",
       projectAutoSaved: "Project autosaved.",
@@ -3115,19 +3112,7 @@ const en = {
     regionTransposeUpAria: "Transpose selected region up one semitone",
     regionTransposeNoSelection: "Select a region to change pitch.",
     regionMasterNoSelection: "Select a region to adjust the master volume.",
-    regionWarpLabel: "Warp & tempo",
-    regionWarpSummaryOff: "Off",
-    regionWarpToggleAria: "Toggle warp for the selected region",
-    regionWarpToggleOn: "On",
-    regionWarpToggleOff: "Off",
-    regionWarpSourceBpmAria: "Original BPM of the source audio",
-    regionWarpSourceBpmLabel: "Original BPM",
-    regionWarpSourceBpmDownAria: "Decrease original BPM by 1",
-    regionWarpSourceBpmUpAria: "Increase original BPM by 1",
-    regionWarpNoSelection: "Select a region to warp.",
-    regionWarpRatioDisplay: "{{source}} → {{target}} (×{{ratio}})",
-    regionWarpSemanticsOn: "Changing the key does not change the speed.",
-    regionWarpSemanticsOff: "Changing the key also changes the speed.",
+    regionWarpNoSelection: "Select a song to change its tempo.",
     regionTempoLabel: "Song tempo",
     regionTempoAria: "Song tempo in BPM",
     regionTempoDownAria: "Lower the song by 1 BPM",
@@ -3135,7 +3120,7 @@ const en = {
     regionTempoReset: "Original",
     regionTempoResetAria: "Back to the song's original tempo",
     regionTempoHintOriginal:
-      "Original tempo. Changing it turns warp on, so the song plays faster or slower without changing key.",
+      "Original tempo. Changing it makes the song play faster or slower without changing key.",
     regionTempoHintChanged: "{{percent}}% vs. original ({{bpm}} BPM).",
     cancelJump: "Cancel jump",
     tracksCount: "{{count}} tracks",
@@ -3461,9 +3446,6 @@ const en = {
       key: "Original key",
       transpose: "Transpose",
       tempoSection: "Tempo",
-      warp: "Warp",
-      warpOn: "On",
-      warpOff: "Off",
       levelSection: "Level",
       boundsSection: "Start and end",
       start: "Start",
@@ -3978,7 +3960,7 @@ const en = {
         },
         done: {
           title: "You are ready",
-          body: "You know where everything lives now. Two more tours are waiting behind the TUTORIAL button: \"Building a song\" for the DAW view in depth, and \"Getting ready to play\" for jumps, vamp and warp. Each can be replayed on its own whenever you need it.",
+          body: "You know where everything lives now. Two more tours are waiting behind the TUTORIAL button: \"Building a song\" for the DAW view in depth, and \"Getting ready to play\" for jumps, vamp and tempo. Each can be replayed on its own whenever you need it.",
         },
       },
     },
@@ -4085,7 +4067,7 @@ const en = {
         },
         done: {
           title: "You can build now",
-          body: "The live tour is still waiting in the same TUTORIAL button: jump modes, vamp, master, transpose and warp.",
+          body: "The live tour is still waiting in the same TUTORIAL button: jump modes, vamp, master, transpose and tempo.",
         },
       },
     },
@@ -4131,7 +4113,7 @@ const en = {
     },
     live: {
       name: "Getting ready to play",
-      summary: "Jump modes, vamp, master, transpose and warp.",
+      summary: "Jump modes, vamp, master, transpose and tempo.",
       steps: {
         intro: {
           title: "Getting ready to play",
@@ -4155,11 +4137,11 @@ const en = {
         },
         transpose: {
           title: "Transpose",
-          body: "Moves the selected song up or down in semitones, live. Without warp, changing the key also changes the speed; with warp on, the duration is preserved. That is the difference between transposing for the singer and knocking the click out of line.",
+          body: "Moves the selected song up or down in semitones, live. The duration is preserved, so the click and the voice guide stay in line with the song.",
         },
         warp: {
-          title: "Warp",
-          body: "Decouples pitch from speed: with warp you can change key without the song speeding up, and change BPM without it going sharp. It needs to know the audio's original BPM -- get that wrong and everything downstream is off.",
+          title: "Tempo",
+          body: "Speeds the song up or slows it down without changing its key, with the click always in line. \"Original\" puts it back at its recorded tempo.",
         },
         done: {
           title: "Ready for the stage",

@@ -95,7 +95,6 @@ export function testSetlistProps(song: Partial<SongView> = {}) {
     },
     setStatus: noop,
     onSelectedRegionTransposeChange: noop,
-    onSelectedRegionWarpToggle: noop,
     onSelectedRegionTempoChange: noop,
     workspaceEndSeconds: 600,
     onRenameSong: noop,

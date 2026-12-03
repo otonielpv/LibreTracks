@@ -736,8 +736,6 @@ const es = {
       referenceImportedAudioHint:
         "La sesión apunta a tus archivos originales en vez de duplicarlos, como en escritorio. Ocupa mucho menos. Si mueves o borras un original, la pista deja de sonar y aparece en «Archivos que faltan».",
       autoColorNewTracks: "Colorear las pistas nuevas automáticamente",
-      autoWarp: "Warp automático",
-      autoWarpHint: "Activa warp al cambiar el tono o el tempo para mantenerlos independientes. Desactívalo para controlar warp manualmente y usar varispeed.",
       prerenderedPitch: "Cambio de tono preparado (equipos lentos)",
       prerenderedPitchHint: "Al cambiar el tono o el tempo con warp, eliges el valor y pulsas Aplicar; el audio se prepara en segundo plano y mientras tanto sigue sonando el anterior. Gasta mucha menos CPU al reproducir y evita cortes en equipos de gama baja. Usa hasta 8 GB de disco (alrededor de 1 GB por canción transpuesta).",
       prerenderedPitchConfirm: "El cambio de tono preparado guarda en disco una copia del audio de cada canción con el tono o el tempo cambiados: alrededor de 1 GB por canción de 5 minutos con 20 pistas, y hasta 8 GB en total (lo más antiguo se borra solo). Se libera desde «Borrar caché». ¿Activarlo?",
@@ -1780,7 +1778,6 @@ const es = {
       tracksSortedByGroup: "Pistas ordenadas por grupo.",
       tracksAlreadySortedByGroup: "Las pistas ya estaban ordenadas por grupo.",
       noTrackGroupRecognized: "Ninguna pista cambió: o ya tenían el color de su grupo o su nombre no es de ningún grupo.",
-      autoWarpUpdated: "Warp automático actualizado.",
       prerenderedPitchUpdated: "Cambio de tono preparado actualizado.",
       autoSaveUpdated: "Autoguardado actualizado.",
       projectAutoSaved: "Proyecto guardado automáticamente.",
@@ -3146,19 +3143,7 @@ const es = {
     regionTransposeNoSelection: "Selecciona una region para cambiar el tono.",
     regionMasterNoSelection:
       "Selecciona una region para ajustar el volumen master.",
-    regionWarpLabel: "Warp y tempo",
-    regionWarpSummaryOff: "Apagado",
-    regionWarpToggleAria: "Activar warp en la region seleccionada",
-    regionWarpToggleOn: "Activado",
-    regionWarpToggleOff: "Apagado",
-    regionWarpSourceBpmAria: "BPM original del audio fuente",
-    regionWarpSourceBpmLabel: "BPM original",
-    regionWarpSourceBpmDownAria: "Bajar 1 el BPM original",
-    regionWarpSourceBpmUpAria: "Subir 1 el BPM original",
-    regionWarpNoSelection: "Selecciona una region para activar warp.",
-    regionWarpRatioDisplay: "{{source}} → {{target}} (×{{ratio}})",
-    regionWarpSemanticsOn: "Cambiar el tono no cambia la velocidad.",
-    regionWarpSemanticsOff: "Cambiar el tono también cambia la velocidad.",
+    regionWarpNoSelection: "Selecciona una canción para cambiar su tempo.",
     regionTempoLabel: "Tempo de la canción",
     regionTempoAria: "Tempo de la canción en BPM",
     regionTempoDownAria: "Bajar 1 BPM la canción",
@@ -3166,7 +3151,7 @@ const es = {
     regionTempoReset: "Original",
     regionTempoResetAria: "Volver al tempo original de la canción",
     regionTempoHintOriginal:
-      "Tempo original. Al cambiarlo se activa el warp y la canción va más rápida o más lenta sin cambiar el tono.",
+      "Tempo original. Al cambiarlo la canción va más rápida o más lenta sin cambiar el tono.",
     regionTempoHintChanged: "{{percent}} % respecto al original ({{bpm}} BPM).",
     cancelJump: "Cancelar salto",
     tracksCount: "{{count}} tracks",
@@ -3493,9 +3478,6 @@ const es = {
       key: "Tono original",
       transpose: "Transposición",
       tempoSection: "Tempo",
-      warp: "Warp",
-      warpOn: "Activado",
-      warpOff: "Desactivado",
       levelSection: "Nivel",
       boundsSection: "Inicio y fin",
       start: "Inicio",
@@ -4010,7 +3992,7 @@ const es = {
         },
         done: {
           title: "Ya puedes empezar",
-          body: "Ya sabes dónde está cada cosa. En el botón TUTORIAL te esperan dos recorridos más: «Montar una canción», para la vista DAW a fondo, y «Preparar el directo», con los saltos, el vamp y el warp. Se pueden repetir por separado cuando los necesites.",
+          body: "Ya sabes dónde está cada cosa. En el botón TUTORIAL te esperan dos recorridos más: «Montar una canción», para la vista DAW a fondo, y «Preparar el directo», con los saltos, el vamp y el tempo. Se pueden repetir por separado cuando los necesites.",
         },
       },
     },
@@ -4117,7 +4099,7 @@ const es = {
         },
         done: {
           title: "Ya sabes montar",
-          body: "Te queda el recorrido de directo, en el mismo botón TUTORIAL: los modos de salto, el vamp, el master, el cambio de tono y el warp.",
+          body: "Te queda el recorrido de directo, en el mismo botón TUTORIAL: los modos de salto, el vamp, el master, el cambio de tono y el tempo.",
         },
       },
     },
@@ -4163,7 +4145,7 @@ const es = {
     },
     live: {
       name: "Preparar el directo",
-      summary: "Modos de salto, vamp, master, cambio de tono y warp.",
+      summary: "Modos de salto, vamp, master, cambio de tono y tempo.",
       steps: {
         intro: {
           title: "Preparar el directo",
@@ -4187,11 +4169,11 @@ const es = {
         },
         transpose: {
           title: "Cambio de tono",
-          body: "Sube o baja semitonos la canción seleccionada, en caliente. Sin warp, cambiar el tono cambia también la velocidad; con warp activado la duración se conserva. Es la diferencia entre transportar para el cantante y descuadrar el clic.",
+          body: "Sube o baja semitonos la canción seleccionada, en caliente. La duración se conserva: el clic y la voz guía siguen cuadrando con la canción.",
         },
         warp: {
-          title: "Warp",
-          body: "Desacopla el tono de la velocidad: con warp puedes cambiar de tono sin que la canción se acelere, y cambiar el BPM sin que suba de tono. Necesita saber el BPM original del audio — si ese dato está mal, todo lo demás sale descuadrado.",
+          title: "Tempo",
+          body: "Acelera o frena la canción sin que cambie el tono, y con el clic siempre cuadrado. «Original» la devuelve a su tempo de grabación.",
         },
         done: {
           title: "Listo para el escenario",

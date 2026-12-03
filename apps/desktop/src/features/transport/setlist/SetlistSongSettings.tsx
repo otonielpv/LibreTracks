@@ -42,7 +42,6 @@ type SetlistSongSettingsProps = { onOpenInDaw: () => void } & Pick<
   | "setStatus"
   | "onSnapshotApplied"
   | "onSelectedRegionTransposeChange"
-  | "onSelectedRegionWarpToggle"
   | "onSelectedRegionTempoChange"
   | "onTapTempo"
   | "workspaceEndSeconds"
@@ -191,7 +190,6 @@ function SetlistSongSettingsComponent({
   setStatus,
   onSnapshotApplied,
   onSelectedRegionTransposeChange,
-  onSelectedRegionWarpToggle,
   onSelectedRegionTempoChange,
   onTapTempo,
   onOpenInDaw,
@@ -334,16 +332,6 @@ function SetlistSongSettingsComponent({
       </SettingsSection>
 
       <SettingsSection icon="speed" title={t("setlistView.edit.tempoSection")}>
-        {!appSettings.autoWarp ? <Field label={t("setlistView.edit.warp")}>
-          <button
-            type="button"
-            className={`lt-setlist-settings-button${region.warpEnabled ? " is-active" : ""}`}
-            aria-pressed={region.warpEnabled}
-            onClick={() => onSelectedRegionWarpToggle(!region.warpEnabled)}
-          >
-            {region.warpEnabled ? t("setlistView.edit.warpOn") : t("setlistView.edit.warpOff")}
-          </button>
-        </Field> : null}
         <RegionTempoControl
           key={region.id}
           currentBpm={pendingPitch.bpm ?? currentBpm}

@@ -112,7 +112,6 @@ export type SongViewBindings = {
   setStatus: (message: string) => void;
   /** The toolbar's handlers for the SELECTED song (transpose, warp, tempo). */
   onSelectedRegionTransposeChange: (nextTransposeSemitones: number) => void;
-  onSelectedRegionWarpToggle: (nextEnabled: boolean) => void;
   onSelectedRegionTempoChange: (region: SongRegionSummary, nextBpm: number) => void;
   /** End of the timeline workspace: the cap a typed position is clamped to. */
   workspaceEndSeconds: number;

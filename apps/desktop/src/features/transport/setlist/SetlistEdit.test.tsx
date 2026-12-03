@@ -157,13 +157,12 @@ describe("Edit → Song", () => {
     const spies = {
       onSetSongKey: vi.fn(),
       onSelectedRegionTransposeChange: vi.fn(),
-      onSelectedRegionWarpToggle: vi.fn(),
       onSelectedRegionTempoChange: vi.fn(),
       onMasterGainChange: vi.fn(),
       onMasterGainCommit: vi.fn(),
     };
     const base = props(spies);
-    render(<SetlistView {...base} appSettings={{ ...base.appSettings, autoWarp: false }} layoutClass="wide" />);
+    render(<SetlistView {...base} layoutClass="wide" />);
     enterEdit();
 
     fireEvent.change(screen.getByRole("combobox", { name: "setlistView.edit.key" }), { target: { value: "E" } });
@@ -171,9 +170,6 @@ describe("Edit → Song", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "timelineToolbar.regionTransposeUpAria" }));
     expect(spies.onSelectedRegionTransposeChange).toHaveBeenCalledWith(3);
-
-    fireEvent.click(screen.getByRole("button", { name: "setlistView.edit.warpOff" }));
-    expect(spies.onSelectedRegionWarpToggle).toHaveBeenCalledWith(true);
 
     const drawer = document.querySelector(".lt-setlist-drawer") as HTMLElement;
     const master = within(drawer).getByRole("slider", { name: "setlistView.mixer.masterAria:Beta" });

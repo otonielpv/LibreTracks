@@ -102,7 +102,6 @@ import {
   updateLiveRegionMasterGain,
   updateSongRegion,
   updateSongRegionTranspose,
-  updateSongRegionWarp,
   setSongRegionTempo,
   updateSongRegionKey,
   setSongRegionCompactWidth,
@@ -1876,7 +1875,6 @@ export function TransportPanelContent() {
     handleSongTrackLayoutChange,
     handleDefaultSongTemplateChange,
     handleAutoColorNewTracksChange,
-    handleAutoWarpChange,
     handlePrerenderedPitchChange,
     handleReferenceImportedAudioChange,
     handleAutoSaveEnabledChange,
@@ -3211,42 +3209,6 @@ export function TransportPanelContent() {
     [applyPlaybackSnapshot, runAction, selectedRegion, setStatus, t],
   );
 
-  // Warp: keep the same shape as transpose handler. The IPC carries both
-  // the toggle and the source BPM; when enabling for the first time we
-  // auto-fill source BPM with the timeline's effective tempo at the region
-  // start so the initial ratio is 1.0 (no audible change). The user then
-  // fine-tunes via the +/- stepper.
-  const handleSelectedRegionWarpToggle = useCallback(
-    (nextEnabled: boolean) => {
-      if (!selectedRegion) return;
-      const targetRegionId = selectedRegion.id;
-      const previousSourceBpm = selectedRegion.warpSourceBpm;
-      // When enabling and no source BPM has been configured, seed it with the
-      // effective tempo at the region start. When disabling we pass null so the
-      // backend leaves the previously-configured value untouched.
-      const effectiveBpm = getEffectiveBpmAt(song, selectedRegion.startSeconds);
-      const sourceBpm = nextEnabled
-        ? (previousSourceBpm ?? effectiveBpm)
-        : null;
-      void runAction(async () => {
-        const nextSnapshot = await updateSongRegionWarp(
-          targetRegionId,
-          nextEnabled,
-          sourceBpm,
-        );
-        if (nextEnabled) recordProductEvent("feature_warp");
-        // Refetch the SongView: toggling warp can flip overlapping clips
-        // between Bungee (warp-on) and Varispeed (warp-off + pitch), and
-        // both paths produce different audible durations than Direct. The
-        // old optimistic patch left clip widths stale until the next
-        // structural mutation.
-        await refreshSongView({ sync: true });
-        applyPlaybackSnapshot(nextSnapshot);
-      });
-    },
-    [applyPlaybackSnapshot, refreshSongView, runAction, selectedRegion, song],
-  );
-
   // One last-wins stream per region so a master-gain drag never has two
   // update_live_region_master_gain calls in flight: the command is `(async)`
   // on the Rust side and takes the session lock, so overlapping calls could
@@ -3395,7 +3357,6 @@ export function TransportPanelContent() {
     () =>
       createCompactSongHandlers({
         getSong: () => songRef.current,
-        getAutoWarp: () => appSettingsRef.current.autoWarp,
         refreshSongView,
         runAction,
         applyPlaybackSnapshot,
@@ -3414,7 +3375,6 @@ export function TransportPanelContent() {
         updateSongRegion,
         updateSongRegionKey,
         setSongRegionCompactWidth,
-        upsertSongTempoMarker,
         setSongRegionTempo,
         deleteSongRegion,
         exportRegionAsPackage,
@@ -6488,7 +6448,6 @@ export function TransportPanelContent() {
     onResizeSong: songViewHandlers.resizeSong, onMoveSong: songViewHandlers.moveSong,
     runAction, setStatus,
     onSelectedRegionTransposeChange: pendingPitchGate.onTransposeChange,
-    onSelectedRegionWarpToggle: handleSelectedRegionWarpToggle,
     onSelectedRegionTempoChange: pendingPitchGate.onTempoChange,
     workspaceEndSeconds: workspaceDurationSeconds,
     onRenameSong: handleCompactRenameSong,
@@ -7120,8 +7079,6 @@ export function TransportPanelContent() {
                     }
                     onSelectedRegionTransposeChange={soundingTransposeChange}
                     selectedRegionEffectiveBpm={selectedRegionEffectiveBpm}
-                    autoWarp={appSettings.autoWarp}
-                    onSelectedRegionWarpToggle={handleSelectedRegionWarpToggle}
                     onSelectedRegionTempoChange={pendingPitchGate.onTempoChange}
                     onSelectedRegionMasterGainChange={
                       handleSelectedRegionMasterGainChange
@@ -7691,7 +7648,6 @@ export function TransportPanelContent() {
               }
               onDefaultSongTemplateChange={handleDefaultSongTemplateChange}
               onAutoColorNewTracksChange={handleAutoColorNewTracksChange}
-              onAutoWarpChange={handleAutoWarpChange}
               onPrerenderedPitchChange={handlePrerenderedPitchChange}
               onReferenceImportedAudioChange={handleReferenceImportedAudioChange}
               onAutoSaveEnabledChange={handleAutoSaveEnabledChange}

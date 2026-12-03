@@ -928,15 +928,11 @@ impl DesktopSession {
             )));
         }
 
-        let auto_warp = audio
-            .current_settings()
-            .map(|settings| settings.auto_warp)
-            .unwrap_or(true);
         // Con puntos de velocidad dentro, la canción necesita el warp aunque su
         // arranque vuelva al tempo original.
         let has_speed_points = libretracks_core::region_has_tempo_automation(&song, region);
         let warp_enabled = has_speed_points
-            || !(auto_warp && region.transpose_semitones == 0 && bpm == source_bpm);
+            || !(region.transpose_semitones == 0 && bpm == source_bpm);
         scale_region_tempo(&mut song, region_id, bpm)?;
         if let Some(region) = song
             .regions
@@ -985,17 +981,11 @@ impl DesktopSession {
             .iter()
             .find(|region| region.id == region_id)
             .ok_or_else(|| DesktopError::RegionNotFound(region_id.to_string()))?;
-        let auto_warp = audio
-            .current_settings()
-            .map(|settings| settings.auto_warp)
-            .unwrap_or(true);
         let enable_warp = !region_before.warp_enabled
             && transpose_semitones != 0
-            && region_before.transpose_semitones != transpose_semitones
-            && auto_warp;
+            && region_before.transpose_semitones != transpose_semitones;
         let source_bpm = effective_bpm_at(&song, region_before.start_seconds);
-        let disable_warp = auto_warp
-            && region_before.warp_enabled
+        let disable_warp = region_before.warp_enabled
             && transpose_semitones == 0
             && region_before.warp_source_bpm == Some(source_bpm)
             && !libretracks_core::region_has_tempo_automation(&song, region_before);

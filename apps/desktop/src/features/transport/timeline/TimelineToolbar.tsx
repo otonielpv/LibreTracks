@@ -157,8 +157,6 @@ type TimelineToolbarProps = {
   onSelectedRegionTransposeChange: (nextTransposeSemitones: number) => void;
   /** Effective timeline BPM at the start of the selected region. */
   selectedRegionEffectiveBpm: number;
-  autoWarp?: boolean;
-  onSelectedRegionWarpToggle: (nextEnabled: boolean) => void;
   onSelectedRegionTempoChange: (
     region: SongRegionSummary,
     nextBpm: number,
@@ -301,8 +299,6 @@ export function TimelineToolbar({
   onCancelPendingJump,
   onSelectedRegionTransposeChange,
   selectedRegionEffectiveBpm,
-  autoWarp = true,
-  onSelectedRegionWarpToggle,
   onSelectedRegionTempoChange,
   onSelectedRegionMasterGainChange,
   onSelectedRegionMasterGainCommit,
@@ -396,23 +392,8 @@ export function TimelineToolbar({
 
   const warpEnabled = selectedRegion?.warpEnabled ?? false;
   const warpSourceBpm = selectedRegion?.warpSourceBpm ?? null;
-  const warpRatio =
-    warpEnabled &&
-    warpSourceBpm &&
-    warpSourceBpm > 0 &&
-    selectedRegionEffectiveBpm > 0
-      ? selectedRegionEffectiveBpm / warpSourceBpm
-      : null;
   const warpSummary = selectedRegion
-    ? autoWarp
-      ? `${formatBpm(selectedRegionEffectiveBpm)} BPM`
-      : warpEnabled && warpSourceBpm && warpRatio
-      ? t("timelineToolbar.regionWarpRatioDisplay", {
-          source: formatBpm(warpSourceBpm),
-          target: formatBpm(selectedRegionEffectiveBpm),
-          ratio: warpRatio.toFixed(3),
-        })
-      : t("timelineToolbar.regionWarpSummaryOff")
+    ? `${formatBpm(selectedRegionEffectiveBpm)} BPM`
     : t("timelineToolbar.regionWarpNoSelection");
   const warpControlsDisabled = !canEdit || controlsDisabled || !selectedRegion;
 
@@ -1151,7 +1132,7 @@ export function TimelineToolbar({
           />
 
           <ControlGroup
-            title={t(autoWarp ? "setlistView.edit.tempoSection" : "timelineToolbar.regionWarpLabel")}
+            title={t("setlistView.edit.tempoSection")}
             summary={warpSummary}
             open={openGroup === "warp"}
             onToggleOpen={() =>
@@ -1162,28 +1143,6 @@ export function TimelineToolbar({
             details={
               selectedRegion ? (
                 <div className="lt-warp-panel">
-                  {!autoWarp ? <div className="lt-warp-panel-section">
-                    <span className="lt-warp-panel-label">Warp</span>
-                    <div className="lt-warp-panel-row">
-                      <button
-                        type="button"
-                        className={`lt-warp-toggle ${warpEnabled ? "is-active" : ""}`}
-                        aria-label={t("timelineToolbar.regionWarpToggleAria")}
-                        aria-pressed={warpEnabled}
-                        disabled={warpControlsDisabled}
-                        onClick={() => onSelectedRegionWarpToggle(!warpEnabled)}
-                      >
-                        {warpEnabled
-                          ? t("timelineToolbar.regionWarpToggleOn")
-                          : t("timelineToolbar.regionWarpToggleOff")}
-                      </button>
-                      <small className="lt-warp-semantics-hint">
-                        {warpEnabled
-                          ? t("timelineToolbar.regionWarpSemanticsOn")
-                          : t("timelineToolbar.regionWarpSemanticsOff")}
-                      </small>
-                    </div>
-                  </div> : null}
                   <RegionTempoControl
                     key={selectedRegion.id}
                     currentBpm={pendingPitch.bpm ?? selectedRegionEffectiveBpm}

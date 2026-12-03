@@ -390,13 +390,6 @@ export function createSettingsHandlers(deps: SettingsHandlerDeps) {
       );
     },
 
-    handleAutoWarpChange(nextValue: boolean) {
-      persistAudioPatch(
-        { autoWarp: nextValue },
-        t("transport.status.autoWarpUpdated"),
-      );
-    },
-
     handlePrerenderedPitchChange(nextValue: boolean) {
       void (async () => {
         // Al activarlo, avisar del disco antes de que se note: cada tono

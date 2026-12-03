@@ -129,7 +129,6 @@ type CompactViewProps = Omit<
   | "runAction"
   | "setStatus"
   | "onSelectedRegionTransposeChange"
-  | "onSelectedRegionWarpToggle"
   | "onSelectedRegionTempoChange"
   | "workspaceEndSeconds"
   | "waveformSummaries"

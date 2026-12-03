@@ -32,7 +32,6 @@ import type {
   TimelineTrackSummary,
 } from "../library/pendingAudioImports";
 import {
-  formatBpm,
   formatTransposeSemitones,
   isMobileApp,
 } from "../desktopApi";
@@ -840,7 +839,7 @@ export function TimelineCanvasPane({
                 region.endSeconds,
                 pixelsPerSecond,
               );
-              const regionDescription = `Carril superior: región ${region.name}${region.warpEnabled ? ", warped" : ""}${region.warpEnabled && region.warpSourceBpm ? `, BPM original ${formatBpm(region.warpSourceBpm)}` : ""}${region.transposeSemitones !== 0 ? `, ${formatTransposeSemitones(region.transposeSemitones)} semitonos` : ""}`;
+              const regionDescription = `Carril superior: región ${region.name}${region.transposeSemitones !== 0 ? `, ${formatTransposeSemitones(region.transposeSemitones)} semitonos` : ""}`;
               return (
                 <button
                   key={region.id}
@@ -849,7 +848,6 @@ export function TimelineCanvasPane({
                   className={[
                     "lt-region-hotspot",
                     selectedRegionId === region.id ? "is-selected" : "",
-                    region.warpEnabled ? "is-warped" : "",
                   ].filter(Boolean).join(" ")}
                   aria-label={regionDescription}
                   title={regionDescription}

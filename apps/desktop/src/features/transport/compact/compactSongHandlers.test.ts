@@ -48,7 +48,6 @@ const songWith = (
 function setup(overrides: Partial<CompactSongHandlerDeps> = {}) {
   const deps: CompactSongHandlerDeps = {
     getSong: () => songWith([region("r1", { name: "Canción 1" })]),
-    getAutoWarp: () => false,
     refreshSongView: vi.fn(async () => null),
     runAction: vi.fn(async (action) => {
       await action();
@@ -69,7 +68,6 @@ function setup(overrides: Partial<CompactSongHandlerDeps> = {}) {
     updateSongRegion: vi.fn(async () => snapshot(3)),
     updateSongRegionKey: vi.fn(async () => snapshot(4)),
     setSongRegionCompactWidth: vi.fn(async () => snapshot(4)),
-    upsertSongTempoMarker: vi.fn(async () => snapshot(5)),
     setSongRegionTempo: vi.fn(async () => snapshot(5)),
     deleteSongRegion: vi.fn(async () => snapshot(6)),
     exportRegionAsPackage: vi.fn(async () => true),
@@ -209,34 +207,26 @@ describe("createCompactSongHandlers", () => {
   });
 
   describe("BPM", () => {
-    it("changes the song speed and refreshes geometry in automatic mode", async () => {
-      const { handlers, deps } = setup({ getAutoWarp: () => true, prompt: vi.fn(async () => "128") });
+    it("changes the song speed and refreshes geometry", async () => {
+      const { handlers, deps } = setup({ prompt: vi.fn(async () => "128") });
       await handlers.handleCompactSetSongBpm("r1");
       await vi.waitFor(() => expect(deps.refreshSongView).toHaveBeenCalledWith({ sync: true }));
       expect(deps.setSongRegionTempo).toHaveBeenCalledWith("r1", 128);
-      expect(deps.upsertSongTempoMarker).not.toHaveBeenCalled();
-    });
-
-    it("upserts a tempo marker at the region start", async () => {
-      const { handlers, deps } = setup({ prompt: vi.fn(async () => "128") });
-      await handlers.handleCompactSetSongBpm("r1");
-
-      expect(deps.upsertSongTempoMarker).toHaveBeenCalledWith(0, 128);
     });
 
     it("accepts a comma decimal separator", async () => {
       const { handlers, deps } = setup({ prompt: vi.fn(async () => "128,5") });
       await handlers.handleCompactSetSongBpm("r1");
 
-      expect(deps.upsertSongTempoMarker).toHaveBeenCalledWith(0, 128.5);
+      expect(deps.setSongRegionTempo).toHaveBeenCalledWith("r1", 128.5);
     });
 
-    it("rejects non-numeric and non-positive input", async () => {
-      for (const raw of ["abc", "0", "-5"]) {
+    it("rejects non-numeric and out-of-range input", async () => {
+      for (const raw of ["abc", "0", "-5", "19", "301"]) {
         const { handlers, deps } = setup({ prompt: vi.fn(async () => raw) });
         await handlers.handleCompactSetSongBpm("r1");
 
-        expect(deps.upsertSongTempoMarker).not.toHaveBeenCalled();
+        expect(deps.setSongRegionTempo).not.toHaveBeenCalled();
         expect(deps.setStatus).toHaveBeenCalledWith("compactView.invalidBpm:{}");
       }
     });
@@ -245,7 +235,7 @@ describe("createCompactSongHandlers", () => {
       const { handlers, deps } = setup({ prompt: vi.fn(async () => null) });
       await handlers.handleCompactSetSongBpm("r1");
 
-      expect(deps.upsertSongTempoMarker).not.toHaveBeenCalled();
+      expect(deps.setSongRegionTempo).not.toHaveBeenCalled();
       expect(deps.setStatus).not.toHaveBeenCalled();
     });
   });
@@ -451,7 +441,7 @@ describe("createCompactSongHandlers", () => {
     handlers.handleCompactSongColumnWidthChange("nope", 20);
 
     expect(deps.updateSongRegion).not.toHaveBeenCalled();
-    expect(deps.upsertSongTempoMarker).not.toHaveBeenCalled();
+    expect(deps.setSongRegionTempo).not.toHaveBeenCalled();
     expect(deps.deleteSongRegion).not.toHaveBeenCalled();
     expect(deps.setExportSongTarget).not.toHaveBeenCalled();
     expect(deps.updateSongRegionKey).not.toHaveBeenCalled();

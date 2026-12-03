@@ -14,7 +14,6 @@ type Props = {
   onDefaultSongTemplateChange: (value: string | null) => void;
   onReferenceImportedAudioChange: (value: boolean) => void;
   onAutoColorNewTracksChange: (value: boolean) => void;
-  onAutoWarpChange: (value: boolean) => void;
   onPrerenderedPitchChange: (value: boolean) => void;
   onAutoSaveEnabledChange: (value: boolean) => void;
   onAutoSaveIntervalMinutesChange: (value: number) => void;
@@ -32,7 +31,6 @@ export function EditingSettingsTab({
   onDefaultSongTemplateChange,
   onReferenceImportedAudioChange,
   onAutoColorNewTracksChange,
-  onAutoWarpChange,
   onPrerenderedPitchChange,
   onAutoSaveEnabledChange,
   onAutoSaveIntervalMinutesChange,
@@ -135,19 +133,6 @@ export function EditingSettingsTab({
                 "Cada pista nueva toma un color de la paleta, recorriéndola en orden, para distinguirlas de un vistazo. Desactívalo si prefieres colorearlas a mano. No repinta las pistas que ya existen.",
             })}
           </small>
-        </span>
-      </label>
-
-      <label className="lt-settings-toggle">
-        <input
-          type="checkbox"
-          checked={appSettings.autoWarp}
-          disabled={disabled}
-          onChange={(event) => onAutoWarpChange(event.target.checked)}
-        />
-        <span className="lt-settings-toggle-copy">
-          <span>{t("transport.settingsModal.autoWarp")}</span>
-          <small>{t("transport.settingsModal.autoWarpHint")}</small>
         </span>
       </label>
 

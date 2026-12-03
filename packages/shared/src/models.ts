@@ -1917,7 +1917,6 @@ export type AppSettings = {
    * turning the switch off later repaints nothing.
    */
   autoColorNewTracks: boolean;
-  autoWarp: boolean;
   /**
    * «Cambio de tono preparado» (equipos de gama baja): el tono/tempo con warp
    * se prepara en segundo plano y suena sin Bungee en directo; mientras tanto
@@ -2054,7 +2053,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   songTrackLayout: "shared",
   defaultSongTemplate: null,
   autoColorNewTracks: true,
-  autoWarp: true,
   prerenderedPitch: false,
   sessionStorageVolume: null,
   referenceImportedAudio: true,
@@ -2410,7 +2408,6 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     // Absent in settings files written before automatic track colours shipped:
     // default to on, matching DEFAULT_APP_SETTINGS and the Rust side.
     autoColorNewTracks: settings.autoColorNewTracks ?? true,
-    autoWarp: settings.autoWarp ?? true,
     prerenderedPitch: settings.prerenderedPitch ?? false,
     sessionStorageVolume: settings.sessionStorageVolume ?? null,
     referenceImportedAudio: settings.referenceImportedAudio ?? true,

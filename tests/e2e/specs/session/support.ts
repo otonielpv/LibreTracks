@@ -14,7 +14,6 @@ export type SessionFixture = {
   unusedAudioFilePath: string;
   sessionFilePath: string;
   initialMetronomeEnabled: boolean | null;
-  initialAutoWarp?: boolean | null;
 };
 
 /** Fundamental frequency of the WAV fixture written by writeToneWav. */
@@ -289,34 +288,22 @@ export async function measureRenderedPitch(trackId: string): Promise<number> {
 }
 
 /**
- * Enable or disable warp on the currently selected region via the toolbar's
- * "Warp y tempo" popover. Warp matters for transpose semantics: WITHOUT warp,
- * a pitch change is global vari-speed (resampling) that shifts every track
- * regardless of its per-track "T"; the per-track transpose-enable flag only has
- * an effect when warp is on. Re-selects the region first (playback can drop it).
+ * Enable or disable warp on a region. The app no longer has a manual warp
+ * switch (it turns on by itself with a pitch or tempo change), so this goes
+ * through the E2E hook to put the engine in a known warp state. Warp matters
+ * for transpose semantics: the per-track transpose-enable flag only has an
+ * effect when warp is on. Re-selects the region first (playback can drop it).
  */
 export async function setRegionWarp(enabled: boolean, regionIndex = 0) {
-  // The manual warp switch only shows with «Warp automático» off.
-  await setAutoWarp(false);
-  const targetId = (await AppPage.songView())?.regions[regionIndex]?.id;
-  if (!targetId) {
+  const view = await AppPage.songView();
+  const region = view?.regions[regionIndex];
+  if (!view || !region) {
     throw new Error(`No region at index ${regionIndex} to warp`);
   }
+  const targetId = region.id;
   await (await regionHotspot(targetId, regionIndex)).click();
-
-  const trigger = await $('button[aria-label="Warp y tempo settings"]');
-  await trigger.waitForClickable({ timeout: 15_000 });
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await trigger.click();
-  }
-
-  const toggle = await $(
-    'button[aria-label="Activar warp en la region seleccionada"]',
-  );
-  await toggle.waitForDisplayed({ timeout: 15_000 });
-  if ((await toggle.getAttribute("aria-pressed")) !== String(enabled)) {
-    await toggle.click();
-  }
+  const sourceBpm = enabled ? (region.warpSourceBpm ?? view.bpm) : null;
+  await AppPage.updateSongRegionWarp(targetId, enabled, sourceBpm);
   await browser.waitUntil(
     async () =>
       ((await AppPage.songView())?.regions.find((r) => r.id === targetId)
@@ -326,30 +313,6 @@ export async function setRegionWarp(enabled: boolean, regionIndex = 0) {
       timeoutMsg: `Region warp did not become ${enabled} in the model`,
     },
   );
-}
-
-/**
- * Turn «Warp automático» on or off the way a user does, in Settings › Editing,
- * so both the UI and the engine see it. These are the machine's real settings:
- * the spec puts the original value back in its `after`.
- */
-export async function setAutoWarp(enabled: boolean) {
-  if (((await AppPage.settings()).autoWarp ?? true) === enabled) return;
-  await AppPage.openSettings();
-  const editingTab = await AppPage.settingsTab("editing");
-  await editingTab.waitForClickable({ timeout: 15_000 });
-  await editingTab.click();
-  const toggle = await $(
-    "//label[contains(@class,'lt-settings-toggle')][.//span[normalize-space()='Warp automático']]//input",
-  );
-  await toggle.waitForClickable({ timeout: 15_000 });
-  await toggle.click();
-  await browser.waitUntil(
-    async () => ((await AppPage.settings()).autoWarp ?? true) === enabled,
-    { timeout: 15_000, timeoutMsg: `autoWarp did not become ${enabled}` },
-  );
-  await AppPage.resetShell();
-  await (await AppPage.settingsTabList).waitForDisplayed({ reverse: true, timeout: 15_000 });
 }
 
 /**

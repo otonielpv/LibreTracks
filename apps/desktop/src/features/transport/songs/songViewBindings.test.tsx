@@ -108,7 +108,6 @@ const stableFields = {
   },
   setStatus: noop,
   onSelectedRegionTransposeChange: noop,
-  onSelectedRegionWarpToggle: noop,
   onSelectedRegionTempoChange: noop,
   workspaceEndSeconds: 600,
   onRenameSong: noop,

@@ -20,7 +20,6 @@ import type {
  */
 export type CompactSongHandlerDeps = {
   getSong: () => SongView | null;
-  getAutoWarp: () => boolean;
   refreshSongView: (options?: { sync?: boolean }) => Promise<SongView | null>;
   runAction: (
     action: () => Promise<void>,
@@ -62,10 +61,6 @@ export type CompactSongHandlerDeps = {
   setSongRegionCompactWidth: (
     regionId: string,
     widthRem: number | null,
-  ) => Promise<TransportSnapshot>;
-  upsertSongTempoMarker: (
-    startSeconds: number,
-    bpm: number,
   ) => Promise<TransportSnapshot>;
   setSongRegionTempo: (regionId: string, bpm: number) => Promise<TransportSnapshot>;
   deleteSongRegion: (regionId: string) => Promise<TransportSnapshot>;
@@ -132,7 +127,6 @@ export function resolveRenamedLibraryFolderBranch(
 export function createCompactSongHandlers(deps: CompactSongHandlerDeps) {
   const {
     getSong,
-    getAutoWarp,
     refreshSongView,
     runAction,
     applyPlaybackSnapshot,
@@ -151,7 +145,6 @@ export function createCompactSongHandlers(deps: CompactSongHandlerDeps) {
     updateSongRegion,
     updateSongRegionKey,
     setSongRegionCompactWidth,
-    upsertSongTempoMarker,
     setSongRegionTempo,
     deleteSongRegion,
     exportRegionAsPackage,
@@ -280,16 +273,13 @@ export function createCompactSongHandlers(deps: CompactSongHandlerDeps) {
     );
     if (raw === null) return;
     const nextBpm = Number(raw.replace(",", "."));
-    const autoWarp = getAutoWarp();
-    if (!Number.isFinite(nextBpm) || nextBpm <= 0 || (autoWarp && (nextBpm < 20 || nextBpm > 300))) {
+    if (!Number.isFinite(nextBpm) || nextBpm < 20 || nextBpm > 300) {
       setStatus(t("compactView.invalidBpm"));
       return;
     }
     void runAction(async () => {
-      const snapshot = autoWarp
-        ? await setSongRegionTempo(regionId, nextBpm)
-        : await upsertSongTempoMarker(currentRegion.startSeconds, nextBpm);
-      if (autoWarp) await refreshSongView({ sync: true });
+      const snapshot = await setSongRegionTempo(regionId, nextBpm);
+      await refreshSongView({ sync: true });
       applyPlaybackSnapshot(snapshot);
       setStatus(
         t("compactView.bpmSet", { name: currentRegion.name, bpm: nextBpm.toFixed(2) }),

@@ -498,7 +498,6 @@ function buildInitialState(): DesktopApiMockState {
       songTrackLayout: "shared",
       defaultSongTemplate: null,
       autoColorNewTracks: true,
-      autoWarp: true,
       prerenderedPitch: false,
       sessionStorageVolume: null,
       referenceImportedAudio: true,
@@ -2296,10 +2295,10 @@ export const testDesktopApiMock = {
       ...state.song,
       regions: state.song.regions.map((region) => {
         if (region.id !== regionId) return region;
-        const enableWarp = state.appSettings.autoWarp && !region.warpEnabled &&
+        const enableWarp = !region.warpEnabled &&
           transposeSemitones !== 0 &&
           region.transposeSemitones !== transposeSemitones;
-        const disableWarp = state.appSettings.autoWarp && region.warpEnabled &&
+        const disableWarp = region.warpEnabled &&
           transposeSemitones === 0 && region.warpSourceBpm === getEffectiveBpmAt(state.song, region.startSeconds);
         return {
           ...region,

@@ -107,7 +107,6 @@ type SettingsPanelProps = {
   onDefaultSongTemplateChange: (value: string | null) => void;
   onReferenceImportedAudioChange: (value: boolean) => void;
   onAutoColorNewTracksChange: (value: boolean) => void;
-  onAutoWarpChange: (value: boolean) => void;
   onPrerenderedPitchChange: (value: boolean) => void;
   onAutoSaveEnabledChange: (value: boolean) => void;
   onAutoSaveIntervalMinutesChange: (value: number) => void;
@@ -188,7 +187,6 @@ export function SettingsPanel({
   onDefaultSongTemplateChange,
   onReferenceImportedAudioChange,
   onAutoColorNewTracksChange,
-  onAutoWarpChange,
   onPrerenderedPitchChange,
   onAutoSaveEnabledChange,
   onAutoSaveIntervalMinutesChange,
@@ -669,7 +667,6 @@ export function SettingsPanel({
                   onDefaultSongTemplateChange={onDefaultSongTemplateChange}
                   onReferenceImportedAudioChange={onReferenceImportedAudioChange}
                   onAutoColorNewTracksChange={onAutoColorNewTracksChange}
-                  onAutoWarpChange={onAutoWarpChange}
                   onPrerenderedPitchChange={onPrerenderedPitchChange}
                   onAutoSaveEnabledChange={onAutoSaveEnabledChange}
                   onAutoSaveIntervalMinutesChange={onAutoSaveIntervalMinutesChange}

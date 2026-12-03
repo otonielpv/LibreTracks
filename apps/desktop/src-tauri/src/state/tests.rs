@@ -1757,27 +1757,11 @@ fn automatic_warp_stays_on_until_both_pitch_and_tempo_are_original() {
 }
 
 #[test]
-fn automatic_warp_reset_respects_manual_mode_and_existing_varispeed() {
+fn automatic_warp_reset_clears_existing_varispeed_pitch() {
     let audio = crate::audio::engine::AudioController::default();
-    let mut settings = audio.current_settings().expect("settings");
-    settings.auto_warp = false;
-    audio.replace_settings(settings).expect("replace settings");
-    let mut session = session_with_song_dir("manual-warp-reset", demo_song());
-
-    session.update_song_region_warp("region_1", true, Some(120.0), &audio).expect("manual warp");
-    session.update_song_region_transpose("region_1", 2, &audio).expect("pitch");
-    session.update_song_region_transpose("region_1", 0, &audio).expect("reset pitch");
-    assert!(session.engine.song().expect("song").regions[0].warp_enabled);
-    session.set_song_region_tempo("region_1", 130.0, &audio).expect("tempo");
-    session.set_song_region_tempo("region_1", 120.0, &audio).expect("reset tempo");
-    assert!(session.engine.song().expect("song").regions[0].warp_enabled);
-
     let mut song = demo_song();
     song.regions[0].transpose_semitones = 2;
     let mut session = session_with_song_dir("auto-warp-varispeed-reset", song);
-    let mut settings = audio.current_settings().expect("settings");
-    settings.auto_warp = true;
-    audio.replace_settings(settings).expect("replace settings");
     session.update_song_region_transpose("region_1", 0, &audio).expect("reset varispeed pitch");
     assert!(!session.engine.song().expect("song").regions[0].warp_enabled);
 }
@@ -1809,58 +1793,6 @@ fn repeated_region_transpose_changes_group_into_one_undo_entry() {
 
     assert_eq!(region.transpose_semitones, 0);
     assert!(!region.warp_enabled);
-}
-
-#[test]
-fn varispeed_expansion_next_to_another_song_returns_descriptive_overlap_error() {
-    let mut song = demo_song();
-    song.duration_seconds = 24.0;
-    song.regions[0].name = "Pueblos todos".into();
-    song.regions.push(SongRegion {
-        drum_loop: None,
-        lyrics: None,
-        key_changes: Vec::new(),
-        id: "region_2".into(),
-        name: "Santo por siempre".into(),
-        start_seconds: 12.0,
-        end_seconds: 24.0,
-        transpose_semitones: 0,
-        warp_enabled: false,
-        warp_source_bpm: None,
-        key: None,
-        master: libretracks_core::SongMaster::default(),
-        compact_column_width_rem: None,
-        chart: None,
-        cover_image: None,
-        voice_guide_count_style: None,
-        structure: None,
-        pitch_changes: Vec::new(),
-        medley: None,
-    });
-    let mut session = session_with_song_dir("transpose-overlap-demo", song);
-    let audio = crate::audio::engine::AudioController::default();
-    let mut settings = audio.current_settings().expect("settings");
-    settings.auto_warp = false;
-    audio.replace_settings(settings).expect("replace settings");
-
-    let error = session
-        .update_song_region_transpose("region_1", -2, &audio)
-        .expect_err("an expanding edge-to-edge varispeed song must be rejected");
-
-    assert_eq!(
-        error.to_string(),
-        "region duration change would overlap: region_1 with region_2"
-    );
-    assert_eq!(
-        session
-            .song_view()
-            .expect("song view should build")
-            .expect("song should remain loaded")
-            .regions[0]
-            .transpose_semitones,
-        0,
-        "the rejected edit must not mutate the loaded session"
-    );
 }
 
 #[test]
