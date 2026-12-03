@@ -327,10 +327,13 @@ function drawActiveVampRange(
 const RULER_GRID_OPACITY_SCALE = 0.45;
 
 /** Opacidad base de las lineas de beat y de compas con la intensidad al 100 %.
- * Antes eran 0.14 / 0.32: comparado con Live la rejilla pesaba demasiado sobre
- * las ondas. El ajuste de intensidad multiplica estos valores. */
-export const GRID_BEAT_ALPHA = 0.09;
-export const GRID_BAR_ALPHA = 0.2;
+ * Fueron 0.14 / 0.32 y luego 0.09 / 0.2; con esos la rejilla se perdía sobre
+ * el fondo oscuro, así que vuelven a verse claramente sin tapar las ondas.
+ * El ajuste de intensidad multiplica estos valores. */
+export const GRID_BEAT_ALPHA = 0.16;
+export const GRID_BAR_ALPHA = 0.36;
+/** Las divisiones más finas que el tiempo (rejilla estrecha, 1/16, tresillos). */
+export const GRID_SUBDIVISION_ALPHA = 0.08;
 
 export function drawGridLines(
   context: CanvasRenderingContext2D,
@@ -357,6 +360,24 @@ export function drawGridLines(
   }
   const beatPath = grid.showBeatGridLines ? new Path2D() : null;
   const barPath = new Path2D();
+  // Una rejilla construida a mano (o de antes del menú «Rejilla») puede no
+  // traer divisiones finas.
+  const subdivisions = grid.subdivisions ?? [];
+  const subdivisionPath = subdivisions.length > 0 ? new Path2D() : null;
+  if (subdivisionPath) {
+    for (
+      let index = firstIndexAtOrAfter(subdivisions, visibleStartSeconds);
+      index < subdivisions.length;
+      index += 1
+    ) {
+      const seconds = subdivisions[index];
+      if (seconds > visibleEndSeconds) break;
+      const x = Math.round(secondsToScreenX(seconds, cameraX, pixelsPerSecond)) + 0.5;
+      if (x < 0 || x > width) continue;
+      subdivisionPath.moveTo(x, 0);
+      subdivisionPath.lineTo(x, height);
+    }
+  }
 
   // Grid lines are snapped to a whole pixel (`Math.round(x) + 0.5`) so each 1px
   // line stays crisp. This is a deliberate crisp-vs-smooth tradeoff: a snapped
@@ -418,6 +439,12 @@ export function drawGridLines(
 
     barPath.moveTo(x, 0);
     barPath.lineTo(x, height);
+  }
+
+  if (subdivisionPath) {
+    context.strokeStyle = themedRgba(186, 202, 197, Math.min(1, GRID_SUBDIVISION_ALPHA * alphaScale));
+    context.lineWidth = 1;
+    context.stroke(subdivisionPath);
   }
 
   if (beatPath) {

@@ -4,6 +4,7 @@ import {
   getSongTempoRegionAtPosition,
   regionKeySequence,
   regionNextKeyChange,
+  regionTransposeAt,
   type SongView,
   type SoundingKey,
 } from "@libretracks/shared/models";
@@ -28,6 +29,10 @@ export type SoundingKeyState = {
   /** El próximo cambio de nota cuando falta poco para él (ver
    * `KEY_CHANGE_HEADS_UP_BARS`); `null` si no hay ninguno cerca. */
   upcoming: SoundingKey | null;
+  /** Transposición que suena ahí (la de la canción o la del cambio de tono
+   * que rige), y ese cambio de tono (`null` si rige la de la canción). */
+  transpose: number;
+  pitchChangeId: string | null;
 };
 
 /** Compases de antelación con los que se avisa de un cambio de nota. */
@@ -38,6 +43,8 @@ const EMPTY: SoundingKeyState = {
   key: null,
   keyStartSeconds: null,
   upcoming: null,
+  transpose: 0,
+  pitchChangeId: null,
 };
 
 export const useSoundingKeyStore = create<SoundingKeyState>(() => EMPTY);
@@ -63,11 +70,20 @@ export function soundingKeyAt(
     sequence.filter((entry) => entry.startSeconds <= positionSeconds + 1e-6).at(-1) ??
     sequence[0] ??
     null;
+  const ruling = [...(region.pitchChanges ?? [])]
+    .filter(
+      (change) =>
+        change.startSeconds > region.startSeconds + 1e-6 && change.startSeconds <= positionSeconds + 1e-6,
+    )
+    .sort((a, b) => a.startSeconds - b.startSeconds)
+    .at(-1);
   return {
     regionId: region.id,
     key: sounding?.key ?? null,
     keyStartSeconds: sounding?.startSeconds ?? null,
     upcoming,
+    transpose: regionTransposeAt(region, positionSeconds),
+    pitchChangeId: ruling?.id ?? null,
   };
 }
 
@@ -77,8 +93,23 @@ function sameState(left: SoundingKeyState, right: SoundingKeyState): boolean {
     left.key === right.key &&
     left.keyStartSeconds === right.keyStartSeconds &&
     left.upcoming?.key === right.upcoming?.key &&
-    left.upcoming?.startSeconds === right.upcoming?.startSeconds
+    left.upcoming?.startSeconds === right.upcoming?.startSeconds &&
+    left.transpose === right.transpose &&
+    left.pitchChangeId === right.pitchChangeId
   );
+}
+
+/**
+ * El cambio de tono que rige bajo el cabezal en esa canción, con lo que suena
+ * desde él; `null` si rige la transposición de la canción o el cabezal está
+ * en otra. Para el control de transposición de la barra (useSoundingTransposeChange).
+ */
+export function soundingPitchChangeIn(
+  state: SoundingKeyState,
+  regionId: string | null | undefined,
+): { id: string; semitones: number } | null {
+  if (!regionId || state.regionId !== regionId || !state.pitchChangeId) return null;
+  return { id: state.pitchChangeId, semitones: state.transpose };
 }
 
 /** Publica la nota bajo el cabezal; no toca el store si nada cambió. */

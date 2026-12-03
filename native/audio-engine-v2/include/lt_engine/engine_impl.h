@@ -151,6 +151,7 @@ private:
     // spoken count/section drifts out of sync with the beat grid (the bank is at
     // 44.1k while render is at 48k, or vice-versa). Empty until a bank is loaded.
     std::string                         voice_guide_voices_dir_;
+    std::vector<CustomCueSource>        voice_guide_custom_cues_;
     std::string                         voice_guide_lang_;
     // Ambient-pad config + the source params of the currently loaded key, kept
     // so the active key can be re-decoded at the new rate on a device SR change

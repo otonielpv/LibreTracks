@@ -275,6 +275,7 @@ Result<Session> session_from_project_json(const std::string& project_json,
                     marker.name = jm.value("name", "");
                     marker.kind = marker_kind_from_string(jm.value("kind", ""));
                     marker.variant = jm.value("variant", 0);
+                    marker.custom_cue = value_any<std::string>(jm, "custom_cue", "cueName", std::string{});
                     // Lane the user dragged the marker into. This path loads a
                     // whole session (LoadSession), so the JSON is the session
                     // document's camelCase — not the snake_case the realtime
@@ -344,6 +345,9 @@ Result<Session> session_from_project_json(const std::string& project_json,
                           });
             }
 
+            // Medley de cada región (SongRegion.medley), para decidir abajo
+            // cuáles siguen de corrido en la siguiente.
+            std::vector<std::pair<Frame, std::string>> medleys;
             if (auto* regions = array_any(jsong, "regions", "regions")) {
                 for (const auto& jr : *regions) {
                     Region region;
@@ -383,6 +387,46 @@ Result<Session> session_from_project_json(const std::string& project_json,
                     region.transpose_semitones = value_any<Semitones>(jr, "transpose_semitones", "transposeSemitones", 0);
                     region.warp_enabled = value_any<bool>(jr, "warp_enabled", "warpEnabled", false);
                     region.warp_source_bpm = value_any<double>(jr, "warp_source_bpm", "warpSourceBpm", 0.0);
+                    // Cambios de tono audibles: Rust los añade en segundos de la
+                    // línea de tiempo (pitchChangesView).
+                    if (auto pc = jr.find("pitchChangesView"); pc != jr.end() && pc->is_array()) {
+                        for (const auto& jc : *pc) {
+                            PitchChangePoint change;
+                            change.frame = seconds_to_frames(jc.value("seconds", 0.0), engine_sample_rate);
+                            change.semitones = jc.value("semitones", static_cast<Semitones>(0));
+                            region.pitch_changes.push_back(change);
+                        }
+                        std::sort(region.pitch_changes.begin(), region.pitch_changes.end(),
+                                  [](const PitchChangePoint& a, const PitchChangePoint& b) {
+                                      return a.frame < b.frame;
+                                  });
+                    }
+                    // Automatización de tempo (session/warp_map.h): Rust la
+                    // añade en segundos; aquí pasa a fotogramas del motor.
+                    for (const char* key : {"warpSegments", "warp_segments"}) {
+                        auto seg_it = jr.find(key);
+                        if (seg_it == jr.end() || !seg_it->is_array()) continue;
+                        const double sr = static_cast<double>(engine_sample_rate);
+                        for (const auto& js : *seg_it) {
+                            WarpSegment segment;
+                            segment.view_start = js.value("view_start", 0.0) * sr;
+                            segment.view_end = js.value("view_end", 0.0) * sr;
+                            segment.source_start = js.value("source_start", 0.0) * sr;
+                            segment.source_end = js.value("source_end", 0.0) * sr;
+                            segment.target = {segment.view_start, segment.view_end,
+                                              js.value("target_start_bpm", 120.0),
+                                              js.value("target_end_bpm", 120.0)};
+                            segment.source = {segment.source_start, segment.source_end,
+                                              js.value("source_start_bpm", 120.0),
+                                              js.value("source_end_bpm", 120.0)};
+                            if (segment.view_end > segment.view_start
+                                && segment.source_end > segment.source_start
+                                && segment.target.start_bpm > 0.0 && segment.target.end_bpm > 0.0
+                                && segment.source.start_bpm > 0.0 && segment.source.end_bpm > 0.0)
+                                region.warp_segments.push_back(segment);
+                        }
+                        break;
+                    }
                     // Per-region master fader (nested SongMaster struct). Falls
                     // back to unity if the project predates the field.
                     if (jr.contains("master") && jr.at("master").is_object()) {
@@ -407,9 +451,30 @@ Result<Session> session_from_project_json(const std::string& project_json,
                                                "voiceGuideCountStyle", std::string{}));
                     // Only add the region if end_frame > start_frame (otherwise it is malformed
                     // and would never match in resolve_region_transpose).
-                    if (region.end_frame > region.start_frame)
+                    if (region.end_frame > region.start_frame) {
+                        medleys.emplace_back(region.start_frame,
+                                             value_any<std::string>(jr, "medley", "medley",
+                                                                    std::string{}));
                         song.regions.push_back(std::move(region));
+                    }
                 }
+            }
+            // Una canción sigue de corrido en la siguiente (por inicio) si las
+            // dos son del mismo medley.
+            for (auto& region : song.regions) {
+                const std::string* own = nullptr;
+                for (const auto& [start, name] : medleys)
+                    if (start == region.start_frame) own = &name;
+                if (!own || own->empty()) continue;
+                const std::string* next = nullptr;
+                Frame next_start = 0;
+                for (const auto& [start, name] : medleys) {
+                    if (start > region.start_frame && (!next || start < next_start)) {
+                        next = &name;
+                        next_start = start;
+                    }
+                }
+                region.flows_into_next = next && *next == *own;
             }
 
             session.songs.push_back(std::move(song));

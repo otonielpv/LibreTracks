@@ -15677,3 +15677,312 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
 .lt-disk-space-toast .lt-link-button {
   flex: none;
 }
+
+/* ── Carril de automatización de tempo (tempo/TempoLaneOverlay) ─────────────
+   Global como el de automatismos, en el color de acento: la curva y los
+   puntos los pinta el canvas (Renderer/drawTempoLane); esta capa solo recibe
+   el puntero y enseña el punto mientras se arrastra. */
+.lt-track-header.lt-midi-track-header.is-tempo {
+  background:
+    linear-gradient(180deg, rgb(var(--lt-accent-rgb) / 0.14) 0%, rgb(var(--lt-accent-rgb) / 0.07) 100%);
+  border-right-color: rgb(var(--lt-accent-rgb) / 0.25);
+  border-bottom-color: rgb(var(--lt-accent-rgb) / 0.2);
+  cursor: default;
+}
+
+.lt-track-header.is-tempo .lt-midi-header-row > .material-symbols-outlined {
+  color: var(--lt-accent);
+  font-size: 18px;
+}
+
+.lt-track-lane.is-tempo {
+  padding-top: 0;
+  border-top: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+  border-bottom: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+}
+
+.lt-tempo-lane-overlay {
+  touch-action: none;
+}
+
+.lt-tempo-drag-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.lt-tempo-drag-ghost-dot {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lt-accent);
+  box-shadow: 0 0 0 3px rgb(var(--lt-accent-rgb) / 0.3);
+}
+
+.lt-tempo-drag-ghost-label {
+  position: absolute;
+  left: 10px;
+  top: -24px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  font: 700 11px "Space Grotesk", sans-serif;
+  color: #000000;
+  background: var(--lt-accent);
+}
+
+/* Punto pegado al borde de arriba: la etiqueta, debajo (laneDrag.dragGhostClass). */
+.lt-tempo-drag-ghost.is-label-below .lt-tempo-drag-ghost-label {
+  top: 10px;
+}
+
+/* Anuncios personalizados en el panel de la voz guía (voiceGuide/customCuesStore). */
+.lt-voice-guide-custom-cues {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lt-voice-guide-custom-cues-hint {
+  flex-basis: 100%;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.lt-voice-guide-custom-cues-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* «Datos de la canción» (songInfo/SongInfoPrompt). */
+.lt-song-info-fields {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.lt-song-info-field {
+  display: grid;
+  gap: 4px;
+}
+
+.lt-song-info-field small {
+  opacity: 0.7;
+}
+
+.lt-song-info-never {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* Carril de tono (tempo/PitchLaneOverlay): lila, como los cambios de tono. */
+.lt-track-header.lt-midi-track-header.is-pitch {
+  background: linear-gradient(180deg, rgb(178 140 255 / 0.16) 0%, rgb(178 140 255 / 0.07) 100%);
+  border-right-color: rgb(178 140 255 / 0.28);
+  border-bottom-color: rgb(178 140 255 / 0.22);
+  cursor: default;
+}
+
+.lt-track-header.is-pitch .lt-midi-header-row > .material-symbols-outlined {
+  color: rgb(178 140 255);
+  font-size: 18px;
+}
+
+.lt-track-lane.is-pitch {
+  padding-top: 0;
+  border-top: 1px solid rgb(178 140 255 / 0.2);
+  border-bottom: 1px solid rgb(178 140 255 / 0.2);
+}
+
+.lt-pitch-drag-ghost .lt-tempo-drag-ghost-dot,
+.lt-pitch-drag-ghost .lt-tempo-drag-ghost-label {
+  background: rgb(178 140 255);
+}
+
+/* Asistente de medley */
+.lt-medley-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.lt-medley-songs {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.lt-medley-song {
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.lt-medley-song-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lt-medley-song-index {
+  min-width: 18px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-medley-song-name {
+  flex: 1 1 140px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt-medley-song-key {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.lt-medley-icon-button {
+  background: transparent;
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 6px;
+  color: inherit;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lt-medley-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lt-medley-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.lt-medley-section-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  background: transparent;
+  border: 1px dashed var(--lt-border, rgba(127, 127, 127, 0.4));
+  border-radius: 999px;
+  color: inherit;
+  padding: 2px 10px;
+  font-size: 12px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.lt-medley-section-chip.is-on {
+  border-style: solid;
+  border-color: var(--lt-accent, currentColor);
+  opacity: 1;
+}
+
+.lt-medley-section-chip small {
+  opacity: 0.7;
+}
+
+/* Teléfono en vertical (el asistente gira al abrirse): todo el ancho, botones
+   que se pueden tocar y el nombre de la canción en su propia línea. */
+@media (orientation: portrait) and (max-width: 500px) {
+  .lt-settings-modal.lt-medley-modal {
+    width: 100%;
+    max-height: calc(100dvh - var(--lt-safe-area-top) - var(--lt-safe-area-bottom) - 1rem);
+    padding: 0.85rem 0.75rem 0.75rem;
+  }
+
+  .lt-medley-modal .lt-settings-modal-header p {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .lt-medley-song-name {
+    flex: 1 1 calc(100% - 30px);
+    white-space: normal;
+  }
+
+  .lt-medley-song-key {
+    flex: 1 1 auto;
+  }
+
+  .lt-medley-icon-button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    font-size: 0.9rem;
+  }
+
+  .lt-medley-section-chip {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.85rem;
+  }
+}
+
+.lt-medley-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 1px 7px;
+  border: 1px solid var(--lt-accent, currentColor);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.lt-cleanup-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* Menú «Rejilla»: un botón de icono junto al imán y, al abrirlo, el mismo
+   popover que Vamp o Salto (en el móvil, la hoja de abajo). */
+.lt-grid-menu-panel {
+  left: 0;
+  transform: none;
+  width: max-content;
+  min-width: 0;
+  max-width: min(34rem, calc(100vw - 2rem));
+}
+
+.lt-grid-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lt-grid-menu-heading {
+  color: rgb(var(--lt-c-bacac5, 186 202 197));
+  font: 700 10px/1 "Space Grotesk", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.lt-grid-menu-panel .lt-segmented-control {
+  flex-wrap: wrap;
+}
+
+.lt-grid-menu-panel .lt-segmented-control button {
+  flex: 1 1 auto;
+  padding-inline: 0.6rem;
+}

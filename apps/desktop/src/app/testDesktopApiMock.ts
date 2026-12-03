@@ -1415,6 +1415,64 @@ export const testDesktopApiMock = {
     });
     return clone(buildSnapshot());
   },
+  applySongChangesAt: async () => clone(buildSnapshot()),
+  getSongSectionsPreview: async () => [] as import("@libretracks/shared/models").StructureSectionSummary[],
+  createMedley: async () => clone(buildSnapshot()),
+  setSongClickTempoAt: async () => clone(buildSnapshot()),
+  listUnusedLibraryAssets: async () => [] as Array<{ filePath: string; sizeBytes: number }>,
+  deleteUnusedLibraryAssets: async () => ({ deleted: 0, freedBytes: 0 }),
+  setSongsMedley: async () => clone(buildSnapshot()),
+  setSongRegionInfo: async () => clone(buildSnapshot()),
+  deleteSongPitchChange: async () => clone(buildSnapshot()),
+  updateSongPitchChange: async () => clone(buildSnapshot()),
+  listCustomVoiceCues: async () => [] as Array<{ name: string; label: string }>,
+  openCustomCuesFolder: async () => "/tmp/custom-cues",
+  insertSongSpeedPoint: async (startSeconds: number, bpm?: number) => {
+    // Simplificado: un punto de velocidad nuevo con el tempo pedido.
+    replaceSong({
+      ...state.song,
+      tempoMarkers: [
+        ...state.song.tempoMarkers,
+        {
+          id: nextId("tempo-marker"),
+          startSeconds: Math.max(0, startSeconds),
+          bpm: bpm ?? state.song.bpm,
+          sourceBpm: state.song.bpm,
+        },
+      ].sort((left, right) => left.startSeconds - right.startSeconds),
+    });
+    return clone(buildSnapshot());
+  },
+  setSongSpeedBpm: async (point: { markerId?: string; regionId?: string }, bpm: number) => {
+    replaceSong({
+      ...state.song,
+      bpm: point.regionId ? bpm : state.song.bpm,
+      tempoMarkers: state.song.tempoMarkers.map((marker) =>
+        marker.id === point.markerId ? { ...marker, bpm } : marker,
+      ),
+    });
+    return clone(buildSnapshot());
+  },
+  setSongTempoMarkerSpeed: async (markerId: string, changesSpeed: boolean) => {
+    replaceSong({
+      ...state.song,
+      tempoMarkers: state.song.tempoMarkers.map((marker) =>
+        marker.id === markerId
+          ? { ...marker, sourceBpm: changesSpeed ? marker.bpm : undefined }
+          : marker,
+      ),
+    });
+    return clone(buildSnapshot());
+  },
+  moveSongSpeedPoint: async (markerId: string, startSeconds: number) => {
+    replaceSong({
+      ...state.song,
+      tempoMarkers: state.song.tempoMarkers
+        .map((marker) => (marker.id === markerId ? { ...marker, startSeconds } : marker))
+        .sort((left, right) => left.startSeconds - right.startSeconds),
+    });
+    return clone(buildSnapshot());
+  },
   setSongTempoMarkerRamp: async (markerId: string, ramp: boolean) => {
     replaceSong({
       ...state.song,

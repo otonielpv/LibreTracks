@@ -110,6 +110,7 @@ const MARKER_KIND_LABELS: Record<MarkerKind, string> = {
   loud: "Loud",
   here_we_go: "Here We Go",
   horns: "Horns",
+  custom_cue: "Custom announcement",
 };
 
 

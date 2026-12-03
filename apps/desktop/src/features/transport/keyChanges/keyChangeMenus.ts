@@ -82,29 +82,36 @@ export function keyChangeAtCursorAction(
   return {
     label: `${t("transport.keyChanges.addAtCursor")} ▸`,
     disabled: !inside,
-    // Submenú: se abre un poco desplazado del menú del que sale.
-    onSelect: () =>
-      openKeyPicker(
-        {
-          x: deps.contextMenuPositionRef.current.x + 12,
-          y: deps.contextMenuPositionRef.current.y + 12,
-        },
-        t("transport.keyChanges.addAtCursorTitle", { time: formatClock(cursorSeconds) }),
-        null,
-        [],
-        (key) =>
-          commitKeyChanges(
-            region,
-            [
-              ...asInputs(region.keyChanges ?? []),
-              { startSeconds: cursorSeconds, key },
-            ],
-            t("transport.keyChanges.added", { key, time: formatClock(cursorSeconds) }),
-            deps,
-          ),
+    onSelect: () => openAddKeyChangePicker(region, cursorSeconds, deps),
+  };
+}
+
+/** Las notas para un cambio nuevo en `seconds`, como submenú (un poco
+ * desplazado del menú del que sale). También lo usa Edit → Canción, que elige
+ * el sitio por sección o compás en vez del cursor. */
+export function openAddKeyChangePicker(
+  region: SongRegionSummary,
+  seconds: number,
+  deps: KeyChangeMenuDeps,
+) {
+  const { t } = deps;
+  openKeyPicker(
+    {
+      x: deps.contextMenuPositionRef.current.x + 12,
+      y: deps.contextMenuPositionRef.current.y + 12,
+    },
+    t("transport.keyChanges.addAtCursorTitle", { time: formatClock(seconds) }),
+    null,
+    [],
+    (key) =>
+      commitKeyChanges(
+        region,
+        [...asInputs(region.keyChanges ?? []), { startSeconds: seconds, key }],
+        t("transport.keyChanges.added", { key, time: formatClock(seconds) }),
         deps,
       ),
-  };
+    deps,
+  );
 }
 
 /** Menú de una muesca de cambio de nota en `position`: otra nota, o quitarla. */

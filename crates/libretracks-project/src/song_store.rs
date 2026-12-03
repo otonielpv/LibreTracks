@@ -295,6 +295,7 @@ fn migrate_v2_song(document: LegacySongDocumentV2) -> Result<Song, ProjectError>
             // Legacy sessions predate draggable lanes too: no marker was ever
             // moved out of its kind's lane.
             category_override: None,
+            cue_name: None,
         })
         .collect::<Vec<_>>();
     section_markers.sort_by(|left, right| {
@@ -331,6 +332,8 @@ fn migrate_v2_song(document: LegacySongDocumentV2) -> Result<Song, ProjectError>
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: document.tracks,
         clips: document.clips,
@@ -373,6 +376,8 @@ fn migrate_v3_song(document: LegacySongDocumentV3) -> Result<Song, ProjectError>
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: document.tracks,
         clips: document.clips,
@@ -552,6 +557,8 @@ fn fit_regions_to_clips(song: &mut Song) {
                     cover_image: None,
                     voice_guide_count_style: None,
                     structure: None,
+                    pitch_changes: Vec::new(),
+                    medley: None,
                 });
             }
         }
@@ -602,6 +609,8 @@ fn fit_regions_to_clips(song: &mut Song) {
                 cover_image: None,
                 voice_guide_count_style: None,
                 structure: None,
+                pitch_changes: Vec::new(),
+                medley: None,
             });
         }
     }
@@ -830,6 +839,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 

@@ -7,6 +7,7 @@
 
 mod audio;
 mod commands;
+mod ableton_tempo;
 mod external_project;
 mod infra;
 mod link;
@@ -554,6 +555,8 @@ pub fn run() {
             commands::project::remove_missing_file,
             commands::project::get_missing_media,
             commands::library::delete_library_asset,
+            commands::library::list_unused_library_assets,
+            commands::library::delete_unused_library_assets,
             commands::library::forget_library_assets,
             commands::library::move_library_asset,
             commands::library::create_library_folder,
@@ -713,6 +716,20 @@ pub fn run() {
             commands::timeline::upsert_song_tempo_marker,
             commands::timeline::delete_song_tempo_marker,
             commands::timeline::set_song_tempo_marker_ramp,
+            commands::timeline::insert_song_speed_point,
+            commands::timeline::apply_song_changes_at,
+            commands::timeline::set_song_click_tempo_at,
+            commands::timeline::get_song_sections_preview,
+            commands::timeline::create_medley,
+            commands::timeline::set_songs_medley,
+            commands::timeline::set_song_region_info,
+            commands::timeline::delete_song_pitch_change,
+            commands::timeline::update_song_pitch_change,
+            commands::settings::list_custom_voice_cues,
+            commands::settings::open_custom_cues_folder,
+            commands::timeline::set_song_speed_bpm,
+            commands::timeline::set_song_tempo_marker_speed,
+            commands::timeline::move_song_speed_point,
             commands::timeline::update_song_time_signature,
             commands::timeline::upsert_song_time_signature_marker,
             commands::timeline::delete_song_time_signature_marker,

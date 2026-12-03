@@ -33,6 +33,8 @@ fn region(id: &str, start: f64, end: f64) -> SongRegion {
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 
@@ -42,6 +44,7 @@ fn tempo(id: &str, start: f64, bpm: f64) -> TempoMarker {
         start_seconds: start,
         bpm,
         ramp: false,
+        source_bpm: None,
     }
 }
 
@@ -182,6 +185,7 @@ fn marker(id: &str, start: f64) -> Marker {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     }
 }
 
@@ -317,6 +321,7 @@ fn a_section_kind_can_be_created_in_the_cue_lane() {
             None,
             Some("A Capella".into()),
             Some(MarkerCategory::Cue),
+            None,
             &audio,
         )
         .expect("as cue");
@@ -341,6 +346,7 @@ fn a_section_kind_can_be_created_in_the_cue_lane() {
             None,
             None,
             Some(MarkerCategory::Cue),
+            None,
             &audio,
         )
         .expect("cue");

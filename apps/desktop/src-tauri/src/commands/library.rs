@@ -254,3 +254,33 @@ pub fn delete_library_folder(
         .delete_library_folder(&folder_path)
         .map_err(|error| error.to_string())
 }
+
+/// «Limpiar datos de la sesión»: el audio de la biblioteca que no usa ninguna
+/// canción (ni el historial de deshacer).
+#[tauri::command(async)]
+pub fn list_unused_library_assets(
+    state: State<'_, DesktopState>,
+) -> Result<Vec<crate::state::UnusedLibraryAsset>, String> {
+    let session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .unused_library_assets()
+        .map_err(|error| error.to_string())
+}
+
+/// Borra el audio sin usar de `file_paths` (lo que siga sin usarse).
+#[tauri::command(async)]
+pub fn delete_unused_library_assets(
+    file_paths: Vec<String>,
+    state: State<'_, DesktopState>,
+) -> Result<crate::state::LibraryCleanupResult, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .delete_unused_library_assets(&file_paths)
+        .map_err(|error| error.to_string())
+}

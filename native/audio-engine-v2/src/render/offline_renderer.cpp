@@ -306,8 +306,17 @@ SourceWindow clip_source_window(const Track& track,
     const double off1 = static_cast<double>(overlap_end - clip.timeline_start_frame);
     // One second each side covers the Bungee lead (~5-10k frames) with room.
     const Frame margin = static_cast<Frame>(sample_rate) + 16384;
-    const Frame a = clip.source_start_frame + static_cast<Frame>(std::floor(off0 * k_min)) - margin;
-    const Frame b = clip.source_start_frame + static_cast<Frame>(std::ceil(off1 * k_max)) + margin;
+    double lo = off0 * k_min;
+    double hi = off1 * k_max;
+    // Automatización de tempo: el mapa da los extremos exactos.
+    if (warp_map_region_at(song, overlap_start) || warp_map_region_at(song, overlap_end - 1)) {
+        const double m0 = clip_source_offset_frames(song, clip, overlap_start, 1.0);
+        const double m1 = clip_source_offset_frames(song, clip, overlap_end, 1.0);
+        lo = std::min(lo, std::min(m0, m1));
+        hi = std::max(hi, std::max(m0, m1));
+    }
+    const Frame a = clip.source_start_frame + static_cast<Frame>(std::floor(lo)) - margin;
+    const Frame b = clip.source_start_frame + static_cast<Frame>(std::ceil(hi)) + margin;
     return {a, b};
 }
 
@@ -404,17 +413,19 @@ Result<void> build_voice(ClipRuntime& cr, Frame source_frame, double pitch_scale
 // Mirror of TrackRenderer::render_path_stretched (minus its diagnostics).
 Result<void> render_stretched(ClipRuntime& cr, const ClipBlock& cb,
                               Semitones effective_semitones, double warp_time_ratio,
-                              int sample_rate, Scratch& s) {
+                              int sample_rate, Scratch& s, const Song& song) {
     const Clip& clip = *cr.clip;
     const double safe_ratio = warp_time_ratio > 0.0 ? warp_time_ratio : 1.0;
     const double pitch_scale = std::pow(2.0, static_cast<double>(effective_semitones) / 12.0);
     const long long clip_source_start = static_cast<long long>(clip.source_start_frame);
     const long long timeline_offset = static_cast<long long>(cb.source_frame) - clip_source_start;
 
+    // Misma regla que el directo: con automatización, el mapa de la región.
+    const Frame view_start = clip.timeline_start_frame + static_cast<Frame>(timeline_offset);
     if (!cr.voice) {
         const Frame first_source_frame = static_cast<Frame>(
             clip_source_start
-            + std::llround(static_cast<double>(timeline_offset) * safe_ratio));
+            + std::llround(clip_source_offset_frames(song, clip, view_start, safe_ratio)));
         auto built = build_voice(cr, first_source_frame, pitch_scale, safe_ratio, sample_rate);
         if (built.is_err())
             return built;
@@ -423,7 +434,8 @@ Result<void> render_stretched(ClipRuntime& cr, const ClipBlock& cb,
 
     const long long required_fed_through =
         clip_source_start
-        + std::llround(static_cast<double>(timeline_offset + cb.frames_to_read) * safe_ratio)
+        + std::llround(clip_source_offset_frames(
+            song, clip, view_start + cb.frames_to_read, safe_ratio))
         + bv.feed_lead_frames();
     long long feed_wanted = required_fed_through - bv.fed_through();
     if (feed_wanted < 0 || feed_wanted > kMaxInFrames) {
@@ -781,7 +793,7 @@ Result<void> render_track(RenderContext& ctx, const Song& song, const Track& tra
                     break;
                 case ClipPathKind::Stretched: {
                     auto stretched = render_stretched(cr, cb, d.effective_semitones,
-                                                      d.warp_time_ratio, sample_rate, s);
+                                                      d.warp_time_ratio, sample_rate, s, song);
                     if (stretched.is_err())
                         return stretched;
                     break;
@@ -1383,7 +1395,8 @@ Result<OfflineRenderReport> render_offline(const OfflineRenderRequest& request,
         if (it == guide_banks.end()) {
             std::shared_ptr<VoiceGuideClipBank> bank;
             if (!request.voice_guide_dir.empty())
-                bank = load_voice_guide_bank(request.voice_guide_dir, lang, request.sample_rate);
+                bank = load_voice_guide_bank(request.voice_guide_dir, lang, request.sample_rate,
+                                             request.voice_guide_custom_cues);
             it = guide_banks.emplace(lang, std::move(bank)).first;
         }
         return it->second;
@@ -1652,6 +1665,15 @@ Result<OfflineRenderRequest> offline_render_request_from_json(const std::string&
             req.voice_guide.count_style = voice_guide_count_style_from_int(v.value("count_style", 0));
             req.voice_guide_dir = v.value("voices_dir", std::string());
             req.voice_guide_lang = v.value("lang", std::string());
+            if (auto cues = v.find("custom_cues"); cues != v.end() && cues->is_array()) {
+                for (const auto& item : *cues) {
+                    CustomCueSource cue;
+                    cue.name = item.value("name", std::string());
+                    cue.path = item.value("path", std::string());
+                    if (!cue.name.empty() && !cue.path.empty())
+                        req.voice_guide_custom_cues.push_back(std::move(cue));
+                }
+            }
         }
         if (j.contains("automation") && j["automation"].is_object()) {
             const auto& a = j["automation"];

@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import {
   getEffectiveBpmAt,
   regionEffectiveKeyAt,
+  regionTransposeAt,
   type SongChart,
   type SongRegionSummary,
   type SongView,
@@ -257,17 +258,28 @@ export const LiveChartPanel = memo(function LiveChartPanel({
   const shift = extraSemitones + (guestChords ? personalChordShift(personal.prefs) : 0);
   const spelling: AccidentalPreference =
     guestChords && accidentals === "auto" ? personal.accidentals : accidentals;
-  const spelled = useMemo(
-    () =>
-      chart && region
-        ? spellChart(parseChordPro(chart.text), region.transposeSemitones + shift)
-        : null,
-    [chart, region, shift],
-  );
+  // The chart transposed by what sounds at `seconds`: with pitch changes each
+  // part has its own transposition (a last chorus up +1), spelled once per
+  // distinct one and only when a part asks for it.
+  const spelledAt = useMemo(() => {
+    if (!chart || !region) return null;
+    const parsed = parseChordPro(chart.text);
+    const bySemitones = new Map<number, ReturnType<typeof spellChart>>();
+    return (seconds: number) => {
+      const semitones = regionTransposeAt(region, seconds) + shift;
+      let spelled = bySemitones.get(semitones);
+      if (!spelled) {
+        spelled = spellChart(parsed, semitones);
+        bySemitones.set(semitones, spelled);
+      }
+      return spelled;
+    };
+  }, [chart, region, shift]);
   // The chart spelled for the key sounding at `seconds`: with key changes,
   // each part reads in its own key (see spellChart).
   const docAt = useCallback(
     (seconds: number) => {
+      const spelled = spelledAt?.(seconds);
       if (!spelled || !region) return null;
       const key = regionEffectiveKeyAt(region, seconds);
       const flats =
@@ -276,7 +288,7 @@ export const LiveChartPanel = memo(function LiveChartPanel({
           : personalPrefersFlats(key, shift, spelling);
       return flats ? spelled.flats : spelled.sharps;
     },
-    [spelled, region, shift, spelling],
+    [spelledAt, region, shift, spelling],
   );
   const doc = useMemo(() => (region ? docAt(region.startSeconds) : null), [docAt, region]);
   const markerStarts = useMemo(

@@ -300,7 +300,7 @@ export function PlayheadOverlay({
     // edge-autoscroll rAF loop (which re-evaluates the seek as the camera pans
     // even when the pointer is held still at the edge).
     let latestClientX = event.clientX;
-    let latestAltKey = event.altKey;
+    let latestShiftKey = event.shiftKey;
     let autoScrollFrameId: number | null = null;
 
     // Resolve the current pointer X to a normalized timeline position and push
@@ -322,11 +322,11 @@ export function PlayheadOverlay({
         0,
         Math.max(0, latestPropsRef.current.durationSeconds),
       );
-      // Alt held while dragging suppresses snap-to-grid for the playhead,
-      // matching the convention used by clip-drag and region-resize.
+      // Shift held while dragging suppresses snap-to-grid for the playhead,
+      // the same key every other drag in the app uses.
       const normalizedSeconds = latestPropsRef.current.normalizePositionSeconds
         ? latestPropsRef.current.normalizePositionSeconds(rawSeconds, {
-            allowSnap: !latestAltKey,
+            allowSnap: !latestShiftKey,
           })
         : rawSeconds;
       dragStateRef.current = {
@@ -440,7 +440,7 @@ export function PlayheadOverlay({
       latestClientX = pointerEvent.clientX;
       // Re-evaluate Alt on every move so the user can hold/release it
       // mid-drag to toggle snap behaviour live.
-      latestAltKey = pointerEvent.altKey;
+      latestShiftKey = pointerEvent.shiftKey;
       applySeekAtClientX();
       maybeStartAutoScroll();
     };

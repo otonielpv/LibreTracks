@@ -223,6 +223,20 @@ pub(crate) fn voice_guide_voices_dir(app: &AppHandle) -> Option<String> {
     }
 }
 
+/// La carpeta de anuncios personalizados del usuario (`custom-cues` en los
+/// datos de la app). Se crea si falta, para poder abrirla y meter WAV.
+pub(crate) fn custom_cues_dir(app: &AppHandle) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    let base = app
+        .path()
+        .app_local_data_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .ok()?;
+    let dir = base.join(libretracks_core::custom_cues::CUSTOM_CUES_DIR_NAME);
+    let _ = std::fs::create_dir_all(&dir);
+    Some(dir)
+}
+
 /// Apply voice-guide settings live (enabled/volume/lead bars/count-in/language)
 /// and (re)load the clip bank for the selected language. Persists settings.
 #[tauri::command(async)]
@@ -249,6 +263,59 @@ pub fn set_voice_guide_config_realtime(
         .map_err(|error| error.to_string())?;
     store_settings_and_notify(&app, &settings_store, &settings)?;
     Ok(settings)
+}
+
+/// Un anuncio personalizado para el menú de tipos de marca.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomVoiceCueSummary {
+    /// Nombre del WAV sin extensión: lo que guarda la marca (`cueName`).
+    pub name: String,
+    /// Cómo se enseña: «subir_intensidad_fuerte» → «Subir intensidad fuerte».
+    pub label: String,
+}
+
+/// Los anuncios personalizados (carpeta del usuario y WAV desconocidos de la
+/// carpeta de cues del idioma). Recarga además el banco de la voz guía, para
+/// que un WAV recién metido suene sin reiniciar.
+#[tauri::command(async)]
+pub fn list_custom_voice_cues(
+    app: AppHandle,
+    settings_store: State<'_, AppSettingsStore>,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<CustomVoiceCueSummary>, String> {
+    let settings = settings_store.current().map_err(|error| error.to_string())?;
+    let voices_dir = voice_guide_voices_dir(&app);
+    let cues = libretracks_core::custom_cues::scan_custom_cues(
+        custom_cues_dir(&app).as_deref(),
+        voices_dir.as_deref().map(std::path::Path::new),
+        &settings.voice_guide_language,
+    );
+    if let Some(voices_dir) = voices_dir {
+        // Un banco que no carga no impide ver la lista.
+        let _ = state
+            .audio
+            .load_voice_guide_bank(&voices_dir, &settings.voice_guide_language);
+    }
+    Ok(cues
+        .into_iter()
+        .map(|cue| CustomVoiceCueSummary {
+            name: cue.name,
+            label: cue.label,
+        })
+        .collect())
+}
+
+/// Abre la carpeta de anuncios personalizados en el explorador de archivos.
+#[tauri::command(async)]
+pub fn open_custom_cues_folder(app: AppHandle) -> Result<String, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = custom_cues_dir(&app).ok_or("no custom cues folder")?;
+    let path = dir.to_string_lossy().into_owned();
+    app.opener()
+        .open_path(path.clone(), None::<&str>)
+        .map_err(|error| error.to_string())?;
+    Ok(path)
 }
 
 // ---------------------------------------------------------------------------

@@ -44,6 +44,54 @@ static JumpTrigger trigger_from_json(const json& j) {
 // ---------------------------------------------------------------------------
 namespace {
 
+// Tramos de automatización de tempo de una región (ver session/warp_map.h).
+// Ausentes en sesiones y llamantes de antes: región con un solo ritmo.
+std::vector<PitchChangePoint> parse_pitch_changes(const json& item) {
+    std::vector<PitchChangePoint> changes;
+    auto it = item.find("pitch_changes");
+    if (it == item.end() || !it->is_array()) return changes;
+    for (const auto& jc : *it) {
+        PitchChangePoint change;
+        change.frame = jc.value("frame", static_cast<Frame>(0));
+        change.semitones = jc.value("semitones", static_cast<Semitones>(0));
+        changes.push_back(change);
+    }
+    std::sort(changes.begin(), changes.end(),
+              [](const PitchChangePoint& a, const PitchChangePoint& b) { return a.frame < b.frame; });
+    return changes;
+}
+
+std::vector<WarpSegment> parse_warp_segments(const json& item) {
+    std::vector<WarpSegment> segments;
+    auto it = item.find("warp_segments");
+    if (it == item.end() || !it->is_array()) return segments;
+    segments.reserve(it->size());
+    for (const auto& js : *it) {
+        WarpSegment segment;
+        segment.view_start = js.value("view_start", 0.0);
+        segment.view_end = js.value("view_end", 0.0);
+        segment.source_start = js.value("source_start", 0.0);
+        segment.source_end = js.value("source_end", 0.0);
+        segment.target.start = segment.view_start;
+        segment.target.end = segment.view_end;
+        segment.target.start_bpm = js.value("target_start_bpm", 120.0);
+        segment.target.end_bpm = js.value("target_end_bpm", segment.target.start_bpm);
+        segment.source.start = segment.source_start;
+        segment.source.end = segment.source_end;
+        segment.source.start_bpm = js.value("source_start_bpm", segment.target.start_bpm);
+        segment.source.end_bpm = js.value("source_end_bpm", segment.source.start_bpm);
+        const bool valid = segment.view_end > segment.view_start
+            && segment.source_end > segment.source_start
+            && segment.target.start_bpm > 0.0 && segment.target.end_bpm > 0.0
+            && segment.source.start_bpm > 0.0 && segment.source.end_bpm > 0.0;
+        if (valid) segments.push_back(segment);
+    }
+    std::sort(segments.begin(), segments.end(),
+              [](const WarpSegment& a, const WarpSegment& b) { return a.view_start < b.view_start; });
+    return segments;
+}
+
+
 LoopPatternSpec loop_pattern_from_json(const nlohmann::json& j) {
     LoopPatternSpec p;
     if (!j.is_object()) return p;
@@ -269,6 +317,14 @@ EngineCommand command_from_json(const std::string& raw) {
         CmdLoadVoiceGuideBank c;
         c.voices_dir = j.value("voices_dir", std::string{});
         c.lang = j.value("lang", std::string{});
+        if (auto it = j.find("custom_cues"); it != j.end() && it->is_array()) {
+            for (const auto& item : *it) {
+                CustomCueSource cue;
+                cue.name = item.value("name", std::string{});
+                cue.path = item.value("path", std::string{});
+                if (!cue.name.empty() && !cue.path.empty()) c.custom_cues.push_back(std::move(cue));
+            }
+        }
         return c;
     }
 
@@ -327,10 +383,13 @@ EngineCommand command_from_json(const std::string& raw) {
                 item.value("transpose_semitones", static_cast<Semitones>(0));
             region.warp_enabled = item.value("warp_enabled", false);
             region.warp_source_bpm = item.value("warp_source_bpm", 0.0);
+            region.warp_segments = parse_warp_segments(item);
+            region.pitch_changes = parse_pitch_changes(item);
             region.master_gain = item.value("master_gain", 1.0f);
             region.fade_in_frames = item.value("fade_in_frames", static_cast<Frame>(0));
             region.fade_out_frames = item.value("fade_out_frames", static_cast<Frame>(0));
             region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
+            region.flows_into_next = item.value("flows_into_next", false);
             cmd.regions.push_back(std::move(region));
         }
         return cmd;
@@ -371,6 +430,7 @@ EngineCommand command_from_json(const std::string& raw) {
             marker.frame = item.at("frame").get<Frame>();
             marker.kind = item.value("kind", std::string{});
             marker.variant = item.value("variant", 0);
+            marker.custom_cue = item.value("custom_cue", std::string{});
             marker.category_override = item.value("category_override", std::string{});
             cmd.markers.push_back(std::move(marker));
         }
@@ -438,10 +498,13 @@ EngineCommand command_from_json(const std::string& raw) {
                 item.value("transpose_semitones", static_cast<Semitones>(0));
             region.warp_enabled = item.value("warp_enabled", false);
             region.warp_source_bpm = item.value("warp_source_bpm", 0.0);
+            region.warp_segments = parse_warp_segments(item);
+            region.pitch_changes = parse_pitch_changes(item);
             region.master_gain = item.value("master_gain", 1.0f);
             region.fade_in_frames = item.value("fade_in_frames", static_cast<Frame>(0));
             region.fade_out_frames = item.value("fade_out_frames", static_cast<Frame>(0));
             region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
+            region.flows_into_next = item.value("flows_into_next", false);
             cmd.regions.push_back(std::move(region));
         }
         for (const auto& item : j.at("markers")) {
@@ -451,6 +514,7 @@ EngineCommand command_from_json(const std::string& raw) {
             marker.frame = item.at("frame").get<Frame>();
             marker.kind = item.value("kind", std::string{});
             marker.variant = item.value("variant", 0);
+            marker.custom_cue = item.value("custom_cue", std::string{});
             marker.category_override = item.value("category_override", std::string{});
             cmd.markers.push_back(std::move(marker));
         }
@@ -539,10 +603,13 @@ EngineCommand command_from_json(const std::string& raw) {
                 region.transpose_semitones = item.value("transpose_semitones", static_cast<Semitones>(0));
                 region.warp_enabled = item.value("warp_enabled", false);
                 region.warp_source_bpm = item.value("warp_source_bpm", 0.0);
+            region.warp_segments = parse_warp_segments(item);
+            region.pitch_changes = parse_pitch_changes(item);
                 region.master_gain = item.value("master_gain", 1.0f);
                 region.fade_in_frames = item.value("fade_in_frames", static_cast<Frame>(0));
                 region.fade_out_frames = item.value("fade_out_frames", static_cast<Frame>(0));
                 region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
+                region.flows_into_next = item.value("flows_into_next", false);
                 cmd.regions.push_back(std::move(region));
             }
         }
@@ -554,6 +621,7 @@ EngineCommand command_from_json(const std::string& raw) {
                 marker.frame = item.at("frame").get<Frame>();
                 marker.kind = item.value("kind", std::string{});
                 marker.variant = item.value("variant", 0);
+                marker.custom_cue = item.value("custom_cue", std::string{});
                 // Must mirror the other two marker parsers above. Omitting this
                 // silently reset a dragged marker's lane: SetSongMarkers
                 // delivered the override, then the reload that follows every
@@ -780,6 +848,10 @@ std::string command_to_json(const EngineCommand& cmd) {
             j["type"] = "LoadVoiceGuideBank";
             j["voices_dir"] = c.voices_dir;
             j["lang"] = c.lang;
+            auto cues = nlohmann::json::array();
+            for (const auto& cue : c.custom_cues)
+                cues.push_back({{"name", cue.name}, {"path", cue.path}});
+            j["custom_cues"] = std::move(cues);
         }
         else if constexpr (std::is_same_v<T, CmdSetPadConfig>) {
             j["type"] = "SetPadConfig";

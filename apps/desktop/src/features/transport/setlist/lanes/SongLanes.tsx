@@ -44,7 +44,8 @@ import { computeSongTrackContent } from "../songTrackContent";
 import type { SetlistLayoutClass } from "../useSetlistLayout";
 import { audioLaneType } from "./AudioLane";
 import { AutomationLane } from "./AutomationLane";
-import { TempoLane } from "./TempoLane";
+import { EnvelopeLane } from "./EnvelopeLane";
+import { useLaneActions } from "../../tempo/useLaneActions";
 import { midiLaneType } from "./MidiLane";
 import { videoLaneType } from "./VideoLane";
 import type { VideoLaneBindings } from "../../video/VideoClipHotspots";
@@ -127,6 +128,10 @@ function SongLanesComponent({
   const hasTimelineItems = useTimelineUIStore((state) => state.selectedTimelineItems.length > 0);
   const selectedVideoClipIds = useVideoStore((state) => state.selectedVideoClipIds);
   const touchMenu = useTouchContextMenu();
+  // La pista de tempo es la de la DAW y aquí siempre está (es el carril de
+  // tempo de esta vista); la de tono, solo si se ha añadido.
+  const pitchLaneVisible = useTimelineUIStore((state) => state.pitchLaneVisible);
+  const { tempoLaneActions, pitchLaneActions } = useLaneActions(menus, t);
 
   useLayoutEffect(() => {
     const element = rulerCellRef.current;
@@ -401,6 +406,16 @@ function SongLanesComponent({
       >
         {t("setlistView.tempo.addMeter")}
       </button>
+      {pitchLaneVisible ? null : (
+        <button
+          type="button"
+          className="lt-setlist-settings-button"
+          onClick={() => useTimelineUIStore.getState().setPitchLaneVisible(true)}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">music_note</span>
+          {t("transport.pitchLane.addTrack")}
+        </button>
+      )}
       {song.automationTrack ? (
         <button type="button" className="lt-setlist-settings-button" title={t("setlistView.automation.addAtSectionTitle")} onClick={addCueAtSectionStart}>
           <span className="material-symbols-outlined" aria-hidden="true">bolt</span>
@@ -528,7 +543,18 @@ function SongLanesComponent({
             ))}
           </div>
         </div>
-        <TempoLane song={song} region={region} scale={scale} menus={menus} />
+        <EnvelopeLane
+          kind="tempo"
+          song={song}
+          region={region}
+          scale={scale}
+          menus={menus}
+          onSeek={onSeek}
+          actions={tempoLaneActions}
+        />
+        {pitchLaneVisible ? (
+          <EnvelopeLane kind="pitch" song={song} scale={scale} onSeek={onSeek} actions={pitchLaneActions} />
+        ) : null}
         {rows.length === 0 && !automationRow ? <p className="lt-setlist-tracks-empty">{t("setlistView.lanes.empty")}</p> : null}
         {automationIndex === 0 ? automationRow : null}
         {rows.map(({ track, type }, index) => (

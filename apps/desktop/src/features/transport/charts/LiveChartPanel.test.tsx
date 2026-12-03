@@ -589,6 +589,17 @@ describe("LiveChartPanel", () => {
     expect(chords).toEqual(["G#", "Bb"]);
   });
 
+  it("a pitch change transposes the chords of the parts after it", () => {
+    // The song at +2; from the chorus it sounds at +3 (a pitch change).
+    const target = {
+      ...region(linked, 2),
+      pitchChanges: [{ id: "up", startSeconds: 20, semitones: 3 }],
+    };
+    const { container } = renderPanel(target, { current: 0 });
+    const chords = [...container.querySelectorAll(".lt-chart-chord")].map((node) => node.textContent);
+    expect(chords).toEqual(["D", "G", "A#", "Cm"]);
+  });
+
   it("without section markers shows the whole sheet in order, nothing current, and says how to follow it", () => {
     const target = region(linked);
     const view = { ...songView(target), sectionMarkers: [] } as SongView;

@@ -166,7 +166,7 @@ fn abandoned_jump_fade_gives_the_master_back() {
     assert!(!session.pending_jump_fade_started, "stop gives the level back");
 }
 
-fn demo_song() -> Song {
+pub(crate) fn demo_song() -> Song {
     Song {
         id: "song_move".into(),
         title: "Move Demo".into(),
@@ -195,6 +195,8 @@ fn demo_song() -> Song {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: vec![Track {
             eq: None,
@@ -251,6 +253,7 @@ fn demo_song_with_section() -> Song {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     });
     song
 }
@@ -276,6 +279,8 @@ fn demo_song_with_varispeed_region() -> Song {
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }];
     // Keep the clip inside the varispeed region ([5, 20]) so the song
     // satisfies the clip-inside-region invariant.
@@ -319,6 +324,7 @@ fn musical_position_summary_uses_tempo_markers_beyond_song_duration() {
         start_seconds: 12.0,
         bpm: 60.0,
         ramp: false,
+        source_bpm: None,
     }];
 
     let summary = musical_position_summary(&song, 13.0);
@@ -350,6 +356,7 @@ fn musical_position_summary_restarts_the_bar_at_a_time_signature_marker_off_the_
         start_seconds: 5.0,
         bpm: 60.0,
         ramp: false,
+        source_bpm: None,
     }];
     assert_eq!(musical_position_summary(&song, 5.0).display, "3.3.00");
 }
@@ -365,6 +372,7 @@ pub(crate) fn demo_song_with_two_sections() -> Song {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     });
     song
 }
@@ -380,6 +388,7 @@ fn demo_song_with_three_sections() -> Song {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     });
     song
 }
@@ -406,6 +415,8 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
         SongRegion {
             drum_loop: None,
@@ -425,6 +436,8 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
         SongRegion {
             drum_loop: None,
@@ -444,6 +457,8 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
     ];
     // Keep the clip inside region_1 ([0, 8]) — and small enough that it
@@ -462,6 +477,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         },
         Marker {
             id: "section_2".into(),
@@ -472,6 +488,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         },
     ];
     song
@@ -513,7 +530,7 @@ fn demo_song_with_folder_track() -> Song {
     song
 }
 
-pub(super) fn write_silent_test_wav(path: &Path, duration_seconds: u32) {
+pub(crate) fn write_silent_test_wav(path: &Path, duration_seconds: u32) {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).expect("wav parent dir should exist");
     }
@@ -578,6 +595,8 @@ fn hierarchy_song() -> Song {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: vec![
             Track {
@@ -857,6 +876,7 @@ fn scheduled_jump_snapshot_reports_execute_time_in_view_seconds_for_varispeed_re
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     });
     let expected_execute_seconds = warp_timeline_seconds_at(&song, 18.0);
     let mut session = DesktopSession::default();
@@ -1219,6 +1239,8 @@ fn song_to_view_preserves_track_ids_and_parent_ids_verbatim() {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: vec![
             Track {
@@ -1812,6 +1834,8 @@ fn varispeed_expansion_next_to_another_song_returns_descriptive_overlap_error() 
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     });
     let mut session = session_with_song_dir("transpose-overlap-demo", song);
     let audio = crate::audio::engine::AudioController::default();
@@ -3368,6 +3392,7 @@ fn deleting_the_last_clip_shrinks_song_duration_even_if_markers_remain() {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     });
     save_song(&song_dir, &song).expect("song should save");
 
@@ -4257,6 +4282,8 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
         SongRegion {
             drum_loop: None,
@@ -4276,6 +4303,8 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
     ];
     song.clips = vec![Clip {
@@ -4455,12 +4484,14 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             start_seconds: 10.0,
             bpm: 130.0,
             ramp: false,
+            source_bpm: None,
         },
         TempoMarker {
             id: "tempo_following".into(),
             start_seconds: 17.384615384615387,
             bpm: 140.0,
             ramp: false,
+            source_bpm: None,
         },
     ];
     song.regions = vec![
@@ -4482,6 +4513,8 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
         SongRegion {
             drum_loop: None,
@@ -4501,6 +4534,8 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
         SongRegion {
             drum_loop: None,
@@ -4520,6 +4555,8 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         },
     ];
     song.clips = vec![
@@ -4748,7 +4785,7 @@ fn set_section_marker_kind_updates_kind_without_session_rebuild() {
     let audio = crate::audio::engine::AudioController::default();
 
     session
-        .set_section_marker_kind("section_1", MarkerKind::Chorus, Some(2), &audio)
+        .set_section_marker_kind("section_1", MarkerKind::Chorus, Some(2), None, &audio)
         .expect("set kind should succeed");
 
     // Changing kind/variant is a live marker update for the voice guide, not
@@ -4769,7 +4806,7 @@ fn set_section_marker_kind_rejects_unknown_section() {
     let mut session = session_with_song_dir("section-kind-missing", demo_song_with_section());
     let audio = crate::audio::engine::AudioController::default();
 
-    let result = session.set_section_marker_kind("nope", MarkerKind::Verse, None, &audio);
+    let result = session.set_section_marker_kind("nope", MarkerKind::Verse, None, None, &audio);
     assert!(matches!(
         result,
         Err(crate::infra::error::DesktopError::SectionNotFound(_))
@@ -6281,6 +6318,7 @@ fn song_with_intro_chorus_bridge() -> Song {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         });
     }
     song
@@ -6546,6 +6584,7 @@ fn setting_song_tempo_turns_warp_on_and_scales_every_marker_inside() {
         start_seconds: 6.0,
         bpm: 130.0,
         ramp: false,
+        source_bpm: None,
     }];
     let mut session = session_with_song_dir("region-tempo-scales-markers", song);
     let audio = crate::audio::engine::AudioController::default();
@@ -6575,6 +6614,7 @@ fn changing_a_tempo_marker_of_a_slowed_song_at_its_view_position_edits_it() {
         start_seconds: 6.0,
         bpm: 130.0,
         ramp: false,
+        source_bpm: None,
     }];
     let mut session = session_with_song_dir("tempo-marker-edit-slowed-song", song);
     let audio = crate::audio::engine::AudioController::default();
@@ -6646,6 +6686,7 @@ fn setting_song_tempo_out_of_range_changes_nothing() {
         start_seconds: 6.0,
         bpm: 250.0,
         ramp: false,
+        source_bpm: None,
     }];
     let mut session = session_with_song_dir("region-tempo-out-of-range", song);
     let audio = crate::audio::engine::AudioController::default();

@@ -230,6 +230,57 @@ export function TrackHeadersPane({
           const rowHeight = trackLayout.heightOf(track.id);
           const trackDensityClass = densityFromHeight(rowHeight);
 
+          if (track.isTempo || track.isPitch) {
+            // Pistas de tempo y tono: sin mezcla ni arrastre (van siempre
+            // arriba); su nombre, el botón para quitarlas y su menú.
+            const lane = track.isTempo ? "tempoLane" : "pitchLane";
+            const hide = () => {
+              const ui = useTimelineUIStore.getState();
+              if (track.isTempo) ui.setTempoLaneVisible(false);
+              else ui.setPitchLaneVisible(false);
+            };
+            return (
+              <div
+                key={track.id}
+                className="lt-track-header-row"
+                data-track-id={track.id}
+                data-area-skip
+                style={{ height: rowHeight }}
+              >
+                <div
+                  className={`lt-track-header lt-midi-track-header ${trackDensityClass} ${track.isTempo ? "is-tempo" : "is-pitch"}`}
+                  style={{ height: rowHeight, paddingLeft: 8 }}
+                  aria-label={t(`transport.${lane}.trackHeaderAria`)}
+                  onContextMenu={(event) => onOpenContextMenu(event, track.id)}
+                >
+                  <div className="lt-track-header-body">
+                    <div className="lt-midi-header-row">
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        {track.isTempo ? "speed" : "music_note"}
+                      </span>
+                      <div className="lt-midi-header-text">
+                        <strong>{t(`transport.${lane}.trackName`)}</strong>
+                        <span className="lt-track-meta">{t(`transport.${lane}.trackMeta`)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="lt-midi-power"
+                        aria-label={t(`transport.${lane}.hide`)}
+                        title={t(`transport.${lane}.hide`)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          hide();
+                        }}
+                      >
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
           if (track.isAutomation) {
             return (
               <div

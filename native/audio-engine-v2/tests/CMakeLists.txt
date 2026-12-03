@@ -69,6 +69,9 @@ add_executable(lt_engine_tests
     test_mixer_master_eq.cpp
     test_mixer_eq_baseline.cpp
     test_spectrum_analyzer.cpp
+    test_warp_map.cpp
+    test_custom_cues.cpp
+    test_pitch_changes.cpp
 )
 
 target_link_libraries(lt_engine_tests

@@ -35,6 +35,8 @@ fn region(id: &str, start: f64, end: f64) -> SongRegion {
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 
@@ -267,6 +269,7 @@ fn pushing_a_neighbour_moves_the_moved_song_s_content_once() {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         },
         libretracks_core::Marker {
             id: "m3".into(),
@@ -277,6 +280,7 @@ fn pushing_a_neighbour_moves_the_moved_song_s_content_once() {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         },
     ];
     let mut session = session_with(song, vec![]);
@@ -332,6 +336,7 @@ fn moving_a_warped_song_keeps_the_cue_on_the_same_visible_beat() {
         start_seconds: 0.0,
         bpm: 120.0,
         ramp: false,
+        source_bpm: None,
     }];
     // r2 suena a 100 BPM y se estira a los 120 de la línea de tiempo.
     song.regions[1].warp_enabled = true;

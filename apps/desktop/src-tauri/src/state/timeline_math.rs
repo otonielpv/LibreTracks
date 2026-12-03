@@ -214,6 +214,7 @@ pub(super) fn scale_region_tempo(
             start_seconds: next_start,
             bpm: effective_bpm_at(song, next_start),
             ramp: false,
+            source_bpm: None,
         });
     }
 
@@ -234,6 +235,7 @@ pub(super) fn scale_region_tempo(
             start_seconds: start,
             bpm: target_bpm,
             ramp: false,
+            source_bpm: None,
         });
     }
     song.tempo_markers.sort_by(|left, right| {
@@ -289,7 +291,11 @@ pub(super) fn realign_regions_after_warp_tempo_change(previous_song: &Song, song
 
         let previous_view_end = warp_timeline_seconds_at(song, current_previous_end);
         let desired_view_start = next_downbeat_after_in_view_timeline(song, previous_view_end);
-        let desired_source_start = source_seconds_at_view(song, desired_view_start);
+        // Vista -> fuente ida y vuelta pierde unos 1e-11 s: sin el tope, una
+        // canción pegada a la anterior acaba empezando antes de que esta
+        // termine y la validación rechaza la edición entera (RegionsOutOfOrder).
+        let desired_source_start =
+            source_seconds_at_view(song, desired_view_start).max(current_previous_end);
         let delta = desired_source_start - current_following_start;
         if delta.abs() <= 0.0001 {
             continue;
@@ -649,12 +655,14 @@ pub(super) fn add_varispeed_tempo_boundaries(source_song: &Song, runtime: &mut S
             start_seconds: view_start,
             bpm: effective_bpm_at(source_song, region.start_seconds) * scale,
             ramp: in_ramp(region.start_seconds),
+            source_bpm: None,
         });
         synthetic_markers.push(TempoMarker {
             id: format!("{}_varispeed_end", region.id),
             start_seconds: view_end,
             bpm: effective_bpm_at(source_song, region.end_seconds),
             ramp: in_ramp(region.end_seconds),
+            source_bpm: None,
         });
     }
     runtime.tempo_markers.extend(synthetic_markers);
@@ -738,7 +746,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 name: region.name.clone(),
                 start_seconds: region.start_seconds,
                 end_seconds: replacement.start_seconds,
-                transpose_semitones: region.transpose_semitones,
+                transpose_semitones: region.pitch_between(region.start_seconds, replacement.start_seconds).0,
                 key: keys.key,
                 key_changes: keys.changes,
                 warp_enabled: region.warp_enabled,
@@ -749,6 +757,8 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 cover_image: region.cover_image.clone(),
                 voice_guide_count_style: region.voice_guide_count_style,
                 structure: None,
+                pitch_changes: region.pitch_between(region.start_seconds, replacement.start_seconds).1,
+                medley: region.medley.clone(),
             });
         }
 
@@ -767,7 +777,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 name: region.name.clone(),
                 start_seconds: replacement.end_seconds,
                 end_seconds: region.end_seconds,
-                transpose_semitones: region.transpose_semitones,
+                transpose_semitones: region.pitch_between(replacement.end_seconds, region.end_seconds).0,
                 key: keys.key,
                 key_changes: keys.changes,
                 warp_enabled: region.warp_enabled,
@@ -778,6 +788,8 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 cover_image: region.cover_image.clone(),
                 voice_guide_count_style: region.voice_guide_count_style,
                 structure: None,
+                pitch_changes: region.pitch_between(replacement.end_seconds, region.end_seconds).1,
+                medley: region.medley.clone(),
             });
         }
     }
@@ -967,6 +979,8 @@ mod snap_regions_after_to_downbeats_tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 

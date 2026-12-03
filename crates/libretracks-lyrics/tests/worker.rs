@@ -50,6 +50,7 @@ fn marker(id: &str, kind: MarkerKind, variant: Option<u8>, start: f64) -> Marker
         variant,
         color: None,
         category_override: None,
+        cue_name: None,
     }
 }
 
@@ -85,6 +86,8 @@ fn song(link: Option<LyricsLink>) -> Song {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: vec![],
         clips: vec![],

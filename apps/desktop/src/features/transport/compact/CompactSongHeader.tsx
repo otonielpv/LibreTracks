@@ -254,6 +254,15 @@ export function CompactSongHeaderComponent({
             <KeySequenceLabel region={region} />
           </div>
         ) : null}
+        {region.medley ? (
+          <div
+            className="lt-medley-badge"
+            title={region.flowsIntoNext ? t("transport.medley.flowsAria") : undefined}
+          >
+            {t("transport.medley.badge", { name: region.medley })}
+            {region.flowsIntoNext ? " →" : ""}
+          </div>
+        ) : null}
       </div>
       {contextMenu && canEdit ? (
         <div

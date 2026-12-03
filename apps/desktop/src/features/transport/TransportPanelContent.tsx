@@ -232,6 +232,8 @@ import { useRegionMeters } from "./hooks/useRegionMeters";
 import { useLibraryActions } from "./hooks/useLibraryActions";
 import { useSettingsState } from "./hooks/useSettingsState";
 import { GuideTrackMissingPrompt } from "./voiceGuide/GuideTrackMissingPrompt";
+import { SongInfoPrompt } from "./songInfo/SongInfoPrompt";
+import { MedleyDialogHost } from "./medley/MedleyDialog";
 import { useMidiCapabilities } from "./hooks/useMidiCapabilities";
 import {
   UI_ZOOM_STATUS_EVENT,
@@ -386,6 +388,8 @@ import { useLibraryState } from "./hooks/useLibraryState";
 import { useSongWaveforms } from "./hooks/useSongWaveforms";
 import { useWaveformProgress } from "./hooks/useWaveformProgress";
 import { useVisibleTracks } from "./hooks/useVisibleTracks";
+import { useClipTrimDrag } from "./clipTrim/useClipTrimDrag";
+import { useLaneActions } from "./tempo/useLaneActions";
 import { useMidiRawMessages } from "./hooks/useMidiRawMessages";
 import { useMidiControllerSync } from "./hooks/useMidiControllerSync";
 import { MidiMapBanner } from "./midi/MidiMapBanner";
@@ -404,6 +408,7 @@ import { useMixerFilterStore } from "./mixerFilterStore";
 import { createMidiLearnHandlers } from "./midi/midiLearnHandlers";
 import { createTapTempoHandler } from "./tempo/tapTempoHandler";
 import { usePendingPitchGate } from "./tempo/usePendingPitchGate";
+import { useSoundingTransposeChange } from "./tempo/useSoundingTransposeChange";
 import { createRegionTempoHandler } from "./tempo/regionTempoHandler";
 import { AndroidBackGuard } from "./mobile/AndroidBackGuard";
 import { MissingMediaModal } from "./panels/MissingMediaModal";
@@ -1133,6 +1138,8 @@ export function TransportPanelContent() {
   const cameraX = useTimelineUIStore((state) => state.cameraX);
   const zoomLevel = useTimelineUIStore((state) => state.zoomLevel);
   const trackHeight = useTimelineUIStore((state) => state.trackHeight);
+  const tempoLaneVisible = useTimelineUIStore((state) => state.tempoLaneVisible);
+  const pitchLaneVisible = useTimelineUIStore((state) => state.pitchLaneVisible);
   const snapEnabled = useTimelineUIStore((state) => state.snapEnabled);
   // Maps an action id to its current display shortcut, for showing keys next to
   // context-menu items (Reaper-style).
@@ -2133,6 +2140,16 @@ export function TransportPanelContent() {
   );
 
   // Asas de fade de los clips de audio: ver ./clipFades.
+  // Recortar clips arrastrando sus bordes: ver ./clipTrim.
+  const clipTrimDrag = useClipTrimDrag({
+    getCameraX: () => getCameraX(),
+    getPixelsPerSecond: () => livePixelsPerSecondRef.current,
+    getRegions: () => songRef.current?.regions ?? [],
+    snapSeconds: (seconds, allowSnap) => normalizeTimelineSeekSeconds(seconds, { allowSnap }),
+    runAction,
+    applyPlaybackSnapshot,
+  });
+
   const clipFadeDrag = useClipFadeDrag({
     getCameraX: () => getCameraX(),
     getPixelsPerSecond: () => livePixelsPerSecondRef.current,
@@ -4903,6 +4920,8 @@ export function TransportPanelContent() {
     handleTrackHeaderContextMenu,
     clipContextMenu,
   } = timelineMenus;
+  // Carriles de tempo y tono y «Desde aquí»: ver ./tempo/useLaneActions.
+  const { tempoLaneActions, pitchLaneActions } = useLaneActions(timelineMenus, t);
 
   // Tap-tempo handler. song + playhead position read through getters/refs so
   // the factory stays stable across renders. See ./tempo/tapTempoHandler.
@@ -4952,6 +4971,11 @@ export function TransportPanelContent() {
     applyTempo: handleSelectedRegionTempoChange,
     bpmByRegion,
   });
+  const soundingTransposeChange = useSoundingTransposeChange(
+    selectedRegion?.id,
+    pendingPitchGate.onTransposeChange,
+    timelineMenus.setPitchChangeSemitones,
+  );
 
   // Ruler/lane drag commits + cue editing. `song` and editAutomationCue (which
   // the menu factory rebuilds each render) are read through getters, so this
@@ -5055,6 +5079,10 @@ export function TransportPanelContent() {
       song,
       pendingAudioImports,
       automationTrackName: t("transport.automation.trackName"),
+      tempoLaneVisible,
+      tempoTrackName: t("transport.tempoLane.trackName"),
+      pitchLaneVisible,
+      pitchTrackName: t("transport.pitchLane.trackName"),
     });
   // Mirror the visible-track order into a ref so the global mouse handlers
   // (which intentionally don't re-bind on every track/zoom change) can map a
@@ -5794,6 +5822,10 @@ export function TransportPanelContent() {
       return;
     }
     if (clipFadeDrag.tryBegin(event, event.currentTarget, trackClips)) {
+      return;
+    }
+    // Un borde del clip: recortarlo en vez de moverlo (clipTrim).
+    if (clipTrimDrag.tryBegin(event, event.currentTarget, trackClips)) {
       return;
     }
 
@@ -6689,6 +6721,8 @@ export function TransportPanelContent() {
           onCommitVolume={commitVoiceGuideVolumeDraft}
         />
         <GuideTrackMissingPrompt settings={appSettings} />
+        <SongInfoPrompt />
+        <MedleyDialogHost />
 
         <PadsPopover
           open={isPadsPopoverOpen}
@@ -7084,9 +7118,7 @@ export function TransportPanelContent() {
                         setStatus(t("transport.status.jumpCancelled"));
                       })
                     }
-                    onSelectedRegionTransposeChange={
-                      pendingPitchGate.onTransposeChange
-                    }
+                    onSelectedRegionTransposeChange={soundingTransposeChange}
                     selectedRegionEffectiveBpm={selectedRegionEffectiveBpm}
                     autoWarp={appSettings.autoWarp}
                     onSelectedRegionWarpToggle={handleSelectedRegionWarpToggle}
@@ -7406,6 +7438,8 @@ export function TransportPanelContent() {
                           }}
                           onAutomationCueEdit={handleAutomationCueEdit}
                           keyChangeCallbacks={timelineMenus.keyChangeCallbacks}
+                          tempoLaneActions={tempoLaneActions}
+                          pitchLaneActions={pitchLaneActions}
                           onAutomationLaneContextMenu={(event) => {
                             if (!song) {
                               return;

@@ -101,4 +101,22 @@ double resolve_warp_time_ratio(const Song& song, Frame timeline_frame) noexcept;
 // region as the playhead.
 const Region* region_at_frame(const Song& song, Frame frame) noexcept;
 
+// ── Automatización de tempo (session/warp_map.h) ─────────────────────────
+// Región con warp y tramos de automatización que cubre `frame`, o nullptr.
+const Region* warp_map_region_at(const Song& song, Frame frame) noexcept;
+
+// Fotogramas de fuente que el clip consume desde su arranque hasta
+// `timeline_frame`. Con automatización, por el mapa de su región (el ritmo
+// cambia por el camino); sin ella, `(timeline_frame - inicio) * ratio`, como
+// siempre. Es la ÚNICA regla de lectura: renderer, voces, saltos preparados y
+// exportación la comparten para que no se separen.
+double clip_source_offset_frames(const Song& song, const Clip& clip,
+                                 Frame timeline_frame, double ratio) noexcept;
+
+// Ritmo con el que se prepara la voz Bungee de un clip y con el que se detecta
+// si su mapeo cambió. En una región con automatización el ritmo instantáneo
+// varía con el cabezal; aquí se usa el del inicio de la región para que mover
+// el cabezal no parezca un cambio de mapeo (y no rehaga las voces).
+double stable_warp_ratio(const Song& song, Frame timeline_frame, double ratio) noexcept;
+
 } // namespace lt

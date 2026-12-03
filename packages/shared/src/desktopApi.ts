@@ -6,6 +6,7 @@ import type { PcoArrangement, PcoPlanItem } from "./charts/importedChart";
 
 export type { PcoArrangement, PcoPlanItem };
 import type {
+  CustomVoiceCue,
   DrumKit as RhythmDrumKit,
   LoopPattern as RhythmLoopPattern,
   LoopRowLiveState as RhythmLoopRowLiveState,
@@ -52,6 +53,7 @@ import type {
   RemoteServerInfo,
   SessionExportProgressEvent,
   SongView,
+  StructureSectionSummary,
   SongPackageImportResponse,
   SystemResourceSnapshot,
   TrackKind,
@@ -1172,6 +1174,170 @@ export async function setSongTempoMarkerRamp(
   ramp: boolean,
 ): Promise<TransportSnapshot> {
   return invokeCommand<TransportSnapshot>("set_song_tempo_marker_ramp", { markerId, ramp });
+}
+
+/** Dónde se edita la velocidad: un punto (marca de velocidad) o el arranque
+ * de una canción (región). */
+export type SpeedPointRef = { markerId: string } | { regionId: string };
+
+/** Añade un punto de velocidad en `startSeconds` (vista) sin cambiar lo que
+ * suena; con `bpm`, ya con ese tempo (un solo paso de deshacer). Si ya hay una
+ * marca ahí, la convierte. */
+export async function insertSongSpeedPoint(
+  startSeconds: number,
+  bpm?: number,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("insert_song_speed_point", {
+    startSeconds,
+    bpm: bpm ?? null,
+  });
+}
+
+/** El tempo que suena desde un punto de velocidad o el arranque de una
+ * canción: el audio cambia de velocidad hasta el siguiente punto. */
+export async function setSongSpeedBpm(
+  point: SpeedPointRef,
+  bpm: number,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_speed_bpm", { point, bpm });
+}
+
+/** Convierte una marca de tempo en punto de velocidad, o la devuelve a solo
+ * describir la grabación (el audio vuelve al ritmo anterior). */
+export async function setSongTempoMarkerSpeed(
+  markerId: string,
+  changesSpeed: boolean,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_tempo_marker_speed", {
+    markerId,
+    changesSpeed,
+  });
+}
+
+/** «Desde aquí»: el tempo (cambia la velocidad del audio) y/o el tono
+ * (transposición total en semitonos, sin cambiar la velocidad) que suenan
+ * desde `startSeconds` (vista). Un solo paso de deshacer. */
+export async function applySongChangesAt(
+  startSeconds: number,
+  changes: { bpm?: number | null; semitones?: number | null },
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("apply_song_changes_at", {
+    startSeconds,
+    bpm: changes.bpm ?? null,
+    semitones: changes.semitones ?? null,
+  });
+}
+
+/** Una canción del medley: secciones que suenan (ids de marca del original;
+ * ausente = como está) y su transposición total (ausente = no se toca). */
+export type MedleySongInput = {
+  regionId: string;
+  sectionMarkerIds?: string[] | null;
+  transposeSemitones?: number | null;
+};
+
+export type MedleyInput = {
+  name: string;
+  songs: MedleySongInput[];
+  /** Tempo con el que arranca cada canción; ausente = cada una el suyo. */
+  targetBpm?: number | null;
+  /** Quitar los huecos entre canciones (por defecto, sí). */
+  closeGaps?: boolean;
+};
+
+/** «Tempo del clic y la rejilla desde aquí»: marca de tempo que mueve la
+ * cuadrícula, el clic y la voz guía sin cambiar nunca la velocidad del audio. */
+export async function setSongClickTempoAt(startSeconds: number, bpm: number): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_click_tempo_at", { startSeconds, bpm });
+}
+
+/** Audio de la biblioteca que ninguna canción usa («Limpiar datos»). */
+export type UnusedLibraryAsset = { filePath: string; sizeBytes: number };
+
+export async function listUnusedLibraryAssets(): Promise<UnusedLibraryAsset[]> {
+  return invokeCommand<UnusedLibraryAsset[]>("list_unused_library_assets");
+}
+
+/** Borra el audio sin usar de `filePaths` (lo que siga sin usarse). */
+export async function deleteUnusedLibraryAssets(
+  filePaths: string[],
+): Promise<{ deleted: number; freedBytes: number }> {
+  return invokeCommand<{ deleted: number; freedBytes: number }>("delete_unused_library_assets", { filePaths });
+}
+
+/** Las secciones de una canción, sin capturar ni cambiar nada (asistente de
+ * medley). */
+export async function getSongSectionsPreview(regionId: string): Promise<StructureSectionSummary[]> {
+  return invokeCommand<StructureSectionSummary[]>("get_song_sections_preview", { regionId });
+}
+
+/** Crea o rehace un medley: secciones, orden, tonos y tempo, en un solo paso
+ * de deshacer. Las canciones del medley suenan de corrido. */
+export async function createMedley(plan: MedleyInput): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("create_medley", {
+    plan: {
+      name: plan.name,
+      songs: plan.songs.map((song) => ({
+        regionId: song.regionId,
+        sectionMarkerIds: song.sectionMarkerIds ?? null,
+        transposeSemitones: song.transposeSemitones ?? null,
+      })),
+      targetBpm: plan.targetBpm ?? null,
+      closeGaps: plan.closeGaps ?? true,
+    },
+  });
+}
+
+/** Pone (o quita, con `null`) el medley de varias canciones. */
+export async function setSongsMedley(regionIds: string[], name: string | null): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_songs_medley", { regionIds, name });
+}
+
+/** Tempo, compás y escala de la GRABACIÓN de una canción (diálogo «Datos de
+ * la canción»), en un solo paso de deshacer. Un campo ausente no se toca;
+ * `key: null` deja la canción sin escala. */
+export async function setSongRegionInfo(
+  regionId: string,
+  info: { bpm?: number | null; signature?: string | null; key?: string | null },
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_region_info", {
+    regionId,
+    bpm: info.bpm ?? null,
+    signature: info.signature ?? null,
+    key: info.key ?? null,
+    setKey: "key" in info,
+  });
+}
+
+/** Cambia los semitonos y/o la posición (vista) de un cambio de tono. */
+export async function updateSongPitchChange(
+  changeId: string,
+  changes: { semitones?: number | null; startSeconds?: number | null },
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("update_song_pitch_change", {
+    changeId,
+    semitones: changes.semitones ?? null,
+    startSeconds: changes.startSeconds ?? null,
+  });
+}
+
+/** Borra un cambio de tono audible. */
+export async function deleteSongPitchChange(changeId: string): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("delete_song_pitch_change", { changeId });
+}
+
+/** Mueve un punto de velocidad a `startSeconds` (vista) dentro de su canción
+ * y, con `bpm`, le pone ese tempo: un solo paso de deshacer. */
+export async function moveSongSpeedPoint(
+  markerId: string,
+  startSeconds: number,
+  bpm?: number | null,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("move_song_speed_point", {
+    markerId,
+    startSeconds,
+    bpm: bpm ?? null,
+  });
 }
 
 export async function deleteSongTempoMarker(markerId: string): Promise<TransportSnapshot> {
@@ -2844,6 +3010,8 @@ export async function createSectionMarker(
     name?: string;
     /** "cue" puts a section kind in the cue lane (the spot has a section). */
     categoryOverride?: MarkerCategory | null;
+    /** Anuncio personalizado (`kind: "custom_cue"`): el nombre de su WAV. */
+    cueName?: string | null;
   },
 ): Promise<TransportSnapshot> {
   return invokeCommand<TransportSnapshot>("create_section_marker", {
@@ -2852,6 +3020,7 @@ export async function createSectionMarker(
     variant: options?.variant ?? null,
     name: options?.name ?? null,
     categoryOverride: options?.categoryOverride ?? null,
+    cueName: options?.cueName ?? null,
   });
 }
 
@@ -2920,12 +3089,26 @@ export async function setSectionMarkerKind(
   sectionId: string,
   kind: MarkerKind,
   variant?: number | null,
+  cueName?: string | null,
 ): Promise<TransportSnapshot> {
   return invokeCommand<TransportSnapshot>("set_section_marker_kind", {
     sectionId,
     kind,
     variant: variant ?? null,
+    cueName: cueName ?? null,
   });
+}
+
+/** Los anuncios personalizados (WAV de la carpeta del usuario y los que no
+ * son de serie en la carpeta de cues del idioma). Recarga además el banco de
+ * la voz guía, para que un archivo recién añadido suene ya. */
+export async function listCustomVoiceCues(): Promise<CustomVoiceCue[]> {
+  return invokeCommand<CustomVoiceCue[]>("list_custom_voice_cues");
+}
+
+/** Abre la carpeta de anuncios personalizados; devuelve su ruta. */
+export async function openCustomCuesFolder(): Promise<string> {
+  return invokeCommand<string>("open_custom_cues_folder");
 }
 
 export async function setSectionMarkerColor(

@@ -26,6 +26,7 @@ import { clampRegionResizeEdge, regionResizeBounds } from "../timeline/regionRes
 import type { ContextMenuAction } from "../types";
 import { barSecondsAtFor } from "./songMapModel";
 import { SongCover } from "../songs/SongCoverImage";
+import { SongChangesSection } from "./SongChangesSection";
 
 type SetlistSongSettingsProps = { onOpenInDaw: () => void } & Pick<
   SongViewBindings,
@@ -318,7 +319,17 @@ function SetlistSongSettingsComponent({
           </button>
         </Field>
         <div className="lt-setlist-settings-row">
-          <ActionButton action={entry("transport.keyChanges.addAtCursor")} />
+          <button
+            type="button"
+            className="lt-setlist-settings-button"
+            aria-haspopup="menu"
+            onClick={(event) =>
+              menus.openMenu(event, t("transport.keyChanges.addAtPlace"), menus.addKeyChangeItems(region.id))
+            }
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">add</span>
+            {t("transport.keyChanges.addAtPlace")}
+          </button>
         </div>
       </SettingsSection>
 
@@ -356,6 +367,8 @@ function SetlistSongSettingsComponent({
           <ActionButton action={entry("transport.menu.changeRegionWarpSourceBpm")} />
         </div>
       </SettingsSection>
+
+      <SongChangesSection song={song} region={region} menus={menus} />
 
       <SettingsSection icon="volume_up" title={t("setlistView.edit.levelSection")}>
         <Field label={t("setlistView.mixer.master")}>

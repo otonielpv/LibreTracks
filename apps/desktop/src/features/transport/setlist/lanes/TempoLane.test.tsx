@@ -125,43 +125,33 @@ describe("tempo lane model", () => {
 });
 
 describe("tempo lane", () => {
-  // C1: markers, the ramp as a slope, and the meter changes.
-  it("draws the base tempo, the markers, the ramp slope and the meters", () => {
+  // One tempo lane: the DAW's tempo track (curve + points), always there and
+  // not closable, with the meter changes clickable.
+  it("is one lane, the DAW's tempo track, always shown, with the meter changes", () => {
+    useTimelineUIStore.setState({ tempoLaneVisible: false });
     const { container } = render(<SongLanes {...props()} />);
-    const labels = Array.from(container.querySelectorAll(".lt-setlist-tempo-marker")).map((node) => node.textContent);
-    expect(labels).toEqual(["120 BPM", "120 BPM ↗", "80 BPM"]);
-    expect(container.querySelector('[data-tempo-marker-id="rit"]')?.classList.contains("is-ramp")).toBe(true);
-    expect(container.querySelector('[data-tempo-marker-id="next-song"]')).toBeNull();
-    // Flat 0→600 px, the slope 600→800 px from 120 to 80 BPM, flat to the end.
-    const path = container.querySelector(".lt-setlist-tempo-curve path")?.getAttribute("d") ?? "";
-    expect(path).toContain("L600.0,");
-    const [, flatY] = /M0\.0,([\d.]+)/.exec(path) ?? [];
-    const slopeEnd = /L800\.0,([\d.]+)/.exec(path)?.[1];
-    expect(Number(slopeEnd)).toBeGreaterThan(Number(flatY));
-    expect(Array.from(container.querySelectorAll(".lt-setlist-meter-marker")).map((node) => node.textContent)).toEqual([
-      "2/4",
-      "4/4",
+    expect(container.querySelectorAll(".lt-setlist-lane-row.is-tempo")).toHaveLength(1);
+    const lane = container.querySelector(".lt-setlist-lane-row.is-tempo")!;
+    expect(lane.querySelector(".lt-tempo-lane-overlay")).not.toBeNull();
+    expect(lane.querySelector(".lt-setlist-lane-toggle")).toBeNull();
+    expect(screen.queryByRole("button", { name: "transport.tempoLane.addTrack" })).toBeNull();
+    expect(Array.from(lane.querySelectorAll("[data-meter-marker-id]")).map((node) => node.getAttribute("data-meter-marker-id"))).toEqual([
+      "two",
+      "back",
     ]);
   });
 
-  // C2: the DAW's menus and creators.
-  it("markers open the DAW's menus; the lane's right click is the ruler menu; + Tempo / + Meter at the playhead", () => {
+  it("a meter change opens the DAW's menu; + Tempo / + Meter at the playhead", () => {
     const menuMock = menus();
     const { container } = render(<SongLanes {...props(menuMock)} />);
-    fireEvent.click(container.querySelector<HTMLElement>('[data-tempo-marker-id="rit"]')!);
-    expect(menuMock.tempoMarkerContextMenu).toHaveBeenCalledWith(expect.objectContaining({ id: "rit" }));
     fireEvent.click(container.querySelector<HTMLElement>('[data-meter-marker-id="two"]')!);
     expect(menuMock.timeSignatureMarkerContextMenu).toHaveBeenCalledWith(expect.objectContaining({ id: "two" }));
-    const cell = screen.getByLabelText("setlistView.tempo.lane");
-    Object.defineProperty(cell, "offsetWidth", { configurable: true, value: 1000 });
-    cell.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 48, right: 1000, bottom: 48 }) as DOMRect;
-    fireEvent.contextMenu(cell, { clientX: 250 });
-    expect(menuMock.rulerContextMenu).toHaveBeenCalledWith(25, null);
     fireEvent.click(screen.getByRole("button", { name: "setlistView.tempo.addTempo" }));
     expect(menuMock.changeTimelineBpmAt).toHaveBeenCalledWith(33);
     fireEvent.click(screen.getByRole("button", { name: "setlistView.tempo.addMeter" }));
     expect(menuMock.createTimeSignatureMarkerAt).toHaveBeenCalledWith(33);
   });
+
 
   // C4: nothing caches bars across a tempo change: the same drag lands on the
   // grid of the snapshot in force.

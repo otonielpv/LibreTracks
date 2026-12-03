@@ -49,6 +49,8 @@ fn session() -> DesktopSession {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }],
         tracks: vec![],
         clips: vec![],
@@ -63,6 +65,7 @@ fn session() -> DesktopSession {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }],
     };
     let root = tempdir().expect("temp dir").keep();

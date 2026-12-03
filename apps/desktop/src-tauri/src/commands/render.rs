@@ -309,6 +309,7 @@ pub async fn render_song_audio(
             settings: &settings,
             engine_rate,
             voices_dir,
+            custom_cues_dir: crate::commands::settings::custom_cues_dir(&app),
             staging_root: &staging_root,
             automation: automation.as_ref(),
             pads_dir,
@@ -414,6 +415,8 @@ struct RenderJob<'a> {
     settings: &'a crate::infra::settings::AppSettings,
     engine_rate: u32,
     voices_dir: Option<String>,
+    /// Carpeta de anuncios personalizados del usuario (ver custom_cues).
+    custom_cues_dir: Option<std::path::PathBuf>,
     staging_root: &'a Path,
     /// Set when the user asked to apply the song's automation.
     automation: Option<&'a crate::audio::automation::AutomationDocument>,
@@ -662,6 +665,11 @@ impl RenderJob<'_> {
                 count_style: self.settings.voice_guide_count_style.as_engine_value(),
                 voices_dir: dir.clone(),
                 lang: self.settings.voice_guide_language.clone(),
+                custom_cues: crate::audio::engine::engine_custom_cue_sources(
+                    self.custom_cues_dir.as_deref(),
+                    Some(dir),
+                    &self.settings.voice_guide_language,
+                ),
             }),
             _ => None,
         };
@@ -835,7 +843,7 @@ mod tests {
         let build = |request: &RenderSongAudioRequest, region: Option<&str>| {
             let job = RenderJob {
                 emit: &emit, request, song_dir: Path::new("."), song: &song,
-                settings: &settings, engine_rate: 48000, voices_dir: None,
+                settings: &settings, engine_rate: 48000, voices_dir: None, custom_cues_dir: None,
                 staging_root: Path::new("."), automation: None, pads_dir: String::new(),
             };
             job.engine_request_for_region(Path::new("mix.wav"), Path::new("stems"), region).unwrap()
@@ -873,7 +881,7 @@ mod tests {
         let emit = |_: f64, _: &'static str| {};
         let job = RenderJob {
             emit: &emit, request: &request, song_dir: dir.path(), song: &song,
-            settings: &settings, engine_rate: 48000, voices_dir: None,
+            settings: &settings, engine_rate: 48000, voices_dir: None, custom_cues_dir: None,
             staging_root: dir.path(), automation: None, pads_dir: String::new(),
         };
         let mut ranges = Vec::new();
@@ -967,7 +975,7 @@ mod tests {
                     song: &song,
                     settings: &settings,
                     engine_rate: 48_000,
-                    voices_dir: None,
+                    voices_dir: None, custom_cues_dir: None,
                     staging_root: &out_dir,
                     automation: None,
                     pads_dir: String::new(),

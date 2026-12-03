@@ -1,5 +1,6 @@
 import { LibraryModeField } from "../library/folders/LibraryModeField";
 import { DecodingCacheField } from "./DecodingCacheField";
+import { SessionCleanupField } from "./SessionCleanupField";
 import { SessionStorageVolumeField } from "./SessionStorageVolumeField";
 import { SettingsTabSection } from "./SettingsTabSection";
 
@@ -13,6 +14,7 @@ export function StorageSettingsTab({ isGuest }: { isGuest: boolean }) {
       {!isGuest ? <LibraryModeField /> : null}
       {!isGuest ? <SessionStorageVolumeField /> : null}
       <DecodingCacheField />
+      {!isGuest ? <SessionCleanupField /> : null}
     </SettingsTabSection>
   );
 }

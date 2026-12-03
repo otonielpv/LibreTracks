@@ -41,6 +41,8 @@ pub(crate) fn region(id: &str, start: f64, end: f64) -> SongRegion {
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 
@@ -71,6 +73,7 @@ pub(crate) fn marker(id: &str, start: f64, kind: MarkerKind) -> Marker {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     }
 }
 
@@ -105,6 +108,7 @@ pub(crate) fn song_with_sections(a: f64, b: f64, c: f64) -> Song {
             start_seconds: 8.0,
             bpm: 120.0,
             ramp: false,
+            source_bpm: None,
         }],
         time_signature_markers: vec![],
         regions: vec![
