@@ -27,6 +27,7 @@ import { SongGapVampToggle } from "../live/SongGapVampToggle";
 import { RegionTempoControl } from "./RegionTempoControl";
 import { PendingPitchApplyBar } from "../tempo/PendingPitchApplyBar";
 import { usePendingRegionPitch } from "../tempo/pendingPitchStore";
+import { soundingPitchChangeIn, useSoundingKeyStore } from "../keyChanges/soundingKeyStore";
 import { SnapIcon } from "./SnapIcon";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import { MidiMappable } from "../midi/MidiMappable";
@@ -316,7 +317,13 @@ export function TimelineToolbar({
   const { t } = useTranslation();
   // Cambio de tono preparado: lo elegido y sin aplicar (ver pendingPitchStore).
   const pendingPitch = usePendingRegionPitch(selectedRegion?.id);
-  const shownTranspose = pendingPitch.transpose ?? selectedRegion?.transposeSemitones ?? 0;
+  // Pasado un cambio de tono de la pista de tono, lo que suena es el suyo:
+  // se enseña y se edita ese (ver useSoundingTransposeChange).
+  const soundingPitchChange = useSoundingKeyStore((state) =>
+    soundingPitchChangeIn(state, selectedRegion?.id)?.semitones ?? null,
+  );
+  const shownTranspose =
+    pendingPitch.transpose ?? soundingPitchChange ?? selectedRegion?.transposeSemitones ?? 0;
   const learnModeActive = midiLearnMode !== null;
   // Read here rather than threaded through the transport panel: only this
   // button and hooks/useFollowSongTracks use it.
@@ -383,7 +390,7 @@ export function TimelineToolbar({
       : t("timelineToolbar.songTransitionInstant");
   const songSummary = `${songJumpSummary} / ${songTransitionSummary}`;
   const regionSummary = selectedRegion
-    ? `${formatTransposeSemitones(selectedRegion.transposeSemitones)} st`
+    ? `${formatTransposeSemitones(shownTranspose)} st`
     : t("timelineToolbar.regionTransposeNoSelection");
   const regionControlsDisabled = !canEdit || controlsDisabled || !selectedRegion;
 

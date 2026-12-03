@@ -7,7 +7,6 @@ import type {
   TimeSignatureMarkerSummary,
 } from "../desktopApi";
 import { secondsToScreenX } from "../timeline/timelineMath";
-import { gridTempoMarkers } from "../tempo/gridTempoMarkers";
 
 import { drawRulerMarker, drawRulerTempoMarker, drawRulerTempoRamp } from "./drawBackground";
 
@@ -191,16 +190,14 @@ export function drawRulerForegroundLayer(
     );
   }
 
-  // Los puntos de velocidad son del carril de tempo, no de la regla.
-  const rulerTempo = gridTempoMarkers(args.tempoMarkers);
-  const sortedTempo = [...rulerTempo].sort((a, b) => a.startSeconds - b.startSeconds);
+  const sortedTempo = [...args.tempoMarkers].sort((a, b) => a.startSeconds - b.startSeconds);
   sortedTempo.forEach((marker, index) => {
     const next = sortedTempo[index + 1];
     if (marker.ramp && next && next.bpm !== marker.bpm) {
       drawRulerTempoRamp(context, marker, next, args.width, args.cameraX, args.pixelsPerSecond);
     }
   });
-  for (const marker of rulerTempo) {
+  for (const marker of args.tempoMarkers) {
     drawRulerTempoMarker(
       context,
       marker,

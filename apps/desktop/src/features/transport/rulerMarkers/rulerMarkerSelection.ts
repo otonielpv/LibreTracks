@@ -6,7 +6,6 @@ import {
 } from "../desktopApi";
 import { getBeatDurationSeconds, parseTimeSignature } from "../timeline/timelineMath";
 import { selectedRulerMarkers, useTimelineUIStore } from "../uiStore";
-import { gridTempoMarkers } from "../tempo/gridTempoMarkers";
 
 /**
  * Seleccion multiple de las marcas de la regla: secciones y avisos (las dos
@@ -41,7 +40,7 @@ export function listRulerMarkers(song: SongView | null | undefined): RulerMarker
       id: marker.id,
       startSeconds: marker.startSeconds,
     })),
-    ...gridTempoMarkers(song.tempoMarkers).map((marker) => ({
+    ...song.tempoMarkers.map((marker) => ({
       kind: "tempo" as const,
       id: marker.id,
       startSeconds: marker.startSeconds,

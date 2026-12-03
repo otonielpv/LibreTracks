@@ -111,6 +111,28 @@ fn a_custom_announcement_marker_keeps_its_file_name() {
     assert!(marker.cue_name.is_none());
 }
 
+/// Un cambio de tono solo, sin warp en la canción: lo activa (el tono no
+/// puede cambiar la velocidad), y editarlo después lo mantiene.
+#[test]
+fn a_pitch_change_alone_turns_warp_on_and_keeps_it() {
+    let mut session = session_with(base_song(), vec![]);
+    let audio = AudioController::default();
+    assert!(!song_of(&session).regions.iter().find(|r| r.id == "r2").unwrap().warp_enabled);
+
+    session.apply_song_changes_at(24.0, None, Some(3), &audio).expect("apply");
+    let song = song_of(&session);
+    let region = song.regions.iter().find(|r| r.id == "r2").unwrap();
+    assert!(region.warp_enabled, "el cambio de tono activa el warp");
+    assert!(region.warp_source_bpm.is_some());
+    close(warp_timeline_seconds_at(&song, 32.0), 32.0, "sin cambiar la velocidad");
+
+    let change_id = region.pitch_changes[0].id.clone();
+    session.update_song_pitch_change(&change_id, Some(0), None, &audio).expect("update");
+    let region = song_of(&session).regions.into_iter().find(|r| r.id == "r2").unwrap();
+    assert!(region.warp_enabled);
+    assert_eq!(region.pitch_changes[0].semitones, 0);
+}
+
 /// «Desde aquí»: tempo y tono a la vez, un solo paso de deshacer.
 #[test]
 fn changes_from_here_apply_tempo_and_pitch_in_one_step() {

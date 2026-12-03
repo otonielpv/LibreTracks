@@ -408,6 +408,7 @@ import { useMixerFilterStore } from "./mixerFilterStore";
 import { createMidiLearnHandlers } from "./midi/midiLearnHandlers";
 import { createTapTempoHandler } from "./tempo/tapTempoHandler";
 import { usePendingPitchGate } from "./tempo/usePendingPitchGate";
+import { useSoundingTransposeChange } from "./tempo/useSoundingTransposeChange";
 import { createRegionTempoHandler } from "./tempo/regionTempoHandler";
 import { AndroidBackGuard } from "./mobile/AndroidBackGuard";
 import { MissingMediaModal } from "./panels/MissingMediaModal";
@@ -4970,6 +4971,11 @@ export function TransportPanelContent() {
     applyTempo: handleSelectedRegionTempoChange,
     bpmByRegion,
   });
+  const soundingTransposeChange = useSoundingTransposeChange(
+    selectedRegion?.id,
+    pendingPitchGate.onTransposeChange,
+    timelineMenus.setPitchChangeSemitones,
+  );
 
   // Ruler/lane drag commits + cue editing. `song` and editAutomationCue (which
   // the menu factory rebuilds each render) are read through getters, so this
@@ -7112,9 +7118,7 @@ export function TransportPanelContent() {
                         setStatus(t("transport.status.jumpCancelled"));
                       })
                     }
-                    onSelectedRegionTransposeChange={
-                      pendingPitchGate.onTransposeChange
-                    }
+                    onSelectedRegionTransposeChange={soundingTransposeChange}
                     selectedRegionEffectiveBpm={selectedRegionEffectiveBpm}
                     autoWarp={appSettings.autoWarp}
                     onSelectedRegionWarpToggle={handleSelectedRegionWarpToggle}

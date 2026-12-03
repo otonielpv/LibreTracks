@@ -48,15 +48,6 @@ describe("las marcas de la regla como una sola lista", () => {
     ]);
   });
 
-  it("los puntos de velocidad del carril de tempo no son marcas de la regla", () => {
-    const withSpeed = {
-      ...SONG,
-      tempoMarkers: [...SONG.tempoMarkers, { id: "speed", startSeconds: 5, bpm: 130, sourceBpm: 120 }],
-    } as unknown as SongView;
-    expect(listRulerMarkers(withSpeed).map((entry) => entry.id)).not.toContain("speed");
-    expect(listRulerMarkers(withSpeed).map((entry) => entry.id)).toContain("t1");
-  });
-
   it("Shift coge todo lo que hay entre las dos, de cualquier tipo y en los dos sentidos", () => {
     const expected = [s("s1"), tempo("t1"), s("s2"), signature("ts1")];
     expect(markersBetween(SONG, s("s1"), signature("ts1"))).toEqual(expected);

@@ -81,8 +81,8 @@ export function createTempoLaneMenus(
 
   /** Menú de la regla: el tempo del clic y la rejilla. Solo mueve la
    * cuadrícula, el clic y la voz guía; la velocidad del audio se cambia en
-   * el carril de tempo, que es donde se ven sus puntos (la regla no los
-   * enseña: tempo/gridTempoMarkers). */
+   * el carril de tempo (cada punto deja también su marca de BPM en la regla,
+   * para que el clic siga al audio). */
   function rulerTempoItems(seconds: number, currentBpm: number): ContextMenuAction[] {
     const d = getDeps();
     const ask = async (label: string) =>
@@ -280,6 +280,12 @@ export function createTempoLaneMenus(
     pitchStatus(semitones);
   }
 
+  /** Los semitonos de un cambio de tono por su id (barra de transposición). */
+  async function setPitchChangeSemitones(changeId: string, semitones: number) {
+    await applyTempoLaneEdit(() => updateSongPitchChange(changeId, { semitones }), null);
+    pitchStatus(semitones);
+  }
+
   async function pitchLaneMovePoint(point: PitchEnvelopePoint, seconds: number, semitones: number | null) {
     if (!point.changeId) return;
     const changeId = point.changeId;
@@ -392,6 +398,7 @@ export function createTempoLaneMenus(
     addPitchChangeItems,
     addKeyChangeItems,
     pitchLaneSetSemitones,
+    setPitchChangeSemitones,
     pitchLaneMovePoint,
     pitchLaneInsertPoint,
     pitchLanePointMenu,
