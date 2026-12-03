@@ -4178,6 +4178,9 @@ fn session_signature(song: &Song) -> String {
             change.offset_seconds.to_bits().hash(&mut hasher);
             change.semitones.hash(&mut hasher);
         }
+        // El medley decide `flows_into_next`: sin él, poner o quitar un medley
+        // con el transporte parado no llegaba al motor.
+        region.medley.hash(&mut hasher);
     }
     for marker in &song.section_markers {
         marker.id.hash(&mut hasher);
@@ -4475,6 +4478,9 @@ mod tests {
         let plain = session_signature(&song);
         song.tempo_markers[0].source_bpm = Some(110.0);
         assert_ne!(plain, session_signature(&song));
+        let before_medley = session_signature(&song);
+        song.regions[0].medley = Some("Medley".into());
+        assert_ne!(before_medley, session_signature(&song));
     }
 
     #[test]

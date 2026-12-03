@@ -41,6 +41,10 @@ pub(super) fn apply_song_region_info(
             ));
         }
         if !region.warp_enabled {
+            // La canción siguiente conserva su tempo si lo heredaba de esta.
+            libretracks_core::tempo_automation::pin_next_region_tempo(song, &region, &|kind| {
+                format!("tempo_marker_{}_{kind}", timestamp_suffix())
+            });
             if start <= EPS {
                 song.bpm = bpm;
             } else if let Some(marker) = song
@@ -66,6 +70,7 @@ pub(super) fn apply_song_region_info(
 
     if let Some(signature) = signature {
         validate_time_signature(signature)?;
+        pin_next_region_signature(song, &region);
         if start <= EPS {
             song.time_signature = signature.to_string();
         } else if let Some(marker) = song
@@ -98,6 +103,39 @@ pub(super) fn apply_song_region_info(
         }
     }
     Ok(tempo_changed)
+}
+
+/// Como `pin_next_region_tempo`, con el compás: la canción siguiente conserva
+/// el suyo si lo heredaba de esta.
+fn pin_next_region_signature(song: &mut Song, region: &libretracks_core::SongRegion) {
+    let next_start = song
+        .regions
+        .iter()
+        .map(|other| other.start_seconds)
+        .filter(|start| *start >= region.end_seconds - EPS)
+        .fold(f64::INFINITY, f64::min);
+    if !next_start.is_finite()
+        || song
+            .time_signature_markers
+            .iter()
+            .any(|marker| (marker.start_seconds - next_start).abs() < EPS)
+    {
+        return;
+    }
+    let signature = song
+        .time_signature_markers
+        .iter()
+        .filter(|marker| marker.start_seconds <= next_start + EPS)
+        .max_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds))
+        .map(|marker| marker.signature.clone())
+        .unwrap_or_else(|| song.time_signature.clone());
+    song.time_signature_markers.push(TimeSignatureMarker {
+        id: format!("time_signature_marker_{}_next", timestamp_suffix()),
+        start_seconds: next_start,
+        signature,
+    });
+    song.time_signature_markers
+        .sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
 }
 
 impl DesktopSession {

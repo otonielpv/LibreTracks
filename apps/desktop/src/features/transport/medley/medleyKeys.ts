@@ -20,6 +20,10 @@ export type MedleySongKey = {
   endKey: string | null;
   /** Transposición total de ahora. */
   transpose: number;
+  /** Lo que su último cambio de tono sube (o baja) sobre esa transposición
+   * al acabar: un último coro a +1 acaba un semitono más arriba. Los cambios
+   * de tono se mueven con la transposición de la canción. 0 sin cambios. */
+  endPitchOffset?: number;
 };
 
 const MIN_TRANSPOSE = -12;
@@ -60,7 +64,8 @@ export function planMedleyTransposes(
   const firstStart = relativeMajor(songs[0].startKey);
   // Dónde acabó (relativo mayor, ya transpuesto) la última canción con nota.
   const firstEnd = relativeMajor(songs[0].endKey ?? songs[0].startKey);
-  let previousEnd = firstEnd === null ? null : mod12(firstEnd + songs[0].transpose);
+  let previousEnd =
+    firstEnd === null ? null : mod12(firstEnd + songs[0].transpose + (songs[0].endPitchOffset ?? 0));
 
   for (let index = 1; index < songs.length; index += 1) {
     const song = songs[index];
@@ -84,7 +89,7 @@ export function planMedleyTransposes(
     }
 
     if (shift !== null) result[index] = clamp(shift);
-    if (end !== null) previousEnd = mod12(end + result[index]);
+    if (end !== null) previousEnd = mod12(end + result[index] + (song.endPitchOffset ?? 0));
   }
   return result;
 }

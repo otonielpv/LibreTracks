@@ -190,6 +190,25 @@ fn moving_a_point_keeps_its_tempo_and_reads_the_recording_there() {
 }
 
 #[test]
+fn moving_a_point_onto_another_marker_replaces_it() {
+    // Grabada a 120 hasta el 40 y a 100 desde ahí; el punto de 60 BPM del 30
+    // se suelta justo en la marca del 40: queda una sola, la movida.
+    let mut song = song(120.0, vec![tempo(40.0, 100.0)], vec![region("a", 0.0, 60.0, Some(120.0))]);
+    let id = insert_speed_marker(&mut song, 30.0, &ids).unwrap().unwrap();
+    set_speed_bpm(&mut song, 30.0, 60.0, &ids).unwrap();
+    move_speed_marker(&mut song, &id, 40.0).unwrap();
+    let at_40: Vec<&TempoMarker> = song
+        .tempo_markers
+        .iter()
+        .filter(|marker| (marker.start_seconds - 40.0).abs() < 1e-6)
+        .collect();
+    assert_eq!(at_40.len(), 1, "una sola marca en el 40: {:?}", song.tempo_markers);
+    assert_eq!(at_40[0].id, id);
+    assert!(close(at_40[0].bpm, 60.0));
+    assert_eq!(at_40[0].source_bpm, Some(100.0));
+}
+
+#[test]
 fn a_tempo_out_of_range_is_refused() {
     let mut song = song(120.0, vec![], vec![region("a", 0.0, 60.0, None)]);
     insert_speed_marker(&mut song, 30.0, &ids).unwrap();

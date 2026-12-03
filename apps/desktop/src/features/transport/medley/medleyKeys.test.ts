@@ -39,6 +39,14 @@ describe("planMedleyTransposes", () => {
     expect(planMedleyTransposes([song("C", 0, "D"), song("D")], "smooth")).toEqual([0, 0]);
   });
 
+  it("smooth y lift cuentan el último cambio de tono de la anterior", () => {
+    // La primera, en C, acaba con un cambio de tono +2 (suena en D): la
+    // siguiente, en D, ya enlaza; y lift sube desde D, no desde C.
+    const endsUp = { ...song("C"), endPitchOffset: 2 };
+    expect(planMedleyTransposes([endsUp, song("D")], "smooth")).toEqual([0, 0]);
+    expect(planMedleyTransposes([endsUp, song("D")], "lift")).toEqual([0, 1]);
+  });
+
   it("lift sube un semitono (o un tono) en cada canción", () => {
     expect(planMedleyTransposes([song("C"), song("C"), song("C")], "lift")).toEqual([0, 1, 2]);
     expect(planMedleyTransposes([song("C"), song("C")], "lift", 2)).toEqual([0, 2]);

@@ -181,6 +181,41 @@ fn song_info_sets_tempo_signature_and_key_of_a_song() {
     assert_eq!(song_of(&session), before);
 }
 
+/// «Datos de la canción» no cambia el tempo ni el compás de la canción
+/// siguiente, que los heredaba.
+#[test]
+fn song_info_keeps_the_next_song_tempo_and_signature() {
+    let mut base = base_song();
+    let r2 = base.regions.iter().find(|r| r.id == "r2").unwrap().clone();
+    base.regions.retain(|region| region.start_seconds < r2.end_seconds - 1e-6);
+    let mut r3 = r2.clone();
+    r3.id = "r3".into();
+    r3.name = "R3".into();
+    r3.start_seconds = r2.end_seconds;
+    r3.end_seconds = r2.end_seconds + 8.0;
+    base.duration_seconds = base.duration_seconds.max(r3.end_seconds);
+    base.regions.push(r3.clone());
+    let mut session = session_with(base, vec![]);
+    let audio = AudioController::default();
+    let before = song_of(&session);
+    let next_bpm = libretracks_core::effective_bpm_at(&before, r3.start_seconds + 0.5);
+
+    session
+        .set_song_region_info("r2", Some(90.0), Some("6/8".into()), None, &audio)
+        .expect("info");
+    let song = song_of(&session);
+    let r3_start = song.regions.iter().find(|r| r.id == "r3").unwrap().start_seconds;
+    close(libretracks_core::effective_bpm_at(&song, r3_start + 0.5), next_bpm, "la siguiente conserva su tempo");
+    let signature_at_r3 = song
+        .time_signature_markers
+        .iter()
+        .filter(|marker| marker.start_seconds <= r3_start + 1e-3)
+        .max_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds))
+        .map(|marker| marker.signature.clone())
+        .unwrap_or_else(|| song.time_signature.clone());
+    assert_eq!(signature_at_r3, before.time_signature, "y su compás");
+}
+
 /// LIB-5: en una sesión real (7 canciones pegadas, tempos de 60 a 138) ningún
 /// punto de tempo ni de tono se añadía. Realinear las canciones tras la
 /// edición dejaba la última 1e-11 s antes del final de la anterior (redondeo

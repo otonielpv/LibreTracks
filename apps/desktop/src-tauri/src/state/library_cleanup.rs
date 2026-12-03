@@ -38,8 +38,8 @@ impl DesktopSession {
         let in_use: HashSet<String> = std::iter::once(song)
             .chain(self.undo_stack.iter())
             .chain(self.redo_stack.iter())
-            .flat_map(|song| song.clips.iter())
-            .map(|clip| library_file_identity(&song_dir, &clip.file_path))
+            .flat_map(song_audio_paths)
+            .map(|path| library_file_identity(&song_dir, path))
             .collect();
         let videos: HashSet<String> = super::video_library::read_video_entries(&song_dir)
             .unwrap_or_default()
@@ -91,6 +91,22 @@ impl DesktopSession {
         }
         Ok(result)
     }
+}
+
+/// Todo el audio que una canción puede volver a poner en el timeline: sus
+/// clips y los guardados en el original de cada arreglo y en los bloques
+/// editados (volver al original o cambiar de arreglo los recupera).
+fn song_audio_paths(song: &libretracks_core::Song) -> Vec<&str> {
+    let mut paths: Vec<&str> = song.clips.iter().map(|clip| clip.file_path.as_str()).collect();
+    for structure in song.regions.iter().filter_map(|region| region.structure.as_ref()) {
+        paths.extend(structure.original.clips.iter().map(|clip| clip.file_path.as_str()));
+        for arrangement in &structure.arrangements {
+            for content in arrangement.blocks.iter().filter_map(|block| block.content.as_ref()) {
+                paths.extend(content.clips.iter().map(|clip| clip.file_path.as_str()));
+            }
+        }
+    }
+    paths
 }
 
 #[cfg(test)]

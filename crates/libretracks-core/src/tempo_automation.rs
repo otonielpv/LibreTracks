@@ -134,7 +134,7 @@ fn retarget_describing_markers(
 
 /// La canción siguiente conserva su tempo: si lo heredaba (sin marca en su
 /// arranque), se le fija una con el que tenía. Como `scale_region_tempo`.
-fn pin_next_region_tempo(song: &mut Song, region: &SongRegion, new_id: &dyn Fn(&str) -> String) {
+pub fn pin_next_region_tempo(song: &mut Song, region: &SongRegion, new_id: &dyn Fn(&str) -> String) {
     let next_start = song
         .regions
         .iter()
@@ -318,6 +318,10 @@ pub fn move_speed_marker(
     song.tempo_markers.remove(position);
     retarget_describing_markers(song, &region.id, &recorded)?;
     let (_, recorded_there) = tempos_at(song, to_source_seconds);
+    // Soltarlo encima de otra marca la sustituye: dos marcas en el mismo
+    // instante dejarían el tempo de ahí a merced del orden.
+    song.tempo_markers
+        .retain(|other| (other.start_seconds - to_source_seconds).abs() >= EPS);
     song.tempo_markers.push(TempoMarker {
         start_seconds: to_source_seconds,
         source_bpm: marker.source_bpm.map(|_| recorded_there),

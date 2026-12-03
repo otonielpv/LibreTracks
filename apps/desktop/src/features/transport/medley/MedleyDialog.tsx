@@ -38,6 +38,14 @@ function endKeyOf(region: SongRegionSummary): string | null {
   return changes.length > 0 ? changes[changes.length - 1].key : (region.key ?? null);
 }
 
+/** Lo que el último cambio de tono deja la canción por encima (o debajo) de
+ * su transposición al acabar. */
+function endPitchOffsetOf(region: SongRegionSummary): number {
+  const changes = [...(region.pitchChanges ?? [])].sort((a, b) => a.startSeconds - b.startSeconds);
+  const last = changes[changes.length - 1];
+  return last ? last.semitones - region.transposeSemitones : 0;
+}
+
 function signed(value: number): string {
   return value > 0 ? `+${value}` : `${value}`;
 }
@@ -108,6 +116,7 @@ function MedleyDialog({
       startKey: region.key ?? null,
       endKey: endKeyOf(region),
       transpose: region.transposeSemitones,
+      endPitchOffset: endPitchOffsetOf(region),
     })),
     strategy,
     step,

@@ -26,7 +26,10 @@ use crate::models::TransportSnapshot;
 
 use super::song_structure::capture_into;
 use super::tempo_automation::{new_marker_id, speed_error};
-use super::{sort_song_regions, DesktopSession};
+use super::{
+    realign_regions_after_warp_tempo_change, sort_song_regions, AudioChangeImpact, DesktopSession,
+    UpdatePhase,
+};
 
 /// Una canción del medley.
 #[derive(Debug, Clone, Deserialize)]
@@ -152,7 +155,18 @@ impl DesktopSession {
         if song == previous {
             return Ok(self.snapshot());
         }
-        self.commit_speed_edit(&previous, song, audio)
+        // El motor lee el medley en las regiones (`flows_into_next`): con
+        // TimelineWindow se las manda en vivo, y parado entran en el próximo
+        // Play porque la firma de sesión incluye el medley. TransportOnly
+        // (lo que daría commit_speed_edit sin warp) solo manda el tempo.
+        self.persist_song_update_carrying_cues(
+            song,
+            audio,
+            AudioChangeImpact::TimelineWindow,
+            true,
+            UpdatePhase::Commit,
+        )?;
+        Ok(self.snapshot())
     }
 
     fn build_medley(
@@ -240,7 +254,17 @@ impl DesktopSession {
             }
         }
         if song != previous {
-            self.commit_speed_edit(&previous, song, audio)?;
+            // Como commit_speed_edit, pero siempre con TimelineWindow: el
+            // nombre del medley tiene que llegar a las regiones del motor
+            // aunque la canción no tenga warp (ver set_songs_medley).
+            realign_regions_after_warp_tempo_change(&previous, &mut song);
+            self.persist_song_update_carrying_cues(
+                song,
+                audio,
+                AudioChangeImpact::TimelineWindow,
+                true,
+                UpdatePhase::Commit,
+            )?;
         }
 
         // 6. Sin huecos: cada una empieza donde acaba la anterior.
