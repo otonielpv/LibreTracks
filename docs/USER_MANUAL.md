@@ -270,10 +270,8 @@ It works with projects from Live 8 to Live 12. Afterwards you can edit everythin
 
 ### Two tempo functions, kept apart
 
-Right-click the ruler, `Tempo & meter` section:
-
-- **`Fit the click to the track's tempo here…`**: tells LibreTracks the tempo the track was recorded at from that point. The grid, click and voice guide move; **the audio never changes**, even if the song has warp. Use it to make the click follow a recording with tempo changes.
-- **`Change the track's speed from here…`**: the audio speeds up or slows down from that point without changing pitch (a point on the tempo lane).
+- **The ruler's BPM markers** are the click and grid tempo. Right-click the ruler, `Tempo & meter` section → **`Click and grid tempo from here…`**: the grid, click and voice guide move; **the audio never changes**, even if the song has warp. Use it to make the click follow a recording with tempo changes.
+- **The tempo track** changes the audio speed: it speeds up or slows down from each point without changing pitch. Its points only show on the tempo track, not on the ruler; the grid and click follow them on their own.
 
 ### Song details (tempo, time signature and key)
 

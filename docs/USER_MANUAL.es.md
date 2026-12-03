@@ -272,10 +272,8 @@ Funciona con proyectos de Live 8 a Live 12. Después puedes editar todo en el ca
 
 ### Dos funciones de tempo, separadas
 
-Clic derecho en la regla, sección `Tempo y compás`:
-
-- **`Ajustar el clic al tempo de la pista aquí…`**: dice a qué tempo está grabada la pista desde ese punto. Se mueven la cuadrícula, el clic y la voz guía; **el audio no cambia nunca**, aunque la canción tenga warp. Úsalo para que el clic siga a una grabación con cambios de tempo.
-- **`Cambiar la velocidad de la pista desde aquí…`**: el audio acelera o frena desde ese punto, sin cambiar de tono (es un punto del carril de tempo).
+- **Las marcas de BPM de la regla** son el tempo del clic y la rejilla. Clic derecho en la regla, sección `Tempo y compás` → **`Tempo del clic y la rejilla desde aquí…`**: se mueven la cuadrícula, el clic y la voz guía; **el audio no cambia nunca**, aunque la canción tenga warp. Úsalo para que el clic siga a una grabación con cambios de tempo.
+- **La pista de tempo** cambia la velocidad del audio: acelera o frena desde cada punto, sin cambiar de tono. Sus puntos solo se ven en la pista de tempo, no en la regla; la rejilla y el clic los siguen solos.
 
 ### Datos de la canción (tempo, compás y escala)
 

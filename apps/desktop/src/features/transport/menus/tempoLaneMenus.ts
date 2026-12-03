@@ -14,7 +14,7 @@ import {
 import { parseBpmDraft } from "../tempo/tempoFieldInput";
 import { formatTempoBpm, type TempoEnvelopePoint } from "../tempo/tempoEnvelope";
 import { formatSemitoneLabel, type PitchEnvelopePoint } from "../tempo/pitchEnvelope";
-import { getEffectiveBpmAt, transposeKey, type SectionMarkerSummary } from "@libretracks/shared/models";
+import { getEffectiveBpmAt, regionTransposeAt, transposeKey, type SectionMarkerSummary } from "@libretracks/shared/models";
 import { tempoRampAction } from "../tempo/tempoRampAction";
 import type { ContextMenuAction } from "../types";
 import { useTimelineUIStore } from "../uiStore";
@@ -79,9 +79,10 @@ export function createTempoLaneMenus(
     await applyTempoLaneEdit(() => insertSongSpeedPoint(seconds, bpm), bpm ?? null);
   }
 
-  /** Menú de la regla: las dos formas de tempo, separadas. «Ajustar el clic»
-   * solo mueve la cuadrícula, el clic y la voz guía; «Cambiar la velocidad»
-   * acelera o frena el audio (un punto del carril de tempo). */
+  /** Menú de la regla: el tempo del clic y la rejilla. Solo mueve la
+   * cuadrícula, el clic y la voz guía; la velocidad del audio se cambia en
+   * el carril de tempo, que es donde se ven sus puntos (la regla no los
+   * enseña: tempo/gridTempoMarkers). */
   function rulerTempoItems(seconds: number, currentBpm: number): ContextMenuAction[] {
     const d = getDeps();
     const ask = async (label: string) =>
@@ -95,15 +96,6 @@ export function createTempoLaneMenus(
           if (bpm === null) return;
           await applyTempoLaneEdit(() => setSongClickTempoAt(seconds, bpm), null);
           d.setStatus(d.t("transport.tempoLane.clickTempoStatus", { bpm: formatTempoBpm(bpm) }));
-        },
-      },
-      {
-        label: d.t("transport.tempoLane.speedFromHere"),
-        disabled: !d.song,
-        onSelect: async () => {
-          const bpm = await ask(d.t("transport.tempoLane.bpmPrompt"));
-          if (bpm === null) return;
-          await applyTempoLaneEdit(() => insertSongSpeedPoint(seconds, bpm), bpm);
         },
       },
     ];
@@ -232,7 +224,7 @@ export function createTempoLaneMenus(
         ...next,
         title: `${d.t("setlistView.changes.addPitch")} · ${formatMusicalPosition(seconds, d.songRef.current)}`,
         actions: semitoneChoices(
-          regionTransposeAtView(region, seconds),
+          regionTransposeAt(region, seconds),
           region.key ?? null,
           (value) => void pitchLaneInsertPoint(seconds, value),
         ),
@@ -346,7 +338,7 @@ export function createTempoLaneMenus(
     if (!region) {
       return [{ label: d.t("transport.tempoLane.outsideSong"), disabled: true, onSelect: () => undefined }];
     }
-    const current = regionTransposeAtView(region, seconds);
+    const current = regionTransposeAt(region, seconds);
     return [
       ...semitoneChoices(current, region.key ?? null, (value) => void pitchLaneInsertPoint(seconds, value)).map(
         (action) => ({ ...action, section: d.t("transport.pitchLane.addFromHere") }),
@@ -365,7 +357,7 @@ export function createTempoLaneMenus(
       (candidate) => section.startSeconds >= candidate.startSeconds && section.startSeconds < candidate.endSeconds,
     );
     if (!region) return [];
-    const current = regionTransposeAtView(region, section.startSeconds);
+    const current = regionTransposeAt(region, section.startSeconds);
     return semitoneChoices(current, region.key ?? null, (value) =>
       void pitchLaneInsertPoint(section.startSeconds, value),
     ).map((action) => ({ ...action, section: d.t("transport.pitchLane.fromSection") }));
@@ -412,17 +404,4 @@ export function createTempoLaneMenus(
     tempoLanePointMenu,
     tempoLaneEmptyMenu,
   };
-}
-
-/** La transposición que suena en un instante (segundos de vista). */
-function regionTransposeAtView(
-  region: { transposeSemitones: number; pitchChanges?: { startSeconds: number; semitones: number }[] },
-  seconds: number,
-): number {
-  let semitones = region.transposeSemitones;
-  for (const change of [...(region.pitchChanges ?? [])].sort((a, b) => a.startSeconds - b.startSeconds)) {
-    if (change.startSeconds > seconds + 1e-6) break;
-    semitones = change.semitones;
-  }
-  return semitones;
 }

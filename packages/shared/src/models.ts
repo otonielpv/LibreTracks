@@ -2961,6 +2961,7 @@ export function regionEffectiveKey(
 
 type KeyedRegion = Pick<SongRegionSummary, "key" | "transposeSemitones" | "startSeconds"> & {
   keyChanges?: KeyChangeSummary[];
+  pitchChanges?: PitchChangeSummary[];
 };
 
 /** A key that rules from `startSeconds` on, already transposed. */
@@ -2968,20 +2969,46 @@ export type SoundingKey = { startSeconds: number; key: string };
 
 /**
  * The sounding keys of a song in order: the one it starts in (at the region's
- * start) and one entry per key change, each transposed by the song's
- * `transposeSemitones`. Empty when the song has no key at all. Unparseable
+ * start), one entry per key change (the recording modulates) and one per
+ * pitch change that moves the key (the song is transposed from there). Each
+ * is the written key at that point transposed by what sounds there
+ * (`regionTransposeAt`). Empty when the song has no key at all. Unparseable
  * keys are skipped, like `regionEffectiveKey` hides them.
  */
 export function regionKeySequence(
   region: KeyedRegion | null | undefined,
 ): SoundingKey[] {
   if (!region) return [];
+  const keyChanges = region.keyChanges ?? [];
+  const writtenAt = (seconds: number) => {
+    let written = region.key ?? null;
+    for (const change of keyChanges) {
+      if (change.startSeconds <= seconds + KEY_CHANGE_EPS_SECONDS) written = change.key;
+    }
+    return written;
+  };
+  const sounding = (seconds: number) =>
+    transposeKey(writtenAt(seconds), regionTransposeAt(region, seconds));
   const sequence: SoundingKey[] = [];
-  const initial = transposeKey(region.key, region.transposeSemitones);
+  const initial = sounding(region.startSeconds);
   if (initial) sequence.push({ startSeconds: region.startSeconds, key: initial });
-  for (const change of region.keyChanges ?? []) {
-    const key = transposeKey(change.key, region.transposeSemitones);
-    if (key) sequence.push({ startSeconds: change.startSeconds, key });
+  const points = [
+    ...keyChanges.map((change) => ({ seconds: change.startSeconds, isKeyChange: true })),
+    ...(region.pitchChanges ?? [])
+      .filter((change) => change.startSeconds > region.startSeconds + KEY_CHANGE_EPS_SECONDS)
+      .map((change) => ({ seconds: change.startSeconds, isKeyChange: false })),
+  ].sort((a, b) => a.seconds - b.seconds);
+  for (const point of points) {
+    const key = sounding(point.seconds);
+    if (!key) continue;
+    const previous = sequence[sequence.length - 1];
+    if (previous && Math.abs(previous.startSeconds - point.seconds) <= KEY_CHANGE_EPS_SECONDS) {
+      previous.key = key;
+      continue;
+    }
+    // A pitch change that lands back on the same key is not a modulation.
+    if (!point.isKeyChange && previous?.key === key) continue;
+    sequence.push({ startSeconds: point.seconds, key });
   }
   return sequence;
 }

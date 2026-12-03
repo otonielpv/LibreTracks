@@ -28,6 +28,7 @@ import {
   includesRulerMarker,
 } from "./rulerMarkerSelection";
 import { MidiLearnBadge } from "../midi/MidiMappable";
+import { gridTempoMarkers } from "../tempo/gridTempoMarkers";
 
 /** Margen de agarre a la IZQUIERDA del mastil de una marca. La bandera se
  * dibuja a la derecha, asi que sin este margen el mastil en si mismo -que es lo
@@ -322,7 +323,7 @@ export function RulerMarkerHotspots({
         );
       })}
 
-      {song?.tempoMarkers.map((marker) => {
+      {gridTempoMarkers(song?.tempoMarkers ?? []).map((marker) => {
         const ref: RulerMarkerRef = { kind: "tempo", id: marker.id };
         return (
           <button

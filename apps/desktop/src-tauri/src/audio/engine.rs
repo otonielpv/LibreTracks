@@ -4155,6 +4155,9 @@ fn session_signature(song: &Song) -> String {
         marker.id.hash(&mut hasher);
         marker.start_seconds.to_bits().hash(&mut hasher);
         marker.bpm.to_bits().hash(&mut hasher);
+        // Rampas y puntos de velocidad cambian el mapa de warp que lee el motor.
+        marker.ramp.hash(&mut hasher);
+        marker.source_bpm.map(f64::to_bits).hash(&mut hasher);
     }
     for marker in &song.time_signature_markers {
         marker.id.hash(&mut hasher);
@@ -4168,6 +4171,13 @@ fn session_signature(song: &Song) -> String {
         region.transpose_semitones.hash(&mut hasher);
         region.warp_enabled.hash(&mut hasher);
         region.warp_source_bpm.map(f64::to_bits).hash(&mut hasher);
+        // Sin esto, editar un cambio de tono con el transporte parado no
+        // llegaba al motor: el Play siguiente veía la misma firma y seguía
+        // sonando el tono de antes (+7 bajado a 0 seguía a +7).
+        for change in &region.pitch_changes {
+            change.offset_seconds.to_bits().hash(&mut hasher);
+            change.semitones.hash(&mut hasher);
+        }
     }
     for marker in &song.section_markers {
         marker.id.hash(&mut hasher);
@@ -4439,6 +4449,32 @@ mod tests {
         let before = session_signature(&song);
         song.bpm = 96.0;
         assert_ne!(before, session_signature(&song));
+    }
+
+    #[test]
+    fn session_signature_changes_when_a_pitch_change_or_speed_point_changes() {
+        let mut song = song_for_signature();
+        song.regions.push(
+            serde_json::from_value(serde_json::json!({
+                "id": "r", "name": "R", "startSeconds": 0.0, "endSeconds": 10.0,
+                "pitchChanges": [{ "id": "p", "offsetSeconds": 4.0, "semitones": 7 }],
+            }))
+            .expect("region"),
+        );
+        let before = session_signature(&song);
+        song.regions[0].pitch_changes[0].semitones = 0;
+        let after_pitch = session_signature(&song);
+        assert_ne!(before, after_pitch);
+        song.tempo_markers.push(TempoMarker {
+            id: "t".into(),
+            start_seconds: 5.0,
+            bpm: 120.0,
+            ramp: false,
+            source_bpm: None,
+        });
+        let plain = session_signature(&song);
+        song.tempo_markers[0].source_bpm = Some(110.0);
+        assert_ne!(plain, session_signature(&song));
     }
 
     #[test]
