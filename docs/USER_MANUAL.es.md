@@ -178,16 +178,15 @@ Es la forma más rápida de ajustar la estructura sin tocar el WAV original.
 
 ### Usa `Snap to Grid`
 
-Mantén `Snap to Grid` activado cuando quieras que clips, cursor y ediciones caigan sobre divisiones musicales. Desactívalo solo cuando necesites colocar algo libremente fuera de la rejilla.
+Mantén `Snap to Grid` activado cuando quieras que clips, cursor y ediciones caigan sobre divisiones musicales. Desactívalo solo cuando necesites colocar algo libremente fuera de la rejilla. Para soltar un solo arrastre sin apagar el imán, mantén **`Mayúsculas`** mientras arrastras: vale para clips, marcas, el cabezal, los recortes y los puntos de los carriles de tempo y tono. En el teléfono y la tableta no hay `Mayúsculas`: toca el imán para apagar el ajuste mientras colocas algo libremente, y escribe el tempo cuando lo quieras exacto.
 
-Junto al imán está el menú **Rejilla** (como el de Ableton), que decide a dónde se ajustan los clips al moverlos, recortarlos o cortarlos:
+Junto al imán está el botón **Rejilla** (el icono de cuadrícula), que decide a dónde se ajustan los clips al moverlos, recortarlos o cortarlos:
 
-- **Rejilla adaptable** (`La más ancha`, `Ancha`, `Media`, `Estrecha`, `La más estrecha`): el paso cambia con el zoom; al acercarte llega a corcheas o semicorcheas. `Media` es la de siempre.
-- **Rejilla fija** (`8 compases` … `1/32`): siempre el mismo paso, haga el zoom que haga.
-- **Off**: mover los clips libremente, sin ajuste (es lo mismo que apagar el imán).
-- **Rejilla de tresillos**: el paso pasa a tresillos.
+- **Adaptable** (`La más ancha`, `Ancha`, `Media`, `Estrecha`, `La más estrecha`): el paso cambia con el zoom; al acercarte llega a corcheas o semicorcheas. `Media` es la de siempre.
+- **Fija** (`8 compases` … `1/32`): siempre el mismo paso, haga el zoom que haga.
+- **Tresillos**: el paso pasa a tresillos.
 
-Con cualquier opción que no sea `Off`, los clips quedan **ligados al tempo**: caen en la cuadrícula real de la canción aunque el tempo o el compás cambien a mitad. La elección se guarda y vale en todas las vistas (DAW, Setlist…). Las líneas de la rejilla se ven más que antes; si las quieres más suaves o más marcadas, ajusta `Intensidad de la línea de la rejilla` en Ajustes.
+Los clips quedan **ligados al tempo**: caen en la cuadrícula real de la canción aunque el tempo o el compás cambien a mitad. La elección se guarda y vale en todas las vistas (DAW, Setlist…). Las líneas de la rejilla se ven más que antes; si las quieres más suaves o más marcadas, ajusta `Intensidad de la línea de la rejilla` en Ajustes.
 
 ![Boton SnapToGrid](../screenshots/Snap-To-Grid-Button.png)
 
@@ -248,14 +247,16 @@ Al cambiar el tono o el tempo de una canción, LibreTracks activa warp automáti
 
 Como la envolvente de tempo de Ableton: sube o baja el tempo en cualquier punto de una canción y el audio cambia de velocidad desde ahí, sin cambiar el tono.
 
-1. Haz clic derecho en la regla y elige `Mostrar carril de tempo`. Aparece la pista `Tempo` arriba del todo.
-2. **Añadir un punto:** doble clic sobre la curva, o clic derecho > `Añadir punto de tempo aquí`.
-3. **Cambiar el tempo:** arrastra el punto hacia arriba o hacia abajo (con `Mayúsculas`, ajuste fino). Mientras lo arrastras ves el BPM y el porcentaje de la velocidad grabada. Al soltarlo, el audio, el clic, la voz guía y la línea de tiempo siguen el tempo nuevo.
-4. **Moverlo:** arrástralo a los lados, dentro de su canción.
+1. Haz clic derecho en la columna de pistas (sobre una pista o en el hueco de debajo) y elige `Añadir pista de tempo`. Aparece la pista `Tempo` arriba del todo. Para quitarla, pulsa su `×` o clic derecho sobre ella > `Ocultar carril de tempo`. En la vista Setlist (Editar → Carriles) la pista de tempo está siempre, arriba.
+2. **Añadir un punto:** doble clic sobre la curva, o clic derecho > `Añadir punto de tempo aquí`. Con `Snap` encendido el punto cae en la rejilla; con `Mayúsculas`, donde pulses.
+3. **Cambiar el tempo:** arrastra el punto hacia arriba o hacia abajo (va a BPM enteros; con `Mayúsculas`, ajuste fino). Para escribir el tempo exacto: clic derecho en el punto > `Cambiar BPM…` (con el dedo, toca el punto), o clic derecho en el carril > `Añadir punto con tempo…`. Mientras lo arrastras ves el BPM y el porcentaje de la velocidad grabada. Al soltarlo, el audio, el clic, la voz guía y la línea de tiempo siguen el tempo nuevo.
+4. **Moverlo:** arrástralo a los lados, dentro de su canción (se ajusta a la rejilla salvo con `Mayúsculas`).
 5. **Rampa:** clic derecho en el punto > `Rampa hasta el siguiente punto`. El tempo sube o baja de forma gradual hasta el punto siguiente.
 6. **Cambio de compás:** clic derecho en el carril > `Cambio de compás aquí…`. Los cambios de compás aparecen en la parte baja del carril.
 
 El cuadrado al principio de cada canción es su tempo de arranque. Los puntos rellenos cambian la velocidad del audio. Los huecos son marcas que solo describen el tempo grabado (por ejemplo, las del análisis de la canción) y no la cambian; si arrastras uno, pasa a cambiar la velocidad. `Volver a la velocidad anterior` deja el punto como marca descriptiva y el audio recupera el ritmo que traía. Fuera de las canciones no hay curva: el audio solo se estira dentro de ellas. Cada cambio se deshace en un solo paso.
+
+En la vista Setlist, `Editar` → `Canción` tiene la sección **Cambios de tempo y tono**: la lista de los puntos de tempo de la canción (escribe el BPM y pulsa Intro) y de sus cambios de tono (`−` / `+`), con `…` para el resto de opciones, y los botones `Añadir cambio de tempo` y `Añadir cambio de tono`, que preguntan dónde ponerlo: al empezar una de las secciones de la canción o en un compás que escribas (no hace falta mover el cursor). Es la forma cómoda de hacerlo en el teléfono, donde no hay carriles. El botón `Añadir cambio de nota` de la sección `Tono` funciona igual: eliges la sección o el compás y luego la nota.
 
 ### Importar un proyecto de Ableton (`.als`) o Reaper (`.rpp`)
 
@@ -276,18 +277,6 @@ Clic derecho en la regla, sección `Tempo y compás`:
 - **`Ajustar el clic al tempo de la pista aquí…`**: dice a qué tempo está grabada la pista desde ese punto. Se mueven la cuadrícula, el clic y la voz guía; **el audio no cambia nunca**, aunque la canción tenga warp. Úsalo para que el clic siga a una grabación con cambios de tempo.
 - **`Cambiar la velocidad de la pista desde aquí…`**: el audio acelera o frena desde ese punto, sin cambiar de tono (es un punto del carril de tempo).
 
-### Cambiar el tempo o el tono desde cualquier punto («Desde aquí»)
-
-Una opción aparte de las de siempre: el BPM de la barra superior y la transposición de la canción siguen funcionando igual.
-
-1. Pon el cabezal donde quieras que empiece el cambio, dentro de una canción.
-2. En la barra superior, junto a `TAP`, pulsa **`Desde aquí`**. Está en todas las vistas: DAW, Setlist, Compacta y Live.
-3. Escribe el **tempo** y pulsa `Aplicar tempo`: el audio acelera o frena desde ahí sin cambiar el tono.
-4. O elige el **tono** en semitonos (entre paréntesis ves la escala que sonará si la canción tiene escala) y pulsa `Aplicar tono`: el audio sube o baja desde ahí sin cambiar la velocidad.
-5. `Aplicar tempo y tono` hace las dos cosas a la vez.
-
-Los cambios de tempo se ven y se editan en el carril de tempo. Los de tono se ven en ese carril como una etiqueta lila (`♯ +2`) y se quitan desde la lista del propio panel. Cada cambio se deshace en un solo paso.
-
 ### Datos de la canción (tempo, compás y escala)
 
 Al cargar una canción nueva sin escala, LibreTracks pregunta su **tempo**, su **compás** y su **escala** (las 12 mayores y las 12 menores). Con la escala se sabe desde dónde se transpone. Puedes `Guardar`, `Analizar automáticamente` (la herramienta «Analizar canción») o dejarlo para `Ahora no`, y marcar «No volver a preguntar». Para abrirlo cuando quieras: clic derecho en la canción → `Datos de la canción…`.
@@ -302,24 +291,13 @@ También puedes **recortar deslizando**: acerca el ratón al borde izquierdo o d
 
 Como el carril de tempo, pero para el tono: sube o baja el tono desde cualquier punto (por ejemplo, el último coro un tono más arriba) sin cambiar la velocidad.
 
-1. Clic derecho en la regla → `Mostrar carril de tono`. Aparece la pista lila `Tono` arriba, encima de la de tempo.
+1. Clic derecho en la columna de pistas → `Añadir pista de tono` (en Setlist, el botón `Añadir pista de tono` de la barra de carriles). Aparece la pista lila `Tono` arriba, encima de la de tempo.
 2. **Añadir un cambio:** doble clic en el carril a la altura que quieras, o clic derecho → `Cambio de tono aquí` y elige los semitonos (−2 a +2 directos, u `Otro…` hasta ±12).
 3. **Desde una sección:** clic derecho en la marca de sección (el coro, por ejemplo) → `Tono desde esta sección`.
 4. **Cambiarlo:** arrastra el punto arriba o abajo, de semitono en semitono (ves los semitonos y la escala que sonará). Arrástralo a los lados para moverlo.
 5. **Quitarlo:** clic derecho en el punto → `Quitar este cambio de tono`.
 
 El cambio rige hasta el siguiente punto o hasta el final de la canción, y suena igual en todas las vistas. Si cambias la transposición de toda la canción, sus cambios de tono se desplazan con ella. Los arreglos conservan el tono de cada sección: si mueves el coro, se lleva su tono.
-
-### Compresor y reverb por pista
-
-Además del ecualizador, cada pista de audio (y cada carpeta) tiene un **compresor** y una **reverb**. Se ponen en la vista DAW y suenan en todas las vistas, en el directo y al exportar.
-
-1. En la vista DAW, abre el `EQ` de la pista (botón `EQ` de su cabecera).
-2. Debajo de las bandas, enciende **Compresor** y/o **Reverb**.
-3. **Compresor:** `Umbral` (desde qué nivel actúa), `Ratio` (cuánto comprime), `Ataque`, `Liberación` y `Ganancia` (para recuperar volumen).
-4. **Reverb:** `Cantidad` (cuánta sala se suma), `Tamaño` (sala pequeña o grande) y `Amortiguación` (más oscura o más brillante).
-
-Mientras mueves un control lo oyes; al soltarlo se guarda (un paso de deshacer). El botón `EQ` se ilumina si la pista tiene ecualizador, compresor o reverb. `Reiniciar` y `Quitar EQ` solo tocan las bandas: el compresor y la reverb se quedan.
 
 ### Modos de `Salto`
 
@@ -442,7 +420,7 @@ Un medley son varias canciones que suenan **de corrido**: dentro del medley, «P
 5. **Tempo**: cada canción con el suyo, todas al de la primera o todas a un tempo que escribas. Cada canción **arranca** a ese tempo (el audio cambia de velocidad, no de tono).
 6. **Pegar las canciones** quita el silencio entre ellas.
 
-Todo es un solo paso de deshacer. Las canciones del medley llevan la etiqueta «Medley: nombre» en la Vista Setlist y en la compacta. Desde el menú de una de ellas: **Editar medley** (vuelve a abrir el asistente con sus canciones) o **Deshacer medley** (dejan de sonar de corrido; las secciones, tonos y tempos que tengan se quedan).
+Todo es un solo paso de deshacer. Las canciones del medley llevan la etiqueta «Medley: nombre» en la Vista Setlist y en la compacta. En el teléfono el asistente se pone en vertical mientras está abierto. Desde el menú de una de ellas: **Editar medley** (vuelve a abrir el asistente con sus canciones) o **Deshacer medley** (dejan de sonar de corrido; las secciones, tonos y tempos que tengan se quedan).
 
 ### El mapa de la canción
 
@@ -508,7 +486,7 @@ Si armas la sección equivocada, pulsa `Esc` inmediatamente. Si no existe una ma
 
 ### Comprimir el setlist, subirlo a la nube y volver a importarlo
 
-`Exportar sesión` guarda todo el setlist (canciones, arreglos, medleys, tempos, tonos, EQ, compresor y reverb) en **un solo archivo comprimido `.ltset`** (por dentro es un zip). Al exportar puedes elegir **subirlo a tu cuenta** de Dropbox, OneDrive o Google Drive. Para recuperarlo en otro equipo: `Importar` → **elegir de lo que tienes subido** (o abrir el `.ltset` desde el disco).
+`Exportar sesión` guarda todo el setlist (canciones, arreglos, medleys, tempos, tonos y EQ) en **un solo archivo comprimido `.ltset`** (por dentro es un zip). Al exportar puedes elegir **subirlo a tu cuenta** de Dropbox, OneDrive o Google Drive. Para recuperarlo en otro equipo: `Importar` → **elegir de lo que tienes subido** (o abrir el `.ltset` desde el disco).
 
 ### Limpiar datos de la sesión
 

@@ -1,4 +1,4 @@
-import { DEFAULT_GRID_SETTING, getGridSetting, gridStepBeats, type GridSetting } from "./gridMode";
+import { getGridSetting, gridStepBeats, type GridSetting } from "./gridMode";
 
 export const BASE_PIXELS_PER_SECOND = 18;
 export const TIMELINE_TIMEBASE_HZ = 48_000;
@@ -604,10 +604,10 @@ export function buildVisibleTimelineGrid(params: TimelineGridParams): TimelineGr
   const barPixels = beatPixels * beatsPerBar;
   // La rejilla elegida (menú «Rejilla»). Sin ajuste (off) se dibuja la de
   // siempre; la adaptable media ES la de siempre, así que con ella nada cambia.
-  const setting = drawableGridSetting(getGridSetting());
+  const setting = getGridSetting();
   const customGrid = !isDefaultGrid(setting);
   const beatUnit = primaryVisibleRegion ? 4 / primaryVisibleRegion.quartersPerBeat : parseTimeSignature(params.timeSignature).beatUnit;
-  const stepBeats = gridStepBeats(setting, beatsPerBar, beatUnit, beatPixels) ?? 1;
+  const stepBeats = gridStepBeats(setting, beatsPerBar, beatUnit, beatPixels);
   const subdivisionPerBeat = stepBeats < 1 ? Math.round(1 / stepBeats) : 1;
   const snapIntervalSeconds = customGrid ? beatDuration * stepBeats : beatDuration;
   const showBeatLabels = beatPixels >= 120 && params.zoomLevel >= 9;
@@ -772,7 +772,7 @@ export function snapToTimelineGrid(
 ) {
   // Con una rejilla elegida en el menú «Rejilla», su paso; con la de siempre,
   // el cálculo de siempre (abajo).
-  const setting = drawableGridSetting(getGridSetting());
+  const setting = getGridSetting();
   if (!isDefaultGrid(setting)) {
     return snapToGridStep(seconds, bpm, timeSignature, pixelsPerSecond, regions, setting);
   }
@@ -820,12 +820,6 @@ export function snapToTimelineGrid(
   return timebaseFrameDeltaToSeconds(Math.round(positionFrames / beatFrames) * beatFrames);
 }
 
-/** «Off» quita el ajuste (lo decide `snapEnabled`), pero la rejilla se sigue
- * dibujando: la de siempre. */
-function drawableGridSetting(setting: GridSetting): GridSetting {
-  return setting.mode === "off" ? DEFAULT_GRID_SETTING : setting;
-}
-
 function isDefaultGrid(setting: GridSetting): boolean {
   return setting.mode === "adaptive" && setting.width === "medium" && !setting.triplet;
 }
@@ -854,7 +848,7 @@ function snapToGridStep(
         : (resolveTimelineRegionAtSeconds(seconds, resolvedRegions) ?? firstRegion);
     if (region) {
       const step =
-        gridStepBeats(setting, region.beatsPerBar, 4 / region.quartersPerBeat, region.beatDurationSeconds * pixelsPerSecond) ?? 1;
+        gridStepBeats(setting, region.beatsPerBar, 4 / region.quartersPerBeat, region.beatDurationSeconds * pixelsPerSecond);
       const totalBeatsStart = region.cumulativeBarsStart * region.beatsPerBar;
       const totalBeats = totalBeatsStart + Math.max(0, regionBeatsAt(region, seconds));
       const snapped = Math.round(totalBeats / step) * step;
@@ -867,7 +861,7 @@ function snapToGridStep(
   }
   const { beatsPerBar, beatUnit } = parseTimeSignature(timeSignature);
   const beatFrames = getBeatFrames(bpm, timeSignature);
-  const step = gridStepBeats(setting, beatsPerBar, beatUnit, timebaseFramesToSeconds(beatFrames) * pixelsPerSecond) ?? 1;
+  const step = gridStepBeats(setting, beatsPerBar, beatUnit, timebaseFramesToSeconds(beatFrames) * pixelsPerSecond);
   const stepFrames = beatFrames * step;
   const positionFrames = secondsToSignedTimebaseFrames(seconds);
   return timebaseFrameDeltaToSeconds(Math.round(positionFrames / stepFrames) * stepFrames);

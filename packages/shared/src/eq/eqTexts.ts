@@ -54,18 +54,6 @@ const es = {
     highCut: "Corte de agudos",
     notch: "Notch",
   },
-  fx: {
-    compressor: "Compresor",
-    reverb: "Reverb",
-    threshold: "Umbral",
-    ratio: "Ratio",
-    attack: "Ataque",
-    release: "Liberación",
-    makeup: "Ganancia",
-    mix: "Cantidad",
-    size: "Tamaño",
-    damping: "Amortiguación",
-  },
 };
 
 const en: typeof es = {
@@ -117,18 +105,6 @@ const en: typeof es = {
     highShelf: "High shelf",
     highCut: "High cut",
     notch: "Notch",
-  },
-  fx: {
-    compressor: "Compressor",
-    reverb: "Reverb",
-    threshold: "Threshold",
-    ratio: "Ratio",
-    attack: "Attack",
-    release: "Release",
-    makeup: "Makeup",
-    mix: "Amount",
-    size: "Size",
-    damping: "Damping",
   },
 };
 

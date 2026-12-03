@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DEFAULT_GRID_SETTING, gridStepBeats, setGridSetting, type FixedGridValue, type GridSetting } from "./gridMode";
+import {
+  DEFAULT_GRID_SETTING,
+  gridStepBeats,
+  readStoredGridSetting,
+  setGridSetting,
+  type FixedGridValue,
+  type GridSetting,
+} from "./gridMode";
 import { buildVisibleTimelineGrid, snapToTimelineGrid } from "./timelineMath";
 
 afterEach(() => setGridSetting(DEFAULT_GRID_SETTING));
@@ -24,8 +31,14 @@ describe("paso de la rejilla", () => {
     expect(gridStepBeats(fixed("1/8", true), 4, 4, 50)).toBeCloseTo(1 / 3);
   });
 
-  it("off no ajusta", () => {
-    expect(gridStepBeats({ mode: "off", triplet: false }, 4, 4, 50)).toBeNull();
+  it("un «off» guardado de antes vuelve a la rejilla de siempre", () => {
+    const stored = JSON.stringify({ mode: "off", triplet: false });
+    vi.stubGlobal("localStorage", { getItem: () => stored });
+    try {
+      expect(readStoredGridSetting()).toEqual(DEFAULT_GRID_SETTING);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("la adaptable se ensancha al alejar y se estrecha al acercar", () => {

@@ -291,7 +291,11 @@ pub(super) fn realign_regions_after_warp_tempo_change(previous_song: &Song, song
 
         let previous_view_end = warp_timeline_seconds_at(song, current_previous_end);
         let desired_view_start = next_downbeat_after_in_view_timeline(song, previous_view_end);
-        let desired_source_start = source_seconds_at_view(song, desired_view_start);
+        // Vista -> fuente ida y vuelta pierde unos 1e-11 s: sin el tope, una
+        // canción pegada a la anterior acaba empezando antes de que esta
+        // termine y la validación rechaza la edición entera (RegionsOutOfOrder).
+        let desired_source_start =
+            source_seconds_at_view(song, desired_view_start).max(current_previous_end);
         let delta = desired_source_start - current_following_start;
         if delta.abs() <= 0.0001 {
             continue;

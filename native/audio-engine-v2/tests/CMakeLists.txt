@@ -64,7 +64,6 @@ add_executable(lt_engine_tests
     test_one_shot_renderer.cpp
     test_loop_mixer.cpp
     test_track_eq.cpp
-    test_track_fx.cpp
     test_mixer_track_eq.cpp
     test_mixer_folder_eq.cpp
     test_mixer_master_eq.cpp

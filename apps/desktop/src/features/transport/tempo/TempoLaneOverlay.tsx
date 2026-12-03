@@ -20,6 +20,8 @@ import {
   tempoPointMoveBounds,
   type TempoEnvelopePoint,
 } from "./tempoEnvelope";
+import { dragGhostClass, laneDragScale } from "./laneDrag";
+import { snapLaneSeconds } from "./laneSnap";
 
 /** Lo que el carril pide al resto de la app (ver `timelineMenus`). */
 export type TempoLaneActions = {
@@ -44,6 +46,7 @@ type TempoLaneOverlayProps = {
 type Drag = {
   point: TempoEnvelopePoint;
   pointerId: number;
+  pointerType: string;
   startClientX: number;
   startClientY: number;
   startY: number;
@@ -54,6 +57,14 @@ type Drag = {
 
 /** Píxeles que el puntero ha de recorrer antes de que un clic sea arrastre. */
 const DRAG_THRESHOLD_PX = 3;
+
+/**
+ * El tempo que sale de la altura del puntero: a BPM entero, que con el dedo
+ * (sin Mayúsculas) es lo único que se puede querer; con Mayúsculas, centésimas.
+ */
+export function roundLaneBpm(bpm: number, fine: boolean): number {
+  return fine ? Math.round(bpm * 100) / 100 : Math.round(bpm);
+}
 
 /**
  * La capa que recibe el puntero sobre el carril de tempo. El canvas pinta la
@@ -124,6 +135,7 @@ export function TempoLaneOverlay({
         const next: Drag = {
           point: hit,
           pointerId: event.pointerId,
+          pointerType: event.pointerType,
           startClientX: event.clientX,
           startClientY: event.clientY,
           startY: bpmToLaneY(hit.bpm, laneHeight, range),
@@ -141,13 +153,22 @@ export function TempoLaneOverlay({
         const dy = event.clientY - current.startClientY;
         if (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
         const { x } = localXY(event.currentTarget, event.clientX, event.clientY);
-        // Mayúsculas: una décima del recorrido, para afinar el tempo.
-        const fine = event.shiftKey ? 0.1 : 1;
-        const bpm = laneYToBpm(current.startY + dy * fine, laneHeight, range);
+        // Mayúsculas: libre, como en el resto de arrastres. Sin rejilla en el
+        // tiempo y una décima del recorrido en el tempo, para afinar.
+        const free = event.shiftKey;
+        // De lado no se toca el tempo; en vertical, a BPM entero salvo al afinar.
+        const bpm =
+          Math.abs(dy) < DRAG_THRESHOLD_PX
+            ? current.point.bpm
+            : roundLaneBpm(
+                laneYToBpm(current.startY + dy * laneDragScale(current.pointerType, free), laneHeight, range),
+                free,
+              );
         let seconds = current.point.seconds;
         if (current.point.kind === "speed" && Math.abs(dx) >= DRAG_THRESHOLD_PX) {
           const bounds = tempoPointMoveBounds(points, current.point);
-          seconds = Math.min(bounds.max, Math.max(bounds.min, secondsAtX(x)));
+          const target = snapLaneSeconds(song, secondsAtX(x), getPixelsPerSecond(), free);
+          seconds = Math.min(bounds.max, Math.max(bounds.min, target));
         }
         const next = { ...current, moved: true, seconds, bpm };
         dragRef.current = next;
@@ -159,6 +180,12 @@ export function TempoLaneOverlay({
         event.currentTarget.releasePointerCapture?.(event.pointerId);
         dragRef.current = null;
         setDrag(null);
+        // Con el dedo no hay clic derecho a mano: tocar un punto sin moverlo
+        // abre su menú (escribir el tempo, rampa, borrar).
+        if (!current.moved && current.pointerType === "touch") {
+          actions.openPointMenu(event, current.point);
+          return;
+        }
         void finish(current);
       }}
       onPointerCancel={() => {
@@ -177,9 +204,12 @@ export function TempoLaneOverlay({
         event.stopPropagation();
         const { x, y } = localXY(event.currentTarget, event.clientX, event.clientY);
         if (hitTempoEnvelopePoint(points, x, y, xOfSeconds, laneHeight, range)) return;
-        const seconds = secondsAtX(x);
+        const seconds = snapLaneSeconds(song, secondsAtX(x), getPixelsPerSecond(), event.shiftKey);
         if (tempoEnvelopeBpmAt(points, seconds) === null) return;
-        void actions.insertPoint(seconds, clampTempo(laneYToBpm(y, laneHeight, range)));
+        void actions.insertPoint(
+          seconds,
+          clampTempo(roundLaneBpm(laneYToBpm(y, laneHeight, range), event.shiftKey)),
+        );
       }}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -187,7 +217,7 @@ export function TempoLaneOverlay({
         const { x, y } = localXY(event.currentTarget, event.clientX, event.clientY);
         const hit = hitTempoEnvelopePoint(points, x, y, xOfSeconds, laneHeight, range);
         if (hit) actions.openPointMenu(event, hit);
-        else actions.openLaneMenu(event, secondsAtX(x));
+        else actions.openLaneMenu(event, snapLaneSeconds(song, secondsAtX(x), getPixelsPerSecond(), event.shiftKey));
       }}
     >
       {drag?.moved ? (
@@ -216,7 +246,7 @@ function TempoDragGhost({
 }) {
   const percent = Math.round((bpm / originalBpm) * 100);
   return (
-    <div className="lt-tempo-drag-ghost" style={{ transform: `translate(${x}px, ${y}px)` }}>
+    <div className={dragGhostClass(y)} style={{ transform: `translate(${x}px, ${y}px)` }}>
       <span className="lt-tempo-drag-ghost-dot" />
       <span className="lt-tempo-drag-ghost-label">
         {formatTempoBpm(bpm)} BPM{percent !== 100 ? ` · ${percent}%` : ""}

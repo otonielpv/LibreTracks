@@ -1255,6 +1255,7 @@ const en = {
     keyChanges: {
       addAtCursor: "Key change at cursor",
       addAtCursorTitle: "Key from {{time}}",
+      addAtPlace: "Add key change",
       menuTitle: "Key change · {{time}}",
       remove: "Remove key change",
       added: "Change to {{key}} at {{time}}.",
@@ -2383,19 +2384,6 @@ const en = {
       invalid: "Check the tempo (20–300) and the time signature (for example 4/4).",
     },
     changesFromHere: {
-      button: "From here",
-      buttonAria: "Change the tempo or the key from the playhead (changes the audio)",
-      title: "From {{time}}",
-      hint: "In “{{song}}”, from the playhead. Changes the audio: tempo speeds up or slows down without changing the key, and the key goes up or down without changing the speed.",
-      outsideSong: "Put the playhead inside a song: there is no audio to change outside them.",
-      tempo: "Tempo (BPM)",
-      applyTempo: "Apply tempo",
-      pitch: "Key (semitones)",
-      applyPitch: "Apply key",
-      applyBoth: "Apply tempo and key",
-      resultingKey: "It will sound in {{key}}",
-      pitchList: "Key changes in this song",
-      deletePitch: "Remove this key change",
       pitchApplied: "Key {{semitones}} from the playhead",
     },
     pitchLane: {
@@ -2405,6 +2393,7 @@ const en = {
       laneAria:
         "Key lane: drag a point up or down to raise or lower the key from there; double-click to add a change",
       show: "Show key lane",
+      addTrack: "Add key track",
       hide: "Hide key lane",
       other: "Other…",
       prompt: "Semitones from here (−12 to +12)",
@@ -2419,8 +2408,10 @@ const en = {
       laneAria:
         "Tempo lane: drag a point to change the audio speed from there; double-click to add a point",
       show: "Show tempo lane",
+      addTrack: "Add tempo track",
       hide: "Hide tempo lane",
       addPoint: "Add tempo point here",
+      addPointTyped: "Add point with tempo…",
       clickTempoHere: "Fit the click to the track's tempo here…",
       clickTempoPrompt: "Recording tempo from here (BPM). Only moves the click and the grid; the audio doesn't change.",
       clickTempoStatus: "Click set to {{bpm}} BPM from here (the audio doesn't change).",
@@ -3048,9 +3039,10 @@ const en = {
   },
   timelineToolbar: {
     grid: {
-      title: "Grid: where clips snap when you move, trim or split them",
-      adaptiveHeading: "Adaptive grid:",
-      fixedHeading: "Fixed grid:",
+      heading: "Grid",
+      title: "Grid: {{value}}. Where clips snap when you move, trim or split them",
+      adaptiveHeading: "Adaptive (follows zoom)",
+      fixedHeading: "Fixed",
       adaptive: {
         widest: "Widest",
         wide: "Wide",
@@ -3069,9 +3061,7 @@ const en = {
         "1/16": "1/16",
         "1/32": "1/32",
       },
-      off: "Off",
-      triplet: "Triplet grid",
-      hint: "Off = move clips freely. The others tie clips to the song's tempo (even when it changes).",
+      triplet: "Triplets",
     },
     mixerFilterShowAll: "Show all tracks in the mixer",
     mixerFilterShowActive: "Show only the active song's tracks in the mixer",
@@ -3382,6 +3372,21 @@ const en = {
     noPendingJump: "No jump is currently queued",
   },
   setlistView: {
+    changes: {
+      section: "Tempo and key changes",
+      tempo: "Tempo",
+      pitch: "Transpose",
+      bpmAria: "Tempo from this point (BPM)",
+      more: "More options",
+      down: "One semitone down",
+      up: "One semitone up",
+      addTempo: "Add tempo change",
+      addPitch: "Add transposition",
+      atSection: "Where the section starts",
+      atBar: "At bar…",
+      barPrompt: "Bar (for example 17 or 17.3)",
+      barOutside: "That bar is not in this song",
+    },
     title: "Setlist view",
     songs: {
       createFromFolder: "Create “{{name}}”",

@@ -4,7 +4,6 @@
  * - adaptable (de «la más ancha» a «la más estrecha»): el paso depende del
  *   zoom, siempre con líneas a una separación cómoda en pantalla;
  * - fija (8 compases … 1/32): el paso es una figura, haga el zoom que haga;
- * - off: sin ajuste, los clips se mueven libremente;
  * - tresillos: el paso se multiplica por 2/3.
  *
  * El paso se mide en TIEMPOS (beats) de la canción, así que sigue los cambios
@@ -20,8 +19,7 @@ export type FixedGridValue = "8bars" | "4bars" | "2bars" | "1bar" | "1/2" | "1/4
 
 export type GridSetting =
   | { mode: "adaptive"; width: AdaptiveGridWidth; triplet: boolean }
-  | { mode: "fixed"; value: FixedGridValue; triplet: boolean }
-  | { mode: "off"; triplet: boolean };
+  | { mode: "fixed"; value: FixedGridValue; triplet: boolean };
 
 export const ADAPTIVE_GRID_WIDTHS: AdaptiveGridWidth[] = ["widest", "wide", "medium", "narrow", "narrowest"];
 export const FIXED_GRID_VALUES: FixedGridValue[] = [
@@ -60,8 +58,8 @@ export function setGridSetting(setting: GridSetting): void {
 }
 
 /**
- * El paso de la rejilla en tiempos (beats) de la canción, o `null` sin ajuste
- * (off). `beatsPerBar` y `beatUnit` son el compás (6/8 → 6 y 8); `beatPixels`
+ * El paso de la rejilla en tiempos (beats) de la canción.
+ * `beatsPerBar` y `beatUnit` son el compás (6/8 → 6 y 8); `beatPixels`
  * lo que mide un tiempo en pantalla.
  */
 export function gridStepBeats(
@@ -69,8 +67,7 @@ export function gridStepBeats(
   beatsPerBar: number,
   beatUnit: number,
   beatPixels: number,
-): number | null {
-  if (setting.mode === "off") return null;
+): number {
   const triplet = setting.triplet ? 2 / 3 : 1;
   if (setting.mode === "fixed") {
     return fixedStepBeats(setting.value, beatsPerBar, beatUnit) * triplet;
@@ -106,9 +103,9 @@ function fixedStepBeats(value: FixedGridValue, beatsPerBar: number, beatUnit: nu
   }
 }
 
-/** Etiqueta corta del ajuste («1/16», «Estrecha», «Off»…), para el botón. */
+/** Clave corta del ajuste («1/16», «narrow», «1/8T»…). */
 export function gridSettingKey(setting: GridSetting): string {
-  const base = setting.mode === "adaptive" ? setting.width : setting.mode === "fixed" ? setting.value : "off";
+  const base = setting.mode === "adaptive" ? setting.width : setting.value;
   return setting.triplet ? `${base}T` : base;
 }
 
@@ -120,7 +117,6 @@ export function readStoredGridSetting(): GridSetting {
     if (!raw) return DEFAULT_GRID_SETTING;
     const parsed = JSON.parse(raw) as Partial<GridSetting> & { width?: string; value?: string };
     const triplet = parsed.triplet === true;
-    if (parsed.mode === "off") return { mode: "off", triplet };
     if (parsed.mode === "fixed" && FIXED_GRID_VALUES.includes(parsed.value as FixedGridValue)) {
       return { mode: "fixed", value: parsed.value as FixedGridValue, triplet };
     }
@@ -130,6 +126,7 @@ export function readStoredGridSetting(): GridSetting {
   } catch {
     // sin almacenamiento: el de siempre
   }
+  // Un valor desconocido (o el antiguo «off», que era apagar el imán): la de siempre.
   return DEFAULT_GRID_SETTING;
 }
 

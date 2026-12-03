@@ -388,10 +388,8 @@ import { useLibraryState } from "./hooks/useLibraryState";
 import { useSongWaveforms } from "./hooks/useSongWaveforms";
 import { useWaveformProgress } from "./hooks/useWaveformProgress";
 import { useVisibleTracks } from "./hooks/useVisibleTracks";
-import { ChangesFromHere } from "./tempo/ChangesFromHere";
 import { useClipTrimDrag } from "./clipTrim/useClipTrimDrag";
 import { useLaneActions } from "./tempo/useLaneActions";
-import { NetworkControls } from "../network/NetworkControls";
 import { useMidiRawMessages } from "./hooks/useMidiRawMessages";
 import { useMidiControllerSync } from "./hooks/useMidiControllerSync";
 import { MidiMapBanner } from "./midi/MidiMapBanner";
@@ -4922,7 +4920,7 @@ export function TransportPanelContent() {
     clipContextMenu,
   } = timelineMenus;
   // Carriles de tempo y tono y «Desde aquí»: ver ./tempo/useLaneActions.
-  const { tempoLaneActions, pitchLaneActions, changesFromHereActions } = useLaneActions(timelineMenus, t);
+  const { tempoLaneActions, pitchLaneActions } = useLaneActions(timelineMenus, t);
 
   // Tap-tempo handler. song + playhead position read through getters/refs so
   // the factory stays stable across renders. See ./tempo/tapTempoHandler.
@@ -6629,15 +6627,6 @@ export function TransportPanelContent() {
             tempoDraftFocusedRef.current = true;
           }}
           onTapTempo={handleTapTempo}
-          changesFromHere={
-            <NetworkControls permission="edit">
-              <ChangesFromHere
-                song={song}
-                getCursorSeconds={() => displayPositionSecondsRef.current}
-                actions={changesFromHereActions}
-              />
-            </NetworkControls>
-          }
           onTempoCommit={() => {
             tempoDraftFocusedRef.current = false;
             tempoDraftDirtyRef.current = false;

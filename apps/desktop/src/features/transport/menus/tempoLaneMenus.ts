@@ -14,10 +14,13 @@ import {
 import { parseBpmDraft } from "../tempo/tempoFieldInput";
 import { formatTempoBpm, type TempoEnvelopePoint } from "../tempo/tempoEnvelope";
 import { formatSemitoneLabel, type PitchEnvelopePoint } from "../tempo/pitchEnvelope";
-import { transposeKey, type SectionMarkerSummary } from "@libretracks/shared/models";
+import { getEffectiveBpmAt, transposeKey, type SectionMarkerSummary } from "@libretracks/shared/models";
 import { tempoRampAction } from "../tempo/tempoRampAction";
 import type { ContextMenuAction } from "../types";
 import { useTimelineUIStore } from "../uiStore";
+import { formatMusicalPosition } from "../helpers";
+import { openAddKeyChangePicker } from "../keyChanges/keyChangeMenus";
+import { musicalPositionToSeconds, parseMusicalPosition } from "../mobile/musicalPosition";
 import type { TimelineMenuDeps } from "./timelineMenus";
 
 /**
@@ -151,6 +154,92 @@ export function createTempoLaneMenus(
     return actions;
   }
 
+  /** Un punto de velocidad con el tempo escrito (por defecto, el que suena). */
+  async function insertTypedTempoAt(seconds: number) {
+    const d = getDeps();
+    const song = d.songRef.current;
+    if (!song) return;
+    const current = getEffectiveBpmAt(song, seconds);
+    const bpm = parseBpmDraft((await promptDialog(d.t("transport.tempoLane.bpmPrompt"), formatTempoBpm(current))) ?? "");
+    if (bpm === null) return;
+    await tempoLaneInsertPoint(seconds, bpm);
+  }
+
+  /**
+   * Edit → Canción: dónde poner un cambio sin mover el cursor (en esa vista
+   * no se ve la línea de tiempo): el principio de cada sección de la canción
+   * o un compás escrito. El arranque de la canción no sale: ya tiene su
+   * control (el tempo y la transposición de la canción).
+   */
+  function songChangePlaces(regionId: string, onPick: (seconds: number) => void): ContextMenuAction[] {
+    const d = getDeps();
+    const song = d.songRef.current;
+    const region = song?.regions.find((candidate) => candidate.id === regionId);
+    if (!song || !region) return [];
+    const inside = (seconds: number) => seconds > region.startSeconds + 0.001 && seconds < region.endSeconds;
+    const sections = [...(song.sectionMarkers ?? [])]
+      .filter((section) => inside(section.startSeconds))
+      .sort((a, b) => a.startSeconds - b.startSeconds);
+    return [
+      ...sections.map((section) => ({
+        label: `${section.name} · ${formatMusicalPosition(section.startSeconds, song)}`,
+        section: d.t("setlistView.changes.atSection"),
+        onSelect: () => onPick(section.startSeconds),
+      })),
+      {
+        label: d.t("setlistView.changes.atBar"),
+        section: sections.length > 0 ? "" : undefined,
+        onSelect: async () => {
+          const current = getDeps().songRef.current;
+          const raw = await promptDialog(
+            d.t("setlistView.changes.barPrompt"),
+            formatMusicalPosition(region.startSeconds, current).split(".")[0],
+          );
+          const parsed = raw ? parseMusicalPosition(raw) : null;
+          if (!parsed || !current) return;
+          const seconds = musicalPositionToSeconds(parsed, current, current.durationSeconds);
+          if (inside(seconds)) onPick(seconds);
+          else d.setStatus(d.t("setlistView.changes.barOutside"));
+        },
+      },
+    ];
+  }
+
+  /** «Añadir cambio de tempo»: el sitio, y luego el tempo escrito. */
+  function addTempoChangeItems(regionId: string): ContextMenuAction[] {
+    return songChangePlaces(regionId, (seconds) => void insertTypedTempoAt(seconds));
+  }
+
+  /** «Añadir cambio de nota» (sección Nota): el sitio, y luego la nota. */
+  function addKeyChangeItems(regionId: string): ContextMenuAction[] {
+    return songChangePlaces(regionId, (seconds) => {
+      const d = getDeps();
+      const region = d.songRef.current?.regions.find((candidate) => candidate.id === regionId);
+      if (region) openAddKeyChangePicker(region, seconds, d);
+    });
+  }
+
+  /** «Añadir cambio de tono»: el sitio, y luego los semitonos (−2 … +2, Otro…). */
+  function addPitchChangeItems(regionId: string): ContextMenuAction[] {
+    return songChangePlaces(regionId, (seconds) => {
+      const d = getDeps();
+      const region = d.songRef.current?.regions.find((candidate) => candidate.id === regionId);
+      if (!region) return;
+      const position = d.contextMenuPositionRef.current;
+      const next = { x: position.x + 12, y: position.y + 12 };
+      d.contextMenuPositionRef.current = next;
+      d.setContextMenu({
+        ...next,
+        title: `${d.t("setlistView.changes.addPitch")} · ${formatMusicalPosition(seconds, d.songRef.current)}`,
+        actions: semitoneChoices(
+          regionTransposeAtView(region, seconds),
+          region.key ?? null,
+          (value) => void pitchLaneInsertPoint(seconds, value),
+        ),
+      });
+    });
+  }
+
   function tempoLaneEmptyMenu(seconds: number): ContextMenuAction[] {
     const d = getDeps();
     const { t } = d;
@@ -164,6 +253,11 @@ export function createTempoLaneMenus(
         onSelect: () => tempoLaneInsertPoint(seconds),
       },
       {
+        label: t("transport.tempoLane.addPointTyped"),
+        disabled: !insideSong,
+        onSelect: () => insertTypedTempoAt(seconds),
+      },
+      {
         label: t("transport.tempoLane.createMeter"),
         disabled: !d.songRef.current,
         onSelect: () => createTimeSignatureMarkerAt(seconds),
@@ -173,21 +267,6 @@ export function createTempoLaneMenus(
         onSelect: () => useTimelineUIStore.getState().setTempoLaneVisible(false),
       },
     ];
-  }
-
-  /** «Desde aquí» (barra superior): tempo y/o tono que suenan desde el
-   * cabezal. Un solo paso de deshacer. */
-  async function applyChangesAtCursor(changes: { bpm?: number | null; semitones?: number | null }) {
-    const d = getDeps();
-    const at = d.displayPositionSecondsRef.current;
-    await applyTempoLaneEdit(() => applySongChangesAt(at, changes), changes.bpm ?? null);
-    if (changes.semitones != null) {
-      d.setStatus(d.t("transport.changesFromHere.pitchApplied", { semitones: formatSemitones(changes.semitones) }));
-    }
-  }
-
-  async function deletePitchChange(changeId: string) {
-    await applyTempoLaneEdit(() => deleteSongPitchChange(changeId), null);
   }
 
   // ── Carril de tono (tempo/PitchLaneOverlay) ──────────────────────────
@@ -292,15 +371,40 @@ export function createTempoLaneMenus(
     ).map((action) => ({ ...action, section: d.t("transport.pitchLane.fromSection") }));
   }
 
+  /** «Añadir pista de tempo / de tono» en los menús de la columna de pistas
+   * (clic derecho en una pista y botón de pista nueva). Solo las que faltan y
+   * solo con canciones: fuera de ellas el audio no se estira. */
+  function addLaneTrackItems(): ContextMenuAction[] {
+    const d = getDeps();
+    if ((d.songRef.current?.regions ?? []).length === 0) return [];
+    const ui = useTimelineUIStore.getState();
+    const items: ContextMenuAction[] = [];
+    if (!ui.tempoLaneVisible) {
+      items.push({
+        label: d.t("transport.tempoLane.addTrack"),
+        onSelect: () => useTimelineUIStore.getState().setTempoLaneVisible(true),
+      });
+    }
+    if (!ui.pitchLaneVisible) {
+      items.push({
+        label: d.t("transport.pitchLane.addTrack"),
+        onSelect: () => useTimelineUIStore.getState().setPitchLaneVisible(true),
+      });
+    }
+    return items;
+  }
+
   return {
+    addLaneTrackItems,
+    addTempoChangeItems,
+    addPitchChangeItems,
+    addKeyChangeItems,
     pitchLaneSetSemitones,
     pitchLaneMovePoint,
     pitchLaneInsertPoint,
     pitchLanePointMenu,
     pitchLaneEmptyMenu,
     sectionPitchActions,
-    applyChangesAtCursor,
-    deletePitchChange,
     tempoLaneSetBpm,
     tempoLaneMovePoint,
     tempoLaneInsertPoint,
@@ -321,9 +425,4 @@ function regionTransposeAtView(
     semitones = change.semitones;
   }
   return semitones;
-}
-
-/** «+2», «-3», «0». */
-export function formatSemitones(semitones: number): string {
-  return semitones > 0 ? `+${semitones}` : String(semitones);
 }

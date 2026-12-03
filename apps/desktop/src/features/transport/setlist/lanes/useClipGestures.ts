@@ -128,7 +128,7 @@ export function useClipGestures(rootRef: RefObject<HTMLElement | null>, sources:
         if (!moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return;
         moved = true;
         const rawDelta = scale.pxPerSecond > 0 ? dx / scale.pxPerSecond : 0;
-        const snapEnabled = useTimelineUIStore.getState().snapEnabled;
+        const snapEnabled = useTimelineUIStore.getState().snapEnabled && !moveEvent.shiftKey;
         if (mode === "move") {
           delta = resolveClipDrag({
             song,

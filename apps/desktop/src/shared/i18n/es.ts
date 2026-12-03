@@ -1272,6 +1272,7 @@ const es = {
     keyChanges: {
       addAtCursor: "Cambio de nota en el cursor",
       addAtCursorTitle: "Nota desde {{time}}",
+      addAtPlace: "Añadir cambio de nota",
       menuTitle: "Cambio de nota · {{time}}",
       remove: "Quitar cambio de nota",
       added: "Cambio a {{key}} en {{time}}.",
@@ -2412,19 +2413,6 @@ const es = {
       invalid: "Revisa el tempo (20–300) y el compás (por ejemplo 4/4).",
     },
     changesFromHere: {
-      button: "Desde aquí",
-      buttonAria: "Cambiar el tempo o el tono desde el cabezal (cambia el audio)",
-      title: "Desde {{time}}",
-      hint: "En «{{song}}», desde el cabezal. Cambia el audio: el tempo acelera o frena sin cambiar el tono, y el tono sube o baja sin cambiar la velocidad.",
-      outsideSong: "Pon el cabezal dentro de una canción: fuera de ellas no hay audio que cambiar.",
-      tempo: "Tempo (BPM)",
-      applyTempo: "Aplicar tempo",
-      pitch: "Tono (semitonos)",
-      applyPitch: "Aplicar tono",
-      applyBoth: "Aplicar tempo y tono",
-      resultingKey: "Sonará en {{key}}",
-      pitchList: "Cambios de tono de esta canción",
-      deletePitch: "Quitar este cambio de tono",
       pitchApplied: "Tono {{semitones}} desde el cabezal",
     },
     pitchLane: {
@@ -2434,6 +2422,7 @@ const es = {
       laneAria:
         "Carril de tono: arrastra un punto arriba o abajo para subir o bajar el tono desde ahí; doble clic para añadir un cambio",
       show: "Mostrar carril de tono",
+      addTrack: "Añadir pista de tono",
       hide: "Ocultar carril de tono",
       other: "Otro…",
       prompt: "Semitonos desde aquí (−12 a +12)",
@@ -2448,8 +2437,10 @@ const es = {
       laneAria:
         "Carril de tempo: arrastra un punto para cambiar la velocidad del audio desde ahí; doble clic para añadir un punto",
       show: "Mostrar carril de tempo",
+      addTrack: "Añadir pista de tempo",
       hide: "Ocultar carril de tempo",
       addPoint: "Añadir punto de tempo aquí",
+      addPointTyped: "Añadir punto con tempo…",
       clickTempoHere: "Ajustar el clic al tempo de la pista aquí…",
       clickTempoPrompt: "Tempo de la grabación desde aquí (BPM). Solo mueve el clic y la cuadrícula; el audio no cambia.",
       clickTempoStatus: "Clic ajustado a {{bpm}} BPM desde aquí (el audio no cambia).",
@@ -3078,9 +3069,10 @@ const es = {
   },
   timelineToolbar: {
     grid: {
-      title: "Rejilla: a dónde se ajustan los clips al moverlos, recortarlos o cortarlos",
-      adaptiveHeading: "Rejilla adaptable:",
-      fixedHeading: "Rejilla fija:",
+      heading: "Rejilla",
+      title: "Rejilla: {{value}}. A dónde se ajustan los clips al moverlos, recortarlos o cortarlos",
+      adaptiveHeading: "Adaptable (sigue el zoom)",
+      fixedHeading: "Fija",
       adaptive: {
         widest: "La más ancha",
         wide: "Ancha",
@@ -3099,9 +3091,7 @@ const es = {
         "1/16": "1/16",
         "1/32": "1/32",
       },
-      off: "Off",
-      triplet: "Rejilla de tresillos",
-      hint: "Off = mover los clips libremente. Las demás ligan los clips al tempo de la canción (también si cambia).",
+      triplet: "Tresillos",
     },
     mixerFilterShowAll: "Mostrar todas las pistas en el mezclador",
     mixerFilterShowActive: "Mostrar solo las pistas de la canción activa en el mezclador",
@@ -3414,6 +3404,21 @@ const es = {
     noPendingJump: "No hay ningun salto programado",
   },
   setlistView: {
+    changes: {
+      section: "Cambios de tempo y tono",
+      tempo: "Tempo",
+      pitch: "Transposición",
+      bpmAria: "Tempo desde este punto (BPM)",
+      more: "Más opciones",
+      down: "Un semitono menos",
+      up: "Un semitono más",
+      addTempo: "Añadir cambio de tempo",
+      addPitch: "Añadir cambio de tono",
+      atSection: "Al empezar la sección",
+      atBar: "En el compás…",
+      barPrompt: "Compás (por ejemplo 17 o 17.3)",
+      barOutside: "Ese compás no está en esta canción",
+    },
     title: "Vista Setlist",
     songs: {
       createFromFolder: "Crear «{{name}}»",

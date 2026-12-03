@@ -9,6 +9,7 @@ import {
 } from "@libretracks/shared/models";
 
 import { createMedley, getSongSectionsPreview, getSongView } from "../desktopApi";
+import { usePortraitWhileOpen } from "../mobile/usePortraitWhileOpen";
 import { useSongStore } from "../songStore";
 import { formatTempoBpm } from "../tempo/tempoEnvelope";
 import { planMedleyTransposes, type MedleyKeyStrategy } from "./medleyKeys";
@@ -65,7 +66,9 @@ function MedleyDialog({
   initialName: string | null;
 }) {
   const { t } = useTranslation();
-  const close = useMedleyStore((state) => state.close);
+  // Teléfono: en vertical, como los menús de revisar (plan portrait-text-modals):
+  // la lista de canciones y sus secciones no cabían tumbadas.
+  const close = usePortraitWhileOpen(useMedleyStore((state) => state.close));
   const regions = useMemo(() => songsInOrder(song.regions), [song.regions]);
   const byId = useMemo(() => new Map(regions.map((region) => [region.id, region])), [regions]);
 

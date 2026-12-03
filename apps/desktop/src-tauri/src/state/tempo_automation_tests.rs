@@ -158,3 +158,69 @@ fn song_info_sets_tempo_signature_and_key_of_a_song() {
     session.undo_action(&audio).expect("undo");
     assert_eq!(song_of(&session), before);
 }
+
+/// LIB-5: en una sesión real (7 canciones pegadas, tempos de 60 a 138) ningún
+/// punto de tempo ni de tono se añadía. Realinear las canciones tras la
+/// edición dejaba la última 1e-11 s antes del final de la anterior (redondeo
+/// vista -> fuente) y la validación rechazaba el cambio entero.
+#[test]
+fn realigning_after_a_speed_edit_never_overlaps_touching_songs() {
+    use libretracks_core::TempoMarker;
+    use super::song_structure::tests::region;
+    let marker = |id: &str, start: f64, bpm: f64| TempoMarker {
+        id: id.into(),
+        start_seconds: start,
+        bpm,
+        ramp: false,
+        source_bpm: None,
+    };
+    let mut song = base_song();
+    song.bpm = 67.5;
+    song.section_markers.clear();
+    song.clips.clear();
+    song.tempo_markers = vec![
+        marker("m0", 0.0, 67.5),
+        marker("m1", 373.3362500000003, 97.95),
+        marker("m2", 647.7631232452768, 98.0),
+        marker("m3", 658.6484557823132, 138.0),
+        marker("m4", 950.8241218820876, 130.0),
+        marker("m5", 1203.7472057823145, 71.0),
+        marker("m6", 1548.5371881766805, 60.55),
+        marker("m7", 1552.5008545680903, 63.0),
+        marker("m8", 1579.9899574829906, 70.0),
+        marker("m9", 1902.2804291383216, 69.5),
+    ];
+    song.regions = vec![
+        region("g0", 0.0, 373.3362500000003),
+        region("g1", 373.3362500000003, 658.6423724489796),
+        region("g2", 658.6484557823132, 950.82237244898),
+        region("g3", 950.8241218820876, 1203.7472057823145),
+        region("g4", 1203.7472057823145, 1579.988838435369),
+        region("g5", 1579.9899574829906, 1902.2756717687153),
+        region("g6", 1902.2804291383216, 2399.543671768707),
+    ];
+    song.regions[0].warp_source_bpm = Some(67.5);
+    song.regions[2].warp_source_bpm = Some(138.0);
+    song.time_signature_markers = [1203.7472057823145, 1579.9899574829906, 1902.2804291383216]
+        .iter()
+        .enumerate()
+        .map(|(index, start)| libretracks_core::TimeSignatureMarker {
+            id: format!("ts{index}"),
+            start_seconds: *start,
+            signature: "4/4".into(),
+        })
+        .collect();
+    song.duration_seconds = 2399.543671768707;
+    let mut session = session_with(song, vec![]);
+    let audio = AudioController::default();
+
+    session.insert_song_speed_point(100.0, None, &audio).expect("punto de tempo");
+    session.apply_song_changes_at(150.0, None, Some(2), &audio).expect("punto de tono");
+
+    let song = song_of(&session);
+    assert!(song.tempo_markers.iter().any(|m| m.source_bpm.is_some()));
+    assert_eq!(song.regions[0].pitch_changes.len(), 1);
+    for pair in song.regions.windows(2) {
+        assert!(pair[1].start_seconds >= pair[0].end_seconds, "{} pisa {}", pair[1].id, pair[0].id);
+    }
+}

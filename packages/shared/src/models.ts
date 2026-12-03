@@ -26,31 +26,8 @@ export type EqBand = {
 
 /** Mirrors Rust `TrackEq`: bypass global y hasta 6 bandas. */
 export type TrackEq = {
-  /** Bypass de las bandas del EQ (el compresor y la reverb van aparte). */
   enabled: boolean;
   bands: EqBand[];
-  /** Compresor detrás del EQ; ausente = sin compresor. */
-  compressor?: TrackCompressor | null;
-  /** Reverb detrás del compresor; ausente = sin reverb. */
-  reverb?: TrackReverb | null;
-};
-
-/** Compresor de picos de la pista (espejo de Rust `TrackCompressor`). */
-export type TrackCompressor = {
-  enabled: boolean;
-  thresholdDb: number;
-  ratio: number;
-  attackMs: number;
-  releaseMs: number;
-  makeupDb: number;
-};
-
-/** Reverb de sala de la pista (espejo de Rust `TrackReverb`); todo 0..1. */
-export type TrackReverb = {
-  enabled: boolean;
-  mix: number;
-  size: number;
-  damping: number;
 };
 
 /**

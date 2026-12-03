@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 
 import type { TimelineMenus } from "../menus/timelineMenus";
-import type { ChangesFromHereActions } from "./ChangesFromHere";
 import type { PitchLaneActions } from "./PitchLaneOverlay";
 import type { TempoLaneActions } from "./TempoLaneOverlay";
 import { formatSemitoneLabel } from "./pitchEnvelope";
@@ -45,12 +44,5 @@ export function useLaneActions(timelineMenus: TimelineMenus, t: (key: string) =>
     }),
     [t, timelineMenus],
   );
-  const changesFromHereActions = useMemo<ChangesFromHereActions>(
-    () => ({
-      apply: timelineMenus.applyChangesAtCursor,
-      deletePitchChange: timelineMenus.deletePitchChange,
-    }),
-    [timelineMenus],
-  );
-  return { tempoLaneActions, pitchLaneActions, changesFromHereActions };
+  return { tempoLaneActions, pitchLaneActions };
 }

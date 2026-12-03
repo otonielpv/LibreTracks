@@ -13,6 +13,8 @@ import {
   semitonesToLaneY,
   type PitchEnvelopePoint,
 } from "./pitchEnvelope";
+import { dragGhostClass, laneDragScale } from "./laneDrag";
+import { snapLaneSeconds } from "./laneSnap";
 
 /** Lo que el carril de tono pide al resto de la app (ver tempoLaneMenus). */
 export type PitchLaneActions = {
@@ -35,6 +37,7 @@ type Props = {
 type Drag = {
   point: PitchEnvelopePoint;
   pointerId: number;
+  pointerType: string;
   startClientX: number;
   startClientY: number;
   startY: number;
@@ -99,6 +102,7 @@ export function PitchLaneOverlay({ song, laneHeight, getCameraX, getPixelsPerSec
         const next: Drag = {
           point: hit,
           pointerId: event.pointerId,
+          pointerType: event.pointerType,
           startClientX: event.clientX,
           startClientY: event.clientY,
           startY: semitonesToLaneY(hit.semitones, laneHeight),
@@ -116,11 +120,17 @@ export function PitchLaneOverlay({ song, laneHeight, getCameraX, getPixelsPerSec
         const dy = event.clientY - current.startClientY;
         if (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
         const { x } = localXY(event.currentTarget, event.clientX, event.clientY);
-        const semitones = laneYToSemitones(current.startY + dy, laneHeight);
+        // De lado no se toca el tono; en vertical, más despacio que el puntero.
+        const semitones =
+          Math.abs(dy) < DRAG_THRESHOLD_PX
+            ? current.point.semitones
+            : laneYToSemitones(current.startY + dy * laneDragScale(current.pointerType, event.shiftKey), laneHeight);
         let seconds = current.point.seconds;
         if (current.point.kind === "change" && Math.abs(dx) >= DRAG_THRESHOLD_PX) {
           const bounds = pitchPointMoveBounds(points, current.point);
-          seconds = Math.min(bounds.max, Math.max(bounds.min, secondsAtX(x)));
+          // En la rejilla si el imán está encendido; con Mayúsculas, libre.
+          const target = snapLaneSeconds(song, secondsAtX(x), getPixelsPerSecond(), event.shiftKey);
+          seconds = Math.min(bounds.max, Math.max(bounds.min, target));
         }
         const next = { ...current, moved: true, seconds, semitones };
         dragRef.current = next;
@@ -132,6 +142,11 @@ export function PitchLaneOverlay({ song, laneHeight, getCameraX, getPixelsPerSec
         event.currentTarget.releasePointerCapture?.(event.pointerId);
         dragRef.current = null;
         setDrag(null);
+        // Con el dedo, tocar un punto sin moverlo abre su menú (semitonos, borrar).
+        if (!current.moved && current.pointerType === "touch") {
+          actions.openPointMenu(event, current.point);
+          return;
+        }
         void finish(current);
       }}
       onPointerCancel={() => {
@@ -149,7 +164,7 @@ export function PitchLaneOverlay({ song, laneHeight, getCameraX, getPixelsPerSec
         event.stopPropagation();
         const { x, y } = localXY(event.currentTarget, event.clientX, event.clientY);
         if (hitPitchEnvelopePoint(points, x, y, xOfSeconds, laneHeight)) return;
-        const seconds = secondsAtX(x);
+        const seconds = snapLaneSeconds(song, secondsAtX(x), getPixelsPerSecond(), event.shiftKey);
         if (pitchEnvelopeAt(points, seconds) === null) return;
         void actions.insertPoint(seconds, laneYToSemitones(y, laneHeight));
       }}
@@ -159,12 +174,12 @@ export function PitchLaneOverlay({ song, laneHeight, getCameraX, getPixelsPerSec
         const { x, y } = localXY(event.currentTarget, event.clientX, event.clientY);
         const hit = hitPitchEnvelopePoint(points, x, y, xOfSeconds, laneHeight);
         if (hit) actions.openPointMenu(event, hit);
-        else actions.openLaneMenu(event, secondsAtX(x));
+        else actions.openLaneMenu(event, snapLaneSeconds(song, secondsAtX(x), getPixelsPerSecond(), event.shiftKey));
       }}
     >
       {drag?.moved ? (
         <div
-          className="lt-tempo-drag-ghost lt-pitch-drag-ghost"
+          className={dragGhostClass(semitonesToLaneY(drag.semitones, laneHeight), "lt-pitch-drag-ghost")}
           style={{ transform: `translate(${xOfSeconds(drag.seconds)}px, ${semitonesToLaneY(drag.semitones, laneHeight)}px)` }}
         >
           <span className="lt-tempo-drag-ghost-dot" />

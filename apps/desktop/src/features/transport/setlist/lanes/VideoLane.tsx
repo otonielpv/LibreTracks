@@ -179,7 +179,7 @@ function VideoLaneComponent({ track, song, region, scale, video }: SongLaneRende
         originSeconds: edge,
         rawDeltaSeconds: raw,
         pxPerSecond: scale.pxPerSecond,
-        snapEnabled: useTimelineUIStore.getState().snapEnabled,
+        snapEnabled: useTimelineUIStore.getState().snapEnabled && !moveEvent.shiftKey,
       });
       preview = applyVideoDrag(clip, mode, snappedEdge - edge, mediaDuration);
       if (mode === "move") {

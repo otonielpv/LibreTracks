@@ -176,16 +176,15 @@ This is the fastest way to adjust the arrangement without touching the original 
 
 ### Use `Snap to Grid`
 
-Keep `Snap to Grid` enabled when you want clips, cursor moves, and edits to land on musical divisions. Disable it only when you need to place something freely outside the grid.
+Keep `Snap to Grid` enabled when you want clips, cursor moves, and edits to land on musical divisions. Disable it only when you need to place something freely outside the grid. To skip snapping for a single drag without turning the magnet off, hold **`Shift`** while dragging: it works for clips, markers, the playhead, trims and the tempo and key lane points. Phones and tablets have no `Shift`: tap the magnet to turn snapping off while you place something freely, and type the tempo when you want it exact.
 
-Next to the magnet is the **Grid** menu (like Ableton's), which decides where clips snap when you move, trim or split them:
+Next to the magnet is the **Grid** button (the grid icon), which decides where clips snap when you move, trim or split them:
 
-- **Adaptive grid** (`Widest`, `Wide`, `Medium`, `Narrow`, `Narrowest`): the step follows the zoom; zoomed in it reaches eighths or sixteenths. `Medium` is the classic one.
-- **Fixed grid** (`8 Bars` … `1/32`): always the same step, whatever the zoom.
-- **Off**: move clips freely, no snapping (same as turning the magnet off).
-- **Triplet grid**: the step becomes triplets.
+- **Adaptive** (`Widest`, `Wide`, `Medium`, `Narrow`, `Narrowest`): the step follows the zoom; zoomed in it reaches eighths or sixteenths. `Medium` is the classic one.
+- **Fixed** (`8 Bars` … `1/32`): always the same step, whatever the zoom.
+- **Triplets**: the step becomes triplets.
 
-With anything but `Off`, clips are **tied to the tempo**: they land on the song's real grid even when the tempo or time signature changes midway. The choice is remembered and applies in every view (DAW, Setlist…). Grid lines are more visible than before; to make them softer or stronger, use `Grid line intensity` in Settings.
+Clips are **tied to the tempo**: they land on the song's real grid even when the tempo or time signature changes midway. The choice is remembered and applies in every view (DAW, Setlist…). Grid lines are more visible than before; to make them softer or stronger, use `Grid line intensity` in Settings.
 
 ![Snap to Grid button](../screenshots/Snap-To-Grid-Button.png)
 
@@ -246,14 +245,16 @@ Changing a song's pitch or tempo automatically enables warp to keep pitch and sp
 
 Like Ableton's tempo envelope: raise or lower the tempo anywhere in a song and the audio changes speed from there, without changing its pitch.
 
-1. Right-click the ruler and choose `Show tempo lane`. A `Tempo` track appears at the top.
-2. **Add a point:** double-click the curve, or right-click > `Add tempo point here`.
-3. **Change the tempo:** drag the point up or down (hold `Shift` for fine control). While dragging you see the BPM and the percentage of the recorded speed. On release, the audio, the click, the voice guide and the timeline follow the new tempo.
-4. **Move it:** drag it sideways, within its song.
+1. Right-click the track column (on a track or in the empty space below) and choose `Add tempo track`. A `Tempo` track appears at the top. To remove it, press its `×` or right-click it > `Hide tempo lane`. In the Setlist view (Edit → Lanes) the tempo track is always there, at the top.
+2. **Add a point:** double-click the curve, or right-click > `Add tempo point here`. With `Snap` on the point lands on the grid; with `Shift`, where you click.
+3. **Change the tempo:** drag the point up or down (it moves in whole BPM; hold `Shift` for fine control). To type an exact tempo: right-click the point > `Change BPM…` (with a finger, tap the point), or right-click the lane > `Add point with tempo…`. While dragging you see the BPM and the percentage of the recorded speed. On release, the audio, the click, the voice guide and the timeline follow the new tempo.
+4. **Move it:** drag it sideways, within its song (it snaps to the grid unless you hold `Shift`).
 5. **Ramp:** right-click the point > `Ramp to the next point`. The tempo glides up or down to the next point.
 6. **Time signature change:** right-click the lane > `Time signature change here…`. Time signature changes show at the bottom of the lane.
 
 The square at the start of each song is its starting tempo. Filled points change the audio speed. Hollow ones are markers that only describe the recorded tempo (for example, the song analysis ones) and do not change it; dragging one turns it into a speed point. `Go back to the previous speed` turns the point back into a describing marker and the audio returns to its previous pace. There is no curve outside songs: audio is only stretched inside them. Every change undoes in one step.
+
+In the Setlist view, `Edit` → `Song` has a **Tempo and key changes** section: the song's tempo points (type the BPM and press Enter) and its key changes (`−` / `+`), with `…` for the other options, plus the `Add tempo change` and `Add transposition` buttons, which ask where to put it: where one of the song's sections starts, or at a bar you type (no need to move the cursor). It is the handy way to do it on a phone, which has no lanes. The `Key` section's `Add key change` button works the same way: pick the section or bar, then the key.
 
 ### Import an Ableton (`.als`) or Reaper (`.rpp`) project
 
@@ -274,18 +275,6 @@ Right-click the ruler, `Tempo & meter` section:
 - **`Fit the click to the track's tempo here…`**: tells LibreTracks the tempo the track was recorded at from that point. The grid, click and voice guide move; **the audio never changes**, even if the song has warp. Use it to make the click follow a recording with tempo changes.
 - **`Change the track's speed from here…`**: the audio speeds up or slows down from that point without changing pitch (a point on the tempo lane).
 
-### Change tempo or key from any point (“From here”)
-
-A separate option; the topbar BPM and the song transpose keep working as before.
-
-1. Put the playhead where the change should start, inside a song.
-2. In the topbar, next to `TAP`, press **`From here`**. It is in every view: DAW, Setlist, Compact and Live.
-3. Type the **tempo** and press `Apply tempo`: the audio speeds up or slows down from there without changing its key.
-4. Or pick the **key** in semitones (the resulting key shows in brackets when the song has one) and press `Apply key`: the audio goes up or down from there without changing its speed.
-5. `Apply tempo and key` does both.
-
-Tempo changes show and can be edited in the tempo lane. Key changes show in that lane as a purple tag (`♯ +2`) and are removed from the panel's own list. Every change undoes in one step.
-
 ### Song details (tempo, time signature and key)
 
 When a new song without a key is loaded, LibreTracks asks for its **tempo**, **time signature** and **key** (12 major and 12 minor). The key tells where transposing starts from. You can `Save`, `Analyze automatically` (the “Analyze song” tool) or choose `Not now`, and tick “Don't ask again”. To open it any time: right-click the song → `Song details…`.
@@ -300,24 +289,13 @@ You can also **trim by dragging**: move the mouse to a clip's left or right edge
 
 Like the tempo lane, but for pitch: raise or lower the key from any point (for example, the last chorus a whole step up) without changing the speed.
 
-1. Right-click the ruler → `Show key lane`. A lilac `Key` track appears at the top, above the tempo one.
+1. Right-click the track column → `Add key track` (in Setlist, the `Add key track` button in the lanes bar). A lilac `Key` track appears at the top, above the tempo one.
 2. **Add a change:** double-click the lane at the height you want, or right-click → `Key change here` and pick the semitones (−2 to +2 directly, or `Other…` up to ±12).
 3. **From a section:** right-click the section marker (the chorus, say) → `Key from this section`.
 4. **Change it:** drag the point up or down one semitone at a time (you see the semitones and the key that will sound). Drag it sideways to move it.
 5. **Remove it:** right-click the point → `Remove this key change`.
 
 A change holds until the next point or the end of the song, and sounds the same in every view. Changing the whole song's transpose shifts its pitch changes with it. Arrangements keep each section's pitch: move the chorus and its pitch goes with it.
-
-### Per-track compressor and reverb
-
-Besides the equalizer, every audio track (and every folder) has a **compressor** and a **reverb**. They are set in the DAW view and sound in every view, live and on export.
-
-1. In the DAW view, open the track's `EQ` (the `EQ` button on its header).
-2. Under the bands, switch on **Compressor** and/or **Reverb**.
-3. **Compressor:** `Threshold` (the level it acts from), `Ratio` (how much it compresses), `Attack`, `Release` and `Makeup` (to win back level).
-4. **Reverb:** `Amount` (how much room is added), `Size` (small or large room) and `Damping` (darker or brighter).
-
-You hear a control while you move it; letting go saves it (one undo step). The `EQ` button lights up when the track has an equalizer, compressor or reverb. `Reset` and `Remove EQ` only touch the bands: the compressor and reverb stay.
 
 ### `Jump` modes
 
@@ -440,7 +418,7 @@ A medley is several songs that play **straight through**: inside the medley, "Pa
 5. **Tempo**: each song at its own, all at the first song's or all at a tempo you type. Each song **starts** at that tempo (the audio changes speed, not pitch).
 6. **Join the songs** removes the silence between them.
 
-It is all one undo step. Medley songs show a "Medley: name" tag in the Setlist and compact views. From the menu of any of them: **Edit medley** (reopens the assistant with its songs) or **Undo medley** (they stop playing straight through; their sections, keys and tempos stay).
+It is all one undo step. Medley songs show a "Medley: name" tag in the Setlist and compact views. On a phone the assistant turns to portrait while it is open. From the menu of any of them: **Edit medley** (reopens the assistant with its songs) or **Undo medley** (they stop playing straight through; their sections, keys and tempos stay).
 
 ### The song map
 
@@ -506,7 +484,7 @@ If you arm the wrong section, press `Esc` immediately. If there is no marker for
 
 ### Compress the setlist, upload it to the cloud and import it again
 
-`Export session` saves the whole setlist (songs, arrangements, medleys, tempos, keys, EQ, compressor and reverb) in **one compressed `.ltset` file** (a zip inside). When exporting you can **upload it to your** Dropbox, OneDrive or Google Drive account. To get it back on another computer: `Import` → **choose from what you have uploaded** (or open the `.ltset` from disk).
+`Export session` saves the whole setlist (songs, arrangements, medleys, tempos, keys and EQ) in **one compressed `.ltset` file** (a zip inside). When exporting you can **upload it to your** Dropbox, OneDrive or Google Drive account. To get it back on another computer: `Import` → **choose from what you have uploaded** (or open the `.ltset` from disk).
 
 ### Clean up session data
 

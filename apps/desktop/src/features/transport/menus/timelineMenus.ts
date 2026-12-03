@@ -68,7 +68,7 @@ import {
   markerKindLabel,
   markerKindVariants,
 } from "../markerKinds";
-import { AUTOMATION_TRACK_ID } from "../library/pendingAudioImports";
+import { AUTOMATION_TRACK_ID, PITCH_TRACK_ID, TEMPO_TRACK_ID } from "../library/pendingAudioImports";
 import { useTimelineUIStore } from "../uiStore";
 import {
   findPreviousFolderTrack,
@@ -399,23 +399,6 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           label: t("transport.menu.createTimeSignatureMarker"),
           disabled: !song,
           onSelect: () => createTimeSignatureMarkerAt(positionSeconds),
-        },
-        {
-          // La envolvente de tempo (como en Ableton): puntos que cambian la
-          // velocidad del audio. Ver tempo/TempoLaneOverlay.
-          label: useTimelineUIStore.getState().tempoLaneVisible
-            ? t("transport.tempoLane.hide")
-            : t("transport.tempoLane.show"),
-          disabled: !song,
-          onSelect: () => {
-            const ui = useTimelineUIStore.getState();
-            ui.setTempoLaneVisible(!ui.tempoLaneVisible);
-          },
-        },
-        {
-          label: t(useTimelineUIStore.getState().pitchLaneVisible ? "transport.pitchLane.hide" : "transport.pitchLane.show"),
-          disabled: !song,
-          onSelect: () => useTimelineUIStore.getState().setPitchLaneVisible(!useTimelineUIStore.getState().pitchLaneVisible),
         },
       ]),
       {
@@ -1047,6 +1030,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
               onSelect: () => handleAddAutomationTrack(track.id),
             },
           ]),
+      ...tempoLaneMenus.addLaneTrackItems(),
     ];
 
     // The track itself, then what to add next to it, then folders; the delete
@@ -1310,6 +1294,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         onSelect: () => handleAddAutomationTrack(lastTrackId),
       });
     }
+    actions.push(...tempoLaneMenus.addLaneTrackItems());
 
     if ((d.songRef.current?.tracks.length ?? 0) > 0) {
       actions.push(colorByGroupAction(t("transport.menu.colorAllByGroup"), []));
@@ -1344,6 +1329,22 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         d.t("transport.automation.menuTitle"),
         automationTrackContextMenu(),
       );
+      return;
+    }
+    // Pistas de tempo y tono: no son pistas de la canción; su menú solo las quita.
+    if (trackId === TEMPO_TRACK_ID || trackId === PITCH_TRACK_ID) {
+      const isTempo = trackId === TEMPO_TRACK_ID;
+      openMenu(event, d.t(isTempo ? "transport.tempoLane.trackName" : "transport.pitchLane.trackName"), [
+        {
+          label: d.t(isTempo ? "transport.tempoLane.hide" : "transport.pitchLane.hide"),
+          onSelect: () => {
+            const ui = useTimelineUIStore.getState();
+            if (isTempo) ui.setTempoLaneVisible(false);
+            else ui.setPitchLaneVisible(false);
+          },
+        },
+        ...tempoLaneMenus.addLaneTrackItems(),
+      ]);
       return;
     }
 
