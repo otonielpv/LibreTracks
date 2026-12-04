@@ -21,6 +21,15 @@ CMAKE_PROJECT_INCLUDE = { value = ".cargo/whisper-msvc-release.cmake", relative 
 # whisper-rs-sys has no rerun-if-env-changed for this: after changing it,
 # `cargo clean -p whisper-rs-sys` on every local target.
 GGML_NATIVE = "OFF"
+# On Apple ggml turns its BLAS backend on by default and builds it against
+# Accelerate's "new LAPACK" (ACCELERATE_NEW_LAPACK + ILP64), which only exists
+# from macOS 13.3. Our minimum is 12.0, so those symbols are weak-linked and are
+# NULL on macOS 12: 1.18.0 crashed "Analizar canción" there with a jump to
+# address 0 inside ggml_backend_blas_graph_compute (Intel Mac, macOS 12.7.4).
+# Without BLAS the matrix products run on ggml's own CPU code. Ignored on the
+# other platforms, where BLAS is already off. Same rule as GGML_NATIVE: after
+# changing it, `cargo clean -p whisper-rs-sys`, and bump the CI cache key.
+GGML_BLAS = "OFF"
 
 [target.'cfg(all(target_os = "windows", target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static"]

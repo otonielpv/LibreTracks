@@ -352,7 +352,7 @@ jobs:
           # rerun-if-env-changed), so a cached build from before
           # GGML_NATIVE=OFF (.cargo/config.toml) would ship AVX-512 again.
           # Bump this key whenever whisper's build flags change.
-          key: ggml-native-off
+          key: ggml-native-off-blas-off
 
       - name: Install Linux system dependencies
         if: matrix.platform == 'linux'
@@ -865,6 +865,35 @@ jobs:
             exit 1
           fi
           echo "No AVX-512 instructions in libretracks-desktop."
+
+      # 1.18.0 shipped whisper.cpp with ggml's BLAS backend built against
+      # Accelerate's new LAPACK (macOS 13.3+): on macOS 12 those weak symbols
+      # are NULL and "Analizar canción" crashed jumping to address 0. Any
+      # $NEWLAPACK import means the app needs macOS 13.3 for that path.
+      - name: Validate no macOS 13.3-only Accelerate symbols (macOS)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=0
+          checked=0
+          while IFS= read -r bin; do
+            n=$(nm -u "$bin" | grep -c 'NEWLAPACK' || true)
+            echo "$bin: $n NEWLAPACK import(s)"
+            checked=$((checked + 1))
+            if [ "$n" -gt 0 ]; then
+              nm -u "$bin" | grep 'NEWLAPACK' | head -5
+              found=1
+            fi
+          done < <(find target-desktop-native -type f -path '*/release/libretracks-desktop' -not -path '*/deps/*')
+          if [ "$checked" -eq 0 ]; then
+            echo "::error::no libretracks-desktop binary found under target-desktop-native to check"
+            exit 1
+          fi
+          if [ "$found" -ne 0 ]; then
+            echo "::error::libretracks-desktop imports Accelerate NEWLAPACK symbols (macOS 13.3+); check GGML_BLAS in .cargo/config.toml and the Rust cache key."
+            exit 1
+          fi
 
       - name: Validate bundled libmpv (Windows)
         if: matrix.platform == 'windows'
