@@ -229,8 +229,8 @@ describe("NetworkSessionBadge", () => {
 
 describe("i18n", () => {
   it("es and en have the same networkSession keys", async () => {
-    const { default: es } = await import("../../shared/i18n/es");
-    const { default: en } = await import("../../shared/i18n/en");
+    const { LOCALES } = await import("../../shared/i18n/resources");
+    const { es, en } = LOCALES;
     const keys = (value: unknown, prefix = ""): string[] =>
       value && typeof value === "object"
         ? Object.entries(value).flatMap(([key, inner]) => keys(inner, `${prefix}${key}.`))

@@ -813,7 +813,7 @@ function CompactMixerStripComponent({
       {parentInfo ? (
         <div
           className="lt-compact-mixer-strip-parent"
-          title={`Dentro de ${parentInfo.name}`}
+          title={t("compactView.insideFolder", { name: parentInfo.name })}
           data-strip-noninteractive=""
         >
           ↳ {parentInfo.name}
@@ -849,7 +849,7 @@ function CompactMixerStripComponent({
             track.transposeEnabled ? "is-on" : ""
           }`}
           aria-pressed={track.transposeEnabled}
-          aria-label={`Toggle transpose for ${track.name}`}
+          aria-label={t("compactView.toggleTransposeAria", { name: track.name })}
           onClick={() => handlers.onToggleTranspose(track.id)}
           title={t("compactView.followsTranspose")}
         >
@@ -922,7 +922,7 @@ function CompactMixerStripComponent({
             max={1}
             step={0.01}
             value={pan}
-            aria-label={`Pan ${track.name}`}
+            aria-label={t("compactView.panAria", { name: track.name })}
             onChange={handlePanInput}
             onDoubleClick={handlePanDoubleClick}
             ref={panRange.inputRef}
@@ -952,7 +952,7 @@ function CompactMixerStripComponent({
       <select
         className="lt-compact-mixer-audio-to"
         value={track.audioTo}
-        aria-label={`Audio routing for ${track.name}`}
+        aria-label={t("compactView.audioRoutingAria", { name: track.name })}
         onChange={handleAudioToChange}
       >
         {effectiveRoutingOptions.map((option) => (

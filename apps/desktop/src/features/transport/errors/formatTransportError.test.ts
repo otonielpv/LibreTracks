@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import type { SongView } from "@libretracks/shared/models";
 
-import en from "../../../shared/i18n/en";
-import es from "../../../shared/i18n/es";
+import { LOCALES } from "../../../shared/i18n/resources";
+
+const en = LOCALES.en;
+const es = LOCALES.es;
 import { formatTransportError } from "./formatTransportError";
 
 type Dictionary = Record<string, unknown>;

@@ -10,7 +10,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import i18n from "../shared/i18n";
-import enMessages from "../shared/i18n/en";
+import { LOCALES } from "../shared/i18n/resources";
+
+const enMessages = LOCALES.en;
 import { useTransportStore as transportStore } from "../features/transport/store";
 import { useSongStore } from "../features/transport/songStore";
 import { useChartEditorStore } from "../features/transport/charts/chartEditorStore";

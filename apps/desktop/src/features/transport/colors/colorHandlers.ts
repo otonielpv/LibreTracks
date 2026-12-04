@@ -20,6 +20,8 @@ export type ColorHandlerDeps = {
   setSong: (update: (previous: SongView | null) => SongView | null) => void;
   applyPlaybackSnapshot: (snapshot: TransportSnapshot | null) => void;
   setStatus: (message: string) => void;
+  /** i18n `t` for the status messages. */
+  t: (key: string, options?: Record<string, unknown>) => string;
   optimisticallyAppliedRevisionsRef: { current: Set<number> };
   clipDisplayName: (clip: ClipSummary) => string;
   updateTrackColor: (input: {
@@ -42,6 +44,7 @@ export function createColorHandlers(deps: ColorHandlerDeps) {
     setSong,
     applyPlaybackSnapshot,
     setStatus,
+    t,
     optimisticallyAppliedRevisionsRef,
     clipDisplayName,
     updateTrackColor,
@@ -75,7 +78,7 @@ export function createColorHandlers(deps: ColorHandlerDeps) {
           : previous,
       );
       applyPlaybackSnapshot(nextSnapshot);
-      setStatus(`Track color updated: ${track.name}`);
+      setStatus(t("transport.status.trackColorUpdated", { name: track.name }));
     });
   };
 
@@ -118,7 +121,7 @@ export function createColorHandlers(deps: ColorHandlerDeps) {
           : previous,
       );
       applyPlaybackSnapshot(nextSnapshot);
-      setStatus(`Track colors updated: ${tracks.length}`);
+      setStatus(t("transport.status.trackColorsUpdated", { count: tracks.length }));
     });
   };
 
@@ -141,7 +144,7 @@ export function createColorHandlers(deps: ColorHandlerDeps) {
           : previous,
       );
       applyPlaybackSnapshot(nextSnapshot);
-      setStatus(`Clip color updated: ${clipDisplayName(clip)}`);
+      setStatus(t("transport.status.clipColorUpdated", { name: clipDisplayName(clip) }));
     });
   };
 
@@ -191,7 +194,7 @@ export function createColorHandlers(deps: ColorHandlerDeps) {
           : previous,
       );
       applyPlaybackSnapshot(nextSnapshot);
-      setStatus(`Clip colors updated: ${clips.length}`);
+      setStatus(t("transport.status.clipColorsUpdated", { count: clips.length }));
     });
   };
 

@@ -5,7 +5,44 @@ fn main() {
     configure_runtime_library_search_path();
     embed_common_controls_manifest_in_tests();
     copy_native_engine_runtime();
+    embed_ui_locales();
     tauri_build::build()
+}
+
+/// Embeds the frontend's translation files (`src/locales/*.json`, the ones
+/// Weblate edits) so native texts such as file dialog titles come from the
+/// same strings: a new language file reaches Rust on the next build.
+fn embed_ui_locales() {
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let locales_dir = manifest_dir.join("..").join("src").join("locales");
+    println!("cargo:rerun-if-changed={}", locales_dir.display());
+
+    let mut entries: Vec<(String, PathBuf)> = fs::read_dir(&locales_dir)
+        .map(|dir| {
+            dir.filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+                .filter_map(|path| {
+                    let code = path.file_stem()?.to_str()?.to_string();
+                    let absolute = fs::canonicalize(&path).ok()?;
+                    Some((code, absolute))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    entries.sort();
+
+    let mut source = String::from("pub(crate) static UI_LOCALES: &[(&str, &str)] = &[\n");
+    for (code, path) in &entries {
+        source.push_str(&format!(
+            "    ({code:?}, include_str!({path:?})),\n",
+            path = path.to_string_lossy()
+        ));
+    }
+    source.push_str("];\n");
+
+    let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("ui_locales.rs");
+    fs::write(out, source).expect("write ui_locales.rs");
 }
 
 /// Los tests del crate se compilan sin el motor nativo. En macOS, tauri-build

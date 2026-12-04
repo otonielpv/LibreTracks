@@ -61,6 +61,7 @@ function RegionMasterFaderComponent({
   onChange,
   onCommit,
 }: RegionMasterFaderProps) {
+  const { t } = useTranslation();
   const shiftPressedRef = useRef(false);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -82,7 +83,7 @@ function RegionMasterFaderComponent({
       <SongMasterMeter regionId={regionId} className="lt-region-master-fader-meter" />
       <input
         className="lt-region-master-fader-slider lt-fader is-master"
-        aria-label="Region master gain"
+        aria-label={t("timelineToolbar.regionMasterGainAria")}
         type="range"
         min={0}
         max={2}
@@ -1054,7 +1055,7 @@ export function TimelineToolbar({
                   />
                   <button
                     type="button"
-                    aria-label="Reset master gain to unity"
+                    aria-label={t("timelineToolbar.resetMasterGainAria")}
                     disabled={masterControlsDisabled}
                     onClick={() => onSelectedRegionMasterGainChange(1.0)}
                   >

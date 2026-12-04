@@ -260,7 +260,7 @@ pub fn start_pick_and_import_song_from_dialog(
         // real std::fs::File over the content:// fd, and a fd is seekable, so
         // the zip reader can work on it directly — the same fix `.ltset` got in
         // docs/plans/completed/android-low-end/04-import-sin-staging.md.
-        let Some(picked) = crate::platform::mobile_files::pick_file(&app, "Selecciona un paquete .ltpkg")
+        let Some(picked) = crate::platform::mobile_files::pick_file(&app, &crate::infra::ui_text::ui_text("nativeDialogs.selectPackage"))
         else {
             return Ok(false);
         };
@@ -283,7 +283,7 @@ pub fn start_pick_and_import_song_from_dialog(
     {
         let package_file = FileDialog::new()
             .add_filter("LibreTracks Package", &["ltpkg"])
-            .set_title("Selecciona un paquete .ltpkg")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.selectPackage"))
             .pick_file();
 
         let Some(package_file) = package_file else {
@@ -494,10 +494,10 @@ pub fn pick_and_import_external_project_from_dialog(
     // save. Choosing the file before the destination reads more naturally and
     // lets us default the new session name to the imported project's name.
     let picked_file = FileDialog::new()
-        .add_filter("Proyecto Reaper/Ableton", &["rpp", "als"])
-        .add_filter("Proyecto Reaper", &["rpp"])
-        .add_filter("Proyecto Ableton Live", &["als"])
-        .set_title("Selecciona un proyecto externo (.rpp o .als)")
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterReaperAbleton"), &["rpp", "als"])
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterReaper"), &["rpp"])
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterAbleton"), &["als"])
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.selectExternalProject"))
         .pick_file();
 
     let Some(project_file) = picked_file else {
@@ -520,7 +520,7 @@ pub fn pick_and_import_external_project_from_dialog(
         .to_string();
     let target_pick = FileDialog::new()
         .add_filter("LibreTracks Session", &["ltsession"])
-        .set_title("Elige donde guardar el proyecto importado")
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveImportedProject"))
         .set_directory(&default_directory)
         .set_file_name(&crate::state::default_project_file_name(&default_name))
         .save_file();
@@ -584,10 +584,10 @@ pub fn pick_and_import_external_project_into_session_from_dialog(
 ) -> Result<Option<SongPackageImportResponse>, String> {
     eprintln!("[libretracks-import] command session import start");
     let picked_file = FileDialog::new()
-        .add_filter("Proyecto Reaper/Ableton", &["rpp", "als"])
-        .add_filter("Proyecto Reaper", &["rpp"])
-        .add_filter("Proyecto Ableton Live", &["als"])
-        .set_title("Selecciona un proyecto externo (.rpp o .als)")
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterReaperAbleton"), &["rpp", "als"])
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterReaper"), &["rpp"])
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterAbleton"), &["als"])
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.selectExternalProject"))
         .pick_file();
 
     let Some(project_file) = picked_file else {
@@ -716,7 +716,7 @@ pub fn start_create_song(app: AppHandle) -> Result<bool, String> {
     // dialog still opens in <app_data>/songs as before.
     let default_directory = crate::state::create_song_default_directory(&app);
     let target_pick = FileDialog::new()
-        .set_title("Crear proyecto")
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.createProject"))
         .set_directory(&default_directory)
         .add_filter("LibreTracks Session", &["ltsession"])
         .set_file_name(&crate::state::default_new_session_file_name(&app.state::<DesktopState>().audio))
@@ -891,7 +891,7 @@ pub async fn pick_session_folder(app: AppHandle, name: String) -> Result<Option<
     {
         let suggested = crate::state::default_project_file_name(&name);
         let Some(picked) =
-            crate::platform::mobile_files::save_file(&app, "Elige donde guardar la sesion", &suggested)
+            crate::platform::mobile_files::save_file(&app, &crate::infra::ui_text::ui_text("nativeDialogs.saveSession"), &suggested)
         else {
             return Ok(None);
         };
@@ -933,7 +933,7 @@ pub async fn pick_session_folder(app: AppHandle, name: String) -> Result<Option<
     {
         let _ = (&app, &name);
         let picked = FileDialog::new()
-            .set_title("Elige donde guardar la sesion")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveSession"))
             .pick_folder();
         Ok(picked.map(|path| path.to_string_lossy().into_owned()))
     }
@@ -1048,7 +1048,7 @@ pub fn start_save_session_as_template(
         let file_name = format!("{template_name}.lttemplate");
         let Some(target) = crate::platform::mobile_files::save_file(
             &app,
-            "Guardar como plantilla",
+            &crate::infra::ui_text::ui_text("nativeDialogs.saveAsTemplate"),
             &file_name,
         ) else {
             return Ok(false);
@@ -1110,7 +1110,7 @@ pub fn start_save_session_as_template(
         let _ = std::fs::create_dir_all(&default_directory);
         let target_pick = FileDialog::new()
             .add_filter("LibreTracks Template", &["lttemplate"])
-            .set_title("Guardar como plantilla")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveAsTemplate"))
             .set_directory(&default_directory)
             .set_file_name(&format!("{song_title}.lttemplate"))
             .save_file();
@@ -1194,7 +1194,7 @@ pub fn start_create_song_from_template_path(
     let template_path = std::path::PathBuf::from(template_path);
     let default_directory = crate::state::create_song_default_directory(&app);
     let target_pick = FileDialog::new()
-        .set_title("Crear proyecto desde plantilla")
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.createFromTemplate"))
         .set_directory(&default_directory)
         .add_filter("LibreTracks Session", &["ltsession"])
         .set_file_name(&crate::state::default_new_session_file_name(&app.state::<DesktopState>().audio))
@@ -1229,7 +1229,7 @@ pub fn start_create_song_from_template_path(
 pub fn start_create_song_from_template_file(app: AppHandle) -> Result<bool, String> {
     let default_directory = crate::state::templates_default_directory(&app);
     let template_pick = FileDialog::new()
-        .set_title("Elegir plantilla")
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.chooseTemplate"))
         .set_directory(&default_directory)
         .add_filter("LibreTracks Template", &["lttemplate"])
         .pick_file();
@@ -1240,7 +1240,7 @@ pub fn start_create_song_from_template_file(app: AppHandle) -> Result<bool, Stri
 
     let target_directory = crate::state::create_song_default_directory(&app);
     let target_pick = FileDialog::new()
-        .set_title("Crear proyecto desde plantilla")
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.createFromTemplate"))
         .set_directory(&target_directory)
         .add_filter("LibreTracks Session", &["ltsession"])
         .set_file_name(&crate::state::default_new_session_file_name(&app.state::<DesktopState>().audio))
@@ -1321,7 +1321,7 @@ pub fn pick_and_import_session_template(
     #[cfg(not(target_os = "android"))]
     {
         let Some(source) = FileDialog::new()
-            .set_title("Importar plantilla")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.importTemplate"))
             .add_filter("LibreTracks Template", &["lttemplate"])
             .pick_file()
         else {
@@ -1442,7 +1442,7 @@ pub fn start_save_project_as(
 
     let target_pick = FileDialog::new()
         .add_filter("LibreTracks Session", &["ltsession"])
-        .set_title("Guardar proyecto como")
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveProjectAs"))
         .set_file_name(&crate::state::default_project_file_name(&song_title))
         .save_file();
 
@@ -1499,7 +1499,7 @@ pub async fn start_open_project_from_dialog(app: AppHandle) -> Result<bool, Stri
     #[cfg(target_os = "android")]
     let song_file = {
         let Some(picked) =
-            crate::platform::mobile_files::pick_file(&app, "Selecciona session.ltsession")
+            crate::platform::mobile_files::pick_file(&app, &crate::infra::ui_text::ui_text("nativeDialogs.selectSessionFile"))
         else {
             return Ok(false);
         };
@@ -1561,7 +1561,7 @@ pub async fn start_open_project_from_dialog(app: AppHandle) -> Result<bool, Stri
     let song_file = {
         let song_file = FileDialog::new()
             .add_filter("LibreTracks Session", &["ltsession"])
-            .set_title("Selecciona session.ltsession")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.selectSessionFile"))
             .pick_file();
 
         let Some(song_file) = song_file else {
@@ -1836,10 +1836,10 @@ pub fn pick_library_files() -> Vec<String> {
         .copied()
         .collect();
     FileDialog::new()
-        .add_filter("Audio y vídeo", &media)
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterAudioAndVideo"), &media)
         .add_filter("Audio", AUDIO)
-        .add_filter("Vídeo", libretracks_core::VIDEO_FILE_EXTENSIONS)
-        .set_title("Importar a la biblioteca")
+        .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterVideo"), libretracks_core::VIDEO_FILE_EXTENSIONS)
+        .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.importToLibrary"))
         .pick_files()
         .unwrap_or_default()
         .into_iter()
@@ -1934,7 +1934,7 @@ fn pick_audio_documents_for_import(
             }
         }
     }
-    crate::platform::mobile_files::pick_files(app, "Importar audio a la libreria")
+    crate::platform::mobile_files::pick_files(app, &crate::infra::ui_text::ui_text("nativeDialogs.importAudioToLibrary"))
 }
 
 /// Android: import a batch parked by [`pick_library_audio_documents`].
@@ -2184,7 +2184,7 @@ pub fn start_import_library_assets_from_dialog(app: AppHandle) -> Result<bool, S
     // MB/s, which is what made "Leyendo archivo…" last minutes.
     #[cfg(target_os = "android")]
     let files: Vec<crate::platform::mobile_files::PickedAudioDocument> = {
-        let picked = crate::platform::mobile_files::pick_files(&app, "Importar audio a la libreria");
+        let picked = crate::platform::mobile_files::pick_files(&app, &crate::infra::ui_text::ui_text("nativeDialogs.importAudioToLibrary"));
         if picked.is_empty() {
             return Ok(false);
         }
@@ -2198,7 +2198,7 @@ pub fn start_import_library_assets_from_dialog(app: AppHandle) -> Result<bool, S
     let files = {
         let picked = FileDialog::new()
             .add_filter("Audio", &["wav", "mp3", "flac", "m4a", "aac", "ogg"])
-            .set_title("Importar audio a la libreria")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.importAudioToLibrary"))
             .pick_files();
 
         let Some(picked) = picked else {
@@ -2784,7 +2784,7 @@ pub async fn export_region_as_package(
 
     let Some(target) = pick_export_target_async(
         &app,
-        "Exportar Cancion",
+        &crate::infra::ui_text::ui_text("nativeDialogs.exportSong"),
         "LibreTracks Package",
         &["ltpkg"],
         &format!("{}.ltpkg", crate::state::slugify(&region_name)),
@@ -2934,7 +2934,7 @@ pub fn export_session_package(
     let (song_dir, song, sidecars) = prepare_session_export(&state)?;
     let Some(target) = pick_export_target(
         &app,
-        "Exportar sesion",
+        &crate::infra::ui_text::ui_text("nativeDialogs.exportSession"),
         "LibreTracks Set",
         &["ltset"],
         &format!("{}.ltset", default_session_package_name(&song_dir, &song.title)),
@@ -2961,7 +2961,7 @@ pub async fn export_session_package(
     let (song_dir, song, sidecars) = prepare_session_export(&state)?;
     let Some(target) = pick_export_target_async(
         &app,
-        "Exportar sesion",
+        &crate::infra::ui_text::ui_text("nativeDialogs.exportSession"),
         "LibreTracks Set",
         &["ltset"],
         &format!("{}.ltset", default_session_package_name(&song_dir, &song.title)),
@@ -3343,7 +3343,7 @@ pub async fn start_import_session_package_from_dialog(
             (AndroidPackageSource::Local(package_file), target_song_dir)
         } else {
         // SAF picker for the .ltset.
-        let Some(picked) = crate::platform::mobile_files::pick_file(&app, "Importar sesion (.ltset)")
+        let Some(picked) = crate::platform::mobile_files::pick_file(&app, &crate::infra::ui_text::ui_text("nativeDialogs.importSet"))
         else {
             return Ok(false);
         };
@@ -3420,7 +3420,7 @@ pub async fn start_import_session_package_from_dialog(
             None => {
                 let Some(picked) = FileDialog::new()
                     .add_filter("LibreTracks Set", &["ltset"])
-                    .set_title("Importar sesion (.ltset)")
+                    .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.importSet"))
                     .pick_file()
                 else {
                     return Ok(false);
@@ -3440,7 +3440,7 @@ pub async fn start_import_session_package_from_dialog(
             .unwrap_or("sesion-importada")
             .to_string();
         let target_pick = FileDialog::new()
-            .set_title("Guardar sesion importada como")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveImportedSession"))
             .set_directory(&default_directory)
             .add_filter("LibreTracks Session", &["ltsession"])
             .set_file_name(&crate::state::default_project_file_name(&default_name))

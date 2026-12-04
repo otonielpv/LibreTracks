@@ -1,4 +1,5 @@
 import type { DragEvent as ReactDragEvent } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { LibraryClipPreviewState } from "../types";
 
@@ -27,6 +28,7 @@ export function LibraryPreviewLanes({
   resolveLibraryGhostLeft,
   onDragEnter,
 }: LibraryPreviewLanesProps) {
+  const { t } = useTranslation();
   return (
     <>
       {rows.map((previewRow) => (
@@ -38,7 +40,7 @@ export function LibraryPreviewLanes({
           <div
             className="lt-track-lane is-library-preview"
             style={{ height: trackHeight }}
-            aria-label={`Preview lane ${previewRow.title}`}
+            aria-label={t("transport.hotspots.previewLaneAria", { name: previewRow.title })}
             onDragEnter={onDragEnter}
           >
             {previewRow.previews.map((preview) => (

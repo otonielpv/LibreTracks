@@ -292,7 +292,7 @@ export function CompactSongHeaderComponent({
                   onSetKey(null);
                 }}
               >
-                {(region.key ?? null) === null ? "✓ " : ""}Sin nota
+                {(region.key ?? null) === null ? "✓ " : ""}{t("transport.menu.songKeyNone")}
               </button>
               {SONG_KEY_OPTIONS.map((key) => (
                 <button
@@ -421,7 +421,7 @@ export function CompactSongHeaderComponent({
           max={2}
           step={0.01}
           value={gain}
-          aria-label={`Master gain for ${region.name}`}
+          aria-label={t("compactView.masterGainAria", { name: region.name })}
           onChange={(event) => {
             const next = Number(event.target.value) || 0;
             onMasterGainChange(applyMasterSnap(next, shiftPressedRef.current));

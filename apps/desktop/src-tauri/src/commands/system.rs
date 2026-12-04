@@ -864,7 +864,7 @@ pub async fn save_diagnostics_log(app: AppHandle, kind: String) -> Result<bool, 
     {
         let Some(target) = crate::platform::mobile_files::save_file(
             &app,
-            "Guardar registro de diagnostico",
+            &crate::infra::ui_text::ui_text("nativeDialogs.saveDiagnosticsLog"),
             &suggested_name,
         ) else {
             return Ok(false);
@@ -877,7 +877,7 @@ pub async fn save_diagnostics_log(app: AppHandle, kind: String) -> Result<bool, 
     {
         let _ = &app;
         let Some(target) = rfd::FileDialog::new()
-            .set_title("Guardar registro de diagnostico")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveDiagnosticsLog"))
             .set_file_name(&suggested_name)
             .save_file()
         else {

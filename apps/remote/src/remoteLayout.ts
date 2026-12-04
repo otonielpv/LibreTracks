@@ -1,4 +1,4 @@
-import { getRemoteStrings } from "./i18n";
+import { allRemoteTranslations, getRemoteStrings } from "./i18n";
 
 /**
  * Remote layout model + persistence. Kept free of React/component imports so it
@@ -311,9 +311,14 @@ export function defaultLayout(profile: LayoutPresetProfile = "standard"): Remote
 }
 
 /** Default tab names in every locale: a renamed tab means the user touched it. */
-const DEFAULT_TAB_NAMES = new Set([
-  "Controls", "Controles", "Mixer", "Tools", "Herramientas", "Main", "Principal",
-]);
+const DEFAULT_TAB_NAMES = new Set(
+  allRemoteTranslations().flatMap((texts) => [
+    texts.defaultTabControls,
+    texts.defaultTabMixer,
+    texts.defaultTabTools,
+    texts.defaultTabMain,
+  ]),
+);
 
 /** Controls tabs of earlier presets, which still count as untouched. */
 const LEGACY_CONTROLS_SHAPES: readonly (readonly WidgetType[])[] = [
@@ -746,7 +751,7 @@ export function normalizeLayout(raw: unknown): RemoteLayout {
     const item = entry as Partial<LayoutTab>;
     const id = typeof item.id === "string" && item.id ? item.id : newTabId();
     const name =
-      typeof item.name === "string" && item.name.trim() ? item.name.trim() : "Pestaña";
+      typeof item.name === "string" && item.name.trim() ? item.name.trim() : getRemoteStrings().untitledTab;
     tabs.push({
       id,
       name,

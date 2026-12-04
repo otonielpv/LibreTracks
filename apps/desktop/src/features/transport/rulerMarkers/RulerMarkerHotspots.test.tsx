@@ -2,6 +2,7 @@ import { createRef, type MutableRefObject } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+import i18n from "../../../shared/i18n";
 import type { SongView } from "../desktopApi";
 import { useMarkerMoveDrag } from "../timeline/useMarkerMoveDrag";
 import { useTouchContextMenu } from "../timeline/useTouchContextMenu";
@@ -78,7 +79,7 @@ function setup() {
   return props;
 }
 
-const section = (name: string) => screen.getByRole("button", { name: `${name} - carril central` });
+const section = (name: string) => screen.getByRole("button", { name: `${name} - middle lane` });
 const tempoHotspot = () => screen.getByRole("button", { name: /tempo 100/ });
 const selected = () => selectedRulerMarkers(useTimelineUIStore.getState());
 
@@ -98,7 +99,8 @@ function dragBy(target: Element, dx: number) {
   fireEvent.click(target);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
   useTimelineUIStore.getState().clearSelection();
 });
 afterEach(cleanup);
@@ -170,7 +172,7 @@ describe("seleccion multiple de marcas en la regla", () => {
     setup();
     fireEvent.click(section("Intro"), { ctrlKey: true });
     fireEvent.click(tempoHotspot(), { ctrlKey: true });
-    fireEvent.click(screen.getByRole("button", { name: /compás 3\/4/ }), { ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: /time signature 3\/4/ }), { ctrlKey: true });
     expect(selected()).toEqual([
       { kind: "section", id: "s1" },
       { kind: "tempo", id: "t1" },

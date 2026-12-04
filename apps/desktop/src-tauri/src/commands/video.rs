@@ -865,8 +865,8 @@ pub fn pick_and_add_videos(app: AppHandle, source: Option<String>) -> Result<boo
         let (sender, receiver) = std::sync::mpsc::channel();
         app.dialog()
             .file()
-            .set_title("Selecciona vídeos")
-            .add_filter("Vídeo", &["mp4", "mov", "m4v", "mkv", "webm", "3gp"])
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.selectVideos"))
+            .add_filter(&crate::infra::ui_text::ui_text("nativeDialogs.filterVideo"), &["mp4", "mov", "m4v", "mkv", "webm", "3gp"])
             .pick_files(move |files| {
                 let _ = sender.send(files);
             });

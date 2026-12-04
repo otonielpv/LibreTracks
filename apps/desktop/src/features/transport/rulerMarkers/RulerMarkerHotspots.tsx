@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useMemo,
   type MouseEvent as ReactMouseEvent,
@@ -94,6 +95,7 @@ export function RulerMarkerHotspots({
   onTimeSignatureMarkerContextMenu,
   onRulerMarkersContextMenu,
 }: RulerMarkerHotspotsProps) {
+  const { t } = useTranslation();
   // Campos sueltos y no `selectedRulerMarkers(state)` en el selector: esa
   // funcion construye un array nuevo con una sola marca, y un selector que no
   // devuelve lo mismo dos veces seguidas re-renderiza sin fin.
@@ -228,9 +230,9 @@ export function RulerMarkerHotspots({
             key={section.id}
             type="button"
             className={`lt-marker-hotspot ${isSelected ? "is-selected" : ""}${isDraggingMarker ? " is-dragging" : ""}`}
-            aria-label={`${section.name} - carril central`}
+            aria-label={t("transport.hotspots.sectionAria", { name: section.name })}
             aria-pressed={isSelected}
-            title={`Carril central: ${section.name}`}
+            title={t("transport.hotspots.section", { name: section.name })}
             style={{
               left: section.startSeconds * pixelsPerSecond,
               top: lane.top,
@@ -329,9 +331,9 @@ export function RulerMarkerHotspots({
             key={marker.id}
             type="button"
             className={`lt-tempo-hotspot ${includesRulerMarker(selected, ref) ? "is-selected" : ""}`}
-            aria-label={`Carril inferior: tempo ${marker.bpm.toFixed(2)} BPM`}
+            aria-label={t("transport.hotspots.tempo", { bpm: marker.bpm.toFixed(2) })}
             aria-pressed={includesRulerMarker(selected, ref)}
-            title={`Carril inferior: tempo ${marker.bpm.toFixed(2)} BPM`}
+            title={t("transport.hotspots.tempo", { bpm: marker.bpm.toFixed(2) })}
             // Su banda, no el carril entero: con un tempo y un compas en el
             // mismo punto, la zona del compas -que se pinta despues- se
             // comia todos los clics.
@@ -359,9 +361,9 @@ export function RulerMarkerHotspots({
             key={marker.id}
             type="button"
             className={`lt-tempo-hotspot lt-time-signature-hotspot ${includesRulerMarker(selected, ref) ? "is-selected" : ""}`}
-            aria-label={`Carril inferior: compás ${marker.signature}`}
+            aria-label={t("transport.hotspots.timeSignature", { signature: marker.signature })}
             aria-pressed={includesRulerMarker(selected, ref)}
-            title={`Carril inferior: compás ${marker.signature}`}
+            title={t("transport.hotspots.timeSignature", { signature: marker.signature })}
             style={{
               left: marker.startSeconds * pixelsPerSecond,
               top: TIME_SIGNATURE_FLAG_BAND.top,

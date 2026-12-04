@@ -243,7 +243,7 @@ La transposicion por region de cancion tambien esta disponible, y los tracks exp
 - La app es WAV-first en el estado actual del proyecto.
 - El routing de pistas parte de los buses `main` y `monitor`.
 - El transporte soporta saltos inmediatos, saltos a la siguiente marca y saltos cuantizados por compases.
-- Las etiquetas de UI salen de `apps/desktop/src/shared/i18n/en.ts` y `es.ts`; la documentación debe reutilizar esos textos exactos al describir la interfaz.
+- Las etiquetas de UI salen de `apps/desktop/src/locales/en.json` y `es.json`; la documentación debe reutilizar esos textos exactos al describir la interfaz. El resto de idiomas se traduce en Weblate: ver [docs/TRANSLATING.md](./docs/TRANSLATING.md).
 
 ## Licencia
 

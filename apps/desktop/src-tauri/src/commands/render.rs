@@ -770,7 +770,7 @@ async fn pick_render_target(
     filter: &str,
     extension: &str,
 ) -> Result<Option<ExportTarget>, String> {
-    pick_export_target_async(app, "Renderizar audio", filter, &[extension], suggested).await
+    pick_export_target_async(app, &crate::infra::ui_text::ui_text("nativeDialogs.renderAudio"), filter, &[extension], suggested).await
 }
 
 #[cfg(test)]

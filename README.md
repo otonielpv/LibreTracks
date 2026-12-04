@@ -254,7 +254,7 @@ Region transpose is also available per song region, and tracks expose a transpos
 - The app is currently WAV-first by design.
 - Track routing starts from the `main` and `monitor` buses.
 - The transport supports immediate jumps, next-marker jumps, and quantized bar-based jumps.
-- UI labels are localized from `apps/desktop/src/shared/i18n/en.ts` and `es.ts`; documentation should follow those exact strings when describing the interface.
+- UI labels are localized from `apps/desktop/src/locales/en.json` and `es.json`; documentation should follow those exact strings when describing the interface. Other languages are translated on Weblate: see [docs/TRANSLATING.md](./docs/TRANSLATING.md).
 
 ## License
 

@@ -209,7 +209,7 @@ export function TrackHeadersPane({
           <div className="lt-ruler-header-actions">{headerActions}</div>
         ) : null}
         <div className="lt-ruler-header-label">
-          <span>Tracks</span>
+          <span>{t("trackHeader.headerLabel")}</span>
           {hasSong && onClearSolo ? (
             <ClearSoloButton onClear={onClearSolo} />
           ) : null}
@@ -375,7 +375,7 @@ export function TrackHeadersPane({
                           <div className="lt-track-title-row">
                             <strong>{track.name}</strong>
                           </div>
-                          <span className="lt-track-meta">Importing audio...</span>
+                          <span className="lt-track-meta">{t("trackHeader.importingAudio")}</span>
                         </div>
                       </div>
                     </div>

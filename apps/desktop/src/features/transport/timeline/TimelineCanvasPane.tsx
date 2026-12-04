@@ -839,7 +839,13 @@ export function TimelineCanvasPane({
                 region.endSeconds,
                 pixelsPerSecond,
               );
-              const regionDescription = `Carril superior: región ${region.name}${region.transposeSemitones !== 0 ? `, ${formatTransposeSemitones(region.transposeSemitones)} semitonos` : ""}`;
+              const regionDescription =
+                region.transposeSemitones !== 0
+                  ? t("transport.hotspots.regionTransposed", {
+                      name: region.name,
+                      semitones: formatTransposeSemitones(region.transposeSemitones),
+                    })
+                  : t("transport.hotspots.region", { name: region.name });
               return (
                 <button
                   key={region.id}
@@ -1483,7 +1489,7 @@ export function TimelineCanvasPane({
                     data-video-lane-track-id={track.kind === "video" ? track.id : undefined}
                     className={`lt-track-lane ${track.kind === "folder" ? "is-folder" : ""} ${track.kind === "midi" ? "is-midi" : ""} ${isPendingTrack ? "is-pending" : ""}`}
                     style={{ height: rowHeight }}
-                    aria-label={`Lane ${track.name}`}
+                    aria-label={t("transport.hotspots.laneAria", { name: track.name })}
                     onDragEnter={handleTimelineDragEnter}
                     onPointerDown={(event) => {
                       if (!isPendingTrack && armLaneTouchDrag(event, laneTouchAtRef)) {

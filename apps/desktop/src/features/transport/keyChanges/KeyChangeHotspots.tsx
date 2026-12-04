@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useTranslation } from "react-i18next";
 
 import { buildSongTempoRegions, type SongView } from "../desktopApi";
 import { LANE_REGIONS } from "../Renderer/drawBackground";
@@ -54,6 +55,7 @@ export function KeyChangeHotspots({
   snapEnabled,
   callbacks,
 }: KeyChangeHotspotsProps) {
+  const { t } = useTranslation();
   const dragRef = useRef<Drag | null>(null);
   const swallowClickRef = useRef(false);
 
@@ -141,8 +143,8 @@ export function KeyChangeHotspots({
             type="button"
             className="lt-key-change-hotspot"
             data-key-change-id={change.id}
-            aria-label={`Cambio de nota a ${change.key}`}
-            title={`Cambio de nota: ${change.key}`}
+            aria-label={t("transport.hotspots.keyChangeAria", { key: change.key })}
+            title={t("transport.hotspots.keyChange", { key: change.key })}
             style={{
               left: change.startSeconds * pixelsPerSecond - HOTSPOT_PAD_LEFT_PX,
               top: LANE_REGIONS.top,

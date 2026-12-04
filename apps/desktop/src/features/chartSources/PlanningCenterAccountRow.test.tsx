@@ -22,7 +22,7 @@ vi.mock("react-i18next", () => ({
 import { createChartSourceHandlers, type ChartSourceApi } from "./chartSourceHandlers";
 import { INITIAL_CHART_SOURCE_STATE, useChartSourceStore } from "./chartSourceStore";
 import { PlanningCenterAccountRow } from "./PlanningCenterAccountRow";
-import { CHART_SOURCE_TEXTS } from "./chartSourceTexts";
+import { LOCALES } from "../../shared/i18n/resources";
 
 const status = (state: "disconnected" | "connected" | "expired", extra = {}) => ({
   configured: true,
@@ -129,7 +129,7 @@ describe("chart source texts", () => {
       Object.entries(value).flatMap(([key, child]) =>
         typeof child === "string" ? [`${prefix}${key}`] : keys(child as object, `${prefix}${key}.`),
       );
-    expect(keys(CHART_SOURCE_TEXTS.es)).toEqual(keys(CHART_SOURCE_TEXTS.en));
-    expect(JSON.stringify(CHART_SOURCE_TEXTS)).not.toContain("—");
+    expect(keys(LOCALES.es.chartSources)).toEqual(keys(LOCALES.en.chartSources));
+    expect(JSON.stringify([LOCALES.en.chartSources, LOCALES.es.chartSources])).not.toContain("—");
   });
 });

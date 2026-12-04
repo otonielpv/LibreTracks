@@ -1,10 +1,15 @@
-import type { AppLanguage } from "./i18n";
+/** Release notes and the download page only exist in these two. */
+export type ReleaseNotesLanguage = "en" | "es";
+
+export function releaseNotesLanguage(uiLanguage: string): ReleaseNotesLanguage {
+  return uiLanguage.toLowerCase().startsWith("es") ? "es" : "en";
+}
 
 export const RELEASES_API_URL =
   "https://api.github.com/repos/otonielpv/LibreTracks/releases/latest";
 
 /** Localized download page: `/download/` for English, `/es/download/` for Spanish. */
-export function downloadsPageUrl(language: AppLanguage): string {
+export function downloadsPageUrl(language: ReleaseNotesLanguage): string {
   return language === "es"
     ? "https://libretracks.com/es/download/"
     : "https://libretracks.com/download/";
@@ -59,7 +64,7 @@ export function isNewerVersion(remote: string, current: string): boolean {
   return compareVersions(remote, current) > 0;
 }
 
-const SECTION_HEADINGS: Record<AppLanguage, RegExp[]> = {
+const SECTION_HEADINGS: Record<ReleaseNotesLanguage, RegExp[]> = {
   es: [
     /^#{1,3}\s*Novedades(?:\s+de)?\s+v?\d+\.\d+\.\d+/i,
     /^#{1,3}\s*Novedades/i,
@@ -77,7 +82,7 @@ const ANY_HEADING = /^#{1,3}\s+/;
 
 export function extractReleaseNotesForLanguage(
   body: string,
-  language: AppLanguage,
+  language: ReleaseNotesLanguage,
 ): string {
   if (!body) return "";
 

@@ -122,6 +122,7 @@ import {
 } from "./desktopApi";
 import type { SessionTemplateSummary } from "./desktopApi";
 import { getSystemLanguage } from "../../shared/i18n";
+import { languageDisplayName } from "@libretracks/shared/i18n/locales";
 import { formatTransportError } from "./errors/formatTransportError";
 import { recordPlaybackTransition, recordProductEvent } from "../telemetry/telemetry";
 import { TimelineCanvasPane } from "./timeline/TimelineCanvasPane";
@@ -599,11 +600,11 @@ function TimelineColorPopover({
         />
       </label>
       <label className="lt-color-popover-picker">
-        <span>Selector</span>
+        <span>{t("colorPicker.picker")}</span>
         <input
           type="color"
           value={normalizedColor}
-          aria-label="Selector de color"
+          aria-label={t("colorPicker.pickerAria")}
           onInput={(event) => {
             const nextColor = normalizeTimelineColorInput(
               event.currentTarget.value,
@@ -1123,16 +1124,6 @@ export function TransportPanelContent() {
       return t("transport.jumpMode.afterBars", { count: bars });
     },
     [t],
-  );
-  const translateLanguageName = useCallback(
-    (language: "en" | "es") => {
-      return i18n.t(
-        language === "es"
-          ? "transport.settingsModal.languageSpanish"
-          : "transport.settingsModal.languageEnglish",
-      );
-    },
-    [i18n],
   );
   const cameraX = useTimelineUIStore((state) => state.cameraX);
   const zoomLevel = useTimelineUIStore((state) => state.zoomLevel);
@@ -1833,13 +1824,11 @@ export function TransportPanelContent() {
         translateLocaleMessage: (savedSettings) =>
           savedSettings.locale
             ? i18n.t("transport.status.settingsLanguageUpdated", {
-                name: translateLanguageName(
-                  savedSettings.locale === "es" ? "es" : "en",
-                ),
+                name: languageDisplayName(savedSettings.locale),
               })
             : i18n.t("transport.status.settingsLanguageSystem"),
       }),
-    [persistAudioSettings, t, i18n, translateLanguageName],
+    [persistAudioSettings, t, i18n],
   );
   const {
     handleAudioBackendChange,
@@ -2126,6 +2115,7 @@ export function TransportPanelContent() {
         setSong,
         applyPlaybackSnapshot,
         setStatus,
+        t,
         optimisticallyAppliedRevisionsRef,
         clipDisplayName,
         updateTrackColor,
@@ -2134,7 +2124,7 @@ export function TransportPanelContent() {
         sortTracksByGroup,
         getProjectRevision: () => songRef.current?.projectRevision ?? null,
       }),
-    [runAction, setSong, applyPlaybackSnapshot, setStatus],
+    [runAction, setSong, applyPlaybackSnapshot, setStatus, t],
   );
 
   // Asas de fade de los clips de audio: ver ./clipFades.

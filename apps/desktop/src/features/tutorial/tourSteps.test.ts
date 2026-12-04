@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import en from "../../shared/i18n/en";
-import es from "../../shared/i18n/es";
+import { LOCALES } from "../../shared/i18n/resources";
+
+const en = LOCALES.en;
+const es = LOCALES.es;
 import { SHORTCUT_ACTIONS } from "../transport/keyboard/actions";
 import { visibleSteps, type TourPlatform } from "./tourModel";
 import { TOURS } from "./tours";

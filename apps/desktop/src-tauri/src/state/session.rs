@@ -118,7 +118,7 @@ impl DesktopSession {
         // Ableton-style. This means a user can pick "MyShow.ltsession" in
         // any folder without first having to create a MyShow/ subfolder.
         let target_pick = FileDialog::new()
-            .set_title("Crear proyecto")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.createProject"))
             .set_directory(&default_directory)
             .add_filter("LibreTracks Session", &["ltsession"])
             .set_file_name(&default_new_session_file_name(audio))
@@ -459,7 +459,7 @@ impl DesktopSession {
 
         let target_pick = FileDialog::new()
             .add_filter("LibreTracks Session", &["ltsession"])
-            .set_title("Guardar proyecto como")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.saveProjectAs"))
             .set_file_name(&default_project_file_name(&song.title))
             .save_file();
 
@@ -709,7 +709,7 @@ impl DesktopSession {
     ) -> Result<Option<TransportSnapshot>, DesktopError> {
         let song_file = FileDialog::new()
             .add_filter("LibreTracks Session", &["ltsession"])
-            .set_title("Selecciona session.ltsession")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.selectSessionFile"))
             .pick_file();
 
         let Some(song_file) = song_file else {

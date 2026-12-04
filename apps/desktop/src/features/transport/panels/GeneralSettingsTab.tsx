@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { languageDisplayName } from "@libretracks/shared/i18n/locales";
+import { AVAILABLE_LANGUAGES } from "../../../shared/i18n/resources";
 import { MIXER_SIZES, setMixerSize, useMixerSize, type MixerSize } from "../../../shared/mixerSize";
 import { UI_ZOOM_STEPS, setUiZoom, useUiZoom } from "../../../shared/uiZoom";
 import { DefaultViewField } from "./DefaultViewField";
@@ -28,8 +30,11 @@ export function GeneralSettingsTab({ selectedLocale, onLocaleChange, disabled }:
           <option value="">
             {t("transport.settingsModal.languageSystemDefault")}
           </option>
-          <option value="en">{t("transport.settingsModal.languageEnglish")}</option>
-          <option value="es">{t("transport.settingsModal.languageSpanish")}</option>
+          {AVAILABLE_LANGUAGES.map((code) => (
+            <option key={code} value={code}>
+              {languageDisplayName(code)}
+            </option>
+          ))}
         </select>
       </label>
 
