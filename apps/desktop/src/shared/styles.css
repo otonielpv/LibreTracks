@@ -3855,6 +3855,31 @@ html.lt-ios body {
   font: 500 0.84rem/1.55 "Space Grotesk", sans-serif;
 }
 
+.lt-blocked-audio-drivers {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-blocked-audio-drivers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lt-blocked-audio-drivers li > span {
+  display: grid;
+  min-width: 0;
+}
+
+.lt-blocked-audio-drivers strong {
+  overflow-wrap: anywhere;
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+}
+
 .lt-settings-toggle {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

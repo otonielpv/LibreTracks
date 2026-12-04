@@ -3,6 +3,7 @@
 //! Exposes a safe `Engine` wrapper around the raw C ABI.
 //! The C++ shared library is loaded at link time (build.rs).
 
+mod channel_probe;
 mod commands;
 mod error;
 mod events;
@@ -15,6 +16,7 @@ mod snapshot;
 #[cfg(test)]
 mod tests;
 
+pub use channel_probe::*;
 pub use commands::*;
 pub use error::EngineError;
 pub use events::*;

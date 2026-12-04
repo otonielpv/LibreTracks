@@ -3648,6 +3648,21 @@ pub fn get_audio_output_devices(
         })
 }
 
+/// ASIO drivers hidden because they crashed the probe child process (see
+/// `infra::audio_driver_probe`). Settings > Audio lists them.
+#[tauri::command]
+pub fn get_blocked_audio_drivers() -> Vec<crate::infra::audio_driver_probe::BlockedAudioDriver> {
+    crate::infra::audio_driver_probe::blocked_drivers()
+}
+
+/// Take a driver off that list. The frontend then asks for a forced device
+/// scan, which probes it again in the child (a crash just blocks it again).
+#[tauri::command]
+pub fn unblock_audio_driver(backend: String, device_name: String) -> Result<bool, String> {
+    crate::infra::audio_driver_probe::unblock_driver(&backend, &device_name)
+        .map_err(|error| crate::infra::error_log::log_command_err("unblock_audio_driver", error))
+}
+
 pub fn audio_debug_logging_enabled() -> bool {
     std::env::var("LIBRETRACKS_AUDIO_DEBUG")
         .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE" | "yes" | "YES"))

@@ -4,5 +4,9 @@
 )]
 
 fn main() {
+    // A copy of this exe started to load one ASIO driver (see
+    // infra::audio_driver_probe): answer and exit before anything of the app
+    // starts (no window, no single-instance check, no crash marker).
+    libretracks_desktop_lib::run_probe_child_if_requested();
     libretracks_desktop_lib::run()
 }

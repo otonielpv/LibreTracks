@@ -5,6 +5,7 @@ import type { NetworkRole } from "./networkRoles";
 import type { PcoArrangement, PcoPlanItem } from "./charts/importedChart";
 
 export type { PcoArrangement, PcoPlanItem };
+import type { BlockedAudioDriver } from "./models";
 import type {
   CustomVoiceCue,
   DrumKit as RhythmDrumKit,
@@ -802,6 +803,19 @@ export async function getAudioOutputDevices(
     });
   audioOutputDevicesInflight = request;
   return request;
+}
+
+export async function getBlockedAudioDrivers(): Promise<BlockedAudioDriver[]> {
+  return invokeCommand<BlockedAudioDriver[]>("get_blocked_audio_drivers");
+}
+
+/** Take a driver off the blocklist. Follow with a forced device refresh so it
+ * is probed again. */
+export async function unblockAudioDriver(
+  backend: string,
+  deviceName: string,
+): Promise<boolean> {
+  return invokeCommand<boolean>("unblock_audio_driver", { backend, deviceName });
 }
 
 export async function getMidiInputs(): Promise<string[]> {

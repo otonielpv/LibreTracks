@@ -24,6 +24,8 @@ Why it is safe for live use:
 
 If `Audio device` is left on `System Default`, LibreTracks follows the operating system default output. For live work, using a dedicated audio interface is usually safer.
 
+On Windows, if an installed ASIO driver closes the program while it is being checked, LibreTracks hides it from the list and shows it under `Blocked audio drivers`, with the reason. If you update or reinstall that driver, press `Try again`.
+
 ![Audio settings](../screenshots/Configuracion-Audio.gif)
 
 ### Configure hardware outputs

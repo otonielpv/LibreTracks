@@ -11,6 +11,7 @@
 #include <lt_engine/core/thread_policy.h>
 #include <lt_engine/render/offline_renderer.h>
 #include <lt_engine/debug/logging.h>
+#include <lt_engine/devices/external_channel_probe.h>
 #include <nlohmann/json.hpp>
 #include <cstring>
 #include <vector>
@@ -158,6 +159,37 @@ LT_API const char* lt_audio_engine_list_devices(LtEngine* engine,
         lt::lt_debug_log("[LT_AUDIO] list_devices threw a non-std exception - "
                          "returning an empty list\n");
         buf = "[]";
+    }
+    return buf.c_str();
+}
+
+LT_API void lt_audio_set_channel_probe_callback(LtChannelProbeCallback cb, void* ctx) {
+    if (cb == nullptr) {
+        lt::set_external_channel_probe({});
+        return;
+    }
+    lt::set_external_channel_probe(
+        [cb, ctx](const std::string& backend, const std::string& device_name) {
+            std::vector<char> buf(64 * 1024, '\0');
+            const int32_t handled = cb(ctx, backend.c_str(), device_name.c_str(),
+                                       buf.data(), static_cast<int32_t>(buf.size()));
+            if (handled == 0) return lt::ExternalProbeResult{};
+            buf.back() = '\0';
+            return lt::parse_probe_json(std::string(buf.data()));
+        });
+}
+
+LT_API const char* lt_audio_probe_device_channels(const char* backend,
+                                                  const char* device_name) {
+    thread_local std::string buf;
+    if (backend == nullptr || device_name == nullptr) {
+        buf = R"({"ok":false,"error":"missing backend or device name"})";
+        return buf.c_str();
+    }
+    try {
+        buf = lt::probe_device_channels_json(backend, device_name);
+    } catch (...) {
+        buf = R"({"ok":false,"error":"probe threw"})";
     }
     return buf.c_str();
 }

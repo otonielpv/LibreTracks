@@ -2452,6 +2452,17 @@ export type AudioOutputDevices = {
   deviceDescriptors?: AudioDeviceDescriptor[];
 };
 
+/** An ASIO driver hidden from the device list because loading it crashed the
+ * probe process (Windows). Kept in audio-driver-blocklist.json. */
+export type BlockedAudioDriver = {
+  backend: string;
+  deviceName: string;
+  reason: string;
+  /** Unix milliseconds. */
+  blockedAt: number;
+  appVersion: string;
+};
+
 export type PitchPrepareStatus = "idle" | "preparing" | "failed" | string;
 
 export type PitchPrepareSummary = {

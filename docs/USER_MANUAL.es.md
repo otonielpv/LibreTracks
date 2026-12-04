@@ -24,6 +24,8 @@ Por qué es seguro para directo:
 
 Si dejas `Dispositivo de audio` en `Predeterminado del sistema`, LibreTracks seguirá la salida por defecto del sistema operativo. En directo, normalmente es más seguro usar una interfaz dedicada.
 
+En Windows, si un driver ASIO instalado cierra el programa al comprobarlo, LibreTracks lo oculta de la lista y lo muestra en `Drivers de audio bloqueados`, con el motivo. Si actualizas o reinstalas ese driver, pulsa `Volver a probar`.
+
 ![Configuración de Audio](../screenshots/Configuracion-Audio.gif)
 
 ### Configura salidas de hardware

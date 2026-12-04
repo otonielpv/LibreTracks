@@ -2,6 +2,7 @@
 #include <lt_engine/core/realtime_thread.h>
 #include <lt_engine/devices/device_channel_layout.h>
 #include <lt_engine/devices/driver_call_guard.h>
+#include <lt_engine/devices/external_channel_probe.h>
 
 #if defined(LT_ENGINE_IOS_AUDIO_SESSION)
 #include <lt_engine/devices/ios_audio_session.h>
@@ -14,6 +15,8 @@
 #include <juce_core/juce_core.h>
 
 #include <lt_engine/debug/logging.h>
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -685,29 +688,45 @@ std::vector<DeviceDescriptor> AudioDeviceManager::list_devices(bool force_rescan
                     // the process down, the last line names the culprit.
                     lt_debug_log("[LT_AUDIO] probe_device start backend=%s name=\"%s\"\n",
                                  backend.c_str(), device_name.c_str());
-                    std::vector<std::string> probed_names;
-                    const auto probe = call_driver_guarded([&] {
-                        std::unique_ptr<juce::AudioIODevice> device(type->createDevice(name, {}));
-                        if (device == nullptr) return;
-                        for (const auto& cn : device->getOutputChannelNames())
-                            probed_names.push_back(cn.toStdString());
-                    });
-                    if (probe.ok) {
-                        layout.names = std::move(probed_names);
+                    // The host may run the createDevice in a child process
+                    // (see external_channel_probe.h): a driver that ends the
+                    // process then only ends the child.
+                    auto external = run_external_channel_probe(backend, device_name);
+                    const char* where = "external";
+                    if (external.status == ExternalProbeResult::Status::NotHandled) {
+                        where = "in-process";
+                        std::vector<std::string> probed_names;
+                        const auto probe = call_driver_guarded([&] {
+                            std::unique_ptr<juce::AudioIODevice> device(type->createDevice(name, {}));
+                            if (device == nullptr) return;
+                            for (const auto& cn : device->getOutputChannelNames())
+                                probed_names.push_back(cn.toStdString());
+                        });
+                        if (probe.ok) {
+                            external.status = ExternalProbeResult::Status::Ok;
+                            external.channel_names = std::move(probed_names);
+                        } else {
+                            external.status = ExternalProbeResult::Status::Failed;
+                            external.error = probe.error;
+                        }
+                    }
+                    if (external.status == ExternalProbeResult::Status::Ok) {
+                        layout.names = std::move(external.channel_names);
                         layout.count = static_cast<int>(layout.names.size());
                     } else {
                         layout.probe_failed = true;
                         // Unconditional: this is the line support needs when a
                         // user's interface is missing from the list.
-                        lt_debug_log("[LT_AUDIO] probe_device FAILED backend=%s name=\"%s\": %s "
+                        lt_debug_log("[LT_AUDIO] probe_device FAILED (%s) backend=%s name=\"%s\": %s "
                                      "- device hidden from the list\n",
-                                     backend.c_str(), device_name.c_str(), probe.error);
+                                     where, backend.c_str(), device_name.c_str(),
+                                     external.error.c_str());
                     }
                     const double probe_ms = std::chrono::duration<double, std::milli>(clk::now() - t_probe).count();
                     // Unconditional: runs once per driver (the result is
                     // cached) and is the only trace of which drivers we load.
-                    lt_debug_log("[LT_AUDIO] probe_device backend=%s name=\"%s\" probe_ms=%.1f channels=%d\n",
-                                 backend.c_str(), device_name.c_str(), probe_ms, layout.count);
+                    lt_debug_log("[LT_AUDIO] probe_device (%s) backend=%s name=\"%s\" probe_ms=%.1f channels=%d\n",
+                                 where, backend.c_str(), device_name.c_str(), probe_ms, layout.count);
                     std::lock_guard<std::mutex> lk(impl_->cache_mtx);
                     impl_->channel_layout_cache[d.id] = layout;
                 }
@@ -1194,6 +1213,51 @@ double AudioDeviceManager::take_callback_gap_max_ms() {
 double AudioDeviceManager::take_callback_work_max_ms() {
     std::lock_guard<std::mutex> stream_lk(impl_->stream_mtx);
     return impl_->adaptor ? impl_->adaptor->take_work_max_ms() : 0.0;
+}
+
+std::string probe_device_channels_json(const std::string& backend,
+                                       const std::string& device_name) {
+    // Runs in the throwaway child process (`--probe-audio-driver`): no engine,
+    // no AudioDeviceManager state, just the one driver. Still guarded, so a
+    // driver that merely throws answers ok:false instead of looking like a
+    // crash to the parent.
+    nlohmann::json out;
+    std::vector<std::string> names;
+    bool found_type = false;
+    bool found_device = false;
+    const auto probe = call_driver_guarded([&] {
+        juce::AudioDeviceManager mgr;
+        juce::OwnedArray<juce::AudioIODeviceType> types;
+        mgr.createAudioDeviceTypes(types);
+        for (auto* type : types) {
+            if (type == nullptr || type->getTypeName().toStdString() != backend) continue;
+            found_type = true;
+            type->scanForDevices();
+            const auto juce_name = juce::String::fromUTF8(device_name.c_str());
+            if (!type->getDeviceNames(false).contains(juce_name)) return;
+            found_device = true;
+            std::unique_ptr<juce::AudioIODevice> device(type->createDevice(juce_name, {}));
+            if (device == nullptr) return;
+            for (const auto& cn : device->getOutputChannelNames())
+                names.push_back(cn.toStdString());
+            return;
+        }
+    });
+    if (!probe.ok) {
+        out["ok"] = false;
+        out["error"] = probe.error;
+    } else if (!found_type) {
+        out["ok"] = false;
+        out["error"] = "backend not available: " + backend;
+    } else if (!found_device) {
+        out["ok"] = false;
+        out["error"] = "device not found: " + device_name;
+    } else {
+        out["ok"] = true;
+        out["names"] = names;
+    }
+    // Driver names come from the registry and may not be valid UTF-8.
+    return out.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 } // namespace lt

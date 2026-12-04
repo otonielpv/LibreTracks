@@ -143,6 +143,25 @@ LT_API int32_t lt_audio_engine_read_track_spectrum(LtEngine* engine, float* out,
 LT_API const char* lt_audio_engine_list_devices(LtEngine* engine,
                                                 int32_t force_rescan);
 
+/** Host probe for a driver's output channels (see
+ *  devices/external_channel_probe.h). list_devices calls it, from the thread
+ *  that enumerates, instead of loading the driver in-process.
+ *  Return 0 = not handled (the engine probes in-process, guarded), or
+ *  1 = handled, with `out_json` holding a NUL-terminated answer in the
+ *  lt_audio_probe_device_channels format. Process-wide; NULL clears it. */
+typedef int32_t (*LtChannelProbeCallback)(void* ctx,
+                                          const char* backend,
+                                          const char* device_name,
+                                          char* out_json,
+                                          int32_t out_capacity);
+LT_API void lt_audio_set_channel_probe_callback(LtChannelProbeCallback cb, void* ctx);
+
+/** Probe ONE device in this process, with no engine: what the probe child
+ *  process runs. {"ok":true,"names":[...]} or {"ok":false,"error":"..."}.
+ *  The pointer stays valid until the next call on the same thread. */
+LT_API const char* lt_audio_probe_device_channels(const char* backend,
+                                                  const char* device_name);
+
 /** JSON object with downsampled peaks for a loaded source.
  *  Returns { "ok": false, "error": "..." } when the source is not ready. */
 LT_API const char* lt_audio_engine_get_source_peaks(LtEngine* engine,

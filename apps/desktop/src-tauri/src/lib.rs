@@ -75,6 +75,12 @@ fn deep_link_plugin<R: tauri::Runtime>() -> impl tauri::plugin::Plugin<R> {
     tauri::plugin::Builder::<R, ()>::new("libretracks-deep-link-unused").build()
 }
 
+/// When this process was started as an ASIO probe child, probe, print and
+/// exit; otherwise return at once. `main` calls it before `run`.
+pub fn run_probe_child_if_requested() {
+    infra::audio_driver_probe::run_probe_child_if_requested();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Install the error-log panic hook before anything else so panics during
@@ -208,6 +214,10 @@ pub fn run() {
                 // matter of course, which would read as a crash every time.
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 infra::crash_report::install(&app_data_dir);
+                // Before the engine's first device scan: ASIO drivers are
+                // probed in a child process from here on (Windows).
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                infra::audio_driver_probe::install(&app_data_dir);
             }
             // A dead WebKit content process leaves a blank window; reload it.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -485,6 +495,8 @@ pub fn run() {
             commands::library::get_waveform_window,
             commands::library::get_library_waveform_summaries,
             audio::engine::get_audio_output_devices,
+            audio::engine::get_blocked_audio_drivers,
+            audio::engine::unblock_audio_driver,
             commands::system::get_audio_debug_snapshot,
             commands::system::get_audio_output_meter,
             commands::system::take_audio_idle_wake,
