@@ -130,6 +130,45 @@ private final class ImportDocumentsDelegate: NSObject, UIDocumentPickerDelegate 
   }
 }
 
+/// A Files picker that keeps the orientation the app has at that moment.
+///
+/// Since 1.18.0 Info.ios.plist admits portrait on iPhone (the text menus
+/// rotate), while tao's controller locks the app to landscape. A plain picker
+/// presented full screen reports the default mask, which now includes
+/// portrait, so iOS laid its remote view out at portrait width inside the
+/// landscape window: half the screen black and nothing tappable (LIB-10, iOS
+/// 27). Mirroring the presenter's mask keeps the picker in the app's current
+/// orientation, whichever it is.
+private final class OrientationLockedDocumentPicker: UIDocumentPickerViewController {
+  var lockedOrientations: UIInterfaceOrientationMask = .landscape
+  var preferredOrientation: UIInterfaceOrientation = .landscapeRight
+
+  override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+    lockedOrientations
+  }
+
+  override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
+    preferredOrientation
+  }
+
+  override var shouldAutorotate: Bool { false }
+
+  func lockOrientation(to presenter: UIViewController) {
+    lockedOrientations = presenter.supportedInterfaceOrientations
+    if let current = presenter.view.window?.windowScene?.interfaceOrientation,
+      lockedOrientations.contains(UIInterfaceOrientationMask(rawValue: 1 << current.rawValue))
+    {
+      preferredOrientation = current
+    } else if lockedOrientations.contains(.landscapeRight) {
+      preferredOrientation = .landscapeRight
+    } else if lockedOrientations.contains(.landscapeLeft) {
+      preferredOrientation = .landscapeLeft
+    } else {
+      preferredOrientation = .portrait
+    }
+  }
+}
+
 private struct SecureStoreSetArgs: Decodable {
   let name: String
   let value: String
@@ -294,7 +333,7 @@ final class IosFolderPickerPlugin: Plugin {
 
     DispatchQueue.main.async {
       self.diagnostic("entered main queue; constructing UIDocumentPickerViewController")
-      let picker = UIDocumentPickerViewController(
+      let picker = OrientationLockedDocumentPicker(
         forOpeningContentTypes: [.folder],
         asCopy: false)
       let delegate = FolderPickerDelegate(plugin: self)
@@ -315,6 +354,7 @@ final class IosFolderPickerPlugin: Plugin {
         "presenting picker from \(type(of: presenter)); " +
         "viewLoaded=\(presenter.isViewLoaded); windowAttached=\(presenter.viewIfLoaded?.window != nil); " +
         "alreadyPresented=\(presenter.presentedViewController != nil)")
+      picker.lockOrientation(to: presenter)
       presenter.present(picker, animated: true) {
         self.diagnostic(
           "presentation completion; pickerWindowAttached=\(picker.viewIfLoaded?.window != nil); " +
@@ -342,7 +382,7 @@ final class IosFolderPickerPlugin: Plugin {
     }
 
     DispatchQueue.main.async {
-      let picker = UIDocumentPickerViewController(
+      let picker = OrientationLockedDocumentPicker(
         forOpeningContentTypes: [.data],
         asCopy: false)
       let delegate = FolderPickerDelegate(plugin: self)
@@ -358,6 +398,7 @@ final class IosFolderPickerPlugin: Plugin {
         invoke.reject("No se pudo abrir el explorador de archivos de iOS")
         return
       }
+      picker.lockOrientation(to: presenter)
       presenter.present(picker, animated: true)
     }
   }
@@ -393,11 +434,12 @@ final class IosFolderPickerPlugin: Plugin {
         picker.delegate = delegate
         presenter.present(picker, animated: true)
       } else {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.movie], asCopy: true)
+        let picker = OrientationLockedDocumentPicker(forOpeningContentTypes: [.movie], asCopy: true)
         let delegate = VideoFileDelegate(done: finish)
         self.videoPickerDelegate = delegate
         picker.delegate = delegate
         picker.allowsMultipleSelection = false
+        picker.lockOrientation(to: presenter)
         presenter.present(picker, animated: true)
       }
     }
@@ -419,7 +461,7 @@ final class IosFolderPickerPlugin: Plugin {
       // Audio from Files often comes typed as generic data, which `.audio`
       // alone would grey out; Rust validates what is picked.
       let types: [UTType] = args.kind == "video" ? [.movie] : [.audio, .data]
-      let picker = UIDocumentPickerViewController(
+      let picker = OrientationLockedDocumentPicker(
         forOpeningContentTypes: types,
         asCopy: !args.reference)
       let delegate = ImportDocumentsDelegate { urls in
@@ -438,6 +480,7 @@ final class IosFolderPickerPlugin: Plugin {
       picker.delegate = delegate
       picker.allowsMultipleSelection = true
       picker.modalPresentationStyle = .fullScreen
+      picker.lockOrientation(to: presenter)
       presenter.present(picker, animated: true)
     }
   }
@@ -544,7 +587,7 @@ final class IosFolderPickerPlugin: Plugin {
 
     DispatchQueue.main.async {
       self.diagnostic("entered main queue; constructing export document picker")
-      let picker = UIDocumentPickerViewController(url: sourceURL, in: .exportToService)
+      let picker = OrientationLockedDocumentPicker(url: sourceURL, in: .exportToService)
       let delegate = FolderPickerDelegate(plugin: self)
       self.pickerDelegate = delegate
       picker.delegate = delegate
@@ -558,6 +601,7 @@ final class IosFolderPickerPlugin: Plugin {
         invoke.reject("No se pudo abrir el destino de exportacion de iOS")
         return
       }
+      picker.lockOrientation(to: presenter)
       presenter.present(picker, animated: true)
     }
   }
