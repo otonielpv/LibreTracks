@@ -62,7 +62,16 @@ strings show in English). Code lives in
 `apps/remote/src/i18n.ts`.
 
 Adding a string: put it in `en.json` and `es.json` of its component. Spanish is
-kept complete in the repo; the rest is Weblate's job.
+kept complete in the repo; the rest is Weblate's job. A plural string needs
+`_one`/`_other` in English and `_one`/`_many`/`_other` in Spanish: CLDR gives
+Spanish a `many` form (a million and up), Weblate asks for it, and an empty
+one shows as a failing check.
+
+Weblate's other warnings on Spanish are expected: *Unchanged translation* for
+words the app keeps in English (Tempo, Solo, Pads, Vamp, MIDI Learn),
+*Reused translation* when two English strings share one Spanish word
+("Signature" and "Time signature" are both "Compás"), and *Mismatched full
+stop* for abbreviations ("c.", "Diap.").
 
 `apps/desktop/src/shared/i18n/localeFiles.test.ts` checks every file: Spanish
 has exactly the English keys, and no language adds keys or `{{placeholders}}`

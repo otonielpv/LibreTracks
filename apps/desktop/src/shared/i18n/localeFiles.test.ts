@@ -133,6 +133,18 @@ describe.each(Object.entries(COMPONENTS))("%s translations", (_name, dir) => {
     }
   });
 
+  // Weblate (i18next v4) asks for every CLDR form of the language: Spanish has
+  // `many` (1000000 → "many"), and an empty one counts as a failing check there.
+  it("gives Spanish every plural form its language uses", () => {
+    const categories = new Intl.PluralRules("es").resolvedOptions().pluralCategories;
+    for (const key of Object.keys(source).filter((key) => key.endsWith("_other"))) {
+      for (const category of categories) {
+        const form = key.replace(/_other$/, `_${category}`);
+        expect(locales.es[form], `es: ${form}`).toBeDefined();
+      }
+    }
+  });
+
   it("adds no key the code does not know", () => {
     for (const [code, messages] of Object.entries(locales)) {
       const unknown = Object.keys(messages).filter((key) => !sourceKeyFor(key, source));
