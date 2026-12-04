@@ -6,8 +6,8 @@ translate string by string. Weblate sends the result to the repository.
 
 ## For translators
 
-1. Open the LibreTracks project on Weblate (link in the README once the
-   project is live) and create an account.
+1. Open the LibreTracks project on Weblate
+   (<https://hosted.weblate.org/engage/libretracks/>) and create an account.
 2. Pick your language, or use **Start new translation** if it's not there yet.
 3. Translate. Anything you leave empty shows in English in the app, so a
    partial translation is fine and useful.

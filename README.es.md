@@ -4,6 +4,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111827)
 ![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-%3E%3D20-339933?logo=node.js&logoColor=white)
+[![Translation status](https://hosted.weblate.org/widget/libretracks/svg-badge.svg)](https://hosted.weblate.org/engage/libretracks/)
 
 LibreTracks es una DAW y estacion de reproduccion multitrack para directo, construida con Audio Engine v2 en C++ y una shell de escritorio en React/Tauri. El monorepo actual esta centrado en edicion no destructiva, saltos musicales entre secciones, importacion de audio y una frontera nativa que separa claramente la UI del audio realtime.
 
@@ -237,6 +238,12 @@ La transposicion por region de cancion tambien esta disponible, y los tracks exp
 ├─ Cargo.toml              Manifest del workspace Rust
 └─ package.json            Manifest del workspace JavaScript y scripts raíz
 ```
+
+## Traducciones
+
+LibreTracks se traduce en [Weblate](https://hosted.weblate.org/engage/libretracks/): eliges tu idioma y traduces desde el navegador, sin Git. Lo que quede sin traducir sale en inglés. Detalles y convenciones en [docs/TRANSLATING.md](./docs/TRANSLATING.md).
+
+[![Estado de la traducción](https://hosted.weblate.org/widget/libretracks/multi-auto.svg)](https://hosted.weblate.org/engage/libretracks/)
 
 ## Notas para Desarrollo
 
