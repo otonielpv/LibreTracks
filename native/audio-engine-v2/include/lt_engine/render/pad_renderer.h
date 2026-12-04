@@ -24,7 +24,10 @@ namespace lt {
 struct PadClip {
     std::vector<float> samples;    // interleaved stereo at `sample_rate`
     int    channels    = 2;        // decoded channel count (1 or 2)
-    double sample_rate = 0.0;      // sample rate the clip was decoded at
+    // The file's own rate: the clip is NOT resampled at load (an offline
+    // resample of a 15-minute pad took seconds before it could sound); the
+    // renderer converts on the fly. 0 = unknown, read at the device rate.
+    double sample_rate = 0.0;
     int    key         = -1;       // 0..11 (C..B); -1 = none
     bool empty() const noexcept { return samples.empty() || channels <= 0; }
 };
@@ -33,7 +36,8 @@ struct PadClip {
 //   <pads_dir>/<pad_id>/<key_name>.<ext>   (e.g. .../warm/C.mp3)
 // where key_name is one of C, Cs, D, Ds, E, F, Fs, G, Gs, A, As, B (the sharp
 // spelling avoids '#' in filenames). The first extension found wins. Decodes to
-// `target_sample_rate`, keeping up to 2 channels. Runs off the audio thread.
+// the file's own rate (`target_sample_rate` is only the fallback recorded when
+// the decoder cannot tell), keeping up to 2 channels. Runs off the audio thread.
 // Returns an empty clip (empty() == true) when the file is missing or fails.
 std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
                                        const std::string& pad_id,
@@ -159,9 +163,10 @@ private:
     std::atomic<std::shared_ptr<const PadClip>> clip_;
 #endif
     std::atomic<bool> clip_present_{false};
-    // Read cursor into the active clip (in frames), advanced by render(). Only
-    // touched from the audio thread.
-    std::int64_t read_frame_ = 0;
+    // Read cursor into the active clip, in the clip's own frames (fractional:
+    // the clip stays at its file's rate and render() steps through it at the
+    // device rate). Only touched from the audio thread.
+    double read_frame_ = 0.0;
     // Sequence bumped by set_clip() so the audio thread notices a swap without
     // taking a lock.
     std::atomic<std::uint64_t> clip_seq_{0};
@@ -170,7 +175,7 @@ private:
     // active_clip_ and outgoing_clip_ are rendered concurrently.
     std::shared_ptr<const PadClip> active_clip_;
     std::shared_ptr<const PadClip> outgoing_clip_;
-    std::int64_t outgoing_read_frame_ = 0;
+    double outgoing_read_frame_ = 0.0;
     int crossfade_remaining_ = 0;
     int crossfade_total_ = 0;
 

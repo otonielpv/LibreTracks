@@ -1684,20 +1684,9 @@ void EngineImpl::reload_voice_guide_bank_for_new_sample_rate() {
 }
 
 void EngineImpl::reload_pad_clip_for_new_sample_rate() {
-    // No pad key was ever loaded → nothing to re-decode.
-    if (pad_pads_dir_.empty() || pad_loaded_pad_id_.empty() || pad_loaded_key_ < 0 || !mixer_)
-        return;
-    const int rate = clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000;
-    // Decode on the command/dispatch thread; the mixer swaps the clip in via an
-    // atomic shared_ptr.
-    std::lock_guard<std::mutex> lock(pad_load_mutex_);
-    auto clip = load_pad_clip(pad_pads_dir_, pad_loaded_pad_id_, pad_loaded_key_, rate);
-    const bool ok = clip && !clip->empty();
-    pad_loaded_signature_ =
-        ok ? pad_clip_source_signature(pad_pads_dir_, pad_loaded_pad_id_, pad_loaded_key_)
-           : std::string();
-    pad_loaded_rate_ = ok ? rate : 0;
-    mixer_->set_pad_clip(std::move(clip));
+    // Nothing to do: the pad clip is kept at its file's own rate and the
+    // renderer converts to whatever rate the device runs at, so a device SR
+    // change no longer needs a multi-second re-decode.
 }
 
 bool EngineImpl::load_pad_clip_now(const std::string& pads_dir,
@@ -1713,13 +1702,12 @@ bool EngineImpl::load_pad_clip_now(const std::string& pads_dir,
     // and the last one to finish, not the last one asked for, would win.
     std::lock_guard<std::mutex> lock(pad_load_mutex_);
 
-    // Already in the renderer from the same file at this rate: nothing to do.
-    // This is the common "turn the pad back on" case, which used to make the
-    // user wait for a full decode (and a resample when the device rate differs
-    // from the file's) before the pad came in.
+    // Already in the renderer from the same file: nothing to do. This is the
+    // common "turn the pad back on" case, which used to make the user wait for
+    // a full decode before the pad came in.
     const std::string signature = pad_clip_source_signature(pads_dir, pad_id, clamped_key);
     if (!signature.empty() && signature == pad_loaded_signature_ &&
-        rate == pad_loaded_rate_ && pad_pads_dir_ == pads_dir &&
+        pad_pads_dir_ == pads_dir &&
         pad_loaded_pad_id_ == pad_id && pad_loaded_key_ == clamped_key) {
         return true;
     }
@@ -1735,7 +1723,6 @@ bool EngineImpl::load_pad_clip_now(const std::string& pads_dir,
     auto clip = load_pad_clip(pads_dir, pad_id, clamped_key, rate);
     const bool ok = clip && !clip->empty();
     pad_loaded_signature_ = ok ? signature : std::string();
-    pad_loaded_rate_ = ok ? rate : 0;
     mixer_->set_pad_clip(std::move(clip));
     return ok;
 }

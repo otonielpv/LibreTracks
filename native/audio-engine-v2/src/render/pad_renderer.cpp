@@ -71,6 +71,11 @@ bool file_exists(const std::string& path) noexcept {
     return false;
 }
 
+// Rate a clip's frames are at; an unknown one is read at the device rate.
+double clip_rate(const PadClip& clip, double device_rate) noexcept {
+    return clip.sample_rate > 0.0 ? clip.sample_rate : device_rate;
+}
+
 // The file decoded for a key. Probes the shipped/decodable formats in
 // preference order: WAV first (what a download or a user key installs, cheaper
 // to decode than MP3), then the compressed ones. Empty when none exists.
@@ -109,8 +114,14 @@ std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
 
     int channels = 0;
     Frame duration = 0;
-    auto decoded = decode_file_to_float32(path, target_sample_rate, &channels, &duration);
+    int native_rate = 0;
+    // Native rate: no offline resample. That step (r8brain over every frame of
+    // an 11-minute pack, 44.1k file on a 48k device) was most of the wait when
+    // switching packs; render() now steps through the clip at the device rate.
+    auto decoded = decode_file_to_float32(path, /*target_sample_rate=*/0, &channels,
+                                          &duration, {}, {}, &native_rate);
     if (!decoded.is_ok() || channels <= 0) return clip;  // empty on failure
+    if (native_rate > 0) clip->sample_rate = static_cast<double>(native_rate);
 
     clip->channels = std::min(channels, 2);  // we only ever mix a stereo pair
     if (channels <= 2) {
@@ -323,11 +334,15 @@ void PadRenderer::render(float** output_channels,
             outgoing_clip_ = active_clip_;
             outgoing_read_frame_ = read_frame_;
             active_clip_ = pending;
-            const std::int64_t pending_frames = static_cast<std::int64_t>(
+            const double pending_frames = static_cast<double>(
                 pending->samples.size() / static_cast<std::size_t>(pending->channels));
-            read_frame_ = pending_frames > 0
-                ? outgoing_read_frame_ % pending_frames
-                : 0;
+            // Same point in time in the new clip, whose rate may differ.
+            const double outgoing_rate = clip_rate(*outgoing_clip_, sample_rate);
+            const double pending_rate = clip_rate(*pending, sample_rate);
+            read_frame_ = pending_frames > 0.0
+                ? std::fmod(outgoing_read_frame_ * pending_rate / outgoing_rate,
+                            pending_frames)
+                : 0.0;
             // A configured soft exit stretches the swap so the outgoing pad
             // leaves gently; otherwise keep the fast performance crossfade.
             const double swap_seconds = fade_out_seconds > 0.0f
@@ -339,9 +354,9 @@ void PadRenderer::render(float** output_channels,
         } else if (pending && !pending->empty()) {
             // First activation has no outgoing voice, so only fade it in.
             active_clip_ = pending;
-            read_frame_ = 0;
+            read_frame_ = 0.0;
             outgoing_clip_.reset();
-            outgoing_read_frame_ = 0;
+            outgoing_read_frame_ = 0.0;
             crossfade_total_ = std::max(
                 1, static_cast<int>(sample_rate * kPadSwapCrossfadeSeconds));
             crossfade_remaining_ = crossfade_total_;
@@ -387,19 +402,23 @@ void PadRenderer::render(float** output_channels,
     copy_text(muted_reason_, "");
 
     // Immutable playback data for each voice.
-    auto clip_params = [](const std::shared_ptr<const PadClip>& c,
-                          int& ch_out, std::int64_t& total_out,
-                          const float*& data_out, std::int64_t& xfade_out,
-                          double sr) {
+    // Immutable playback data for each voice. `step` is how many clip frames
+    // one output frame advances: the clip stays at its file's rate.
+    auto clip_params = [sample_rate](const std::shared_ptr<const PadClip>& c,
+                                     int& ch_out, std::int64_t& total_out,
+                                     const float*& data_out, std::int64_t& xfade_out,
+                                     double& step_out) {
         ch_out = c ? c->channels : 0;
         total_out = c && ch_out > 0
             ? static_cast<std::int64_t>(c->samples.size() / static_cast<std::size_t>(ch_out))
             : 0;
         data_out = c ? c->samples.data() : nullptr;
-        // Loop-seam crossfade so the wrap is click-free.
+        const double rate = c ? clip_rate(*c, sample_rate) : sample_rate;
+        step_out = rate / sample_rate;
+        // Loop-seam crossfade so the wrap is click-free (20 ms of the clip).
         xfade_out = total_out > 0
             ? std::min<std::int64_t>(total_out / 4,
-                                     static_cast<std::int64_t>(sr * 0.020))
+                                     static_cast<std::int64_t>(rate * 0.020))
             : 0;
     };
 
@@ -407,34 +426,35 @@ void PadRenderer::render(float** output_channels,
     std::int64_t total_frames = 0;
     const float* data = nullptr;
     std::int64_t xfade = 0;
-    clip_params(clip, ch, total_frames, data, xfade, sample_rate);
+    double step = 1.0;
+    clip_params(clip, ch, total_frames, data, xfade, step);
 
     int outgoing_ch = 0;
     std::int64_t outgoing_total_frames = 0;
     const float* outgoing_data = nullptr;
     std::int64_t outgoing_xfade = 0;
+    double outgoing_step = 1.0;
     clip_params(outgoing_clip_, outgoing_ch, outgoing_total_frames,
-                outgoing_data, outgoing_xfade, sample_rate);
+                outgoing_data, outgoing_xfade, outgoing_step);
 
     // Fallback per-sample step if none was armed above (e.g. gain already at
     // target when a fresh clip arrives): the fast default keeps behaviour intact.
     const float default_step = static_cast<float>(
         1.0 / std::max(1.0, sample_rate * kPadGainRampSeconds));
 
-    auto sample_clip = [](const float* clip_data, int clip_channels,
-                          std::int64_t clip_frames, std::int64_t seam_xfade,
-                          std::int64_t position, float& left_sample,
-                          float& right_sample) {
-        left_sample = 0.0f;
-        right_sample = 0.0f;
-        if (!clip_data || clip_channels <= 0 || clip_frames <= 0) return;
-
-        const std::int64_t pos = position % clip_frames;
+    // One frame of the looped clip as heard: inside the seam the tail blends
+    // into the head. Indices past the end continue where the loop resumes.
+    auto frame_at = [](const float* clip_data, int clip_channels,
+                       std::int64_t clip_frames, std::int64_t seam_xfade,
+                       std::int64_t index, float& left_sample, float& right_sample) {
+        std::int64_t pos = index;
+        if (pos < 0) pos = 0;
+        if (pos >= clip_frames) {
+            const std::int64_t span = clip_frames - seam_xfade;
+            pos = span > 0 ? seam_xfade + (pos - clip_frames) % span : pos % clip_frames;
+        }
         left_sample = clip_data[pos * clip_channels];
-        right_sample = clip_channels >= 2
-            ? clip_data[pos * clip_channels + 1]
-            : left_sample;
-
+        right_sample = clip_channels >= 2 ? clip_data[pos * clip_channels + 1] : left_sample;
         if (seam_xfade > 0 && pos >= clip_frames - seam_xfade) {
             const std::int64_t into = pos - (clip_frames - seam_xfade);
             const float t = static_cast<float>(into) / static_cast<float>(seam_xfade);
@@ -445,6 +465,37 @@ void PadRenderer::render(float** output_channels,
             left_sample = left_sample * (1.0f - t) + head_left * t;
             right_sample = right_sample * (1.0f - t) + head_right * t;
         }
+    };
+
+    // 4-point Hermite between the frames around a fractional position. At an
+    // integer position (clip and device at the same rate) it is that frame
+    // exactly, so nothing changes in the common case.
+    auto sample_clip = [&frame_at](const float* clip_data, int clip_channels,
+                                   std::int64_t clip_frames, std::int64_t seam_xfade,
+                                   double position, float& left_sample,
+                                   float& right_sample) {
+        left_sample = 0.0f;
+        right_sample = 0.0f;
+        if (!clip_data || clip_channels <= 0 || clip_frames <= 0) return;
+
+        const std::int64_t i1 = static_cast<std::int64_t>(position);
+        const float t = static_cast<float>(position - static_cast<double>(i1));
+        frame_at(clip_data, clip_channels, clip_frames, seam_xfade, i1,
+                 left_sample, right_sample);
+        if (t <= 0.0f) return;
+
+        float l0, r0, l2, r2, l3, r3;
+        frame_at(clip_data, clip_channels, clip_frames, seam_xfade, i1 - 1, l0, r0);
+        frame_at(clip_data, clip_channels, clip_frames, seam_xfade, i1 + 1, l2, r2);
+        frame_at(clip_data, clip_channels, clip_frames, seam_xfade, i1 + 2, l3, r3);
+        auto hermite = [t](float y0, float y1, float y2, float y3) {
+            const float c1 = 0.5f * (y2 - y0);
+            const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+            const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+            return ((c3 * t + c2) * t + c1) * t + y1;
+        };
+        left_sample = hermite(l0, left_sample, l2, l3);
+        right_sample = hermite(r0, right_sample, r2, r3);
     };
 
     constexpr float kHalfPi = 1.57079632679489661923f;
@@ -499,21 +550,23 @@ void PadRenderer::render(float** output_channels,
         if (right != left)
             output_channels[right][f] += sr;
 
-        ++read_frame_;
-        if (read_frame_ >= total_frames)
-            read_frame_ = xfade;
+        read_frame_ += step;
+        if (read_frame_ >= static_cast<double>(total_frames))
+            read_frame_ = static_cast<double>(xfade) +
+                          (read_frame_ - static_cast<double>(total_frames));
 
         if (outgoing_clip_) {
-            ++outgoing_read_frame_;
-            if (outgoing_read_frame_ >= outgoing_total_frames)
-                outgoing_read_frame_ = outgoing_xfade;
+            outgoing_read_frame_ += outgoing_step;
+            if (outgoing_read_frame_ >= static_cast<double>(outgoing_total_frames))
+                outgoing_read_frame_ = static_cast<double>(outgoing_xfade) +
+                    (outgoing_read_frame_ - static_cast<double>(outgoing_total_frames));
         }
 
         if (crossfade_remaining_ > 0) {
             --crossfade_remaining_;
             if (crossfade_remaining_ == 0) {
                 outgoing_clip_.reset();
-                outgoing_read_frame_ = 0;
+                outgoing_read_frame_ = 0.0;
             }
         }
     }
