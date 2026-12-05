@@ -10,30 +10,38 @@ import i18n from "../../../shared/i18n";
 import { recordTileDrain, reportWaveformTileCache } from "../perf/perfMetrics";
 import type { TrackSceneSnapshot, TimelineViewportMetrics } from "./TimelineRenderer";
 import { clamp, secondsToScreenX } from "../timeline/timelineMath";
-import { isMobileApp } from "../desktopApi";
+import { isIOSApp, isMobileApp } from "../desktopApi";
 import { useVideoStore } from "../video/videoStore";
 import { drawVideoLane } from "./drawVideoLane";
 import { drawTempoLane } from "./drawTempoLane";
 import { drawPitchLane } from "./drawPitchLane";
 import { clipWithTrimPreview, trimPreviewWaveformSpans } from "../clipTrim/clipTrimDrag";
+import { drawClipTrimHandles } from "../clipTrim/drawClipTrimHandles";
 import { visibleTrackWindow, type TrackRowLayout } from "../tracks/trackLayout";
 import {
   createSketchDensity,
   DESKTOP_INITIAL_MS_PER_COLUMN,
+  IOS_INITIAL_MS_PER_COLUMN,
   MOBILE_INITIAL_MS_PER_COLUMN,
 } from "./sketchDensity";
-
-// Una por app: lo aprendido sirve para todos los lienzos de onda.
-const sketchDensity = createSketchDensity(
-  isMobileApp ? MOBILE_INITIAL_MS_PER_COLUMN : DESKTOP_INITIAL_MS_PER_COLUMN,
-);
 import {
   drawWaveformSketch,
   getWaveformRenderPixelsPerSecond,
   WaveformTileCache,
   WAVEFORM_TILE_FRAME_BUDGET_MS,
+  WAVEFORM_TILE_OPACITY,
   WAVEFORM_TILE_WIDTH_PX,
+  waveformDetailThresholdPixelsPerSecond,
 } from "./WaveformTileCache";
+
+// Una por app: lo aprendido sirve para todos los lienzos de onda.
+const sketchDensity = createSketchDensity(
+  isIOSApp
+    ? IOS_INITIAL_MS_PER_COLUMN
+    : isMobileApp
+      ? MOBILE_INITIAL_MS_PER_COLUMN
+      : DESKTOP_INITIAL_MS_PER_COLUMN,
+);
 
 const waveformTileCache = new WaveformTileCache();
 
@@ -777,9 +785,9 @@ export function drawTrackClipsLayer(
   beginWaveformTilePaint();
   // Lo aprendido del frame anterior decide la densidad del relleno de este.
   sketchDensity.endFrame();
-  const sketchColumnPx = sketchDensity.columnPx(
-    snapshot.width * Math.max(1, visibleTrackEnd - visibleTrackStart),
-  );
+  const screenColumns = snapshot.width * Math.max(1, visibleTrackEnd - visibleTrackStart);
+  const sketchColumnPx = sketchDensity.columnPx(screenColumns);
+  const directWaveforms = sketchDensity.prefersDirect(screenColumns);
   const songDrawIndex = getSongDrawIndex(snapshot.song);
   // `includes` por clip es O(seleccionados) dentro del bucle; el Set se
   // construye una vez por pintado.
@@ -1092,6 +1100,34 @@ export function drawTrackClipsLayer(
           if (visiblePixelEnd <= visiblePixelStart) {
             return;
           }
+          // Equipo rápido: pintado directo a la resolución real, sin tiles (ver
+          // sketchDensity.prefersDirect). Sólo mientras el LOD más fino tenga al
+          // menos un valor por píxel: por encima hacen falta las ventanas finas
+          // nativas, que sólo llegan por tiles.
+          const sourceSecondsPerViewSecond =
+            (clip.sourceWindowDurationSeconds ?? clip.durationSeconds) /
+            Math.max(Number.EPSILON, clip.durationSeconds);
+          if (
+            directWaveforms &&
+            snapshot.zoomLevel / sourceSecondsPerViewSecond <=
+              waveformDetailThresholdPixelsPerSecond(waveform)
+          ) {
+            const directWidth = visiblePixelEnd - visiblePixelStart;
+            const directColumns = Math.ceil(directWidth);
+            const directStartedAt = performance.now();
+            drawWaveformSketch(context, clip, waveform, {
+              fromRatio: visiblePixelStart / width,
+              toRatio: visiblePixelEnd / width,
+              left: left + visiblePixelStart,
+              width: directWidth,
+              top: clipTop,
+              height: clipHeight,
+              maxBuckets: directColumns,
+              opacity: WAVEFORM_TILE_OPACITY,
+            });
+            sketchDensity.record(performance.now() - directStartedAt, directColumns);
+            return;
+          }
           // El namespace sigue el zoom VISIBLE, cuantizado por la caché. Usar el
           // valor confirmado por React dejaba el mismo bitmap estirándose durante
           // todo el debounce de rueda/pinza: era el difuminado de ~100 ms que se
@@ -1288,6 +1324,15 @@ export function drawTrackClipsLayer(
           snapshot.zoomLevel,
           isSelected,
         );
+        // Asas de recorte en los bordes del clip seleccionado (todas las
+        // plataformas; con el dedo es donde más falta hacen).
+        if (isSelected) {
+          drawClipTrimHandles(
+            context,
+            { left, width, top: clipTop, height: clipHeight },
+            snapshot.width,
+          );
+        }
       }
     }
   }

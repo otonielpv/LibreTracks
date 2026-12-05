@@ -61,6 +61,16 @@ type ResolvedWaveformLod = {
   maxPeaksRight: Float32Array;
 };
 
+/** Px por segundo a partir de los cuales hay que pedir picos finos al lado
+ *  nativo: por encima, el LOD más fino tiene menos de un valor por píxel. */
+export function waveformDetailThresholdPixelsPerSecond(waveform: WaveformSummaryDto) {
+  const finest = waveform.lods.reduce(
+    (best, lod) => Math.min(best, Math.max(1, lod.resolutionFrames)),
+    Number.POSITIVE_INFINITY,
+  );
+  return waveform.sampleRate / finest;
+}
+
 type TileSurface = OffscreenCanvas | HTMLCanvasElement;
 
 type TileEntry = {
@@ -578,7 +588,13 @@ export type SketchRect = {
    * ruta; el resto ya va por tiles.
    */
   maxBuckets?: number;
+  /** Opacidad del relleno. Por defecto la del boceto (0,55); el pintado
+   *  directo en lugar de tiles usa la de los tiles (0,72) para verse igual. */
+  opacity?: number;
 };
+
+/** Opacidad de la onda en los tiles; el pintado directo la imita. */
+export const WAVEFORM_TILE_OPACITY = 0.72;
 
 type DetailWindowEntry = {
   lod: ResolvedWaveformLod;
@@ -710,7 +726,8 @@ export function drawWaveformSketch(
   }
 
   context.save();
-  context.fillStyle = "rgba(20, 20, 20, 0.55)";
+  const fill = `rgba(20, 20, 20, ${rect.opacity ?? 0.55})`;
+  context.fillStyle = fill;
   const channels = channelsToDraw(lod, clip.channelMode);
   if (channels.length === 2) {
     context.fillStyle = "rgba(20, 20, 20, 0.18)";
@@ -720,7 +737,7 @@ export function drawWaveformSketch(
       rect.width,
       1,
     );
-    context.fillStyle = "rgba(20, 20, 20, 0.55)";
+    context.fillStyle = fill;
     drawSketchChannel(
       context,
       channels[0].min,

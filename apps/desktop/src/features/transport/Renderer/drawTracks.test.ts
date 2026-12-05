@@ -4,12 +4,19 @@ const waveformTileRequests = vi.hoisted(() => [] as Array<{ pixelsPerSecond: num
 // Un resumen parcial se pinta DIRECTO (drawWaveformSketch), nunca por la cache
 // de tiles; el espia deja comprobar cual de las dos rutas tomo cada clip.
 const sketchCalls = vi.hoisted(
-  () => [] as Array<{ fromRatio: number; toRatio: number; maxBuckets?: number }>,
+  () => [] as Array<{ fromRatio: number; toRatio: number; maxBuckets?: number; opacity?: number }>,
 );
+
+// Umbral de detalle del mock: 0 = el pintado directo nunca aplica (todo zoom
+// queda «por encima»), así estos tests siguen el camino de tiles; el test del
+// pintado directo lo sube.
+const detailThreshold = vi.hoisted(() => ({ pixelsPerSecond: 0 }));
 
 vi.mock("./WaveformTileCache", () => {
   return {
     WAVEFORM_TILE_WIDTH_PX: 1024,
+    WAVEFORM_TILE_OPACITY: 0.72,
+    waveformDetailThresholdPixelsPerSecond: () => detailThreshold.pixelsPerSecond,
     getWaveformRenderPixelsPerSecond: (pixelsPerSecond: number) =>
       pixelsPerSecond,
     WAVEFORM_TILE_FRAME_BUDGET_MS: 4,
@@ -17,7 +24,7 @@ vi.mock("./WaveformTileCache", () => {
       _context: unknown,
       _clip: unknown,
       _waveform: unknown,
-      rect: { fromRatio: number; toRatio: number; maxBuckets?: number },
+      rect: { fromRatio: number; toRatio: number; maxBuckets?: number; opacity?: number },
     ) => {
       sketchCalls.push(rect);
       return true;
@@ -312,6 +319,25 @@ describe("drawTrackClipsLayer", () => {
         ([text]) => text === "ANALYZING...",
       ),
     ).toBe(false);
+  });
+
+  // Equipo rápido y zoom por debajo del detalle nativo: la onda se pinta en
+  // directo a resolución real (nítida en un iPhone, DPR 3), sin pedir tiles.
+  it("pinta en directo, sin tiles, cuando el equipo es rápido", () => {
+    sketchCalls.length = 0;
+    waveformTileRequests.length = 0;
+    detailThreshold.pixelsPerSecond = Number.POSITIVE_INFINITY;
+    try {
+      const context = createContextSpy();
+      drawTrackClipsLayer(context, createSnapshot(true), viewport);
+      expect(waveformTileRequests).toHaveLength(0);
+      expect(sketchCalls.length).toBeGreaterThan(0);
+      // Igual de oscura que un tile y una columna por px.
+      expect(sketchCalls[0].opacity).toBe(0.72);
+      expect(sketchCalls[0].maxBuckets).toBeGreaterThan(0);
+    } finally {
+      detailThreshold.pixelsPerSecond = 0;
+    }
   });
 
   // Un resumen parcial (fichero aún analizándose) trae picos reales hasta

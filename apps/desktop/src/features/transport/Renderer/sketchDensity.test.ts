@@ -49,3 +49,42 @@ describe("createSketchDensity", () => {
     expect(createSketchDensity(1).columnPx(PC_SCREEN)).toBe(SKETCH_MAX_COLUMN_PX);
   });
 });
+
+describe("prefersDirect", () => {
+  // iPhone en horizontal: 5 carriles (3 visibles + holgura) de 844 px.
+  const PHONE_SCREEN = 5 * 844;
+
+  it("la Tab A7 se queda con tiles; un equipo rápido pinta en directo", () => {
+    expect(createSketchDensity(MOBILE_INITIAL_MS_PER_COLUMN).prefersDirect(PHONE_SCREEN)).toBe(false);
+    expect(createSketchDensity(DESKTOP_INITIAL_MS_PER_COLUMN).prefersDirect(PHONE_SCREEN)).toBe(true);
+  });
+
+  it("muchas pistas visibles vuelven a tiles aunque el equipo sea rápido", () => {
+    expect(createSketchDensity(DESKTOP_INITIAL_MS_PER_COLUMN).prefersDirect(40 * 1920)).toBe(false);
+  });
+
+  it("no alterna de modo cerca del umbral (histéresis)", () => {
+    const density = createSketchDensity(DESKTOP_INITIAL_MS_PER_COLUMN);
+    // 3 ms de presupuesto: entra por debajo de 1,8 ms y sale por encima de 3.
+    const columnsFor = (ms: number) => ms / DESKTOP_INITIAL_MS_PER_COLUMN;
+    expect(density.prefersDirect(columnsFor(1.7))).toBe(true);
+    expect(density.prefersDirect(columnsFor(2.5))).toBe(true);
+    expect(density.prefersDirect(columnsFor(3.2))).toBe(false);
+    expect(density.prefersDirect(columnsFor(2.5))).toBe(false);
+  });
+});
+
+describe("arranque en iOS", () => {
+  it("empieza en directo con pocos carriles y sale si resulta lento", async () => {
+    const { IOS_INITIAL_MS_PER_COLUMN } = await import("./sketchDensity");
+    const density = createSketchDensity(IOS_INITIAL_MS_PER_COLUMN);
+    const screen = 5 * 844;
+    expect(density.prefersDirect(screen)).toBe(true);
+    // Resulta tan lento como la Tab A7.
+    for (let frame = 0; frame < 20; frame += 1) {
+      density.record(screen * MOBILE_INITIAL_MS_PER_COLUMN, screen);
+      density.endFrame();
+    }
+    expect(density.prefersDirect(screen)).toBe(false);
+  });
+});

@@ -22,13 +22,37 @@ const SMOOTHING = 0.25;
 /** Puntos de partida (ms por columna) medidos; se corrigen solos en pocos frames. */
 export const DESKTOP_INITIAL_MS_PER_COLUMN = 1.25e-4;
 export const MOBILE_INITIAL_MS_PER_COLUMN = 1.15e-3;
+/** iOS (iPhone/iPad con iOS 15+, todos de gama media o alta): entre los dos.
+ *  Basta para empezar en directo con pocos carriles; si el equipo resulta más
+ *  lento, lo medido en directo lo devuelve a tiles en unos frames. */
+export const IOS_INITIAL_MS_PER_COLUMN = 3e-4;
+
+/**
+ * Pintado directo EN LUGAR de tiles (como LMMS): una columna por px, a la
+ * resolución real de la pantalla y sin memoria de tiles. Los tiles se
+ * rasterizan a DPR <= 2 y alto <= 256 px físicos para no reventar la caché, y
+ * en un iPhone (DPR 3, carriles altos) eso se ve borroso: se estiran 1,5x en
+ * horizontal y hasta 2x en vertical. Se entra cuando una pantalla entera a
+ * 1 col/px cuesta menos de `DIRECT_ENTER` del presupuesto y se sale por encima
+ * de `DIRECT_EXIT`; la banda evita alternar de modo frame a frame.
+ */
+const DIRECT_ENTER = 0.6;
+const DIRECT_EXIT = 1;
 
 export function createSketchDensity(initialMsPerColumn: number) {
   let msPerColumn = initialMsPerColumn;
   let frameMs = 0;
   let frameColumns = 0;
+  let direct = false;
 
   return {
+    /** ¿Pintar la onda en directo este frame, sin tiles? */
+    prefersDirect(screenColumns: number): boolean {
+      const fullScreenMs = msPerColumn * Math.max(0, screenColumns);
+      if (direct && fullScreenMs > SKETCH_BUDGET_MS * DIRECT_EXIT) direct = false;
+      else if (!direct && fullScreenMs <= SKETCH_BUDGET_MS * DIRECT_ENTER) direct = true;
+      return direct;
+    },
     /** Px de pantalla por columna para un frame con `screenColumns` px de
      *  carril visibles (ancho x pistas visibles). */
     columnPx(screenColumns: number): number {
