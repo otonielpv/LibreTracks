@@ -110,7 +110,7 @@ describe("RenderSongModal", () => {
     render(<RenderSongModal />);
 
     fireEvent.click(screen.getByLabelText("Drums"));
-    fireEvent.change(screen.getByDisplayValue("transport.renderModal.formats.pcm24"), {
+    fireEvent.change(screen.getByDisplayValue("transport.renderModal.bitDepths.pcm24"), {
       target: { value: "pcm16" },
     });
     fireEvent.click(screen.getByText("transport.renderModal.confirm"));
@@ -121,12 +121,41 @@ describe("RenderSongModal", () => {
     expect(request.trackIds).toEqual(["b", "k"]);
     expect(request.mode).toBe("mix");
     expect(request.format).toBe("pcm16");
+    expect(request.fileType).toBe("wav");
     expect(request.applyMixer).toBe(true);
     // The name says who it is for.
     expect(request.fileName).toContain("transport.renderModal.withoutFileName");
     expect(request.fileName).toContain("Drums");
     await screen.findByText(/transport.renderModal.saved/);
     expect(recordProductEvent).toHaveBeenCalledWith("feature_audio_render");
+  });
+
+  it("offers FLAC without float and MP3 with a bitrate instead of a bit depth", async () => {
+    renderSongAudio.mockResolvedValue(saved);
+    render(<RenderSongModal />);
+    const fileType = screen.getByDisplayValue("transport.renderModal.formats.wav");
+
+    fireEvent.change(screen.getByDisplayValue("transport.renderModal.bitDepths.pcm24"), {
+      target: { value: "float32" },
+    });
+    fireEvent.change(fileType, { target: { value: "flac" } });
+    // Float is not lossless in FLAC: 24-bit is shown and sent.
+    const depth = screen.getByDisplayValue("transport.renderModal.bitDepths.pcm24") as HTMLSelectElement;
+    expect([...depth.options].map((option) => option.value)).toEqual(["pcm16", "pcm24"]);
+
+    fireEvent.change(fileType, { target: { value: "mp3" } });
+    expect(screen.queryByText("transport.renderModal.bitDepth")).toBeNull();
+    const bitrate = screen.getByText("transport.renderModal.mp3Bitrate").parentElement!.querySelector("select")!;
+    expect(bitrate.value).toBe("320");
+    fireEvent.change(bitrate, {
+      target: { value: "192" },
+    });
+    fireEvent.click(screen.getByText("transport.renderModal.confirm"));
+
+    await waitFor(() => expect(renderSongAudio).toHaveBeenCalledTimes(1));
+    const request = renderSongAudio.mock.calls[0][0];
+    expect(request.fileType).toBe("mp3");
+    expect(request.mp3Bitrate).toBe(192);
   });
 
   it("will not render an empty selection", () => {

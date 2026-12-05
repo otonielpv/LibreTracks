@@ -11,9 +11,12 @@
 //! the song out.
 //!
 //! Output:
-//! - a mix is one `.wav`;
-//! - stems are several `.wav`s delivered as ONE `.zip`: Android's SAF has no
+//! - a mix is one file;
+//! - stems are several files delivered as ONE `.zip`: Android's SAF has no
 //!   folder picker, and a single file is also what a musician can send.
+//!
+//! The engine writes WAV. A FLAC or MP3 render has it write into the staging
+//! folder and encodes from there (see `render_encode`).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::project::pick_export_target_async;
+use crate::commands::render_encode::{self, RenderFileType};
 use crate::commands::project::ExportTarget;
 use crate::infra::error::DesktopError;
 use crate::infra::settings::AppSettingsStore;
@@ -64,7 +68,15 @@ pub struct RenderSongAudioRequest {
     pub scope: RenderScope,
     pub track_ids: Vec<String>,
     pub mode: RenderMode,
+    /// Bit depth of a WAV or FLAC (a FLAC asked for float is rendered 24-bit;
+    /// an MP3 ignores it).
     pub format: RenderSampleFormat,
+    /// WAV, FLAC or MP3. Older callers send none: WAV.
+    #[serde(default)]
+    pub file_type: RenderFileType,
+    /// kbps of an MP3 (see `render_encode::MP3_BITRATES`).
+    #[serde(default = "default_mp3_bitrate")]
+    pub mp3_bitrate: u32,
     /// `None` = the rate the engine is running at.
     #[serde(default)]
     pub sample_rate: Option<u32>,
@@ -95,6 +107,10 @@ pub struct RenderSongAudioRequest {
     pub apply_automation: bool,
     #[serde(default = "default_pad_label")]
     pub pad_label: String,
+}
+
+fn default_mp3_bitrate() -> u32 {
+    render_encode::DEFAULT_MP3_BITRATE
 }
 
 fn default_pad_label() -> String {
@@ -137,7 +153,8 @@ impl RenderSongAudioResult {
 #[serde(rename_all = "camelCase")]
 struct RenderProgressPayload {
     fraction: f64,
-    /// "rendering" while the engine works, "packing" while stems are zipped.
+    /// "rendering" while the engine works, "encoding" while WAVs become FLAC
+    /// or MP3, "packing" while stems are zipped.
     stage: &'static str,
 }
 
@@ -218,6 +235,11 @@ pub async fn render_song_audio(
     if request.channels != 1 && request.channels != 2 {
         return Err("channels must be 1 or 2".to_string());
     }
+    if request.file_type == RenderFileType::Mp3
+        && !render_encode::MP3_BITRATES.contains(&request.mp3_bitrate)
+    {
+        return Err("Invalid MP3 bitrate".to_string());
+    }
     let Some(active) = ActiveRender::acquire() else {
         return Err("Ya hay un renderizado en curso".to_string());
     };
@@ -260,7 +282,7 @@ pub async fn render_song_audio(
     let (extension, filter) = if request.mode == RenderMode::Stems || request.scope == RenderScope::Songs {
         ("zip", "Zip")
     } else {
-        ("wav", "Wave Audio")
+        (request.file_type.extension(), request.file_type.filter_label())
     };
     let suggested = format!("{base_name}.{extension}");
     let Some(target) = pick_render_target(&app, &suggested, filter, extension).await? else {
@@ -337,7 +359,8 @@ pub async fn render_song_audio(
 }
 
 /// Bytes the engine will write for these requests: every output is a WAV of
-/// the range at the request's rate, channels and sample size.
+/// the range at the request's rate, channels and sample size. A FLAC or MP3
+/// is smaller than its WAV, so the WAV size bounds it too.
 pub(crate) fn estimated_render_bytes(requests: &[RenderRequest]) -> u64 {
     requests
         .iter()
@@ -360,13 +383,13 @@ pub(crate) fn estimated_render_bytes(requests: &[RenderRequest]) -> u64 {
 /// Refuse a render that clearly will not fit, before the engine opens a file
 /// (it only reported "disk full?" after the write failed).
 ///
-/// A mix is written once, at `write_path`. Stems are rendered into
-/// `stem_dir` and then zipped (stored, same size) at `write_path`: both
-/// copies exist at once, so when the two share a volume it needs twice.
+/// A WAV mix is written once, at `write_path`. Stems, and a FLAC or MP3 mix,
+/// are rendered into `stem_dir` and then zipped or encoded at `write_path`:
+/// both copies exist at once, so when the two share a volume it needs twice.
 /// Same free figure from both paths is taken as "same volume".
 fn ensure_space_for_render(
     requests: &[RenderRequest],
-    stems: bool,
+    staged: bool,
     write_path: &Path,
     stem_dir: &Path,
 ) -> Result<(), libretracks_project::ProjectError> {
@@ -375,7 +398,7 @@ fn ensure_space_for_render(
     // One file lands at `write_path` either way (the WAV, or the zip with
     // every stem): a FAT pendrive caps it at 4 GiB whatever the free space.
     libretracks_project::ensure_file_fits_volume(write_path, bytes)?;
-    if !stems {
+    if !staged {
         return libretracks_project::ensure_free_space(write_path, bytes, HEADROOM);
     }
     let same_volume = libretracks_project::free_space_bytes(write_path)
@@ -434,6 +457,9 @@ impl RenderJob<'_> {
         mut render: impl FnMut(&RenderRequest, &mut dyn FnMut(f64) -> bool) -> Result<lt_audio_engine_v2::RenderReport, RenderError>,
     ) -> Result<RenderSongAudioResult, JobError> {
         let stems = self.request.mode == RenderMode::Stems || self.request.scope == RenderScope::Songs;
+        let encode = self.request.file_type != RenderFileType::Wav;
+        // Where the engine's WAVs wait to be zipped or encoded.
+        let staged = stems || encode;
         let stem_dir = self.staging_root.join(format!(
             "render-{}",
             std::time::SystemTime::now()
@@ -444,10 +470,16 @@ impl RenderJob<'_> {
         // The destination is chosen: say so now, before the first file is
         // opened, so the modal leaves "choose where to save" at once.
         self.emit_progress(0.0, "rendering");
-        if stems {
+        if staged {
             std::fs::create_dir_all(&stem_dir)?;
         }
-        let render_share = if stems { 0.95 } else { 1.0 };
+        // Encoding an MP3 takes about as long as rendering it.
+        let render_share = match (encode, stems) {
+            (false, false) => 1.0,
+            (false, true) => 0.95,
+            (true, _) => 0.6,
+        };
+        let encode_end = if stems { 0.95 } else { 1.0 };
         let mut regions: Vec<_> = self.song.regions.iter().collect();
         regions.sort_by(|left, right| left.start_seconds.total_cmp(&right.start_seconds));
         let jobs: Vec<Option<&libretracks_core::SongRegion>> = if self.request.scope == RenderScope::Songs {
@@ -483,7 +515,7 @@ impl RenderJob<'_> {
                 }
             }
         }
-        if let Err(error) = ensure_space_for_render(&engine_requests, stems, write_path, &stem_dir) {
+        if let Err(error) = ensure_space_for_render(&engine_requests, staged, write_path, &stem_dir) {
             let _ = std::fs::remove_dir_all(&stem_dir);
             return Err(JobError::Failed(error.to_string()));
         }
@@ -520,8 +552,18 @@ impl RenderJob<'_> {
             }
         }
 
+        if encode {
+            if let Err(error) = self.encode_files(&mut files, stems, write_path, (render_share, encode_end)) {
+                let _ = std::fs::remove_dir_all(&stem_dir);
+                return Err(error);
+            }
+            if !stems {
+                let _ = std::fs::remove_dir_all(&stem_dir);
+            }
+        }
+
         if stems {
-            self.emit_progress(render_share, "packing");
+            self.emit_progress(encode_end, "packing");
             let zipped = zip_stems(&files, write_path);
             let _ = std::fs::remove_dir_all(&stem_dir);
             zipped?;
@@ -537,9 +579,47 @@ impl RenderJob<'_> {
         })
     }
 
+    /// Turn the engine's WAVs into the chosen file type. Stems keep their name
+    /// with the new extension, next to the WAV (which goes, to free the space
+    /// before zipping); a lone mix is encoded straight to `write_path`.
+    fn encode_files(
+        &self,
+        files: &mut [lt_audio_engine_v2::RenderedFile],
+        stems: bool,
+        write_path: &Path,
+        (from, to): (f64, f64),
+    ) -> Result<(), JobError> {
+        let file_type = self.request.file_type;
+        let count = files.len().max(1) as f64;
+        let mut last_emit = Instant::now() - Duration::from_secs(1);
+        for (index, file) in files.iter_mut().enumerate() {
+            let wav = PathBuf::from(&file.path);
+            let target = if stems {
+                wav.with_extension(file_type.extension())
+            } else {
+                write_path.to_path_buf()
+            };
+            let mut on_progress = |fraction: f64| {
+                if last_emit.elapsed() >= Duration::from_millis(100) {
+                    last_emit = Instant::now();
+                    self.emit_progress(from + (to - from) * (index as f64 + fraction) / count, "encoding");
+                }
+                !RENDER_CANCEL.load(Ordering::Acquire)
+            };
+            render_encode::encode_wav(&wav, &target, file_type, self.request.mp3_bitrate, &mut on_progress)
+                .map_err(|error| match error {
+                    render_encode::EncodeError::Cancelled => JobError::Cancelled,
+                    render_encode::EncodeError::Failed(error) => JobError::Failed(error),
+                })?;
+            let _ = std::fs::remove_file(&wav);
+            file.path = path_string(&target);
+        }
+        Ok(())
+    }
+
     /// What the engine is asked for: the LoadSession payload, the song's
-    /// runtime bounds and one output per file. A mix writes straight to
-    /// `write_path`; stems go to `stem_dir` to be zipped afterwards.
+    /// runtime bounds and one output per file. A WAV mix writes straight to
+    /// `write_path`; stems, and a mix to encode, go to `stem_dir`.
     #[cfg(test)]
     fn engine_request(&self, write_path: &Path, stem_dir: &Path) -> Result<RenderRequest, JobError> {
         self.engine_request_for_region(write_path, stem_dir, None)
@@ -585,6 +665,11 @@ impl RenderJob<'_> {
                 } else {
                     48_000
                 });
+        let sample_rate = if request.file_type == RenderFileType::Mp3 {
+            render_encode::mp3_sample_rate(sample_rate)
+        } else {
+            sample_rate
+        };
 
         // Track order as in the session, whatever order the UI sent.
         let chosen: Vec<&libretracks_core::Track> = self
@@ -648,8 +733,13 @@ impl RenderJob<'_> {
                 });
             }
         } else {
+            let path = if request.file_type == RenderFileType::Wav {
+                write_path.to_path_buf()
+            } else {
+                stem_dir.join(format!("{}.wav", sanitize_file_name(&request.file_name)))
+            };
             outputs.push(RenderOutput {
-                path: path_string(write_path),
+                path: path_string(&path),
                 track_ids: chosen.iter().map(|track| track.id.clone()).collect(),
                 include_metronome: request.include_metronome,
                 include_voice_guide: request.include_voice_guide,
@@ -679,7 +769,7 @@ impl RenderJob<'_> {
             start_seconds,
             end_seconds,
             outputs,
-            format: request.format,
+            format: request.file_type.engine_format(request.format),
             channels: request.channels,
             normalize: request.normalize,
             normalize_peak_db: -0.3,
@@ -729,8 +819,8 @@ fn path_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// Pack the stems uncompressed: WAV barely deflates, and Stored keeps the
-/// packing step a plain copy on a phone.
+/// Pack the stems uncompressed: WAV barely deflates, FLAC and MP3 not at all,
+/// and Stored keeps the packing step a plain copy on a phone.
 fn zip_stems(files: &[lt_audio_engine_v2::RenderedFile], zip_path: &Path) -> Result<(), JobError> {
     use zip::write::SimpleFileOptions;
     if RENDER_CANCEL.load(Ordering::Acquire) {
@@ -903,6 +993,104 @@ mod tests {
         assert_eq!(zip.by_index(1).unwrap().name(), "02 Same.wav");
     }
 
+    /// A fake engine that writes a real (short) WAV in the requested format.
+    fn fake_wav_renderer(
+        seen: &mut Vec<RenderRequest>,
+    ) -> impl FnMut(&RenderRequest, &mut dyn FnMut(f64) -> bool) -> Result<lt_audio_engine_v2::RenderReport, RenderError> + '_ {
+        move |request, _| {
+            seen.push(request.clone());
+            let (bits, sample_format) = match request.format {
+                RenderSampleFormat::Pcm16 => (16, hound::SampleFormat::Int),
+                RenderSampleFormat::Pcm24 => (24, hound::SampleFormat::Int),
+                RenderSampleFormat::Float32 => (32, hound::SampleFormat::Float),
+            };
+            let spec = hound::WavSpec {
+                channels: request.channels as u16, sample_rate: request.sample_rate,
+                bits_per_sample: bits, sample_format,
+            };
+            let files = request.outputs.iter().map(|output| {
+                let mut writer = hound::WavWriter::create(&output.path, spec).unwrap();
+                for i in 0..2000 * request.channels as i32 {
+                    if sample_format == hound::SampleFormat::Float {
+                        writer.write_sample((i as f32 * 0.01).sin() * 0.5).unwrap();
+                    } else {
+                        writer.write_sample(i % 1000 - 500).unwrap();
+                    }
+                }
+                writer.finalize().unwrap();
+                lt_audio_engine_v2::RenderedFile { path: output.path.clone(), frames: 2000, peak: 0.5, loudness: None }
+            }).collect();
+            Ok(lt_audio_engine_v2::RenderReport { files, missing_clips: 0, missing_files: vec![] })
+        }
+    }
+
+    #[test]
+    fn flac_and_mp3_renders_encode_the_engine_wavs() {
+        let song: libretracks_core::Song = serde_json::from_value(serde_json::json!({
+            "id": "session", "title": "Set", "durationSeconds": 12.0,
+            "regions": [
+                {"id": "a", "name": "Uno", "startSeconds": 1.0, "endSeconds": 4.0},
+                {"id": "b", "name": "Dos", "startSeconds": 7.0, "endSeconds": 10.0}
+            ],
+            "tracks": [], "clips": [], "sectionMarkers": []
+        })).unwrap();
+        let settings = crate::infra::settings::AppSettings::default();
+        let emit = |_: f64, _: &'static str| {};
+        let dir = tempfile::tempdir().unwrap();
+        let run = |request: serde_json::Value, out: &str| {
+            let request: RenderSongAudioRequest = serde_json::from_value(request).unwrap();
+            let job = RenderJob {
+                emit: &emit, request: &request, song_dir: dir.path(), song: &song,
+                settings: &settings, engine_rate: 96000, voices_dir: None, custom_cues_dir: None,
+                staging_root: dir.path(), automation: None, pads_dir: String::new(),
+            };
+            let mut seen = Vec::new();
+            let out = dir.path().join(out);
+            let result = job.run_with_renderer(&out, fake_wav_renderer(&mut seen)).unwrap();
+            (seen, out, result)
+        };
+
+        // A lone FLAC mix: the engine writes a 24-bit WAV in staging (float
+        // is not lossless in FLAC) and the FLAC lands at the chosen path.
+        let (seen, out, result) = run(serde_json::json!({
+            "regionId": "a", "trackIds": [], "mode": "mix", "format": "float32",
+            "fileType": "flac", "channels": 2, "normalize": false, "applyMixer": true,
+            "includeMetronome": true, "fileName": "Mezcla"
+        }), "mix.flac");
+        assert_eq!(seen[0].format, RenderSampleFormat::Pcm24);
+        assert_ne!(Path::new(&seen[0].outputs[0].path), out.as_path());
+        assert_eq!(result.file_count, 1);
+        assert_eq!(&std::fs::read(&out).unwrap()[..4], b"fLaC");
+
+        // MP3 per song: float WAVs at an MPEG rate, zipped as .mp3.
+        let (seen, out, result) = run(serde_json::json!({
+            "regionId": "", "scope": "songs", "trackIds": [], "mode": "mix",
+            "format": "pcm16", "fileType": "mp3", "mp3Bitrate": 128, "channels": 2,
+            "normalize": false, "applyMixer": true, "includeMetronome": true, "fileName": "Set"
+        }), "songs.zip");
+        assert!(seen.iter().all(|request| request.format == RenderSampleFormat::Float32 && request.sample_rate == 48000));
+        assert_eq!(result.file_count, 2);
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(out).unwrap()).unwrap();
+        assert_eq!(zip.by_index(0).unwrap().name(), "01 Uno.mp3");
+        assert_eq!(zip.by_index(1).unwrap().name(), "02 Dos.mp3");
+        // Nothing left behind in staging.
+        let leftovers: Vec<_> = std::fs::read_dir(dir.path()).unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("render-"))
+            .collect();
+        assert!(leftovers.is_empty());
+    }
+
+    #[test]
+    fn older_requests_default_to_wav_at_320_kbps() {
+        let request: RenderSongAudioRequest = serde_json::from_value(serde_json::json!({
+            "regionId": "a", "trackIds": ["t"], "mode": "mix", "format": "pcm24",
+            "channels": 2, "normalize": false, "applyMixer": true, "fileName": "x"
+        })).unwrap();
+        assert_eq!(request.file_type, RenderFileType::Wav);
+        assert_eq!(request.mp3_bitrate, 320);
+    }
+
     /// Builds the engine requests for a real session, for an end-to-end run
     /// against the real engine library (which this crate's test binary cannot
     /// load on Windows, see the desktop-crate testing notes):
@@ -953,6 +1141,8 @@ mod tests {
                     track_ids: track_ids.clone(),
                     mode,
                     format: RenderSampleFormat::Pcm24,
+                    file_type: RenderFileType::Wav,
+                    mp3_bitrate: 320,
                     sample_rate: Some(48_000),
                     channels: 2,
                     normalize: false,

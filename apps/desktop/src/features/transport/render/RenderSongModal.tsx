@@ -6,6 +6,9 @@ import {
   cancelRenderSongAudio,
   listenToRenderAudioProgress,
   renderSongAudio,
+  RENDER_MP3_BITRATES,
+  type RenderFileType,
+  type RenderMp3Bitrate,
   type RenderSampleFormat,
   type RenderSongAudioResult,
 } from "../desktopApi";
@@ -35,7 +38,13 @@ type Phase =
   | { kind: "done"; result: RenderSongAudioResult }
   | { kind: "error"; message: string };
 
-const FORMATS: RenderSampleFormat[] = ["pcm16", "pcm24", "float32"];
+const FILE_TYPES: RenderFileType[] = ["wav", "flac", "mp3"];
+/** FLAC is integer only: no float option. */
+const BIT_DEPTHS: Record<Exclude<RenderFileType, "mp3">, RenderSampleFormat[]> = {
+  wav: ["pcm16", "pcm24", "float32"],
+  flac: ["pcm16", "pcm24"],
+};
+const FILE_TYPE_NAMES: Record<RenderFileType, string> = { wav: "WAV", flac: "FLAC", mp3: "MP3" };
 
 function RenderPanFader({ label, centerLabel, value, disabled, onChange }: {
   label: string;
@@ -259,7 +268,11 @@ function RenderSongDialog({ regionId, regionName, tracks: songTracks, sessionTra
         scope,
         trackIds: tracks.filter((track) => selected.has(track.id)).map((track) => track.id),
         mode: preferences.mode,
-        format: preferences.format,
+        format: preferences.fileType === "flac" && preferences.format === "float32"
+          ? "pcm24"
+          : preferences.format,
+        fileType: preferences.fileType,
+        mp3Bitrate: preferences.mp3Bitrate,
         sampleRate: preferences.sampleRate,
         channels: preferences.channels,
         normalize: preferences.normalize,
@@ -467,18 +480,59 @@ function RenderSongDialog({ regionId, regionName, tracks: songTracks, sessionTra
                     {t("transport.renderModal.format")}
                   </span>
                   <select
-                    value={preferences.format}
+                    value={preferences.fileType}
                     onChange={(event) =>
-                      update({ format: event.target.value as RenderSampleFormat })
+                      update({ fileType: event.target.value as RenderFileType })
                     }
                   >
-                    {FORMATS.map((format) => (
-                      <option key={format} value={format}>
-                        {t(`transport.renderModal.formats.${format}`)}
+                    {FILE_TYPES.map((fileType) => (
+                      <option key={fileType} value={fileType}>
+                        {t(`transport.renderModal.formats.${fileType}`)}
                       </option>
                     ))}
                   </select>
                 </label>
+                {preferences.fileType === "mp3" ? (
+                  <label className="lt-settings-field">
+                    <span className="lt-settings-field-label">
+                      {t("transport.renderModal.mp3Bitrate")}
+                    </span>
+                    <select
+                      value={preferences.mp3Bitrate}
+                      onChange={(event) =>
+                        update({ mp3Bitrate: Number(event.target.value) as RenderMp3Bitrate })
+                      }
+                    >
+                      {RENDER_MP3_BITRATES.map((kbps) => (
+                        <option key={kbps} value={kbps}>
+                          {t("transport.renderModal.mp3BitrateValue", { kbps })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <label className="lt-settings-field">
+                    <span className="lt-settings-field-label">
+                      {t("transport.renderModal.bitDepth")}
+                    </span>
+                    <select
+                      value={
+                        preferences.fileType === "flac" && preferences.format === "float32"
+                          ? "pcm24"
+                          : preferences.format
+                      }
+                      onChange={(event) =>
+                        update({ format: event.target.value as RenderSampleFormat })
+                      }
+                    >
+                      {BIT_DEPTHS[preferences.fileType].map((format) => (
+                        <option key={format} value={format}>
+                          {t(`transport.renderModal.bitDepths.${format}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="lt-settings-field">
                   <span className="lt-settings-field-label">
                     {t("transport.renderModal.sampleRate")}
@@ -514,6 +568,9 @@ function RenderSongDialog({ regionId, regionName, tracks: songTracks, sessionTra
                   </select>
                 </label>
               </div>
+              {preferences.fileType === "mp3" && (preferences.sampleRate ?? 0) > 48000 ? (
+                <p className="lt-render-hint">{t("transport.renderModal.mp3RateHint")}</p>
+              ) : null}
 
               <label className="lt-render-check">
                 <input
@@ -605,7 +662,12 @@ function RenderSongDialog({ regionId, regionName, tracks: songTracks, sessionTra
                 ? t("transport.renderModal.choosingDestination")
                 : phase.stage === "packing"
                   ? t("transport.renderModal.packing")
-                  : t("transport.renderModal.rendering", { percent: percent ?? 0 })}
+                  : phase.stage === "encoding"
+                    ? t("transport.renderModal.encoding", {
+                        format: FILE_TYPE_NAMES[preferences.fileType],
+                        percent: percent ?? 0,
+                      })
+                    : t("transport.renderModal.rendering", { percent: percent ?? 0 })}
             </p>
             <div
               className="lt-render-progress"

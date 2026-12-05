@@ -2437,7 +2437,8 @@ html.lt-ios body {
 
 .lt-render-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Four selects: file type, depth or bitrate, rate, channels. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
 }
 

@@ -1291,15 +1291,24 @@
       "outsideSongs": "Fuera de canciones",
       "output": "Salida",
       "mixTitle": "Mezcla (un archivo)",
-      "mixDescription": "Todas las pistas marcadas sumadas en un solo WAV. Lo que le mandas al músico.",
+      "mixDescription": "Todas las pistas marcadas sumadas en un solo archivo. Lo que le mandas al músico.",
       "stemsTitle": "Pistas por separado (.zip)",
-      "stemsDescription": "Un WAV por pista, alineados desde el inicio del intervalo, dentro de un .zip.",
+      "stemsDescription": "Un archivo por pista, alineados desde el inicio del intervalo, dentro de un .zip.",
       "format": "Formato",
       "formats": {
-        "pcm16": "WAV 16 bits",
-        "pcm24": "WAV 24 bits",
-        "float32": "WAV 32 bits (coma flotante)"
+        "wav": "WAV",
+        "flac": "FLAC (sin pérdida, ocupa menos)",
+        "mp3": "MP3 (comprimido, para enviar)"
       },
+      "bitDepth": "Profundidad",
+      "bitDepths": {
+        "pcm16": "16 bits",
+        "pcm24": "24 bits",
+        "float32": "32 bits (coma flotante)"
+      },
+      "mp3Bitrate": "Calidad",
+      "mp3BitrateValue": "{{kbps}} kbps",
+      "mp3RateHint": "El MP3 llega hasta 48 kHz: a más frecuencia se guarda a 44,1 o 48 kHz.",
       "sampleRate": "Frecuencia de muestreo",
       "sampleRateProject": "La del proyecto",
       "channels": "Canales",
@@ -1326,6 +1335,7 @@
       "choosingDestination": "Elige dónde guardarlo…",
       "rendering": "Renderizando… {{percent}}%",
       "packing": "Empaquetando los archivos de audio…",
+      "encoding": "Convirtiendo a {{format}}… {{percent}}%",
       "saved": "Guardado: {{file}}",
       "missingFiles_one": "{{count}} archivo de audio no se pudo leer y sale en silencio.",
       "missingFiles_other": "{{count}} archivos de audio no se pudieron leer y salen en silencio.",

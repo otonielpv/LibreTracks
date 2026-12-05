@@ -47,6 +47,10 @@ sha2 = "0.10"
 whisper-rs = "0.16"
 zip = "2"
 hound = "3"
+# "Renderizar audio" a FLAC y MP3: el motor escribe WAV y Rust lo convierte,
+# igual en todas las plataformas (Android e iOS no llevan FFmpeg).
+flacenc = { version = "0.5", default-features = false }
+mp3lame-encoder = "0.3"
 symphonia = { version = "0.5", default-features = false, features = ["aac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 tauri-plugin-dialog = "2.7.0"
 tauri-plugin-opener = "2"

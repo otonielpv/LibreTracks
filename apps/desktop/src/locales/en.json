@@ -1268,15 +1268,24 @@
       "outsideSongs": "Outside songs",
       "output": "Output",
       "mixTitle": "Mix (one file)",
-      "mixDescription": "Every checked track summed into a single WAV. What you send the musician.",
+      "mixDescription": "Every checked track summed into a single file. What you send the musician.",
       "stemsTitle": "Separate tracks (.zip)",
-      "stemsDescription": "One WAV per track, aligned from the start of the range, inside a .zip.",
+      "stemsDescription": "One file per track, aligned from the start of the range, inside a .zip.",
       "format": "Format",
       "formats": {
-        "pcm16": "WAV 16-bit",
-        "pcm24": "WAV 24-bit",
-        "float32": "WAV 32-bit float"
+        "wav": "WAV",
+        "flac": "FLAC (lossless, smaller)",
+        "mp3": "MP3 (compressed, to send)"
       },
+      "bitDepth": "Bit depth",
+      "bitDepths": {
+        "pcm16": "16-bit",
+        "pcm24": "24-bit",
+        "float32": "32-bit float"
+      },
+      "mp3Bitrate": "Quality",
+      "mp3BitrateValue": "{{kbps}} kbps",
+      "mp3RateHint": "MP3 goes up to 48 kHz: higher rates are saved at 44.1 or 48 kHz.",
       "sampleRate": "Sample rate",
       "sampleRateProject": "Project rate",
       "channels": "Channels",
@@ -1303,6 +1312,7 @@
       "choosingDestination": "Choose where to save it…",
       "rendering": "Rendering… {{percent}}%",
       "packing": "Packing audio files…",
+      "encoding": "Converting to {{format}}… {{percent}}%",
       "saved": "Saved: {{file}}",
       "missingFiles_one": "{{count}} audio file could not be read and is silent.",
       "missingFiles_other": "{{count}} audio files could not be read and are silent.",

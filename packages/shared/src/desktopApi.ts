@@ -1725,14 +1725,26 @@ export async function exportRegionAsPackageAt(
 
 export type RenderSampleFormat = "pcm16" | "pcm24" | "float32";
 
+/** File type of a render. FLAC and MP3 are encoded from the engine's WAV. */
+export type RenderFileType = "wav" | "flac" | "mp3";
+
+/** MP3 bitrates the render offers, in kbps (CBR). */
+export const RENDER_MP3_BITRATES = [128, 192, 256, 320] as const;
+export type RenderMp3Bitrate = (typeof RENDER_MP3_BITRATES)[number];
+
 /** "Render audio" of one song (region). See commands/render.rs. */
 export type RenderSongAudioRequest = {
   regionId: string;
   scope: "song" | "session" | "songs";
   trackIds: string[];
-  /** "mix" = one .wav; "stems" = one .wav per track, delivered as a .zip. */
+  /** "mix" = one file; "stems" = one file per track, delivered as a .zip. */
   mode: "mix" | "stems";
+  /** Bit depth of a WAV or FLAC (a FLAC asked for float is saved 24-bit). */
   format: RenderSampleFormat;
+  /** Omitted = WAV. */
+  fileType?: RenderFileType;
+  /** kbps of an MP3; omitted = 320. */
+  mp3Bitrate?: RenderMp3Bitrate;
   /** null = the rate the engine is running at. */
   sampleRate: number | null;
   channels: 1 | 2;
