@@ -162,8 +162,11 @@ std::string pad_clip_source_signature(const std::string& pads_dir,
     if (ec) return {};
     const auto mtime = std::filesystem::last_write_time(fs_path, ec);
     if (ec) return {};
+    // El libc++ de Apple cuenta file_time_type con __int128 y to_string no
+    // tiene sobrecarga para él (ambigua: rompió el build de iOS). Como firma
+    // basta con 64 bits: en nanosegundos da hasta el año 2262.
     return path + "|" + std::to_string(size) + "|" +
-           std::to_string(mtime.time_since_epoch().count());
+           std::to_string(static_cast<long long>(mtime.time_since_epoch().count()));
 }
 
 // ── Config ───────────────────────────────────────────────────────────────────
