@@ -1,3 +1,4 @@
+import { cancelSharedFrame, requestSharedFrame } from "../frameGate";
 import { recordMeterTick } from "../perf/perfMetrics";
 import { useMeterStore, type TrackMeterState } from "../meterStore";
 
@@ -79,13 +80,13 @@ function runFrame(now: number) {
     }
   }
   if (moving.size > 0) {
-    frameId = requestAnimationFrame(runFrame);
+    frameId = requestSharedFrame(runFrame);
   }
 }
 
 function scheduleFrame() {
   if (frameId === null) {
-    frameId = requestAnimationFrame(runFrame);
+    frameId = requestSharedFrame(runFrame);
   }
 }
 
@@ -107,7 +108,7 @@ export function registerMeter(client: MeterClient): MeterRegistration {
       clients.delete(client);
       moving.delete(client);
       if (moving.size === 0 && frameId !== null) {
-        cancelAnimationFrame(frameId);
+        cancelSharedFrame(frameId);
         frameId = null;
       }
       if (clients.size === 0 && unsubscribeStore !== null) {

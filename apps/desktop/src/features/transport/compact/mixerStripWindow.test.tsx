@@ -172,9 +172,15 @@ describe("compact mixer strip window", () => {
     expect(mountedStripIds()).toContain("t137");
   });
 
+  // A Setlist with 41 tracks (below the DAW rows' threshold) mounted them all.
+  it("windows a 41-track mixer", () => {
+    renderMixer(tracksOf(41));
+    expect(mountedStripIds().length).toBeLessThan(41);
+  });
+
   it("mounts every strip at or below the threshold, and with no geometry", () => {
-    renderMixer(tracksOf(48));
-    expect(mountedStripIds()).toHaveLength(48);
+    renderMixer(tracksOf(16));
+    expect(mountedStripIds()).toHaveLength(16);
     expect(document.querySelectorAll(".lt-compact-mixer-spacer")).toHaveLength(0);
     cleanup();
 

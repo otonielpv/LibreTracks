@@ -647,8 +647,8 @@ export function drawRulerMarker(
 
   // Ancho y alto vienen de ./markerFlagMetrics: el hotspot invisible que hace
   // tocable esta bandera se dimensiona con las MISMAS funciones, para que la
-  // zona de toque no acabe siendo mas ancha que lo que se ve.
-  context.font = MARKER_FLAG_FONT;
+  // zona de toque no acabe siendo mas ancha que lo que se ve. El ancho sale de
+  // una caché; la fuente se fija solo si la bandera se llega a pintar.
   const labelWidth = markerFlagWidth(context, label);
   const labelHeight = MARKER_FLAG_HEIGHT;
   const snappedX = Math.round(x) + 0.5;
@@ -758,6 +758,7 @@ export function drawRulerMarker(
 
   context.shadowBlur = 0;
   context.fillStyle = textStyle;
+  context.font = MARKER_FLAG_FONT;
   context.textBaseline = "middle";
   // Clear the chevron notch: shift the text right when the flag points left.
   context.fillText(

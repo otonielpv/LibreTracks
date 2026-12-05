@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   markerFlagLabel,
+  markerFlagWidth,
   markerFlagWidthFromTextWidth,
   measureMarkerFlagWidth,
 } from "./markerFlagMetrics";
@@ -46,6 +47,28 @@ function baseRuleFor(selector: string): string {
 }
 
 describe("geometría de la bandera de una marca", () => {
+  // El ruler se repinta en cada frame de un zoom: fijar la fuente y medir cada
+  // marca en cada frame era ~135 ms/s en la Tab A7. Se mide una vez por etiqueta.
+  it("mide cada etiqueta una sola vez por contexto de canvas", () => {
+    const measureText = vi.fn((text: string) => ({ width: text.length * 6 }));
+    const fontSets: string[] = [];
+    const context = {
+      measureText,
+      set font(value: string) {
+        fontSets.push(value);
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    const first = markerFlagWidth(context, "Coro");
+    for (let frame = 0; frame < 10; frame += 1) {
+      expect(markerFlagWidth(context, "Coro")).toBe(first);
+    }
+    markerFlagWidth(context, "Verso");
+
+    expect(measureText).toHaveBeenCalledTimes(2);
+    expect(fontSets).toHaveLength(2);
+  });
+
   it("incluye el prefijo de dígito en la etiqueta que se mide", () => {
     expect(markerFlagLabel(marker("Estribillo"))).toBe("Estribillo");
     expect(markerFlagLabel(marker("Estribillo", 3))).toBe("3. Estribillo");
@@ -80,20 +103,17 @@ describe("geometría de la bandera de una marca", () => {
    * Durante la previsualización del zoom, CanvasTimeline escala en X el
    * envoltorio del ruler. Lo que mide en SEGUNDOS debe estirarse con él; una
    * zona táctil, que mide en PÍXELES, no: a 2x se convertía en el doble de
-   * hueco invisible alrededor de la marca.
+   * hueco invisible alrededor de la marca. Mientras dura, se apartan.
    */
-  it("las zonas táctiles de ancho fijo se contra-escalan con el zoom", () => {
+  it("las zonas táctiles de ancho fijo se apartan durante el zoom", () => {
     const match = styles.match(
       /((?:\.lt-ruler-overlay-content\.is-zoom-preview[^,{]+,?\s*)+)\{([^}]+)\}/,
     );
-    expect(match, "falta la regla de contra-escala").toBeTruthy();
+    expect(match, "falta la regla del zoom sin confirmar").toBeTruthy();
     const [, selectorList, rule] = match ?? [];
 
-    expect(rule).toContain("scaleX(var(--lt-ruler-mark-scale-x, 1))");
-    // El desplazamiento a la izquierda pasa de `margin-left` a una traslación
-    // por la misma variable: el padre escala también las traslaciones.
-    expect(rule).toContain("var(--lt-hotspot-offset-x)");
-    expect(rule).toContain("margin-left: 0");
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("visibility: hidden");
 
     // Cubre las dos zonas de ancho fijo, y sólo esas: la banda de una región
     // mide en segundos y SÍ debe estirarse con el zoom.
@@ -112,5 +132,13 @@ describe("geometría de la bandera de una marca", () => {
     expect(baseRuleFor(".lt-tempo-hotspot")).not.toContain("transform");
     expect(canvasTimeline).toContain('"is-zoom-preview"');
     expect(canvasTimeline).toContain("overlayScaleX !== 1");
+  });
+
+  // Una variable CSS se hereda: escribirla en el overlay en cada cuadro del
+  // zoom recalculaba el estilo de sus ~140 hijos (~19 ms por cuadro en la Tab
+  // A7). El bucle del zoom solo puede tocar el transform del propio overlay.
+  it("el bucle del zoom no escribe variables CSS en el overlay de la regla", () => {
+    expect(canvasTimeline).not.toContain("overlayContentRef.current.style.setProperty(");
+    expect(styles).not.toMatch(/is-zoom-preview[^{]*\{[^}]*var\(--lt-ruler-mark-scale-x/);
   });
 });

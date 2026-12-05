@@ -6100,12 +6100,15 @@ html[data-lt-light="1"] .lt-track-header::before {
   box-shadow: inset 0 1px 0 rgb(var(--lt-highlight-rgb, 255 255 255) / 0.04);
 }
 
+/* Sin will-change en barra, pico y clip: con 41 pistas eran ~120 capas
+   compuestas y su layerización (PaintArtifactCompositor::Update) se comía más
+   de la mitad del frame en la Tab A7 (22 → 59 fps al quitarlo junto con no
+   pintar los medidores fuera de pantalla). */
 .lt-track-meter-bar {
   position: absolute;
   inset: 0;
   clip-path: inset(100% 0 0 0);
   opacity: 0;
-  will-change: clip-path, opacity;
   transition: opacity 90ms linear;
   background: linear-gradient(
     180deg,
@@ -6127,7 +6130,6 @@ html[data-lt-light="1"] .lt-track-header::before {
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  will-change: transform, opacity;
   transform: translateY(100%);
 }
 
@@ -6155,7 +6157,6 @@ html[data-lt-light="1"] .lt-track-header::before {
   pointer-events: none;
   transform: scale(0);
   transform-origin: center bottom;
-  will-change: transform, opacity;
   transition: transform 90ms linear, opacity 90ms linear;
 }
 
@@ -6617,27 +6618,24 @@ html[data-lt-light="1"] .lt-track-header::before {
 }
 
 /* Los hijos del overlay de la regla heredan el `scaleX` que CanvasTimeline
-   aplica MIENTRAS el zoom esta sin confirmar. Lo que mide en SEGUNDOS (la banda
-   de una region) DEBE estirarse con el; lo que mide en PIXELES -la zona tactil
-   de una marca- no: a 2x, una zona de 68px se vuelve un hueco invisible de
-   136px que se traga los toques de la marca vecina. Estas se contra-escalan con
-   1/scaleX, y su desplazamiento a la izquierda pasa de `margin-left` a una
-   traslacion multiplicada por la misma variable, para que siga valiendo los
-   mismos pixeles de pantalla (el padre escala tambien las traslaciones de sus
-   hijos).
+   aplica MIENTRAS el zoom esta sin confirmar (hasta 150 ms despues del ultimo
+   paso del gesto). Lo que mide en SEGUNDOS (la banda de una region) DEBE
+   estirarse con el; lo que mide en PIXELES -la zona tactil de una marca o de
+   un tempo- no: a 2x, una zona de 68px se vuelve un hueco invisible de 136px
+   que se traga los toques de la marca vecina.
 
-   Va bajo `.is-zoom-preview` a proposito: fuera del gesto la escala es 1 y esto
-   no haria nada, pero dejar un `transform` puesto en cada hotspot obliga al
-   WebView a tratarlos como capas propias en cada cuadro que la camara se mueve,
-   y con decenas de marcas se nota en un telefono. Ver
-   --lt-ruler-mark-scale-x en timeline/CanvasTimeline.tsx. */
+   Mientras dura, esas zonas se apartan en vez de contra-escalarse. Antes se
+   contra-escalaban con una variable CSS escrita en el overlay en cada cuadro,
+   pero una variable se hereda: cambiarla recalculaba el estilo de los ~140
+   hijos del overlay, y cada <button> se casa contra cientos de reglas
+   `... button` de este fichero. Eran ~19 ms por cuadro en la Tab A7 (pinch a
+   41 fps; sin esto, 53). Con dos dedos en la pantalla nadie toca una marca.
+
+   Va bajo `.is-zoom-preview`, que solo cambia al empezar y al acabar el gesto. */
 .lt-ruler-overlay-content.is-zoom-preview .lt-marker-hotspot,
 .lt-ruler-overlay-content.is-zoom-preview .lt-tempo-hotspot {
-  margin-left: 0;
-  transform-origin: 0 0;
-  transform:
-    translateX(calc(var(--lt-hotspot-offset-x) * var(--lt-ruler-mark-scale-x, 1)))
-    scaleX(var(--lt-ruler-mark-scale-x, 1));
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .lt-automation-hotspot {

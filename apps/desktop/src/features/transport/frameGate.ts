@@ -59,6 +59,62 @@ const parked = new Map<number, FrameRequestCallback>();
 // aunque el llamante guarde el id que le dimos al aparcarlo.
 const woken = new Map<number, number>();
 
+// ── Un solo rAF real para todos ──────────────────────────────────────────────
+// Cada bucle pedía su propio requestAnimationFrame: ~7 callbacks por frame, y
+// en el WebView de Android la propia llamada a rAF costaba 30–50 ms/s
+// (Tab A7, 2026-12-05). Aquí se encolan y corren todos en UN rAF, en el orden
+// en que se pidieron, como harían los rAF nativos. Lo que se pida durante la
+// pasada va al frame siguiente, también como en los nativos.
+let sharedSeq = 0;
+const sharedQueue = new Map<number, FrameRequestCallback>();
+let sharedFrameId: number | null = null;
+let sharedRequestedAt = 0;
+// Si el rAF real se perdió (un test que tira su cola de rAF falsos, una
+// pestaña que no pinta), se vuelve a pedir en vez de esperar para siempre.
+const SHARED_FRAME_STALE_MS = 250;
+
+function flushSharedFrame(time: number) {
+  sharedFrameId = null;
+  const batch = [...sharedQueue.values()];
+  sharedQueue.clear();
+  for (const callback of batch) {
+    try {
+      callback(time);
+    } catch (error) {
+      // Un callback que falla no se lleva por delante a los demás del frame.
+      setTimeout(() => {
+        throw error;
+      });
+    }
+  }
+}
+
+/** Como `requestAnimationFrame`, pero compartiendo un rAF real con los demás.
+ * Sin puerta: corre aunque la interfaz esté en reposo (los medidores caen
+ * después de parar). */
+export function requestSharedFrame(callback: FrameRequestCallback): number {
+  sharedSeq += 1;
+  sharedQueue.set(sharedSeq, callback);
+  const now = performance.now();
+  const stale = now - sharedRequestedAt > SHARED_FRAME_STALE_MS || now < sharedRequestedAt;
+  if (sharedFrameId === null || stale) {
+    if (sharedFrameId !== null) {
+      window.cancelAnimationFrame(sharedFrameId);
+    }
+    sharedRequestedAt = now;
+    sharedFrameId = window.requestAnimationFrame(flushSharedFrame);
+  }
+  return sharedSeq;
+}
+
+export function cancelSharedFrame(id: number) {
+  sharedQueue.delete(id);
+  if (sharedQueue.size === 0 && sharedFrameId !== null) {
+    window.cancelAnimationFrame(sharedFrameId);
+    sharedFrameId = null;
+  }
+}
+
 function isPlaying() {
   return useTransportStore.getState().playback?.playbackState === "playing";
 }
@@ -90,11 +146,11 @@ function releaseParked() {
   const waking = [...parked];
   parked.clear();
   for (const [id, callback] of waking) {
-    const realId = window.requestAnimationFrame((time) => {
+    const sharedId = requestSharedFrame((time) => {
       woken.delete(id);
       callback(time);
     });
-    woken.set(id, realId);
+    woken.set(id, sharedId);
   }
 }
 
@@ -104,7 +160,7 @@ export function requestGatedFrame(callback: FrameRequestCallback): number {
   const idle =
     performance.now() - lastActivityMs > IDLE_AFTER_MS && !isPlaying();
   if (!idle) {
-    return window.requestAnimationFrame(callback);
+    return requestSharedFrame(callback);
   }
   parkedSeq -= 1;
   parked.set(parkedSeq, callback);
@@ -113,13 +169,13 @@ export function requestGatedFrame(callback: FrameRequestCallback): number {
 
 export function cancelGatedFrame(id: number) {
   if (id >= 0) {
-    window.cancelAnimationFrame(id);
+    cancelSharedFrame(id);
     return;
   }
   parked.delete(id);
-  const realId = woken.get(id);
-  if (realId !== undefined) {
-    window.cancelAnimationFrame(realId);
+  const sharedId = woken.get(id);
+  if (sharedId !== undefined) {
+    cancelSharedFrame(sharedId);
     woken.delete(id);
   }
 }
@@ -136,4 +192,6 @@ export function resetFrameGateForTests() {
   lastActivityMs = performance.now();
   parked.clear();
   woken.clear();
+  sharedQueue.clear();
+  sharedFrameId = null;
 }

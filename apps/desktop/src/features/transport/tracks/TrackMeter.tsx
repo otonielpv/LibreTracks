@@ -18,6 +18,7 @@ import {
 import { useSongStore } from "../songStore";
 import { useMeterStore, type TrackMeterState } from "../meterStore";
 import { registerMeter, selectMeter } from "./meterTicker";
+import { observeMeterVisibility } from "./meterVisibility";
 
 const EMPTY_METER: TrackMeterState = {
   leftPeak: 0,
@@ -38,7 +39,24 @@ type ChannelElements = {
   bar: HTMLDivElement | null;
   peak: HTMLDivElement | null;
   clip: HTMLDivElement | null;
+  /** Último valor escrito por propiedad: un medidor quieto no vuelve a
+   * escribir estilos (cada escritura invalida estilo y pintado). */
+  written: Record<string, string>;
 };
+
+function writeStyle(
+  elements: ChannelElements,
+  element: HTMLDivElement | null,
+  key: string,
+  property: "clipPath" | "opacity" | "transform",
+  value: string,
+) {
+  if (!element || elements.written[key] === value) {
+    return;
+  }
+  elements.written[key] = value;
+  element.style[property] = value;
+}
 
 /** Raw peaks per channel, left then right. Each side gets its own bar; a mono
  * source panned centre arrives as two equal peaks. Until stereo meters, the
@@ -64,58 +82,24 @@ function idleChannel(): ChannelAnimationState {
   };
 }
 
-function applyMeterBar(
-  element: HTMLDivElement | null,
-  meterDb: number,
-  orientation: MeterOrientation,
-) {
-  if (!element) {
-    return;
-  }
-
-  const nextStyle = meterStyleFromDb(meterDb, orientation);
-  element.style.clipPath = nextStyle.clipPath;
-  element.style.opacity = nextStyle.opacity;
-}
-
-function applyPeakHold(
-  element: HTMLDivElement | null,
-  peakDb: number,
-  visible: boolean,
-  orientation: MeterOrientation,
-) {
-  if (!element) {
-    return;
-  }
-
-  const nextStyle = peakHoldStyleFromDb(peakDb, orientation);
-  element.style.transform = nextStyle.transform;
-  element.style.opacity = visible ? nextStyle.opacity : "0";
-}
-
-function applyClipIndicator(element: HTMLDivElement | null, isClipping: boolean) {
-  if (!element) {
-    return;
-  }
-
-  element.style.opacity = isClipping ? "1" : "0";
-  element.style.transform = isClipping ? "scale(1)" : "scale(0)";
-}
-
 function applyChannel(
   elements: ChannelElements,
   channel: ChannelAnimationState,
   now: number,
   orientation: MeterOrientation,
 ) {
-  applyMeterBar(elements.bar, channel.currentDb, orientation);
-  applyClipIndicator(elements.clip, now <= channel.clipHoldUntil);
-  applyPeakHold(
-    elements.peak,
-    channel.peakHoldDb,
-    channel.peakHoldDb > METER_MIN_DB + METER_ACTIVE_EPSILON_DB,
-    orientation,
-  );
+  const bar = meterStyleFromDb(channel.currentDb, orientation);
+  writeStyle(elements, elements.bar, "barClip", "clipPath", bar.clipPath);
+  writeStyle(elements, elements.bar, "barOpacity", "opacity", bar.opacity);
+
+  const isClipping = now <= channel.clipHoldUntil;
+  writeStyle(elements, elements.clip, "clipOpacity", "opacity", isClipping ? "1" : "0");
+  writeStyle(elements, elements.clip, "clipTransform", "transform", isClipping ? "scale(1)" : "scale(0)");
+
+  const peak = peakHoldStyleFromDb(channel.peakHoldDb, orientation);
+  const peakVisible = channel.peakHoldDb > METER_MIN_DB + METER_ACTIVE_EPSILON_DB;
+  writeStyle(elements, elements.peak, "peakTransform", "transform", peak.transform);
+  writeStyle(elements, elements.peak, "peakOpacity", "opacity", peakVisible ? peak.opacity : "0");
 }
 
 /** Advance one channel's ballistics; returns whether it is still moving. */
@@ -127,7 +111,9 @@ function stepChannel(channel: ChannelAnimationState, now: number, elapsedMs: num
     DEFAULT_METER_FALLOFF_DB_PER_SECOND,
   );
 
-  if (channel.currentDb >= channel.peakHoldDb) {
+  // Estrictamente mayor: con `>=`, un nivel quieto (o el silencio, -60 contra
+  // -60) renovaba la retención en cada frame y el reloj no paraba nunca.
+  if (channel.currentDb > channel.peakHoldDb) {
     channel.peakHoldDb = channel.currentDb;
     channel.peakHoldUntil = now + METER_PEAK_HOLD_MS;
   } else if (now > channel.peakHoldUntil) {
@@ -152,15 +138,22 @@ function stepChannel(channel: ChannelAnimationState, now: number, elapsedMs: num
   return moving;
 }
 
+/** Fija el objetivo; devuelve si hay algo que animar (objetivo distinto del
+ * nivel actual, pico nuevo o clip). Dos lecturas que caen en el mismo dB del
+ * medidor, como dos silencios, no despiertan al reloj. */
 function setChannelTarget(channel: ChannelAnimationState, rawPeak: number, now: number) {
   channel.targetDb = peakToMeterDb(rawPeak);
+  let changed = Math.abs(channel.targetDb - channel.currentDb) > METER_ACTIVE_EPSILON_DB;
   if (rawPeak >= METER_CLIP_THRESHOLD) {
     channel.clipHoldUntil = now + METER_CLIP_HOLD_MS;
+    changed = true;
   }
-  if (channel.targetDb >= channel.peakHoldDb) {
+  if (channel.targetDb > channel.peakHoldDb) {
     channel.peakHoldDb = channel.targetDb;
     channel.peakHoldUntil = now + METER_PEAK_HOLD_MS;
+    changed = true;
   }
+  return changed;
 }
 
 type SongState = ReturnType<typeof useSongStore.getState>;
@@ -202,7 +195,7 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
   // Styles are written through refs, never setState: this animates at 60 fps
   // for every visible track while playing.
   const elementsRef = useRef<ChannelElements[]>(
-    Array.from({ length: CHANNEL_COUNT }, () => ({ bar: null, peak: null, clip: null })),
+    Array.from({ length: CHANNEL_COUNT }, () => ({ bar: null, peak: null, clip: null, written: {} })),
   );
   const animationRef = useRef<{
     lastFrameAt: number;
@@ -212,9 +205,13 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
     channels: Array.from({ length: CHANNEL_COUNT }, idleChannel),
   });
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     const animation = animationRef.current;
     const elements = elementsRef.current;
+    // Fuera de pantalla no se pinta ni se anima (ver meterVisibility.ts).
+    let visible = true;
 
     const applyAll = (now: number) => {
       animation.channels.forEach((channel, index) => {
@@ -224,6 +221,10 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
 
     // The shared ticker calls this once per frame while the meter moves.
     const step = (now: number) => {
+      if (!visible) {
+        animation.lastFrameAt = 0;
+        return false;
+      }
       const elapsedMs = animation.lastFrameAt > 0 ? now - animation.lastFrameAt : 16.67;
       animation.lastFrameAt = now;
 
@@ -248,29 +249,48 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
       onMeter: (meter) => {
         const peaks = channelPeaks(meter ?? EMPTY_METER, monoRef.current);
         const now = performance.now();
+        let changed = false;
         animation.channels.forEach((channel, index) => {
-          setChannelTarget(channel, peaks[index], now);
+          if (setChannelTarget(channel, peaks[index], now)) {
+            changed = true;
+          }
         });
-        registration.wake();
+        if (changed && visible) {
+          registration.wake();
+        }
       },
     });
 
-    const currentPeaks = channelPeaks(
-      selectMeter(useMeterStore.getState(), source, id) ?? EMPTY_METER,
-      monoRef.current,
-    );
-    animation.channels.forEach((channel, index) => {
-      channel.currentDb = peakToMeterDb(currentPeaks[index]);
-      channel.targetDb = channel.currentDb;
-      channel.peakHoldDb = channel.currentDb;
-    });
-    applyAll(performance.now());
+    // Coloca el medidor en el nivel actual del store, sin animar: al montar y
+    // al volver a la vista tras estar fuera de pantalla.
+    const seat = () => {
+      const currentPeaks = channelPeaks(
+        selectMeter(useMeterStore.getState(), source, id) ?? EMPTY_METER,
+        monoRef.current,
+      );
+      animation.lastFrameAt = 0;
+      animation.channels.forEach((channel, index) => {
+        channel.currentDb = peakToMeterDb(currentPeaks[index]);
+        channel.targetDb = channel.currentDb;
+        channel.peakHoldDb = channel.currentDb;
+        channel.peakHoldUntil = 0;
+        channel.clipHoldUntil = 0;
+      });
+      applyAll(performance.now());
+    };
+    seat();
 
-    if (animation.channels.some((channel) => channel.currentDb > peakToMeterDb(0))) {
-      registration.wake();
-    }
+    const root = rootRef.current;
+    const stopObserving = root
+      ? observeMeterVisibility(root, (nextVisible) => {
+          if (nextVisible === visible) return;
+          visible = nextVisible;
+          if (visible) seat();
+        })
+      : () => {};
 
     return () => {
+      stopObserving();
       registration.unregister();
       animation.lastFrameAt = 0;
       animation.channels = Array.from({ length: CHANNEL_COUNT }, idleChannel);
@@ -283,6 +303,7 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
 
   return (
     <div
+      ref={rootRef}
       className={`${className}${mono ? " is-mono" : ""}${
         orientation === "horizontal" ? " is-horizontal" : ""
       }`}
@@ -293,6 +314,7 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
           <div
             className="lt-track-meter-bar"
             ref={(node) => {
+              if (channelElements.bar !== node) channelElements.written = {};
               channelElements.bar = node;
             }}
             style={idleMeterStyle}
@@ -300,12 +322,14 @@ function StereoMeterComponent({ source, id, orientation, className }: StereoMete
           <div
             className="lt-track-meter-peak"
             ref={(node) => {
+              if (channelElements.peak !== node) channelElements.written = {};
               channelElements.peak = node;
             }}
           />
           <div
             className="lt-track-meter-clip"
             ref={(node) => {
+              if (channelElements.clip !== node) channelElements.written = {};
               channelElements.clip = node;
             }}
           />
