@@ -29,6 +29,8 @@ GGML_NATIVE = "OFF"
 # Without BLAS the matrix products run on ggml's own CPU code. Ignored on the
 # other platforms, where BLAS is already off. Same rule as GGML_NATIVE: after
 # changing it, `cargo clean -p whisper-rs-sys`, and bump the CI cache key.
+# whisper-rs-sys still links `ggml-blas` on a macOS host: the CMake include
+# above builds an empty stand-in for it (see that file).
 GGML_BLAS = "OFF"
 
 [target.'cfg(all(target_os = "windows", target_env = "msvc"))']
