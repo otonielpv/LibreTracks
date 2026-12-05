@@ -7,6 +7,7 @@ import {
   createClipTrimDrag,
   hitClipTrimEdge,
   TRIM_TOP_BAND_PX,
+  trimPreviewWaveformSpans,
 } from "./clipTrimDrag";
 
 vi.mock("../desktopApi", () => ({ updateClipWindow: vi.fn() }));
@@ -106,5 +107,65 @@ describe("recortar un clip por sus bordes", () => {
     fire("pointercancel", 150);
     expect(updateWindow).not.toHaveBeenCalled();
     expect(clipWithTrimPreview(clip)).toBe(clip);
+  });
+});
+
+describe("trimPreviewWaveformSpans", () => {
+  // Un clip de 20 s en 10 s del timeline, leyendo 5..25 s de un archivo de 60.
+  const stored = { ...clip, sourceStartSeconds: 5 } as ClipSummary;
+
+  it("sin recorte no cambia nada", () => {
+    expect(trimPreviewWaveformSpans(stored, stored, 100, PPS)).toBeNull();
+  });
+
+  it("al acortar sólo usa los tiles del clip guardado (clave ya cacheada)", () => {
+    const preview = { ...stored, durationSeconds: 12, sourceWindowDurationSeconds: 12 };
+    const spans = trimPreviewWaveformSpans(stored, preview, 100, PPS)!;
+    expect(spans).toHaveLength(1);
+    expect(spans[0].clip).toBe(stored);
+    expect(spans[0]).toMatchObject({ left: 100, width: 200, fromX: 100, toX: 220 });
+  });
+
+  it("lo alargado sale del archivo entero, con clave estable durante el arrastre", () => {
+    // Borde izquierdo 3 s hacia fuera: empieza en 7 s del timeline, fuente 2 s.
+    const make = (delta: number) =>
+      trimPreviewWaveformSpans(
+        stored,
+        {
+          ...stored,
+          timelineStartSeconds: 10 - delta,
+          sourceStartSeconds: 5 - delta,
+          durationSeconds: 20 + delta,
+          sourceWindowDurationSeconds: 20 + delta,
+        },
+        100 - delta * PPS,
+        PPS,
+      )!;
+    const spans = make(3);
+    expect(spans.map((span) => [span.fromX, span.toX])).toEqual([
+      [70, 100],
+      [100, 300],
+    ]);
+    const full = spans[0];
+    expect(full.clip).toMatchObject({ sourceStartSeconds: 0, durationSeconds: 60 });
+    // Mismo clip virtual (y misma posición) arrastres lo que arrastres.
+    const other = make(4)[0];
+    expect(other.clip).toMatchObject({
+      timelineStartSeconds: full.clip.timelineStartSeconds,
+      sourceStartSeconds: 0,
+      durationSeconds: 60,
+      sourceWindowDurationSeconds: 60,
+    });
+    expect(other.left).toBe(full.left);
+    expect(spans[1].clip).toBe(stored);
+  });
+
+  it("un clip guardado estirado no reutiliza sus tiles (la vista previa es 1:1)", () => {
+    const stretched = { ...stored, sourceWindowDurationSeconds: 10 } as ClipSummary;
+    const preview = { ...stretched, durationSeconds: 15, sourceWindowDurationSeconds: 15 };
+    const spans = trimPreviewWaveformSpans(stretched, preview, 100, PPS)!;
+    expect(spans).toHaveLength(1);
+    expect(spans[0].clip).toMatchObject({ sourceStartSeconds: 0, durationSeconds: 60 });
+    expect(spans[0]).toMatchObject({ fromX: 100, toX: 250 });
   });
 });

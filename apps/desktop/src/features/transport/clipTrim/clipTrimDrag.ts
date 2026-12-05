@@ -55,6 +55,78 @@ export function clipWithTrimPreview<T extends ClipSummary>(clip: T): T {
   };
 }
 
+/** Un tramo de onda que pintar mientras se recorta: `clip` ocupa
+ * [left, left + width) en pantalla y sólo se ve en [fromX, toX). */
+export type TrimWaveformSpan<T> = {
+  clip: T;
+  left: number;
+  width: number;
+  fromX: number;
+  toX: number;
+};
+
+/**
+ * Cómo pintar la onda de un clip que se está recortando, o null si no se
+ * recorta.
+ *
+ * La caché de tiles usa el inicio en la fuente y la duración del clip en su
+ * clave. Pintar el clip recortado tal cual estrenaba una clave por cada píxel
+ * de arrastre, sin tiles ni vecinos, y lo que se veía era el boceto barato de
+ * carga fría (los «rombos»). En vez de eso:
+ *  - dentro de los límites del clip guardado, sus propios tiles (ya están);
+ *  - lo que se alarga, tiles del archivo ENTERO, cuya clave no cambia en todo
+ *    el arrastre: se rasterizan una vez y se reutilizan.
+ * El clip guardado con estiramiento o automatización de tempo no casa con la
+ * vista previa (que es 1:1), así que entonces todo sale del archivo entero.
+ */
+export function trimPreviewWaveformSpans<T extends ClipSummary>(
+  stored: T,
+  preview: T,
+  previewLeft: number,
+  pixelsPerSecond: number,
+): TrimWaveformSpan<T>[] | null {
+  if (stored === preview || pixelsPerSecond <= 0) return null;
+  const previewRight = previewLeft + preview.durationSeconds * pixelsPerSecond;
+  const sourceDuration = preview.sourceDurationSeconds;
+  const full: TrimWaveformSpan<T> = {
+    clip: {
+      ...preview,
+      timelineStartSeconds: preview.timelineStartSeconds - preview.sourceStartSeconds,
+      sourceStartSeconds: 0,
+      durationSeconds: sourceDuration,
+      sourceWindowDurationSeconds: sourceDuration,
+    },
+    left: previewLeft - preview.sourceStartSeconds * pixelsPerSecond,
+    width: sourceDuration * pixelsPerSecond,
+    fromX: previewLeft,
+    toX: previewRight,
+  };
+  const storedWindow = stored.sourceWindowDurationSeconds ?? stored.durationSeconds;
+  const storedIsOneToOne =
+    !stored.warpPieces?.length && Math.abs(storedWindow - stored.durationSeconds) < 1e-6;
+  if (!storedIsOneToOne) return [full];
+
+  const storedLeft =
+    previewLeft + (stored.timelineStartSeconds - preview.timelineStartSeconds) * pixelsPerSecond;
+  const storedWidth = stored.durationSeconds * pixelsPerSecond;
+  // Las juntas en píxel entero: un recorte fraccionario se suaviza y dejaría
+  // una línea tenue donde se tocan los dos tramos.
+  const seamLeft = Math.round(storedLeft);
+  const seamRight = Math.round(storedLeft + storedWidth);
+  const spans: TrimWaveformSpan<T>[] = [];
+  const push = (span: TrimWaveformSpan<T>, fromX: number, toX: number) => {
+    if (toX - fromX > 0) spans.push({ ...span, fromX, toX });
+  };
+  push(full, previewLeft, Math.min(previewRight, seamLeft));
+  push(
+    { clip: stored, left: storedLeft, width: storedWidth, fromX: 0, toX: 0 },
+    Math.max(previewLeft, seamLeft),
+    Math.min(previewRight, seamRight),
+  );
+  push(full, Math.max(previewLeft, seamRight), previewRight);
+  return spans;
+}
+
 /** True una vez por repintado pedido. Va al hook de trabajo del canvas. */
 export function consumeClipTrimRepaint(): boolean {
   const requested = repaintRequested;
