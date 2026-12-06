@@ -61,6 +61,16 @@ type ResolvedWaveformLod = {
   maxPeaksRight: Float32Array;
 };
 
+/** Px por segundo a partir de los cuales hay que pedir picos finos al lado
+ *  nativo: por encima, el LOD más fino tiene menos de un valor por píxel. */
+export function waveformDetailThresholdPixelsPerSecond(waveform: WaveformSummaryDto) {
+  const finest = waveform.lods.reduce(
+    (best, lod) => Math.min(best, Math.max(1, lod.resolutionFrames)),
+    Number.POSITIVE_INFINITY,
+  );
+  return waveform.sampleRate / finest;
+}
+
 type TileSurface = OffscreenCanvas | HTMLCanvasElement;
 
 type TileEntry = {
@@ -578,7 +588,13 @@ export type SketchRect = {
    * ruta; el resto ya va por tiles.
    */
   maxBuckets?: number;
+  /** Opacidad del relleno. Por defecto la del boceto (0,55); el pintado
+   *  directo en lugar de tiles usa la de los tiles (0,72) para verse igual. */
+  opacity?: number;
 };
+
+/** Opacidad de la onda en los tiles; el pintado directo la imita. */
+export const WAVEFORM_TILE_OPACITY = 0.72;
 
 type DetailWindowEntry = {
   lod: ResolvedWaveformLod;
@@ -595,18 +611,15 @@ export type WaveformWindowLoader = (
 
 type DetailRequestState = "not-needed" | "pending" | "ready" | "unavailable";
 
-function sketchPeakForBucket(
+/** Máximo (o mínimo) de los valores del LOD en [from, to), índices reales. */
+function aggregatePeak(
   peaks: Float32Array,
   from: number,
-  step: number,
-  bucket: number,
+  to: number,
   takeMaximum: boolean,
 ) {
-  const sliceStart = Math.max(0, Math.floor(from + bucket * step));
-  const sliceEnd = Math.min(
-    peaks.length,
-    Math.max(sliceStart + 1, Math.ceil(from + (bucket + 1) * step)),
-  );
+  const sliceStart = Math.max(0, Math.floor(from));
+  const sliceEnd = Math.min(peaks.length, Math.max(sliceStart + 1, Math.ceil(to)));
   let peak = takeMaximum ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
   for (let source = sliceStart; source < sliceEnd; source += 1) {
     peak = takeMaximum
@@ -616,30 +629,55 @@ function sketchPeakForBucket(
   return Number.isFinite(peak) ? clamp(peak, -1, 1) : 0;
 }
 
+type SketchColumns = {
+  /** x de pantalla de la primera columna (puede quedar a la izquierda de `left`). */
+  firstX: number;
+  columnPx: number;
+  left: number;
+  right: number;
+  /** Índice (fraccionario) del LOD que cae en una x de pantalla. */
+  indexAt: (x: number) => number;
+  /** Tramo del LOD que es del clip: ninguna columna lee fuera. */
+  windowFirst: number;
+  windowLast: number;
+};
+
 function drawSketchChannel(
   context: CanvasRenderingContext2D,
   minPeaks: Float32Array,
   maxPeaks: Float32Array,
-  from: number,
-  to: number,
-  rect: SketchRect,
-  buckets: number,
+  columns: SketchColumns,
   centerY: number,
   amplitude: number,
 ) {
-  const step = (to - from) / buckets;
-  context.beginPath();
-  for (let index = 0; index < buckets; index += 1) {
-    const x = rect.left + (index / (buckets - 1)) * rect.width;
-    const peak = sketchPeakForBucket(maxPeaks, from, step, index, true);
-    const y = centerY - peak * amplitude;
-    if (index === 0) context.moveTo(x, y);
-    else context.lineTo(x, y);
+  const { firstX, columnPx, left, right, indexAt, windowFirst, windowLast } = columns;
+  const tops: number[] = [];
+  const bottoms: number[] = [];
+  const edges: number[] = [];
+  for (let x = firstX; x < right; x += columnPx) {
+    const xa = Math.max(x, left);
+    const xb = Math.min(x + columnPx, right);
+    if (xb <= xa) continue;
+    const from = clamp(indexAt(x), windowFirst, windowLast);
+    const to = clamp(indexAt(x + columnPx), windowFirst, windowLast);
+    tops.push(centerY - aggregatePeak(maxPeaks, from, to, true) * amplitude);
+    bottoms.push(centerY - aggregatePeak(minPeaks, from, to, false) * amplitude);
+    edges.push(xa, xb);
   }
-  for (let index = buckets - 1; index >= 0; index -= 1) {
-    const x = rect.left + (index / (buckets - 1)) * rect.width;
-    const peak = sketchPeakForBucket(minPeaks, from, step, index, false);
-    context.lineTo(x, centerY - peak * amplitude);
+  if (tops.length === 0) return;
+  // Envolvente ESCALONADA, como los tiles: cada columna es el mín/máx de su
+  // tramo de audio, y unir centros con diagonales dibujaría rombos.
+  context.beginPath();
+  for (let column = 0; column < tops.length; column += 1) {
+    const [xa, xb] = [edges[column * 2], edges[column * 2 + 1]];
+    if (column === 0) context.moveTo(xa, tops[column]);
+    else context.lineTo(xa, tops[column]);
+    context.lineTo(xb, tops[column]);
+  }
+  for (let column = tops.length - 1; column >= 0; column -= 1) {
+    const [xa, xb] = [edges[column * 2], edges[column * 2 + 1]];
+    context.lineTo(xb, bottoms[column]);
+    context.lineTo(xa, bottoms[column]);
   }
   context.closePath();
   context.fill();
@@ -681,16 +719,30 @@ export function drawWaveformSketch(
     return false;
   }
 
-  // Sin `maxBuckets` se conserva exactamente el relleno de siempre: tope de 64
-  // y como mucho una columna cada 3 px. Con él, el techo es una por píxel.
+  const fromRatio = clamp(rect.fromRatio, 0, 1);
+  const toRatio = clamp(rect.toRatio, 0, 1);
+  if (toRatio - fromRatio <= 0) {
+    return false;
+  }
+
+  // Sin `maxBuckets` se conserva el relleno de siempre: tope de 64 y como
+  // mucho una columna cada 3 px. Con él, el techo es una por píxel.
   const buckets = Math.max(
     2,
     rect.maxBuckets === undefined
       ? Math.min(SKETCH_BUCKETS, Math.floor(rect.width / 3))
       : Math.min(rect.maxBuckets, Math.floor(rect.width)),
   );
-  // LOD elegido para la resolución del boceto, no para la del zoom.
-  const lod = selectWaveformLod(waveform, buckets / windowSeconds);
+  const columnPx = Math.max(1, Math.round(rect.width / buckets));
+  // El clip ENTERO en pantalla: `rect` es sólo el trozo que se pinta.
+  const clipWidth = rect.width / (toRatio - fromRatio);
+  const clipLeft = rect.left - fromRatio * clipWidth;
+  // LOD por la resolución que de verdad se ve (columnas por segundo de
+  // fuente). Elegirlo como si las columnas cubriesen el clip entero cogía un
+  // LOD hasta decenas de veces más grueso al pintar sólo un trozo (el clip del
+  // archivo completo durante un recorte, el trozo visible en pintado
+  // directo): la onda salía en bloques.
+  const lod = selectWaveformLod(waveform, clipWidth / columnPx / windowSeconds);
   if (!lod || !lod.maxPeaks.length || !lod.minPeaks.length) {
     return false;
   }
@@ -703,14 +755,28 @@ export function drawWaveformSketch(
   const spanRatio = clamp(windowSeconds / clip.sourceDurationSeconds, 0, 1);
   const windowFirst = startRatio * lod.maxPeaks.length;
   const windowSpan = spanRatio * lod.maxPeaks.length;
-  const from = windowFirst + clamp(rect.fromRatio, 0, 1) * windowSpan;
-  const to = windowFirst + clamp(rect.toRatio, 0, 1) * windowSpan;
-  if (to - from <= 0) {
-    return false;
-  }
+  const indexAt = (x: number) =>
+    windowFirst + ((x - clipLeft) / clipWidth) * windowSpan;
+  // Columnas ancladas al AUDIO: la x donde empieza el archivo es la misma
+  // aunque se mueva un borde del clip (recortar mueve borde e inicio en la
+  // fuente a la vez) o cambie su ancho. Anclarlas al borde hacía que cada
+  // columna agregase un tramo algo distinto en cada frame: la onda vibraba.
+  const sourceOriginX = clipLeft - (windowFirst / windowSpan) * clipWidth;
+  const firstX =
+    sourceOriginX + Math.floor((rect.left - sourceOriginX) / columnPx) * columnPx;
+  const columns: SketchColumns = {
+    firstX,
+    columnPx,
+    left: rect.left,
+    right: rect.left + rect.width,
+    indexAt,
+    windowFirst,
+    windowLast: windowFirst + windowSpan,
+  };
 
   context.save();
-  context.fillStyle = "rgba(20, 20, 20, 0.55)";
+  const fill = `rgba(20, 20, 20, ${rect.opacity ?? 0.55})`;
+  context.fillStyle = fill;
   const channels = channelsToDraw(lod, clip.channelMode);
   if (channels.length === 2) {
     context.fillStyle = "rgba(20, 20, 20, 0.18)";
@@ -720,15 +786,12 @@ export function drawWaveformSketch(
       rect.width,
       1,
     );
-    context.fillStyle = "rgba(20, 20, 20, 0.55)";
+    context.fillStyle = fill;
     drawSketchChannel(
       context,
       channels[0].min,
       channels[0].max,
-      from,
-      to,
-      rect,
-      buckets,
+      columns,
       rect.top + rect.height * 0.25,
       rect.height * 0.2,
     );
@@ -736,10 +799,7 @@ export function drawWaveformSketch(
       context,
       channels[1].min,
       channels[1].max,
-      from,
-      to,
-      rect,
-      buckets,
+      columns,
       rect.top + rect.height * 0.75,
       rect.height * 0.2,
     );
@@ -748,10 +808,7 @@ export function drawWaveformSketch(
       context,
       channels[0].min,
       channels[0].max,
-      from,
-      to,
-      rect,
-      buckets,
+      columns,
       rect.top + rect.height * 0.5,
       rect.height * 0.42,
     );

@@ -225,7 +225,8 @@ void TrackRenderer::render(const Track&         track,
                                                 clip_semitones,
                                                 clip_warp_ratio,
                                                 track.id,
-                                                track_is_silent);
+                                                track_is_silent,
+                                                active_song);
                 break;
         }
 
@@ -405,7 +406,8 @@ int TrackRenderer::render_path_stretched(const ClipBlock&     cb,
                                           Semitones            effective_semitones,
                                           double               warp_time_ratio,
                                           const Id&            track_id,
-                                          bool                 track_is_silent) noexcept {
+                                          bool                 track_is_silent,
+                                          const Song*          song) noexcept {
     auto bv = bungee_voices ? bungee_voices->voice_for_shared(cb.clip->id)
                             : nullptr;
     if (!bv) {
@@ -441,10 +443,17 @@ int TrackRenderer::render_path_stretched(const ClipBlock&     cb,
         static_cast<long long>(cb.clip->source_start_frame);
     const long long timeline_offset =
         static_cast<long long>(cb.source_frame) - clip_source_start;
+    // Con automatización de tempo el ritmo cambia por el camino: la fuente
+    // consumida sale del mapa de la región (clip_source_offset_frames), sigue
+    // siendo una función cerrada del fotograma de la línea de tiempo.
+    const Frame block_end_view =
+        cb.clip->timeline_start_frame + static_cast<Frame>(timeline_offset) + cb.frames_to_read;
+    const double source_offset = song
+        ? clip_source_offset_frames(*song, *cb.clip, block_end_view, safe_ratio)
+        : static_cast<double>(timeline_offset + cb.frames_to_read) * safe_ratio;
     const long long required_fed_through =
         clip_source_start
-        + std::llround(static_cast<double>(timeline_offset + cb.frames_to_read)
-                       * safe_ratio)
+        + std::llround(source_offset)
         + bv->feed_lead_frames();
 
     long long feed_wanted = required_fed_through - bv->fed_through();

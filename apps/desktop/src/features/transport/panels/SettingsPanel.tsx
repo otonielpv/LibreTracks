@@ -10,6 +10,7 @@ import type {
 import { DiagnosticsSettingsTab } from "./DiagnosticsSettingsTab";
 import { MulticoreAudioField } from "./MulticoreAudioField";
 import { TrackMeterModeField } from "./TrackMeterModeField";
+import { BlockedAudioDriversField } from "./BlockedAudioDriversField";
 import { PlaybackSettingsFields } from "./PlaybackSettingsFields";
 import { SettingsTabSection } from "./SettingsTabSection";
 import { SettingsTabNav, settingsGroupLabel, type SettingsTabItem } from "./SettingsTabNav";
@@ -107,7 +108,6 @@ type SettingsPanelProps = {
   onDefaultSongTemplateChange: (value: string | null) => void;
   onReferenceImportedAudioChange: (value: boolean) => void;
   onAutoColorNewTracksChange: (value: boolean) => void;
-  onAutoWarpChange: (value: boolean) => void;
   onPrerenderedPitchChange: (value: boolean) => void;
   onAutoSaveEnabledChange: (value: boolean) => void;
   onAutoSaveIntervalMinutesChange: (value: number) => void;
@@ -188,7 +188,6 @@ export function SettingsPanel({
   onDefaultSongTemplateChange,
   onReferenceImportedAudioChange,
   onAutoColorNewTracksChange,
-  onAutoWarpChange,
   onPrerenderedPitchChange,
   onAutoSaveEnabledChange,
   onAutoSaveIntervalMinutesChange,
@@ -403,6 +402,12 @@ export function SettingsPanel({
                         )}
                       </button>
                     </div>
+
+                    <BlockedAudioDriversField
+                      refreshKey={audioDevicesForSelectedBackend}
+                      disabled={isLoading || isSaving || isAudioRefreshing}
+                      onRefreshAudioDevices={onRefreshAudioDevices}
+                    />
 
                     <label className="lt-settings-field">
                       <span className="lt-settings-field-label">
@@ -669,7 +674,6 @@ export function SettingsPanel({
                   onDefaultSongTemplateChange={onDefaultSongTemplateChange}
                   onReferenceImportedAudioChange={onReferenceImportedAudioChange}
                   onAutoColorNewTracksChange={onAutoColorNewTracksChange}
-                  onAutoWarpChange={onAutoWarpChange}
                   onPrerenderedPitchChange={onPrerenderedPitchChange}
                   onAutoSaveEnabledChange={onAutoSaveEnabledChange}
                   onAutoSaveIntervalMinutesChange={onAutoSaveIntervalMinutesChange}

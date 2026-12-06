@@ -35,6 +35,8 @@ fn region(id: &str, start: f64, end: f64) -> SongRegion {
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 
@@ -176,32 +178,6 @@ fn a_song_pushed_by_another_takes_its_midi_clips_along() {
     assert!(
         (c2_delta - mc2_delta).abs() < 1e-9,
         "MIDI empujado {mc2_delta}, audio {c2_delta}"
-    );
-}
-
-#[test]
-fn transposing_without_warp_shifts_the_following_midi_clips() {
-    let mut session = two_song_session();
-    let audio = AudioController::default();
-    // Con el warp automático el tono encendería warp y no habría varispeed.
-    let mut settings = audio.current_settings().expect("settings");
-    settings.auto_warp = false;
-    audio.replace_settings(settings).expect("replace settings");
-    // Sin warp el tono cambia la duración de la canción (varispeed), y las
-    // que vienen detrás se desplazan para no solaparse ni dejar hueco.
-    session
-        .update_song_region_transpose("r1", 2, &audio)
-        .expect("transpose first song");
-
-    let c2_delta = audio_start(&session, "c2").expect("c2") - 13.0;
-    let mc2_delta = midi_start(&session, "mc2").expect("mc2") - 15.0;
-    assert!(
-        c2_delta.abs() > 1e-6,
-        "el tono no desplazó la segunda canción"
-    );
-    assert!(
-        (c2_delta - mc2_delta).abs() < 1e-9,
-        "MIDI desplazado {mc2_delta}, audio {c2_delta}"
     );
 }
 

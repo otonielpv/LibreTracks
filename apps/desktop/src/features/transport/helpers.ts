@@ -180,6 +180,24 @@ export function normalizeEnabledOutputChannelsForOutputCount(
   return normalizedFallback.length > 0 ? normalizedFallback : [0];
 }
 
+/**
+ * The output channels the track/feature route selectors offer. On a network
+ * guest the host's `enabledOutputChannels` are the truth: they were already
+ * fitted to the HOST's device, and this device's own (an iPad has 2 outputs)
+ * says nothing about them. Filtering them by the local count hid every route
+ * past Out 1/2, so a host routing a track to Out 3/4 never showed up there.
+ */
+export function routingOutputChannels(
+  enabledChannels: readonly number[],
+  localOutputChannelCount: number,
+  hostOwnsDevice: boolean,
+) {
+  return normalizeEnabledOutputChannelsForOutputCount(
+    enabledChannels,
+    hostOwnsDevice ? 64 : localOutputChannelCount,
+  );
+}
+
 export function buildAudioRoutingOptions(enabledChannels: number[], t: TFunc) {
   const channels = Array.from(new Set(enabledChannels)).sort(
     (left, right) => left - right,

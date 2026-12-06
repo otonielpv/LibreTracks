@@ -109,7 +109,7 @@ function MidiLaneComponent({ track, song, region, scale, menus }: SongLaneRender
         originSeconds: clip.timelineStartSeconds,
         rawDeltaSeconds: scale.pxPerSecond > 0 ? dx / scale.pxPerSecond : 0,
         pxPerSecond: scale.pxPerSecond,
-        snapEnabled: useTimelineUIStore.getState().snapEnabled,
+        snapEnabled: useTimelineUIStore.getState().snapEnabled && !moveEvent.shiftKey,
       });
       element.style.setProperty(
         "transform",

@@ -1,29 +1,33 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { isTauriApp, setUiLanguage } from "@libretracks/shared/desktopApi";
+import {
+  browserLanguagePreferences,
+  pickLanguage,
+  SOURCE_LANGUAGE,
+} from "@libretracks/shared/i18n/locales";
 
-import en from "./en";
-import es from "./es";
+import { AVAILABLE_LANGUAGES, LOCALES } from "./resources";
 
-export type AppLanguage = "en" | "es";
+export { AVAILABLE_LANGUAGES } from "./resources";
+
+/** A BCP 47 code with a file in `src/locales/` (`en`, `es`, `pt-BR`...). */
+export type AppLanguage = string;
 
 export function getSystemLanguage(): AppLanguage {
-  if (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("es")) {
-    return "es";
-  }
-
-  return "en";
+  return pickLanguage(browserLanguagePreferences(), AVAILABLE_LANGUAGES);
 }
 
 void i18n
   .use(initReactI18next)
   .init({
-    resources: {
-      en: { translation: en },
-      es: { translation: es },
-    },
+    resources: Object.fromEntries(
+      Object.entries(LOCALES).map(([code, messages]) => [code, { translation: messages }]),
+    ),
     lng: getSystemLanguage(),
-    fallbackLng: "en",
+    fallbackLng: SOURCE_LANGUAGE,
+    // Weblate leaves untranslated strings empty: show the English one.
+    returnEmptyString: false,
     interpolation: {
       escapeValue: false,
     },

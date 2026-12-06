@@ -5,6 +5,7 @@ pub mod eq_presets;
 pub mod rhythm_library;
 pub mod rhythm_package;
 mod asset_path;
+mod collect_files;
 mod atomic_write;
 mod disk_space;
 pub use disk_space::{
@@ -19,6 +20,10 @@ mod song_store;
 mod waveform;
 
 pub use atomic_write::write_file_atomically;
+pub use collect_files::{
+    carry_waveform_to_collected_copy, copy_collect_item, ensure_space_for_collect,
+    plan_collect_files, CollectItem, CollectKind, CollectPlan,
+};
 pub use asset_path::{
     set_asset_identity_resolver, set_asset_path_resolver, AssetIdentityResolver,
     AssetPathResolver,
@@ -109,6 +114,8 @@ mod tests {
                 cover_image: None,
                 voice_guide_count_style: None,
                 structure: None,
+                pitch_changes: Vec::new(),
+                medley: None,
             }],
             tracks: vec![Track {
                 eq: None,
@@ -159,6 +166,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             }],
         }
     }

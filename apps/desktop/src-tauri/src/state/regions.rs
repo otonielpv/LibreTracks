@@ -82,7 +82,7 @@ impl DesktopSession {
         name: Option<String>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        self.create_section_marker_in_lane(start_seconds, kind, variant, name, None, audio)
+        self.create_section_marker_in_lane(start_seconds, kind, variant, name, None, None, audio)
     }
 
     /// `create_section_marker` with the lane chosen: `Some(Cue)` puts a
@@ -95,6 +95,7 @@ impl DesktopSession {
         variant: Option<u8>,
         name: Option<String>,
         category_override: Option<MarkerCategory>,
+        cue_name: Option<String>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
         let mut song = self
@@ -127,6 +128,11 @@ impl DesktopSession {
             // New markers start in the lane their kind implies (unless the
             // caller chose one); the user can drag them to the other row.
             category_override: category_override.filter(|lane| *lane != kind.category()),
+            // Solo un anuncio personalizado guarda el nombre de su WAV.
+            cue_name: cue_name
+                .filter(|_| kind == MarkerKind::CustomCue)
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty()),
         });
         song.section_markers.sort_by(|left, right| {
             left.start_seconds
@@ -259,6 +265,8 @@ impl DesktopSession {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         };
 
         let region_id = region.id.clone();
@@ -361,6 +369,8 @@ impl DesktopSession {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         };
 
         let region_id = region.id.clone();
@@ -386,6 +396,7 @@ impl DesktopSession {
                 start_seconds,
                 bpm: song.bpm,
                 ramp: false,
+                source_bpm: None,
             });
             song.tempo_markers.sort_by(|left, right| {
                 left.start_seconds
@@ -459,10 +470,13 @@ impl DesktopSession {
             cover_image: existing_region.cover_image.clone(),
             voice_guide_count_style: existing_region.voice_guide_count_style,
             key_changes: existing_region.key_changes.clone(),
+            pitch_changes: existing_region.pitch_changes.clone(),
+            medley: existing_region.medley.clone(),
         };
         // Los cambios de nota son relativos al inicio: al redimensionar se
         // quedan donde suenan, como el resto del contenido.
         updated_region.rebase_key_changes(existing_region.start_seconds);
+        updated_region.rebase_pitch_changes(existing_region.start_seconds);
 
         // Resizing a region NEVER moves its contents — the region is
         // just the named span that contains the clips and markers, not
@@ -723,6 +737,8 @@ impl DesktopSession {
             voice_guide_count_style: existing_region.voice_guide_count_style,
             // Relativos al inicio: viajan con la canción sin tocarlos.
             key_changes: existing_region.key_changes.clone(),
+            pitch_changes: existing_region.pitch_changes.clone(),
+            medley: existing_region.medley.clone(),
         };
 
         // Same rebuild flow as update_song_region: drop the old copy
@@ -912,11 +928,11 @@ impl DesktopSession {
             )));
         }
 
-        let auto_warp = audio
-            .current_settings()
-            .map(|settings| settings.auto_warp)
-            .unwrap_or(true);
-        let warp_enabled = !(auto_warp && region.transpose_semitones == 0 && bpm == source_bpm);
+        // Con puntos de velocidad dentro, la canción necesita el warp aunque su
+        // arranque vuelva al tempo original.
+        let has_speed_points = libretracks_core::region_has_tempo_automation(&song, region);
+        let warp_enabled = has_speed_points
+            || !(region.transpose_semitones == 0 && bpm == source_bpm);
         scale_region_tempo(&mut song, region_id, bpm)?;
         if let Some(region) = song
             .regions
@@ -965,19 +981,14 @@ impl DesktopSession {
             .iter()
             .find(|region| region.id == region_id)
             .ok_or_else(|| DesktopError::RegionNotFound(region_id.to_string()))?;
-        let auto_warp = audio
-            .current_settings()
-            .map(|settings| settings.auto_warp)
-            .unwrap_or(true);
         let enable_warp = !region_before.warp_enabled
             && transpose_semitones != 0
-            && region_before.transpose_semitones != transpose_semitones
-            && auto_warp;
+            && region_before.transpose_semitones != transpose_semitones;
         let source_bpm = effective_bpm_at(&song, region_before.start_seconds);
-        let disable_warp = auto_warp
-            && region_before.warp_enabled
+        let disable_warp = region_before.warp_enabled
             && transpose_semitones == 0
-            && region_before.warp_source_bpm == Some(source_bpm);
+            && region_before.warp_source_bpm == Some(source_bpm)
+            && !libretracks_core::region_has_tempo_automation(&song, region_before);
         if enable_warp
             && !(libretracks_core::MIN_WARP_SOURCE_BPM..=libretracks_core::MAX_WARP_SOURCE_BPM)
                 .contains(&source_bpm)
@@ -1012,6 +1023,14 @@ impl DesktopSession {
         let edited_region_warp_enabled = region.warp_enabled || disable_warp;
         let previous_transpose = region.transpose_semitones;
         region.transpose_semitones = transpose_semitones;
+        // Transponer la canción entera desplaza también sus cambios de tono:
+        // el coro que subía +2 sobre el original sigue subiendo 2 sobre el
+        // tono nuevo.
+        let shift = transpose_semitones - previous_transpose;
+        for change in &mut region.pitch_changes {
+            change.semitones = (change.semitones + shift)
+                .clamp(MIN_TRANSPOSE_SEMITONES, MAX_TRANSPOSE_SEMITONES);
+        }
         if jump_debug_logging_enabled() {
             eprintln!(
                 "[LT_JUMP_DEBUG][state] region_transpose region={region_id} semitones={transpose_semitones} changes_timeline={changes_timeline}"
@@ -1504,6 +1523,7 @@ impl DesktopSession {
         split_clips_crossing_point(&mut song, split_seconds);
 
         let right_keys = region.key_map_between(split_seconds, region.end_seconds);
+        let (right_transpose, right_pitch) = region.pitch_between(split_seconds, region.end_seconds);
         let right = SongRegion {
             drum_loop: region.drum_loop.clone(),
             lyrics: region.lyrics.clone(),
@@ -1511,7 +1531,7 @@ impl DesktopSession {
             name: format!("{} (2)", region.name),
             start_seconds: split_seconds,
             end_seconds: region.end_seconds,
-            transpose_semitones: region.transpose_semitones,
+            transpose_semitones: right_transpose,
             key: right_keys.key,
             key_changes: right_keys.changes,
             warp_enabled: region.warp_enabled,
@@ -1527,11 +1547,14 @@ impl DesktopSession {
             // El original capturado describe la canción entera: ninguna de
             // las dos mitades lo hereda.
             structure: None,
+            pitch_changes: right_pitch,
+            medley: region.medley.clone(),
         };
         // Left half: shrink the original region's end to the cut.
         song.regions[region_index].end_seconds = split_seconds;
         song.regions[region_index].structure = None;
         song.regions[region_index].rebase_key_changes(region.start_seconds);
+        song.regions[region_index].rebase_pitch_changes(region.start_seconds);
         let right_id = right.id.clone();
         song.regions.push(right);
         sort_song_regions(&mut song.regions);
@@ -1606,6 +1629,7 @@ impl DesktopSession {
         section_id: &str,
         kind: MarkerKind,
         variant: Option<u8>,
+        cue_name: Option<String>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
         let mut song = self
@@ -1621,6 +1645,14 @@ impl DesktopSession {
             .ok_or_else(|| DesktopError::SectionNotFound(section_id.to_string()))?;
         marker.kind = kind;
         marker.variant = variant;
+        // Solo un anuncio personalizado guarda el nombre de su WAV.
+        marker.cue_name = if kind == MarkerKind::CustomCue {
+            cue_name
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty())
+        } else {
+            None
+        };
         // A lane override is only meaningful while it disagrees with the kind.
         // Retyping a marker to a kind that natively belongs in the row it was
         // dragged to makes the override redundant, so drop it — otherwise the
@@ -1809,7 +1841,15 @@ impl DesktopSession {
         let previous_song = song.clone();
         let clamped_start_seconds = source_seconds_at_view(&song, start_seconds).max(0.0);
 
-        if clamped_start_seconds <= 0.0001 {
+        let existing_speed_marker = song.tempo_markers.iter().any(|marker| {
+            (marker.start_seconds - clamped_start_seconds).abs() < 0.0001
+                && marker.source_bpm.is_some()
+        });
+        if existing_speed_marker {
+            // Un punto de velocidad: cambiar su BPM cambia la velocidad del
+            // audio y recoloca las marcas que describen la grabación.
+            super::tempo_automation::set_speed_marker_bpm_in(&mut song, clamped_start_seconds, bpm)?;
+        } else if clamped_start_seconds <= 0.0001 {
             song.bpm = bpm;
         } else if let Some(existing_marker) = song
             .tempo_markers
@@ -1823,6 +1863,7 @@ impl DesktopSession {
                 start_seconds: clamped_start_seconds,
                 bpm,
                 ramp: false,
+                source_bpm: None,
             });
             song.tempo_markers.sort_by(|left, right| {
                 left.start_seconds
@@ -1859,7 +1900,11 @@ impl DesktopSession {
             .iter()
             .position(|marker| marker.id == marker_id)
             .ok_or_else(|| DesktopError::AudioCommand("tempo marker not found".into()))?;
-        song.tempo_markers.remove(marker_index);
+        if song.tempo_markers[marker_index].source_bpm.is_some() {
+            super::tempo_automation::delete_speed_marker_in(&mut song, marker_id)?;
+        } else {
+            song.tempo_markers.remove(marker_index);
+        }
         realign_regions_after_warp_tempo_change(&previous_song, &mut song);
 
         let impact = if song_has_active_warp(&song) {

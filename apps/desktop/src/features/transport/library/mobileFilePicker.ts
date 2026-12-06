@@ -72,7 +72,8 @@ export async function stageFileForImport(
   }
 
   if (!stagedPath) {
-    throw new Error(`No se pudo preparar "${file.name}" para importar`);
+    const { default: i18n } = await import("../../../shared/i18n");
+    throw new Error(i18n.t("transport.status.stageImportFailed", { name: file.name }));
   }
   return stagedPath;
 }

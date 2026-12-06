@@ -20,6 +20,7 @@ use lt_audio_engine_v2::{
     ClipUpdate, DeviceInfo, Engine, EngineCommand, EngineError, EngineSnapshot, JumpTarget,
     PlaybackState,
     JumpTargetKind, JumpTrigger, MarkerUpdate, RegionUpdate, SourceRef, TempoMarkerUpdate,
+    WarpSegmentUpdate, PitchChangeUpdate,
     TimeSignatureMarkerUpdate, TrackClipUpdate, TrackUpsert,
 };
 use serde::{Deserialize, Serialize};
@@ -1091,6 +1092,8 @@ impl AudioController {
                     transpose_semitones: region.0.transpose_semitones,
                     warp_enabled: region.0.warp_enabled,
                     warp_source_bpm: region.0.warp_source_bpm.unwrap_or(0.0),
+                    warp_segments: engine_warp_segments(song, region.0, frame_rate),
+                    pitch_changes: engine_pitch_changes(song, region.0, frame_rate),
                     master_gain: region.0.master.gain as f32,
                     fade_in_frames: region_fade_frames(
                         frame_rate,
@@ -1105,6 +1108,7 @@ impl AudioController {
                         region.0.master.fade_out_seconds,
                     ),
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
+                    flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                 })
                 .collect();
             engine.send_command(&EngineCommand::SetSongRegions {
@@ -1140,6 +1144,7 @@ impl AudioController {
                     kind: marker.0.kind.as_token().to_string(),
                     variant: marker.0.variant.unwrap_or(0) as i32,
                     category_override: marker.0.category_override.map(marker_category_token),
+                    custom_cue: engine_custom_cue(marker.0),
                 })
                 .collect();
             engine.send_command(&EngineCommand::SetSongMarkers {
@@ -1225,6 +1230,8 @@ impl AudioController {
                     transpose_semitones: region.0.transpose_semitones,
                     warp_enabled: region.0.warp_enabled,
                     warp_source_bpm: region.0.warp_source_bpm.unwrap_or(0.0),
+                    warp_segments: engine_warp_segments(song, region.0, frame_rate),
+                    pitch_changes: engine_pitch_changes(song, region.0, frame_rate),
                     master_gain: region.0.master.gain as f32,
                     fade_in_frames: region_fade_frames(
                         frame_rate,
@@ -1239,6 +1246,7 @@ impl AudioController {
                         region.0.master.fade_out_seconds,
                     ),
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
+                    flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                 })
                 .collect();
             let markers = song
@@ -1252,6 +1260,7 @@ impl AudioController {
                     kind: marker.0.kind.as_token().to_string(),
                     variant: marker.0.variant.unwrap_or(0) as i32,
                     category_override: marker.0.category_override.map(marker_category_token),
+                    custom_cue: engine_custom_cue(marker.0),
                 })
                 .collect();
             let (beats_per_bar, beat_unit) = parse_engine_time_signature(&song.time_signature)?;
@@ -1414,6 +1423,8 @@ impl AudioController {
                     transpose_semitones: region.0.transpose_semitones,
                     warp_enabled: region.0.warp_enabled,
                     warp_source_bpm: region.0.warp_source_bpm.unwrap_or(0.0),
+                    warp_segments: engine_warp_segments(song, region.0, frame_rate),
+                    pitch_changes: engine_pitch_changes(song, region.0, frame_rate),
                     master_gain: region.0.master.gain as f32,
                     fade_in_frames: region_fade_frames(
                         frame_rate,
@@ -1428,6 +1439,7 @@ impl AudioController {
                         region.0.master.fade_out_seconds,
                     ),
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
+                    flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                 })
                 .collect();
             let markers = song
@@ -1441,6 +1453,7 @@ impl AudioController {
                     kind: marker.0.kind.as_token().to_string(),
                     variant: marker.0.variant.unwrap_or(0) as i32,
                     category_override: marker.0.category_override.map(marker_category_token),
+                    custom_cue: engine_custom_cue(marker.0),
                 })
                 .collect();
             let (beats_per_bar, beat_unit) = parse_engine_time_signature(&song.time_signature)?;
@@ -1851,10 +1864,17 @@ impl AudioController {
     /// is the bundled resources path (resolved by the command layer from the
     /// Tauri app handle). Decoding happens on the engine command thread.
     pub fn load_voice_guide_bank(&self, voices_dir: &str, lang: &str) -> Result<(), DesktopError> {
+        // Los anuncios personalizados se recorren en cada carga: un WAV nuevo
+        // en la carpeta se oye en cuanto se recarga el banco.
+        let user_dir = self.app_handle.lock().ok().and_then(|slot| {
+            slot.as_ref().and_then(crate::commands::settings::custom_cues_dir)
+        });
+        let custom_cues = engine_custom_cue_sources(user_dir.as_deref(), Some(voices_dir), lang);
         self.with_engine_state("load_voice_guide_bank", None, |engine, _state| {
             engine.send_command(&EngineCommand::LoadVoiceGuideBank {
                 voices_dir: voices_dir.to_string(),
                 lang: lang.to_string(),
+                custom_cues: custom_cues.clone(),
             })?;
             Ok(())
         })
@@ -2038,7 +2058,11 @@ impl AudioController {
             if let Some(pads_dir) = pads_dir {
                 let pad_id = settings.pad_id.clone();
                 let key = settings.pad_key;
-                std::thread::spawn(move || loader.load(&pads_dir, &pad_id, key, 0));
+                std::thread::spawn(move || {
+                    if !loader.load(&pads_dir, &pad_id, key, 0) {
+                        eprintln!("[pads] cue could not load key {key} of pad '{pad_id}'");
+                    }
+                });
             }
         }
         Ok(())
@@ -2080,8 +2104,16 @@ impl AudioController {
         };
         // Slow decode + atomic swap, OFF the lock. sample_rate=0 → engine uses
         // its current device rate.
-        loader.load(pads_dir, pad_id, key, 0);
-        Ok(())
+        if loader.load(pads_dir, pad_id, key, 0) {
+            Ok(())
+        } else {
+            // The pad would be "on" and silent with no hint why (a Mac user's
+            // downloaded pads stopped sounding and nothing said so). The prefix
+            // is what the UI translates.
+            Err(DesktopError::AudioCommand(format!(
+                "pad clip failed to load: pad '{pad_id}' key {key} in '{pads_dir}'"
+            )))
+        }
     }
 
     pub fn realtime_control_diagnostics(&self) -> RealtimeControlDiagnostics {
@@ -3616,6 +3648,21 @@ pub fn get_audio_output_devices(
         })
 }
 
+/// ASIO drivers hidden because they crashed the probe child process (see
+/// `infra::audio_driver_probe`). Settings > Audio lists them.
+#[tauri::command]
+pub fn get_blocked_audio_drivers() -> Vec<crate::infra::audio_driver_probe::BlockedAudioDriver> {
+    crate::infra::audio_driver_probe::blocked_drivers()
+}
+
+/// Take a driver off that list. The frontend then asks for a forced device
+/// scan, which probes it again in the child (a crash just blocks it again).
+#[tauri::command]
+pub fn unblock_audio_driver(backend: String, device_name: String) -> Result<bool, String> {
+    crate::infra::audio_driver_probe::unblock_driver(&backend, &device_name)
+        .map_err(|error| crate::infra::error_log::log_command_err("unblock_audio_driver", error))
+}
+
 pub fn audio_debug_logging_enabled() -> bool {
     std::env::var("LIBRETRACKS_AUDIO_DEBUG")
         .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE" | "yes" | "YES"))
@@ -3749,6 +3796,7 @@ fn load_resolved_song(
         .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;
     pitch_prerender::mark_prerendered_in_session_json(&mut project_value, &prerendered);
     mark_track_roles_in_session_json(&mut project_value, &runtime_song);
+    mark_warp_segments_in_session_json(&mut project_value, song);
     let project_json = project_value.to_string();
     if audio_debug_logging_enabled() {
         eprintln!(
@@ -4028,12 +4076,14 @@ fn add_varispeed_tempo_boundaries(source_song: &Song, runtime: &mut Song) {
             start_seconds: view_start,
             bpm: effective_bpm_at(source_song, region.start_seconds) * scale,
             ramp: in_ramp(region.start_seconds),
+            source_bpm: None,
         });
         synthetic_markers.push(TempoMarker {
             id: format!("{}_varispeed_end", region.id),
             start_seconds: view_end,
             bpm: effective_bpm_at(source_song, region.end_seconds),
             ramp: in_ramp(region.end_seconds),
+            source_bpm: None,
         });
     }
     runtime.tempo_markers.extend(synthetic_markers);
@@ -4132,6 +4182,9 @@ fn session_signature(song: &Song) -> String {
         marker.id.hash(&mut hasher);
         marker.start_seconds.to_bits().hash(&mut hasher);
         marker.bpm.to_bits().hash(&mut hasher);
+        // Rampas y puntos de velocidad cambian el mapa de warp que lee el motor.
+        marker.ramp.hash(&mut hasher);
+        marker.source_bpm.map(f64::to_bits).hash(&mut hasher);
     }
     for marker in &song.time_signature_markers {
         marker.id.hash(&mut hasher);
@@ -4145,6 +4198,16 @@ fn session_signature(song: &Song) -> String {
         region.transpose_semitones.hash(&mut hasher);
         region.warp_enabled.hash(&mut hasher);
         region.warp_source_bpm.map(f64::to_bits).hash(&mut hasher);
+        // Sin esto, editar un cambio de tono con el transporte parado no
+        // llegaba al motor: el Play siguiente veía la misma firma y seguía
+        // sonando el tono de antes (+7 bajado a 0 seguía a +7).
+        for change in &region.pitch_changes {
+            change.offset_seconds.to_bits().hash(&mut hasher);
+            change.semitones.hash(&mut hasher);
+        }
+        // El medley decide `flows_into_next`: sin él, poner o quitar un medley
+        // con el transporte parado no llegaba al motor.
+        region.medley.hash(&mut hasher);
     }
     for marker in &song.section_markers {
         marker.id.hash(&mut hasher);
@@ -4210,6 +4273,124 @@ fn engine_frame_rate(engine: &Engine) -> f64 {
         .filter(|sample_rate| *sample_rate > 0)
         .map(f64::from)
         .unwrap_or(ENGINE_SAMPLE_RATE)
+}
+
+/// Tramos de automatización de tempo de una región para el motor, en sus
+/// fotogramas. Vacío cuando la región tiene un solo ritmo (el motor sigue con
+/// el cálculo de siempre). Ver `libretracks_core::warp_map`.
+fn engine_warp_segments(
+    song: &Song,
+    region: &libretracks_core::SongRegion,
+    frame_rate: f64,
+) -> Vec<WarpSegmentUpdate> {
+    if !libretracks_core::region_has_tempo_automation(song, region) {
+        return Vec::new();
+    }
+    libretracks_core::WarpMap::build(song)
+        .region_segments(region)
+        .into_iter()
+        .map(|segment| WarpSegmentUpdate {
+            view_start: segment.view_start * frame_rate,
+            view_end: segment.view_end * frame_rate,
+            source_start: segment.source_start * frame_rate,
+            source_end: segment.source_end * frame_rate,
+            target_start_bpm: segment.target.start_bpm,
+            target_end_bpm: segment.target.end_bpm,
+            source_start_bpm: segment.source.start_bpm,
+            source_end_bpm: segment.source.end_bpm,
+        })
+        .collect()
+}
+
+/// Cambios de tono audibles de una región para el motor: su posición en la
+/// línea de tiempo (vista) en fotogramas.
+fn engine_pitch_changes(
+    song: &Song,
+    region: &libretracks_core::SongRegion,
+    frame_rate: f64,
+) -> Vec<PitchChangeUpdate> {
+    let mut changes: Vec<PitchChangeUpdate> = region
+        .pitch_changes
+        .iter()
+        .filter(|change| {
+            change.offset_seconds >= 0.0
+                && change.offset_seconds < region.end_seconds - region.start_seconds
+        })
+        .map(|change| PitchChangeUpdate {
+            frame: seconds_to_frames(
+                frame_rate,
+                warp_timeline_seconds_at(song, region.start_seconds + change.offset_seconds),
+            ),
+            semitones: change.semitones,
+        })
+        .collect();
+    changes.sort_by_key(|change| change.frame);
+    changes
+}
+
+/// La carga completa (`LoadSession`) lee las regiones del JSON del modelo, que
+/// no guarda los tramos: se añaden como `warpSegments`, en segundos (el motor
+/// los pasa a fotogramas con su frecuencia, como el resto de ese JSON).
+fn mark_warp_segments_in_session_json(project_value: &mut serde_json::Value, song: &Song) {
+    let Some(regions) = project_value
+        .get_mut("regions")
+        .and_then(serde_json::Value::as_array_mut)
+    else {
+        return;
+    };
+    for (value, region) in regions.iter_mut().zip(&song.regions) {
+        let Some(object) = value.as_object_mut() else {
+            continue;
+        };
+        // Cambios de tono en segundos de vista (el motor los pasa a fotogramas).
+        let pitch: Vec<serde_json::Value> = region
+            .pitch_changes
+            .iter()
+            .map(|change| {
+                serde_json::json!({
+                    "seconds": warp_timeline_seconds_at(song, region.start_seconds + change.offset_seconds),
+                    "semitones": change.semitones,
+                })
+            })
+            .collect();
+        if !pitch.is_empty() {
+            object.insert("pitchChangesView".to_string(), serde_json::Value::Array(pitch));
+        }
+        let segments = engine_warp_segments(song, region, 1.0);
+        if segments.is_empty() {
+            continue;
+        }
+        if let Ok(json) = serde_json::to_value(&segments) {
+            object.insert("warpSegments".to_string(), json);
+        }
+    }
+}
+
+/// El nombre del WAV que dice una marca de anuncio personalizado.
+fn engine_custom_cue(marker: &libretracks_core::Marker) -> Option<String> {
+    (marker.kind == libretracks_core::MarkerKind::CustomCue)
+        .then(|| marker.cue_name.clone())
+        .flatten()
+}
+
+/// Los anuncios personalizados para el banco de voces del motor (y de la
+/// exportación): la carpeta del usuario y los WAV desconocidos del idioma.
+pub(crate) fn engine_custom_cue_sources(
+    user_dir: Option<&std::path::Path>,
+    voices_dir: Option<&str>,
+    lang: &str,
+) -> Vec<lt_audio_engine_v2::CustomCueSource> {
+    libretracks_core::custom_cues::scan_custom_cues(
+        user_dir,
+        voices_dir.map(std::path::Path::new),
+        lang,
+    )
+    .into_iter()
+    .map(|cue| lt_audio_engine_v2::CustomCueSource {
+        name: cue.name,
+        path: cue.path.to_string_lossy().into_owned(),
+    })
+    .collect()
 }
 
 fn seconds_to_frames(frame_rate: f64, seconds: f64) -> i64 {
@@ -4298,6 +4479,35 @@ mod tests {
         let before = session_signature(&song);
         song.bpm = 96.0;
         assert_ne!(before, session_signature(&song));
+    }
+
+    #[test]
+    fn session_signature_changes_when_a_pitch_change_or_speed_point_changes() {
+        let mut song = song_for_signature();
+        song.regions.push(
+            serde_json::from_value(serde_json::json!({
+                "id": "r", "name": "R", "startSeconds": 0.0, "endSeconds": 10.0,
+                "pitchChanges": [{ "id": "p", "offsetSeconds": 4.0, "semitones": 7 }],
+            }))
+            .expect("region"),
+        );
+        let before = session_signature(&song);
+        song.regions[0].pitch_changes[0].semitones = 0;
+        let after_pitch = session_signature(&song);
+        assert_ne!(before, after_pitch);
+        song.tempo_markers.push(TempoMarker {
+            id: "t".into(),
+            start_seconds: 5.0,
+            bpm: 120.0,
+            ramp: false,
+            source_bpm: None,
+        });
+        let plain = session_signature(&song);
+        song.tempo_markers[0].source_bpm = Some(110.0);
+        assert_ne!(plain, session_signature(&song));
+        let before_medley = session_signature(&song);
+        song.regions[0].medley = Some("Medley".into());
+        assert_ne!(before_medley, session_signature(&song));
     }
 
     #[test]

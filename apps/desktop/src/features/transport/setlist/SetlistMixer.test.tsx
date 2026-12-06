@@ -430,7 +430,7 @@ describe("channel strip layout", () => {
       "lt-compact-mixer-audio-to",
     ]);
     expect(within(strip).getByRole("combobox")).toBeTruthy();
-    expect(within(strip).getByRole("slider", { name: /Pan/ })).toBeTruthy();
+    expect(within(strip).getByRole("slider", { name: /panAria/ })).toBeTruthy();
     // No hidden «options» button any more.
     expect(strip.querySelector(".is-options")).toBeNull();
   });

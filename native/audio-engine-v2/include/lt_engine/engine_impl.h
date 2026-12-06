@@ -75,7 +75,12 @@ public:
     // Rust side calls this WITHOUT holding its state lock, so playback/snapshots
     // never stall. The swap itself is a realtime-safe atomic shared_ptr store.
     // `sample_rate <= 0` uses the current device rate.
-    void load_pad_clip_now(const std::string& pads_dir,
+    // Returns true when the renderer holds a playable clip for that key
+    // afterwards, false when the file is missing or failed to decode. A key
+    // that is already loaded from the same unchanged file is
+    // not decoded again (turning the pad off and on used to re-decode the whole
+    // ~15-minute file every time). The clip is kept at the file's own rate.
+    bool load_pad_clip_now(const std::string& pads_dir,
                            const std::string& pad_id,
                            int key,
                            int sample_rate);
@@ -151,6 +156,7 @@ private:
     // spoken count/section drifts out of sync with the beat grid (the bank is at
     // 44.1k while render is at 48k, or vice-versa). Empty until a bank is loaded.
     std::string                         voice_guide_voices_dir_;
+    std::vector<CustomCueSource>        voice_guide_custom_cues_;
     std::string                         voice_guide_lang_;
     // Ambient-pad config + the source params of the currently loaded key, kept
     // so the active key can be re-decoded at the new rate on a device SR change
@@ -160,6 +166,13 @@ private:
     std::string                         pad_pads_dir_;
     std::string                         pad_loaded_pad_id_;
     int                                 pad_loaded_key_ = -1;
+    // What is in the renderer now: the source file signature, empty when
+    // nothing playable is loaded. The clip is at the file's own rate, so the
+    // device rate is not part of it. Guarded, with the fields above, by
+    // pad_load_mutex_: loads come from worker threads (manual change,
+    // automation cue, remote).
+    std::string                         pad_loaded_signature_;
+    std::mutex                          pad_load_mutex_;
     // The raw project JSON of the currently loaded session, kept so the whole
     // timeline can be re-parsed at a new sample rate when the device changes.
     // Markers/clips/regions/tempo are baked from seconds → frames using the SR

@@ -136,7 +136,7 @@ Rules:
     `mobile/MobileSelectionActionBar.tsx`) — v1.13.0 first shipped "Sumar a
     mono" as right-click only.
   - Quote menu items, settings and warnings **exactly as the app labels them**,
-    in each language — check `apps/desktop/src/shared/i18n/es.ts` and `en.ts`
+    in each language — check `apps/desktop/src/locales/es.json` and `en.json`
     rather than writing from memory. Settings are named as `Configuración →
     <pestaña>` / `Settings → <tab>`.
   - Verify the gesture in the code or the commit, not from what the feature is

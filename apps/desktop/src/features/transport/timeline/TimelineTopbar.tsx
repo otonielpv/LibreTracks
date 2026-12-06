@@ -29,6 +29,7 @@ import { useTransportGuard } from "../../redundancy/useTransportGuard";
 import { requestAppClose } from "../../appClose/appCloseService";
 import { FadeStopButton } from "./FadeStopButton";
 import { openLevelSongs } from "../levelSongs/levelSongsStore";
+import { openCollectFiles } from "../collectFiles/collectFilesStore";
 import { openBatchSongAnalysis } from "../songAnalysis/songAnalysisStore";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { openMixSceneEditor } from "../panels/mixScenes/mixSceneEditorStore";
@@ -506,6 +507,23 @@ export function TimelineTopbar({
                 </div>
                 {/* Whole-setlist action, so it lives here and not only in each
                     song's menu, where it read as "this song". */}
+                {/* Escritorio: importar no copia el audio, así que una sesión
+                    puede depender de un disco externo. Móvil copia o elige
+                    en Ajustes. */}
+                {!isMobileApp ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!canPersistProject}
+                    onClick={() => onTopMenuAction(openCollectFiles)}
+                  >
+                    <span>
+                      {t("timelineTopbar.collectFiles", {
+                        defaultValue: "Recopilar archivos en la sesión…",
+                      })}
+                    </span>
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   role="menuitem"

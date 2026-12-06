@@ -167,6 +167,7 @@ fn pin_implicit_meter(song: &mut Song, spans: &[(f64, f64)]) -> PinnedMarkers {
                     start_seconds: start,
                     bpm: effective_bpm_at(song, start),
                     ramp: false,
+                    source_bpm: None,
                 });
                 pinned.tempo.push(id);
             }

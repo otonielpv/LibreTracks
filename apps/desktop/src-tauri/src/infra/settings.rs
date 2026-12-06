@@ -153,10 +153,6 @@ fn default_auto_color_new_tracks() -> bool {
     true
 }
 
-fn default_auto_warp() -> bool {
-    true
-}
-
 fn default_reference_imported_audio() -> bool {
     true
 }
@@ -455,8 +451,6 @@ pub struct AppSettings {
     /// one: turning the switch off later repaints nothing.
     #[serde(default = "default_auto_color_new_tracks")]
     pub auto_color_new_tracks: bool,
-    #[serde(default = "default_auto_warp")]
-    pub auto_warp: bool,
     /// «Cambio de tono preparado» (equipos de gama baja): al cambiar de tono
     /// o de tempo con warp, el audio se prepara en segundo plano y se
     /// reproduce sin Bungee en el hilo de audio; mientras tanto sigue sonando
@@ -617,7 +611,6 @@ impl Default for AppSettings {
             song_track_layout: Some("separate".to_string()),
             default_song_template: None,
             auto_color_new_tracks: default_auto_color_new_tracks(),
-            auto_warp: default_auto_warp(),
             prerendered_pitch: false,
             auto_save_enabled: default_auto_save_enabled(),
             auto_save_interval_minutes: default_auto_save_interval_minutes(),
@@ -1128,18 +1121,6 @@ mod tests {
         let settings: AppSettings =
             serde_json::from_str(r#"{ "autoColorNewTracks": false }"#).expect("explicit");
         assert!(!settings.auto_color_new_tracks);
-    }
-
-    #[test]
-    fn auto_warp_defaults_to_on_for_older_settings_files() {
-        let settings: AppSettings = serde_json::from_str("{}").expect("defaults");
-        assert!(settings.auto_warp);
-        let settings: AppSettings =
-            serde_json::from_str(r#"{ "autoWarp": false }"#).expect("explicit");
-        assert!(!settings.auto_warp);
-        assert!(!serde_json::to_value(settings).expect("serialize")["autoWarp"]
-            .as_bool()
-            .expect("autoWarp"));
     }
 
     #[test]

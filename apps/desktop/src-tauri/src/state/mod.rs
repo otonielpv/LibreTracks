@@ -73,6 +73,11 @@ mod library;
 mod midi_edit;
 mod midi_runtime;
 mod lead_runtime;
+mod medley;
+mod click_tempo;
+mod library_cleanup;
+pub(crate) use library_cleanup::{LibraryCleanupResult, UnusedLibraryAsset};
+pub(crate) use medley::MedleyPlan;
 pub(crate) mod lyrics_runtime;
 mod video_edit;
 mod video_library;
@@ -87,6 +92,7 @@ mod session;
 pub use external_import::parse_external_project;
 pub use session::ExistingProjectDir;
 pub use ruler_markers::{RulerMarkerKind, RulerMarkerPlacement, RulerMarkerRef};
+pub use tempo_automation::SpeedPointRef;
 mod song_analysis;
 pub use song_analysis::AnalysedSection;
 mod song_edit;
@@ -97,6 +103,10 @@ pub(crate) use template_catalog::import_template_into_catalog;
 mod song_reorder;
 mod song_structure;
 mod structure_guard;
+mod song_info;
+mod tempo_automation;
+#[cfg(test)]
+mod tempo_automation_tests;
 mod timeline_math;
 mod missing_media;
 pub(crate) use missing_media::MissingMediaEntry;
@@ -4483,6 +4493,7 @@ pub(super) fn set_song_tempo_at_source_position(song: &mut Song, start_seconds: 
             start_seconds,
             bpm,
             ramp: false,
+            source_bpm: None,
         });
         song.tempo_markers.sort_by(|left, right| {
             left.start_seconds

@@ -115,7 +115,7 @@ function AutomationLaneComponent({ song, region, scale, menus, positionSecondsRe
         originSeconds: cue.atSeconds,
         rawDeltaSeconds: scale.pxPerSecond > 0 ? dx / scale.pxPerSecond : 0,
         pxPerSecond: scale.pxPerSecond,
-        snapEnabled: useTimelineUIStore.getState().snapEnabled,
+        snapEnabled: useTimelineUIStore.getState().snapEnabled && !moveEvent.shiftKey,
       });
       element.style.setProperty(
         "transform",

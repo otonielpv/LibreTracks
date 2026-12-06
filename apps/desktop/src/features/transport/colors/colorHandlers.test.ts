@@ -34,6 +34,7 @@ function setup(overrides: Partial<ColorHandlerDeps> = {}) {
     }),
     applyPlaybackSnapshot: vi.fn(),
     setStatus: vi.fn(),
+    t: (key: string) => key,
     optimisticallyAppliedRevisionsRef,
     clipDisplayName: (c) => c.id,
     updateTrackColor: vi.fn(async () => snapshot(7)),

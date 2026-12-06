@@ -6,7 +6,7 @@
 use libretracks_core::tempo_ramp::{bpm_at, tempo_span_at, TempoSpan};
 use libretracks_core::{
     audible_clip_duration_seconds, effective_bpm_at, source_seconds_at_view,
-    warp_timeline_seconds_at, Clip, Song, SongRegion, TempoMarker,
+    warp_timeline_seconds_at, Clip, Song, SongRegion, TempoMarker, MIN_CLIP_DURATION_SECONDS,
 };
 
 use crate::infra::error::DesktopError;
@@ -214,6 +214,7 @@ pub(super) fn scale_region_tempo(
             start_seconds: next_start,
             bpm: effective_bpm_at(song, next_start),
             ramp: false,
+            source_bpm: None,
         });
     }
 
@@ -234,6 +235,7 @@ pub(super) fn scale_region_tempo(
             start_seconds: start,
             bpm: target_bpm,
             ramp: false,
+            source_bpm: None,
         });
     }
     song.tempo_markers.sort_by(|left, right| {
@@ -289,7 +291,11 @@ pub(super) fn realign_regions_after_warp_tempo_change(previous_song: &Song, song
 
         let previous_view_end = warp_timeline_seconds_at(song, current_previous_end);
         let desired_view_start = next_downbeat_after_in_view_timeline(song, previous_view_end);
-        let desired_source_start = source_seconds_at_view(song, desired_view_start);
+        // Vista -> fuente ida y vuelta pierde unos 1e-11 s: sin el tope, una
+        // canción pegada a la anterior acaba empezando antes de que esta
+        // termine y la validación rechaza la edición entera (RegionsOutOfOrder).
+        let desired_source_start =
+            source_seconds_at_view(song, desired_view_start).max(current_previous_end);
         let delta = desired_source_start - current_following_start;
         if delta.abs() <= 0.0001 {
             continue;
@@ -404,11 +410,20 @@ pub(super) fn next_downbeat_after_in_view_timeline(song: &Song, position_seconds
     let mut segment_time_signature = song.time_signature.as_str();
     let mut cumulative_bars = 0.0_f64;
     let mut segment_end_seconds = f64::INFINITY;
+    // A time signature marker ahead is a downbeat itself (the bar restarts
+    // there): the next downbeat is never past it.
+    let mut next_signature_seconds = f64::INFINITY;
 
     for boundary in boundaries {
         if boundary.start_seconds > position_seconds {
-            segment_end_seconds = boundary.start_seconds;
-            break;
+            if segment_end_seconds.is_infinite() {
+                segment_end_seconds = boundary.start_seconds;
+            }
+            if boundary.time_signature.is_some() {
+                next_signature_seconds = boundary.start_seconds;
+                break;
+            }
+            continue;
         }
         if boundary.start_seconds > segment_start_seconds {
             let span = view_tempo_span(song, segment_start_seconds, boundary.start_seconds);
@@ -417,9 +432,10 @@ pub(super) fn next_downbeat_after_in_view_timeline(song: &Song, position_seconds
             segment_start_seconds = boundary.start_seconds;
         }
         if let Some(next_signature) = boundary.time_signature {
-            if next_signature != segment_time_signature {
-                cumulative_bars = (cumulative_bars - 1e-9).ceil();
-            }
+            // Any time signature marker restarts the bar, same meter or not,
+            // like the engine's metronome and the timeline grid: the song
+            // analysis puts one where the click skips a beat.
+            cumulative_bars = (cumulative_bars - 1e-9).ceil();
             segment_time_signature = next_signature;
         }
     }
@@ -435,6 +451,7 @@ pub(super) fn next_downbeat_after_in_view_timeline(song: &Song, position_seconds
         segment_start_seconds,
         (target_total_bars - cumulative_bars) * per_bar,
     )
+    .min(next_signature_seconds)
 }
 
 fn quarters_per_bar(time_signature: &str) -> f64 {
@@ -638,12 +655,14 @@ pub(super) fn add_varispeed_tempo_boundaries(source_song: &Song, runtime: &mut S
             start_seconds: view_start,
             bpm: effective_bpm_at(source_song, region.start_seconds) * scale,
             ramp: in_ramp(region.start_seconds),
+            source_bpm: None,
         });
         synthetic_markers.push(TempoMarker {
             id: format!("{}_varispeed_end", region.id),
             start_seconds: view_end,
             bpm: effective_bpm_at(source_song, region.end_seconds),
             ramp: in_ramp(region.end_seconds),
+            source_bpm: None,
         });
     }
     runtime.tempo_markers.extend(synthetic_markers);
@@ -727,7 +746,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 name: region.name.clone(),
                 start_seconds: region.start_seconds,
                 end_seconds: replacement.start_seconds,
-                transpose_semitones: region.transpose_semitones,
+                transpose_semitones: region.pitch_between(region.start_seconds, replacement.start_seconds).0,
                 key: keys.key,
                 key_changes: keys.changes,
                 warp_enabled: region.warp_enabled,
@@ -738,6 +757,8 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 cover_image: region.cover_image.clone(),
                 voice_guide_count_style: region.voice_guide_count_style,
                 structure: None,
+                pitch_changes: region.pitch_between(region.start_seconds, replacement.start_seconds).1,
+                medley: region.medley.clone(),
             });
         }
 
@@ -756,7 +777,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 name: region.name.clone(),
                 start_seconds: replacement.end_seconds,
                 end_seconds: region.end_seconds,
-                transpose_semitones: region.transpose_semitones,
+                transpose_semitones: region.pitch_between(replacement.end_seconds, region.end_seconds).0,
                 key: keys.key,
                 key_changes: keys.changes,
                 warp_enabled: region.warp_enabled,
@@ -767,6 +788,8 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
                 cover_image: region.cover_image.clone(),
                 voice_guide_count_style: region.voice_guide_count_style,
                 structure: None,
+                pitch_changes: region.pitch_between(replacement.end_seconds, region.end_seconds).1,
+                medley: region.medley.clone(),
             });
         }
     }
@@ -789,8 +812,8 @@ pub(super) fn sort_song_regions(regions: &mut Vec<SongRegion>) {
     });
 }
 
-/// Cut `clip` at `split_seconds_source`, or `None` if the point isn't strictly
-/// inside it. Clip positions and durations are stored in source time (the view
+/// Cut `clip` at `split_seconds_source`, or `None` if either half would be
+/// shorter than `MIN_CLIP_DURATION_SECONDS`. Clip positions and durations are stored in source time (the view
 /// maps them through `warp_timeline_seconds_at`), so the cut point must be
 /// converted from view time by the caller — comparing a view-time cursor
 /// against them lands the cut early once a stretched song precedes the clip.
@@ -801,7 +824,11 @@ pub(super) fn split_clip_at_source(
     right_id: String,
 ) -> Option<(Clip, Clip)> {
     let clip_end = clip.timeline_start_seconds + clip.duration_seconds;
-    if split_seconds_source <= clip.timeline_start_seconds || split_seconds_source >= clip_end {
+    // Not just strictly inside: a point a float error away from an edge would
+    // leave a crumb that rounds to 0 frames and makes the engine refuse the song.
+    if split_seconds_source - clip.timeline_start_seconds < MIN_CLIP_DURATION_SECONDS
+        || clip_end - split_seconds_source < MIN_CLIP_DURATION_SECONDS
+    {
         return None;
     }
     let left_duration = split_seconds_source - clip.timeline_start_seconds;
@@ -952,6 +979,8 @@ mod snap_regions_after_to_downbeats_tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 
@@ -1099,6 +1128,17 @@ mod clip_fade_tests {
         assert_eq!(left.fade_out_seconds, None);
         assert_eq!(right.fade_in_seconds, None);
         assert_eq!(right.fade_out_seconds, Some(2.0));
+    }
+
+    #[test]
+    fn splitting_a_float_error_away_from_an_edge_leaves_the_clip_whole() {
+        // 10 + 8 computed another way lands a hair short of the clip end; the
+        // old strict check cut there and left a ~1e-13 s clip of 0 frames.
+        let end = 10.0 + 8.0 - 5.684341886080801e-13;
+        assert!(split_clip_at_source(&clip(None, None), end, "l".into(), "r".into()).is_none());
+        let start = 10.0 + 1.0e-9;
+        assert!(split_clip_at_source(&clip(None, None), start, "l".into(), "r".into()).is_none());
+        assert!(split_clip_at_source(&clip(None, None), 17.99, "l".into(), "r".into()).is_some());
     }
 
     #[test]

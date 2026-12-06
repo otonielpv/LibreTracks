@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { useGridSettingStore } from "../grid/gridSettingStore";
 import { recordGridBuild } from "../perf/perfMetrics";
 import {
   buildVisibleTimelineGrid,
@@ -11,6 +12,8 @@ import {
 export { snapToTimelineGrid, type TimelineGrid, type TimelineGridParams };
 
 export function useTimelineGrid(params: TimelineGridParams): TimelineGrid {
+  // El menú «Rejilla» cambia las líneas y el paso de ajuste.
+  const gridKey = useGridSettingStore((state) => state.key);
   return useMemo(
     () => {
       // Si este contador sube al ritmo de los renders de React en vez de al de
@@ -30,6 +33,7 @@ export function useTimelineGrid(params: TimelineGridParams): TimelineGrid {
       params.viewportEndSeconds,
       params.viewportStartSeconds,
       params.zoomLevel,
+      gridKey,
     ],
   );
 }

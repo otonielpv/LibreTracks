@@ -1,5 +1,15 @@
-import en from "../../../apps/desktop/src/shared/i18n/en.ts";
-import es from "../../../apps/desktop/src/shared/i18n/es.ts";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/** The app's translations (`apps/desktop/src/locales`) plus the EQ texts, as the app merges them. */
+function appLocale(code: string): Strings {
+  const read = (path: string) =>
+    JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")) as Strings;
+  return {
+    ...read(`../../../apps/desktop/src/locales/${code}.json`),
+    eq: read(`../../../packages/shared/src/eq/locales/${code}.json`),
+  };
+}
 
 /**
  * The language the guide harnesses drive the app in: LT_GUIDESHOTS_LANG=en
@@ -25,8 +35,8 @@ function flatten(tree: Strings, prefix = "", out = new Map<string, string>()) {
   return out;
 }
 
-const esStrings = flatten(es as unknown as Strings);
-const enStrings = flatten(en as unknown as Strings);
+const esStrings = flatten(appLocale("es"));
+const enStrings = flatten(appLocale("en"));
 
 /**
  * `spanish` as the app shows it in UI_LANG. It may be the start of a label

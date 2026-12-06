@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompactView } from "./CompactView";
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, options?: { name?: string }) => (options?.name ? `${key} ${options.name}` : key),
+  }),
 }));
 
 vi.mock("../desktopApi", async (importOriginal) => ({
@@ -137,7 +139,7 @@ describe("CompactView touch context menu", () => {
   it("places the resize grip in the gap after its song column", () => {
     renderCompactView(vi.fn());
     const resizeGrip = screen.getByRole("separator", {
-      name: "Ancho de la columna Cancion",
+      name: "compactView.columnWidthAria Cancion",
     });
     const resizeSlot = resizeGrip.parentElement;
 
@@ -156,7 +158,7 @@ describe("CompactView touch context menu", () => {
 
     fireEvent(
       screen.getByRole("separator", {
-        name: "Ancho de la columna Cancion",
+        name: "compactView.columnWidthAria Cancion",
       }),
       touchPointer("pointerdown", 21),
     );

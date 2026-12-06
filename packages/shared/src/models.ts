@@ -114,6 +114,10 @@ export type MarkerKind =
   | "loud"
   | "here_we_go"
   | "horns"
+  // Anuncio personalizado: un WAV de la carpeta de cues, por su nombre
+  // (`cueName` en la marca). No está en CUE_KINDS: el menú ofrece cada
+  // archivo, no un tipo genérico.
+  | "custom_cue"
   | "custom";
 
 /** Whether a marker behaves as a song section (Verse, Chorus — name + count-in)
@@ -157,7 +161,7 @@ export const CUE_KINDS: readonly MarkerKind[] = [
   "count",
 ] as const;
 
-const CUE_KIND_SET: ReadonlySet<MarkerKind> = new Set(CUE_KINDS);
+const CUE_KIND_SET: ReadonlySet<MarkerKind> = new Set<MarkerKind>([...CUE_KINDS, "custom_cue"]);
 
 /** Whether a kind is a dynamic cue or a song section (mirrors Rust
  * `MarkerKind::category`). `custom` and any unknown value count as a section. */
@@ -252,6 +256,7 @@ const MARKER_KIND_COLORS: Record<MarkerKind, string> = {
   here_we_go: "#e6bd6a",
   // Horns sits with the other instrument cues, a brassier shade of their tan.
   horns: "#d4a85a",
+  custom_cue: "#ff9f6e",
 };
 
 /** Resting-state colour for a kind. Falls back to the custom grey for unknown
@@ -287,6 +292,17 @@ export type SectionMarkerSummary = {
    * Absent — the default, and what every marker created before this feature has
    * — means "wherever my kind belongs". Read it via {@link markerCategory}. */
   categoryOverride?: MarkerCategory | null;
+  /** Anuncio personalizado (`kind === "custom_cue"`): el nombre de su WAV en
+   * la carpeta de cues (sin extensión). */
+  cueName?: string | null;
+};
+
+/** Un anuncio personalizado disponible (ver `listCustomVoiceCues`). */
+export type CustomVoiceCue = {
+  /** Nombre del WAV sin extensión: lo que guarda la marca en `cueName`. */
+  name: string;
+  /** «subir_intensidad_fuerte» → «Subir intensidad fuerte». */
+  label: string;
 };
 
 export type SongMasterSummary = {
@@ -329,6 +345,28 @@ export type KeyChangeSummary = {
   key: string;
 };
 
+/** Un cambio de tono audible (ver `SongRegionSummary.pitchChanges`). */
+export type PitchChangeSummary = {
+  id: string;
+  startSeconds: number;
+  /** Transposición total desde aquí (no relativa al cambio anterior). */
+  semitones: number;
+};
+
+/** La transposición que suena en `seconds` dentro de una canción: la del
+ * último cambio de tono en o antes de él, o la de la canción. */
+export function regionTransposeAt(
+  region: Pick<SongRegionSummary, "transposeSemitones" | "pitchChanges">,
+  seconds: number,
+): number {
+  let semitones = region.transposeSemitones;
+  for (const change of [...(region.pitchChanges ?? [])].sort((a, b) => a.startSeconds - b.startSeconds)) {
+    if (change.startSeconds > seconds + 1e-6) break;
+    semitones = change.semitones;
+  }
+  return semitones;
+}
+
 export type SongRegionSummary = {
   id: string;
   coverImage?: string | null;
@@ -345,6 +383,9 @@ export type SongRegionSummary = {
    * view seconds, like every other position here) until the next. Absent from
    * hosts that predate the feature. See `regionKeyAt`. */
   keyChanges?: KeyChangeSummary[];
+  /** Cambios de tono AUDIBLES dentro de la canción (segundos de vista): desde
+   * cada uno suena con esa transposición total, sin cambiar la velocidad. */
+  pitchChanges?: PitchChangeSummary[];
   /** Loop de batería propio de la canción (plan drum-loops). Ausente si no
    * tiene o si el host es anterior. */
   loop?: RegionLoop | null;
@@ -378,6 +419,11 @@ export type SongRegionSummary = {
   /** Si alguna pista de guía de la secuencia suena en la canción (por nombre
    * o elegida a mano). Ausente = desconocido (no se avisa). */
   hasGuideTrack?: boolean;
+  /** Medley al que pertenece la canción: las seguidas con el mismo nombre
+   * suenan de corrido, sin pausa entre ellas. Ausente = canción suelta. */
+  medley?: string;
+  /** La canción sigue de corrido en la siguiente (misma medley). */
+  flowsIntoNext?: boolean;
 };
 
 /**
@@ -524,6 +570,11 @@ export type TempoMarkerSummary = {
   /** The tempo glides from `bpm` to the next tempo marker's, reached there
    * (a ramp, as a sloped segment of Ableton's tempo automation). */
   ramp?: boolean;
+  /** Punto de velocidad (automatización de tempo): el tempo de la grabación
+   * desde aquí, a velocidad original. Con él, `bpm` es el tempo que SUENA y el
+   * audio se estira (`bpm / sourceBpm`). Ausente: la marca solo describe la
+   * grabación y no cambia la velocidad del audio. */
+  sourceBpm?: number;
 };
 
 export type TimeSignatureMarkerSummary = {
@@ -912,6 +963,13 @@ export function formatBpm(bpm: number): string {
 /** Punto de control de la curva de un fade; (0.5, 0.5) es la recta. */
 export type FadeCurve = { x: number; y: number };
 
+export type ClipWarpPiece = {
+  viewOffsetSeconds: number;
+  viewLengthSeconds: number;
+  sourceOffsetSeconds: number;
+  sourceLengthSeconds: number;
+};
+
 export type ClipSummary = {
   id: string;
   trackId: string;
@@ -938,6 +996,10 @@ export type ClipSummary = {
   /** Modo de canal de su pista (ausente = estéreo): la onda pinta solo el
    * canal que suena. */
   channelMode?: TrackChannelMode;
+  /** Automatización de tempo dentro del clip: trozos de estiramiento
+   * uniforme (relativos al clip) para dibujar la forma de onda donde suena.
+   * Ausente cuando el clip se estira igual de principio a fin. */
+  warpPieces?: ClipWarpPiece[];
 };
 
 /** Mirrors Rust `MidiEventKind` (serde camelCase, internally tagged on `type`). */
@@ -1855,7 +1917,6 @@ export type AppSettings = {
    * turning the switch off later repaints nothing.
    */
   autoColorNewTracks: boolean;
-  autoWarp: boolean;
   /**
    * «Cambio de tono preparado» (equipos de gama baja): el tono/tempo con warp
    * se prepara en segundo plano y suena sin Bungee en directo; mientras tanto
@@ -1992,7 +2053,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   songTrackLayout: "shared",
   defaultSongTemplate: null,
   autoColorNewTracks: true,
-  autoWarp: true,
   prerenderedPitch: false,
   sessionStorageVolume: null,
   referenceImportedAudio: true,
@@ -2348,7 +2408,6 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     // Absent in settings files written before automatic track colours shipped:
     // default to on, matching DEFAULT_APP_SETTINGS and the Rust side.
     autoColorNewTracks: settings.autoColorNewTracks ?? true,
-    autoWarp: settings.autoWarp ?? true,
     prerenderedPitch: settings.prerenderedPitch ?? false,
     sessionStorageVolume: settings.sessionStorageVolume ?? null,
     referenceImportedAudio: settings.referenceImportedAudio ?? true,
@@ -2391,6 +2450,17 @@ export type AudioOutputDevices = {
   channelCounts?: Record<string, number>;
   backends?: AudioBackendKind[];
   deviceDescriptors?: AudioDeviceDescriptor[];
+};
+
+/** An ASIO driver hidden from the device list because loading it crashed the
+ * probe process (Windows). Kept in audio-driver-blocklist.json. */
+export type BlockedAudioDriver = {
+  backend: string;
+  deviceName: string;
+  reason: string;
+  /** Unix milliseconds. */
+  blockedAt: number;
+  appVersion: string;
 };
 
 export type PitchPrepareStatus = "idle" | "preparing" | "failed" | string;
@@ -2899,6 +2969,7 @@ export function regionEffectiveKey(
 
 type KeyedRegion = Pick<SongRegionSummary, "key" | "transposeSemitones" | "startSeconds"> & {
   keyChanges?: KeyChangeSummary[];
+  pitchChanges?: PitchChangeSummary[];
 };
 
 /** A key that rules from `startSeconds` on, already transposed. */
@@ -2906,20 +2977,46 @@ export type SoundingKey = { startSeconds: number; key: string };
 
 /**
  * The sounding keys of a song in order: the one it starts in (at the region's
- * start) and one entry per key change, each transposed by the song's
- * `transposeSemitones`. Empty when the song has no key at all. Unparseable
+ * start), one entry per key change (the recording modulates) and one per
+ * pitch change that moves the key (the song is transposed from there). Each
+ * is the written key at that point transposed by what sounds there
+ * (`regionTransposeAt`). Empty when the song has no key at all. Unparseable
  * keys are skipped, like `regionEffectiveKey` hides them.
  */
 export function regionKeySequence(
   region: KeyedRegion | null | undefined,
 ): SoundingKey[] {
   if (!region) return [];
+  const keyChanges = region.keyChanges ?? [];
+  const writtenAt = (seconds: number) => {
+    let written = region.key ?? null;
+    for (const change of keyChanges) {
+      if (change.startSeconds <= seconds + KEY_CHANGE_EPS_SECONDS) written = change.key;
+    }
+    return written;
+  };
+  const sounding = (seconds: number) =>
+    transposeKey(writtenAt(seconds), regionTransposeAt(region, seconds));
   const sequence: SoundingKey[] = [];
-  const initial = transposeKey(region.key, region.transposeSemitones);
+  const initial = sounding(region.startSeconds);
   if (initial) sequence.push({ startSeconds: region.startSeconds, key: initial });
-  for (const change of region.keyChanges ?? []) {
-    const key = transposeKey(change.key, region.transposeSemitones);
-    if (key) sequence.push({ startSeconds: change.startSeconds, key });
+  const points = [
+    ...keyChanges.map((change) => ({ seconds: change.startSeconds, isKeyChange: true })),
+    ...(region.pitchChanges ?? [])
+      .filter((change) => change.startSeconds > region.startSeconds + KEY_CHANGE_EPS_SECONDS)
+      .map((change) => ({ seconds: change.startSeconds, isKeyChange: false })),
+  ].sort((a, b) => a.seconds - b.seconds);
+  for (const point of points) {
+    const key = sounding(point.seconds);
+    if (!key) continue;
+    const previous = sequence[sequence.length - 1];
+    if (previous && Math.abs(previous.startSeconds - point.seconds) <= KEY_CHANGE_EPS_SECONDS) {
+      previous.key = key;
+      continue;
+    }
+    // A pitch change that lands back on the same key is not a modulation.
+    if (!point.isKeyChange && previous?.key === key) continue;
+    sequence.push({ startSeconds: point.seconds, key });
   }
   return sequence;
 }

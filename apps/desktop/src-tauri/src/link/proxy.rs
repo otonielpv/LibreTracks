@@ -18,7 +18,7 @@ use libretracks_link::{
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, EventId, Listener, Manager};
+use tauri::{AppHandle, EventId, Listener, Manager};
 
 use super::proxy_dispatch::{access, dispatch, ProxyAccess, EVENTS_TO_RELAY};
 use crate::infra::settings::{AppSettings, AppSettingsStore};
@@ -88,15 +88,10 @@ pub async fn handle_invoke(
             .current()
             .map_err(|error| failed(error.to_string()))?;
         let merged = feature.merge(&current, &args).map_err(failed)?;
-        let result = dispatch(app, command, serde_json::json!({ "settings": merged }))
+        // The handler persists the settings and emits `settings:updated`.
+        return dispatch(app, command, serde_json::json!({ "settings": merged }))
             .await
-            .map_err(failed)?;
-        // These realtime handlers persist settings but do not emit this event.
-        if merged != current {
-            app.emit("settings:updated", &merged)
-                .map_err(|error| failed(error.to_string()))?;
-        }
-        return Ok(result);
+            .map_err(failed);
     }
     dispatch(app, command, args).await.map_err(failed)
 }

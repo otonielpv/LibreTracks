@@ -80,14 +80,6 @@ describe("formatTransposeSemitones", () => {
   });
 });
 
-describe("automatic warp settings", () => {
-  it("defaults to enabled for old settings and preserves an explicit choice", () => {
-    expect(DEFAULT_APP_SETTINGS.autoWarp).toBe(true);
-    expect(normalizeAppSettings({ ...DEFAULT_APP_SETTINGS, autoWarp: undefined } as unknown as AppSettings).autoWarp).toBe(true);
-    expect(normalizeAppSettings({ ...DEFAULT_APP_SETTINGS, autoWarp: false }).autoWarp).toBe(false);
-  });
-});
-
 describe("formatBpm", () => {
   it("renders whole tempos without a decimal point", () => {
     expect(formatBpm(120)).toBe("120");
@@ -862,6 +854,27 @@ describe("key changes", () => {
       { startSeconds: 350, key: "D" },
     ]);
     expect(regionKeySummary(modulating())).toBe("D → E → D");
+  });
+
+  it("a pitch change moves the sounding key from there, over the song's transposition", () => {
+    const region = {
+      ...modulating(),
+      transposeSemitones: 2,
+      // Totals: +3 from 200, back to the song's +2 at 300 (no new key), +4 at 350.
+      pitchChanges: [
+        { id: "p1", startSeconds: 200, semitones: 3 },
+        { id: "p2", startSeconds: 300, semitones: 2 },
+        { id: "p3", startSeconds: 350, semitones: 4 },
+      ],
+    };
+    expect(regionKeySequence(region)).toEqual([
+      { startSeconds: 100, key: "E" },
+      { startSeconds: 200, key: "F" },
+      { startSeconds: 280, key: "G" },
+      { startSeconds: 300, key: "F#" },
+      { startSeconds: 350, key: "F#" },
+    ]);
+    expect(regionEffectiveKeyAt(region, 250)).toBe("F");
   });
 
   it("reads the key sounding at a position, the starting one before the song", () => {

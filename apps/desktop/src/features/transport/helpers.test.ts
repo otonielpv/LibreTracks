@@ -15,6 +15,7 @@ import type {
 import {
   compactClipName,
   buildAudioRoutingOptions,
+  routingOutputChannels,
   buildMemoizedClipsByTrack,
   buildVisibleTracks,
   clamp,
@@ -210,6 +211,20 @@ describe("output channel filtering", () => {
     expect(normalizeEnabledOutputChannelsForOutputCount([99], 1, [5])).toEqual([
       0,
     ]);
+  });
+});
+
+describe("routingOutputChannels", () => {
+  it("a network guest keeps the host's channels past its own outputs", () => {
+    // Host on an 8-out interface, guest on an iPad with 2 outputs.
+    expect(routingOutputChannels([0, 1, 2, 3, 4, 5], 2, true)).toEqual([0, 1, 2, 3, 4, 5]);
+    const values = buildAudioRoutingOptions(routingOutputChannels([0, 1, 2, 3], 2, true), t)
+      .map((option) => option.value);
+    expect(values).toContain("ext:2-3");
+  });
+
+  it("a local session still fits the channels to its own device", () => {
+    expect(routingOutputChannels([0, 1, 2, 3], 2, false)).toEqual([0, 1]);
   });
 });
 

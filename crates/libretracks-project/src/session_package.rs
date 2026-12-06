@@ -342,7 +342,7 @@ fn allocate_audio_relative_path(
 
 /// [`allocate_audio_relative_path`] under any top-level folder (`audio`,
 /// `video`).
-fn allocate_package_relative_path(
+pub(crate) fn allocate_package_relative_path(
     reserved_lower: &mut HashSet<String>,
     root: &str,
     folder: Option<&str>,
@@ -371,43 +371,23 @@ fn allocate_package_relative_path(
     }
 }
 
-/// Plan how each distinct audio source maps to a unique relative path inside the
-/// package. Distinct sources with the same basename (common in a whole-session
-/// set: several songs each with their own `Bass_1.mp3`) get suffixed so they
-/// stay separate rather than colliding on one zip entry / one bundled file.
+/// Every distinct audio path the session uses, once each, with the song folder
+/// it belongs under: clips first (so their bundled names stay stable
+/// regardless of the library), then the stored clips of arranged songs (the
+/// original may use audio its current arrangement leaves out), then the
+/// library — including assets no clip uses.
 ///
-/// Covers the session's clips AND `library_paths` — library assets the user
-/// imported but has not placed on the timeline yet. Those used to be skipped
-/// (only clip audio was bundled), so a full package kept their ORIGINAL
-/// absolute path and they read as missing on any other machine. Seen in the
-/// field: a set built on Linux arrived on Windows with two assets still
-/// pointing at `/var/home/bazzite/Descargas/...`. A "complete" package that
-/// silently drops part of the library is not complete.
-fn plan_audio_sources(
-    song_dir: &Path,
+/// The library's own folder (what the user sees in the Library panel, set from
+/// the region name when audio is dropped on a song) wins; a clip whose asset
+/// was never filed falls back to the region it plays in.
+///
+/// Shared by the `.ltset` export and by collecting files into the session, so
+/// both put the same audio under the same folder.
+fn audio_source_entries(
     song: &Song,
     library: &[LibraryAudioEntry],
-    audio_mode: SessionPackageAudio,
-) -> Vec<PlannedAudioSource> {
-    let mut seen = HashSet::new();
-    let mut reserved_lower = HashSet::new();
-    let mut planned = Vec::new();
-
-    // Which song each audio belongs to, so the package groups it under that
-    // name. The library's own folder (what the user sees in the Library panel,
-    // set from the region name when audio is dropped on a song) wins; a clip
-    // whose asset was never filed falls back to the region it plays in.
-    let library_folder_by_path: HashMap<String, String> = library
-        .iter()
-        .filter_map(|entry| {
-            let folder = entry.folder.as_deref().and_then(sanitize_audio_folder_name)?;
-            Some((stored_path_key(&entry.path), folder))
-        })
-        .collect();
-
-    // Clips first so their bundled names stay stable regardless of the library.
-    // The original of an arranged song may use audio its current arrangement
-    // leaves out: that audio travels too.
+) -> Vec<(String, Option<String>)> {
+    let library_folder_by_path = library_folder_by_path(library);
     let snapshot_entries = song
         .regions
         .iter()
@@ -433,14 +413,114 @@ fn plan_audio_sources(
     let library_entries = library
         .iter()
         .map(|entry| (entry.path.clone(), None::<String>));
-    for (stored_path, region_folder) in clip_entries.chain(library_entries) {
-        if !seen.insert(stored_path.clone()) {
-            continue;
-        }
-        let folder = library_folder_by_path
-            .get(&stored_path_key(&stored_path))
-            .cloned()
-            .or(region_folder);
+    let mut seen = HashSet::new();
+    clip_entries
+        .chain(library_entries)
+        .filter(|(stored_path, _)| seen.insert(stored_path.clone()))
+        .map(|(stored_path, region_folder)| {
+            let folder = library_folder_by_path
+                .get(&stored_path_key(&stored_path))
+                .cloned()
+                .or(region_folder);
+            (stored_path, folder)
+        })
+        .collect()
+}
+
+/// [`audio_source_entries`] for videos: every video clip (current and stored in
+/// an arrangement), then every video in the library, deduplicated by path.
+fn video_source_entries(
+    song: &Song,
+    library: &[LibraryAudioEntry],
+) -> Vec<(String, Option<String>)> {
+    let library_folder_by_path = library_folder_by_path(library);
+    let stored_entries = song
+        .regions
+        .iter()
+        .filter_map(|region| region.structure.as_ref().map(|s| (region, s)))
+        .flat_map(|(region, structure)| {
+            structure.stored_video_clips().map(move |clip| {
+                (
+                    clip.file_path.clone(),
+                    audio_folder_for_seconds(song, region.start_seconds),
+                )
+            })
+        });
+    let clip_entries = song
+        .video_clips
+        .iter()
+        .map(|clip| {
+            (
+                clip.file_path.clone(),
+                audio_folder_for_seconds(song, clip.timeline_start_seconds),
+            )
+        })
+        .chain(stored_entries);
+    let library_entries = library
+        .iter()
+        .map(|entry| (entry.path.clone(), None::<String>));
+    let mut seen = HashSet::new();
+    clip_entries
+        .chain(library_entries)
+        .filter(|(stored_path, _)| seen.insert(stored_path_key(stored_path)))
+        .map(|(stored_path, region_folder)| {
+            let folder = library_folder_by_path
+                .get(&stored_path_key(&stored_path))
+                .cloned()
+                .or(region_folder);
+            (stored_path, folder)
+        })
+        .collect()
+}
+
+/// [`audio_source_entries`] for the session in `song_dir`, library included.
+pub(crate) fn audio_source_entries_for_session(
+    song_dir: &Path,
+    song: &Song,
+) -> Vec<(String, Option<String>)> {
+    audio_source_entries(song, &library_audio_paths(song_dir))
+}
+
+/// [`video_source_entries`] for the session in `song_dir`, library included.
+pub(crate) fn video_source_entries_for_session(
+    song_dir: &Path,
+    song: &Song,
+) -> Vec<(String, Option<String>)> {
+    video_source_entries(song, &library_video_paths(song_dir))
+}
+
+fn library_folder_by_path(library: &[LibraryAudioEntry]) -> HashMap<String, String> {
+    library
+        .iter()
+        .filter_map(|entry| {
+            let folder = entry.folder.as_deref().and_then(sanitize_audio_folder_name)?;
+            Some((stored_path_key(&entry.path), folder))
+        })
+        .collect()
+}
+
+/// Plan how each distinct audio source maps to a unique relative path inside the
+/// package. Distinct sources with the same basename (common in a whole-session
+/// set: several songs each with their own `Bass_1.mp3`) get suffixed so they
+/// stay separate rather than colliding on one zip entry / one bundled file.
+///
+/// Covers the session's clips AND `library_paths` — library assets the user
+/// imported but has not placed on the timeline yet. Those used to be skipped
+/// (only clip audio was bundled), so a full package kept their ORIGINAL
+/// absolute path and they read as missing on any other machine. Seen in the
+/// field: a set built on Linux arrived on Windows with two assets still
+/// pointing at `/var/home/bazzite/Descargas/...`. A "complete" package that
+/// silently drops part of the library is not complete.
+fn plan_audio_sources(
+    song_dir: &Path,
+    song: &Song,
+    library: &[LibraryAudioEntry],
+    audio_mode: SessionPackageAudio,
+) -> Vec<PlannedAudioSource> {
+    let mut reserved_lower = HashSet::new();
+    let mut planned = Vec::new();
+
+    for (stored_path, folder) in audio_source_entries(song, library) {
         // El nombre visible viene aparte del resolvedor: la ruta local de un
         // `content://` es `/proc/self/fd/7`, y usar su `file_name()` metería un
         // fichero llamado `7` dentro del paquete exportado.
@@ -493,37 +573,13 @@ fn plan_video_sources(
     song: &Song,
     library: &[LibraryAudioEntry],
 ) -> Vec<PlannedVideoSource> {
-    let mut seen = HashSet::new();
     let mut reserved_lower = HashSet::new();
     let mut planned = Vec::new();
-    let library_folder_by_path: HashMap<String, String> = library
-        .iter()
-        .filter_map(|entry| {
-            let folder = entry.folder.as_deref().and_then(sanitize_audio_folder_name)?;
-            Some((stored_path_key(&entry.path), folder))
-        })
-        .collect();
-    let clip_entries = song.video_clips.iter().map(|clip| {
-        (
-            clip.file_path.clone(),
-            audio_folder_for_seconds(song, clip.timeline_start_seconds),
-        )
-    });
-    let library_entries = library
-        .iter()
-        .map(|entry| (entry.path.clone(), None::<String>));
-    for (stored_path, region_folder) in clip_entries.chain(library_entries) {
-        if !seen.insert(stored_path_key(&stored_path)) {
-            continue;
-        }
+    for (stored_path, folder) in video_source_entries(song, library) {
         let (source_abs, file_name) = crate::asset_path::resolve_asset(song_dir, &stored_path);
         if file_name.is_empty() || !source_abs.is_file() {
             continue;
         }
-        let folder = library_folder_by_path
-            .get(&stored_path_key(&stored_path))
-            .cloned()
-            .or(region_folder);
         let relative_path = allocate_package_relative_path(
             &mut reserved_lower,
             "video",
@@ -1534,6 +1590,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 

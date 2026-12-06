@@ -1,13 +1,14 @@
 {
   "name": "@libretracks/shared",
   "private": true,
-  "version": "1.18.1",
+  "version": "1.18.2",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {
     "./models": "./src/models.ts",
     "./desktopApi": "./src/desktopApi.ts",
     "./timelineMath": "./src/timelineMath.ts",
+    "./gridMode": "./src/gridMode.ts",
     "./meterBallistics": "./src/meterBallistics.ts",
     "./faderScale": "./src/faderScale.ts",
     "./playbackClock": "./src/playbackClock.ts",
@@ -34,6 +35,7 @@
     "./eq/eqResponse": "./src/eq/eqResponse.ts",
     "./eq/trackEqModel": "./src/eq/trackEqModel.ts",
     "./eq/eqTexts": "./src/eq/eqTexts.ts",
+    "./i18n/locales": "./src/i18n/locales.ts",
     "./eq/spectrumFeed": "./src/eq/spectrumFeed.ts"
   },
   "scripts": {

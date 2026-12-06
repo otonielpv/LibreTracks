@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import en from "../../../shared/i18n/en";
-import es from "../../../shared/i18n/es";
+import { LOCALES } from "../../../shared/i18n/resources";
+
+const en = LOCALES.en;
+const es = LOCALES.es;
 
 function flatten(value: unknown, prefix = ""): Record<string, string> {
   if (typeof value === "string") return { [prefix]: value };

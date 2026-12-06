@@ -91,7 +91,6 @@ function SetlistViewComponent({
   runAction,
   setStatus,
   onSelectedRegionTransposeChange,
-  onSelectedRegionWarpToggle,
   onSelectedRegionTempoChange,
   tracks,
   audioRoutingOptions,
@@ -319,7 +318,6 @@ function SetlistViewComponent({
                   setStatus={setStatus}
                   onSnapshotApplied={onSnapshotApplied}
                   onSelectedRegionTransposeChange={onSelectedRegionTransposeChange}
-                  onSelectedRegionWarpToggle={onSelectedRegionWarpToggle}
                   onSelectedRegionTempoChange={onSelectedRegionTempoChange}
                   onOpenInDaw={() => onOpenInDaw(shownRegion.id)}
                   onTapTempo={() => {

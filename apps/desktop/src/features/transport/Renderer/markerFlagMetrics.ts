@@ -39,14 +39,32 @@ export function markerFlagWidthFromTextWidth(textWidth: number): number {
   );
 }
 
+// Anchos ya medidos por contexto de canvas. El ruler se redibuja en cada frame
+// de un zoom o un scroll, y fijar `font` (que el navegador vuelve a parsear) y
+// llamar a `measureText` por marca y por frame costaba ~135 ms/s en un pinch en
+// la Tab A7 con ~80 marcas. La etiqueta y la fuente no cambian entre frames.
+const canvasWidthCache = new WeakMap<CanvasRenderingContext2D, Map<string, number>>();
+
 /** Ancho del cuerpo medido con un contexto de canvas ya disponible (el propio
- * bucle de dibujo del ruler). */
+ * bucle de dibujo del ruler). Solo toca `context.font` cuando tiene que medir:
+ * quien pinte texto después debe fijar la fuente él mismo. */
 export function markerFlagWidth(
   context: CanvasRenderingContext2D,
   label: string,
 ): number {
+  let cache = canvasWidthCache.get(context);
+  if (!cache) {
+    cache = new Map();
+    canvasWidthCache.set(context, cache);
+  }
+  const cached = cache.get(label);
+  if (cached !== undefined) {
+    return cached;
+  }
   context.font = MARKER_FLAG_FONT;
-  return markerFlagWidthFromTextWidth(context.measureText(label).width);
+  const width = markerFlagWidthFromTextWidth(context.measureText(label).width);
+  cache.set(label, width);
+  return width;
 }
 
 // ── Medición desde el DOM ───────────────────────────────────────────────────

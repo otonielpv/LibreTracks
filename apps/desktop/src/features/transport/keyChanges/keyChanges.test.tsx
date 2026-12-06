@@ -30,7 +30,7 @@ import {
   type KeyChangeMenuDeps,
 } from "./keyChangeMenus";
 import { KeySequenceLabel, SoundingKeyLabel } from "./SoundingKeyLabel";
-import { publishSoundingKey, soundingKeyAt, useSoundingKeyStore } from "./soundingKeyStore";
+import { publishSoundingKey, soundingKeyAt, soundingPitchChangeIn, useSoundingKeyStore } from "./soundingKeyStore";
 
 function region(overrides: Partial<SongRegionSummary> = {}): SongRegionSummary {
   return {
@@ -84,7 +84,7 @@ beforeEach(() => {
   setSongRegionKeyChanges.mockReset();
   setSongRegionKeyChanges.mockResolvedValue({} as TransportSnapshot);
   useSoundingKeyStore.setState(
-    { regionId: "", key: null, keyStartSeconds: null, upcoming: null },
+    { regionId: "", key: null, keyStartSeconds: null, upcoming: null, transpose: 0, pitchChangeId: null },
     true,
   );
 });
@@ -105,6 +105,17 @@ describe("soundingKeyAt", () => {
     // 4 bars of 4/4 at 120 BPM = 8 s.
     expect(soundingKeyAt(song(), 271).upcoming).toBeNull();
     expect(soundingKeyAt(song(), 273).upcoming).toEqual({ startSeconds: 280, key: "E" });
+  });
+
+  it("past a pitch change, what sounds is that change's transposition", () => {
+    const target = song([region({ transposeSemitones: 1, pitchChanges: [{ id: "p", startSeconds: 200, semitones: 3 }] })]);
+    const before = soundingKeyAt(target, 150);
+    expect(before).toMatchObject({ transpose: 1, pitchChangeId: null, key: "D#" });
+    expect(soundingPitchChangeIn(before, "song")).toBeNull();
+    const after = soundingKeyAt(target, 250);
+    expect(after).toMatchObject({ transpose: 3, pitchChangeId: "p", key: "F" });
+    expect(soundingPitchChangeIn(after, "song")).toEqual({ id: "p", semitones: 3 });
+    expect(soundingPitchChangeIn(after, "other")).toBeNull();
   });
 
   it("before the first song reads that song's opening key", () => {

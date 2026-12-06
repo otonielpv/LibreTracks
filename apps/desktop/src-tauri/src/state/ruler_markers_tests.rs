@@ -147,6 +147,7 @@ fn a_tempo_moved_onto_another_replaces_it() {
         start_seconds: 20.0,
         bpm: 100.0,
         ramp: false,
+        source_bpm: None,
     });
     let mut session = session_with(base, vec![]);
     let audio = AudioController::default();
@@ -208,6 +209,7 @@ fn section_only_edits_keep_tempo_and_signature_markers_at_zero() {
         start_seconds: 0.0,
         bpm: 148.0,
         ramp: false,
+        source_bpm: None,
     });
     base.time_signature_markers.push(TimeSignatureMarker {
         id: "ts0".into(),

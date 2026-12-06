@@ -14,6 +14,7 @@ add_executable(lt_engine_tests
     test_session_validation.cpp
     test_device_channel_layout.cpp
     test_driver_call_guard.cpp
+    test_external_channel_probe.cpp
     test_device_profile.cpp
     test_memory_pressure.cpp
     test_transport_clock.cpp
@@ -69,6 +70,9 @@ add_executable(lt_engine_tests
     test_mixer_master_eq.cpp
     test_mixer_eq_baseline.cpp
     test_spectrum_analyzer.cpp
+    test_warp_map.cpp
+    test_custom_cues.cpp
+    test_pitch_changes.cpp
 )
 
 target_link_libraries(lt_engine_tests

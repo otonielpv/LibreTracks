@@ -2,7 +2,12 @@
 #include <lt_engine/render/pad_renderer.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <memory>
 #include <vector>
 
@@ -394,4 +399,89 @@ TEST_CASE("empty clip yields silence and a muted reason") {
     auto out = render_block(pad, 2, 256);
     CHECK(max_abs(out[0]) == doctest::Approx(0.0f));
     CHECK(pad.diagnostics().clip_loaded == false);
+}
+
+TEST_CASE("pad source signature tracks the key file the loader would decode") {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "lt_pad_signature_test";
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root / "warm");
+    const std::string dir = root.string();
+
+    // No file for the key: nothing to compare, the engine always decodes.
+    CHECK(pad_clip_source_signature(dir, "warm", 0).empty());
+    CHECK(pad_clip_source_signature(dir, "missing", 0).empty());
+
+    auto write = [&](const char* name, std::size_t bytes) {
+        std::ofstream out(root / "warm" / name, std::ios::binary | std::ios::trunc);
+        out << std::string(bytes, 'x');
+    };
+    write("C.mp3", 10);
+    const std::string mp3 = pad_clip_source_signature(dir, "warm", 0);
+    CHECK_FALSE(mp3.empty());
+    CHECK(pad_clip_source_signature(dir, "warm", 0) == mp3);  // stable
+    CHECK(pad_clip_source_signature(dir, "warm", 1).empty());  // other key
+
+    // A re-download / re-assigned key changes it, so a stale clip is not kept.
+    write("C.mp3", 20);
+    CHECK(pad_clip_source_signature(dir, "warm", 0) != mp3);
+
+    // The WAV the download installs wins over the compressed source.
+    write("C.wav", 30);
+    CHECK(pad_clip_source_signature(dir, "warm", 0).find("C.wav") != std::string::npos);
+
+    fs::remove_all(root, ec);
+}
+
+TEST_CASE("a clip at another rate is played at its own speed, interpolated") {
+    // The clip stays at its file's rate (no offline resample at load): a 24 kHz
+    // clip on a 48 kHz device must advance half a clip frame per output frame.
+    PadRenderer pad;
+    PadConfig cfg;
+    cfg.enabled = true;
+    cfg.volume = 1.0f;
+    cfg.output_route = "master";
+    pad.set_config(cfg);
+
+    constexpr int kFrames = 48000;  // 2 s at 24 kHz
+    auto clip = std::make_shared<PadClip>();
+    clip->channels = 2;
+    clip->sample_rate = 24000.0;
+    clip->samples.resize(static_cast<std::size_t>(kFrames) * 2);
+    for (int f = 0; f < kFrames; ++f) {
+        clip->samples[static_cast<std::size_t>(f) * 2] = static_cast<float>(f) / kFrames;
+        clip->samples[static_cast<std::size_t>(f) * 2 + 1] = 0.5f;
+    }
+    pad.set_clip(clip);
+
+    // Settle the gain ramp and the first fade-in: 8 x 256 output frames.
+    for (int i = 0; i < 8; ++i) render_block(pad, 2, 256, 48000.0);
+    auto out = render_block(pad, 2, 256, 48000.0);
+
+    // 2048 output frames in → clip frame 1024, i.e. value 1024 / kFrames.
+    CHECK(out[0][0] == doctest::Approx(1024.0f / kFrames).epsilon(0.001));
+    // Each output frame moves half a clip frame, and the in-between frames are
+    // interpolated rather than held (a linear ramp stays linear).
+    for (int i = 1; i < 256; ++i) {
+        CHECK(out[0][i] - out[0][i - 1] ==
+              doctest::Approx(0.5f / kFrames).epsilon(0.01));
+    }
+    CHECK(out[1][100] == doctest::Approx(0.5f).epsilon(0.001));
+}
+
+TEST_CASE("pad key load time on a real pack (LT_PAD_BENCH_DIR)") {
+    // Manual measurement: set LT_PAD_BENCH_DIR to an installed pads folder and
+    // LT_PAD_BENCH_ID to a pack in it. Skipped otherwise.
+    const char* dir = std::getenv("LT_PAD_BENCH_DIR");
+    const char* id = std::getenv("LT_PAD_BENCH_ID");
+    if (!dir || !id) return;
+    const auto start = std::chrono::steady_clock::now();
+    auto clip = load_pad_clip(dir, id, 0, 48000);
+    const double ms = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - start).count();
+    REQUIRE(clip);
+    CHECK_FALSE(clip->empty());
+    MESSAGE("pad key load: " << ms << " ms, " << clip->sample_rate << " Hz, "
+            << clip->samples.size() / 2 << " frames");
 }

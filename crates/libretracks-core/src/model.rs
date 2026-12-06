@@ -70,6 +70,112 @@ pub struct TempoMarker {
     /// Older sessions have no field: a step, as before.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ramp: bool,
+    /// Tempo de la GRABACIÓN desde esta marca, a velocidad original (como el
+    /// `warp_source_bpm` de la región, pero a partir de aquí). Con él la marca
+    /// cambia la velocidad del audio, como la automatización de tempo de
+    /// Ableton: el audio suena a `bpm` donde fue grabado a `source_bpm`, y los
+    /// pulsos de la grabación se conservan (ver `warp_map`).
+    ///
+    /// `None` —y lo que deserializan las sesiones de antes— es una marca que
+    /// DESCRIBE la grabación: su tempo original se deduce del ritmo de warp de
+    /// su región (`bpm / ratio`), así que no cambia la velocidad del audio,
+    /// como siempre. Solo cuenta dentro de una región con warp; en la marca
+    /// del arranque de la región manda `warp_source_bpm`. Con `ramp`, el tempo
+    /// original también se desliza hasta el `source_bpm` de la marca siguiente.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_bpm: Option<f64>,
+}
+
+/// El tono audible de una canción: la transposición con la que arranca y sus
+/// cambios de tono (posiciones relativas a su inicio).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PitchMap {
+    pub transpose: i32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<PitchChange>,
+}
+
+impl PitchMap {
+    /// La transposición que suena en `offset`.
+    pub fn transpose_at(&self, offset: f64) -> i32 {
+        self.changes
+            .iter()
+            .filter(|change| change.offset_seconds <= offset + 1e-6)
+            .max_by(|a, b| a.offset_seconds.total_cmp(&b.offset_seconds))
+            .map_or(self.transpose, |change| change.semitones)
+    }
+}
+
+/// Un cambio de tono audible dentro de una canción (ver
+/// `SongRegion::pitch_changes`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PitchChange {
+    pub id: String,
+    /// Segundos de fuente desde el inicio de la región.
+    pub offset_seconds: f64,
+    /// Transposición total desde aquí (no relativa al cambio anterior).
+    pub semitones: i32,
+}
+
+impl SongRegion {
+    /// Transposición que suena en `offset` (segundos de fuente desde el
+    /// inicio): la del último cambio de tono en o antes de él, o la de la
+    /// canción.
+    /// Su mapa de tono (para capturar el original de un arreglo).
+    pub fn pitch_map(&self) -> PitchMap {
+        PitchMap {
+            transpose: self.transpose_semitones,
+            changes: self.pitch_changes.clone(),
+        }
+    }
+
+    pub fn transpose_at(&self, offset: f64) -> i32 {
+        self.pitch_changes
+            .iter()
+            .filter(|change| change.offset_seconds <= offset + 1e-6)
+            .max_by(|a, b| a.offset_seconds.total_cmp(&b.offset_seconds))
+            .map_or(self.transpose_semitones, |change| change.semitones)
+    }
+
+    /// El tramo `[start, end)` (segundos de TIMELINE de fuente) de los cambios
+    /// de tono: la transposición con la que arranca y los cambios de dentro,
+    /// con posiciones desde `start`. Para partir o recortar una canción sin
+    /// que cambie lo que suena.
+    pub fn pitch_between(&self, start: f64, end: f64) -> (i32, Vec<PitchChange>) {
+        let from = start - self.start_seconds;
+        let to = end - self.start_seconds;
+        let initial = self.transpose_at(from);
+        let changes = self
+            .pitch_changes
+            .iter()
+            .filter(|change| change.offset_seconds > from + 1e-6 && change.offset_seconds < to - 1e-6)
+            .map(|change| PitchChange {
+                offset_seconds: change.offset_seconds - from,
+                ..change.clone()
+            })
+            .collect();
+        (initial, changes)
+    }
+
+    /// Tras cambiar `start_seconds`/`end_seconds` en sitio: los cambios de
+    /// tono vuelven a su instante (como `rebase_key_changes`). Si el inicio
+    /// avanzó por encima de alguno, la canción arranca con el tono que regía.
+    pub fn rebase_pitch_changes(&mut self, previous_start: f64) {
+        if self.pitch_changes.is_empty() {
+            return;
+        }
+        let current_start = self.start_seconds;
+        let current_end = self.end_seconds;
+        self.start_seconds = previous_start;
+        let (initial, changes) = self.pitch_between(current_start, current_end);
+        self.start_seconds = current_start;
+        if current_start > previous_start {
+            self.transpose_semitones = initial;
+        }
+        self.pitch_changes = changes;
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -135,6 +241,14 @@ pub struct SongRegion {
     /// Se omite si está vacío: una versión vieja ve la nota inicial.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub key_changes: Vec<KeyChange>,
+    /// Cambios de TONO audibles dentro de la canción: desde cada uno, el audio
+    /// suena transpuesto `semitones` (en lugar de `transpose_semitones`), sin
+    /// cambiar la velocidad (necesita warp). Ordenados; posiciones relativas al
+    /// inicio de la región y en tiempo de fuente, como `key_changes`. A
+    /// diferencia de estos (que solo rotulan la nota), estos se oyen. Se omite
+    /// si está vacío: las sesiones de antes no cambian.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pitch_changes: Vec<PitchChange>,
     /// Loop de batería asignado a esta canción (copia incrustada del patrón,
     /// plan `drum-loops`). `None` —y lo que deserializan las sesiones de
     /// antes— es una canción sin loop propio. Se omite al guardar, así que una
@@ -147,6 +261,12 @@ pub struct SongRegion {
     /// antes— es una canción sin vincular. Se omite al guardar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lyrics: Option<RegionLyrics>,
+    /// Nombre del medley al que pertenece la canción. Las canciones SEGUIDAS
+    /// con el mismo nombre forman un medley: suenan de corrido, sin la pausa
+    /// ni el vamp entre canciones. `None` —y lo que deserializan las sesiones
+    /// de antes— es una canción suelta. Se omite al guardar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub medley: Option<String>,
 }
 
 /// Programa de proyección de letras. Acepta valores desconocidos para que una
@@ -681,6 +801,11 @@ pub struct OriginalSnapshot {
     /// cambios de nota: aplicar un arreglo entonces no toca la nota.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keys: Option<KeyMap>,
+    /// El tono audible de la canción en el original: su transposición y sus
+    /// cambios de tono. Con él cada tramo del arreglo suena con el tono que
+    /// tenía. `None` en los originales capturados antes de existir.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pitch: Option<PitchMap>,
 }
 
 /// Una sección del original: desde una marca de categoría Section hasta la
@@ -1560,6 +1685,10 @@ pub enum MarkerKind {
     // Horns (ES "Metales"): an instrument cue like Drums or Keys, appended per
     // the ABI rule.
     Horns,
+    /// Anuncio personalizado: un WAV que el usuario metió en la carpeta de
+    /// cues, identificado por `Marker::cue_name` (el nombre del archivo). Un
+    /// cue como los demás (una vez, sin conteo). Añadido según la regla ABI.
+    CustomCue,
     /// User-defined section with no pre-recorded voice clip; the announcement
     /// falls back to silence (or TTS, if added later).
     #[default]
@@ -1636,6 +1765,7 @@ impl MarkerKind {
             MarkerKind::Loud => "loud",
             MarkerKind::HereWeGo => "here_we_go",
             MarkerKind::Horns => "horns",
+            MarkerKind::CustomCue => "custom_cue",
             MarkerKind::Custom => "custom",
         }
     }
@@ -1673,7 +1803,8 @@ impl MarkerKind {
             | MarkerKind::Silence
             | MarkerKind::Loud
             | MarkerKind::HereWeGo
-            | MarkerKind::Horns => MarkerCategory::Cue,
+            | MarkerKind::Horns
+            | MarkerKind::CustomCue => MarkerCategory::Cue,
             // NextSong falls through: it is announced with a count-in like a
             // section, not fired as a one-shot.
             _ => MarkerCategory::Section,
@@ -1712,6 +1843,11 @@ pub struct Marker {
     /// kind stays in one place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category_override: Option<MarkerCategory>,
+    /// Anuncio personalizado (`MarkerKind::CustomCue`): el nombre del WAV
+    /// (sin extensión) de la carpeta de cues que dice. `None` en cualquier
+    /// otra marca, y lo que deserializan las sesiones de antes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cue_name: Option<String>,
 }
 
 impl Marker {
@@ -1998,6 +2134,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         }
     }
 
@@ -2137,6 +2274,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         };
         let json = serde_json::to_string(&marker).expect("serialize");
         // Enum serializes snake_case to match the camelCase session schema style.
@@ -2156,6 +2294,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         };
         let json = serde_json::to_string(&marker).expect("serialize");
         assert!(json.contains("\"kind\":\"pre_chorus\""), "got: {json}");

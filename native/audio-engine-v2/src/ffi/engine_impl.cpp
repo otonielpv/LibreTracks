@@ -206,6 +206,9 @@ Frame clip_source_frame_at_timeline(const Track& track,
     const auto decision = resolve_pitch_render_decision(
         track, clip, song, timeline_frame);
     const double ratio = source_per_timeline_ratio(decision);
+    if (decision.warp_active)
+        return clip.source_start_frame + static_cast<Frame>(clip_source_offset_frames(
+            song, clip, clip.timeline_start_frame + timeline_offset, ratio));
     return clip.source_start_frame
         + static_cast<Frame>(static_cast<double>(timeline_offset) * ratio);
 }
@@ -219,8 +222,12 @@ int clip_source_frames_for_timeline_span(const Track& track,
     const auto decision = resolve_pitch_render_decision(
         track, clip, song, timeline_frame);
     const double ratio = source_per_timeline_ratio(decision);
+    const double span = decision.warp_active
+        ? clip_source_offset_frames(song, clip, timeline_frame + timeline_frames, ratio)
+            - clip_source_offset_frames(song, clip, timeline_frame, ratio)
+        : static_cast<double>(timeline_frames) * ratio;
     return static_cast<int>(std::min<Frame>(
-        static_cast<Frame>(std::ceil(static_cast<double>(timeline_frames) * ratio)),
+        static_cast<Frame>(std::ceil(std::max(0.0, span))),
         static_cast<Frame>(std::numeric_limits<int>::max())));
 }
 
@@ -1671,30 +1678,40 @@ void EngineImpl::reload_voice_guide_bank_for_new_sample_rate() {
     const int rate = clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000;
     // Decode happens on the command thread (this is the dispatch thread, not the
     // audio thread); the mixer swaps the bank in via an atomic shared_ptr.
-    auto bank = load_voice_guide_bank(voice_guide_voices_dir_, voice_guide_lang_, rate);
+    auto bank = load_voice_guide_bank(voice_guide_voices_dir_, voice_guide_lang_, rate,
+                                      voice_guide_custom_cues_);
     mixer_->set_voice_guide_clip_bank(std::move(bank));
 }
 
 void EngineImpl::reload_pad_clip_for_new_sample_rate() {
-    // No pad key was ever loaded → nothing to re-decode.
-    if (pad_pads_dir_.empty() || pad_loaded_pad_id_.empty() || pad_loaded_key_ < 0 || !mixer_)
-        return;
-    const int rate = clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000;
-    // Decode on the command/dispatch thread; the mixer swaps the clip in via an
-    // atomic shared_ptr.
-    auto clip = load_pad_clip(pad_pads_dir_, pad_loaded_pad_id_, pad_loaded_key_, rate);
-    mixer_->set_pad_clip(std::move(clip));
+    // Nothing to do: the pad clip is kept at its file's own rate and the
+    // renderer converts to whatever rate the device runs at, so a device SR
+    // change no longer needs a multi-second re-decode.
 }
 
-void EngineImpl::load_pad_clip_now(const std::string& pads_dir,
+bool EngineImpl::load_pad_clip_now(const std::string& pads_dir,
                                    const std::string& pad_id,
                                    int key,
                                    int sample_rate) {
-    if (!mixer_) return;
+    if (!mixer_) return false;
     const int rate = sample_rate > 0
         ? sample_rate
         : (clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000);
     const int clamped_key = std::clamp(key, 0, 11);
+    // One load at a time: two 15-minute decodes in parallel double the RAM peak
+    // and the last one to finish, not the last one asked for, would win.
+    std::lock_guard<std::mutex> lock(pad_load_mutex_);
+
+    // Already in the renderer from the same file: nothing to do. This is the
+    // common "turn the pad back on" case, which used to make the user wait for
+    // a full decode before the pad came in.
+    const std::string signature = pad_clip_source_signature(pads_dir, pad_id, clamped_key);
+    if (!signature.empty() && signature == pad_loaded_signature_ &&
+        pad_pads_dir_ == pads_dir &&
+        pad_loaded_pad_id_ == pad_id && pad_loaded_key_ == clamped_key) {
+        return true;
+    }
+
     // Remember the source params so the active key can be re-decoded on a device
     // SR change (matches the command-path bookkeeping).
     pad_pads_dir_ = pads_dir;
@@ -1704,7 +1721,10 @@ void EngineImpl::load_pad_clip_now(const std::string& pads_dir,
     // does NOT hold its engine lock here), so decoding a 15-min MP3 never stalls
     // playback or snapshots. The swap below is realtime-safe.
     auto clip = load_pad_clip(pads_dir, pad_id, clamped_key, rate);
+    const bool ok = clip && !clip->empty();
+    pad_loaded_signature_ = ok ? signature : std::string();
     mixer_->set_pad_clip(std::move(clip));
+    return ok;
 }
 
 int EngineImpl::trigger(int kind, int index, int value) noexcept {
@@ -2349,7 +2369,8 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             // out of sync with the beat grid.
             voice_guide_voices_dir_ = c.voices_dir;
             voice_guide_lang_ = c.lang;
-            auto bank = load_voice_guide_bank(c.voices_dir, c.lang, rate);
+            voice_guide_custom_cues_ = c.custom_cues;
+            auto bank = load_voice_guide_bank(c.voices_dir, c.lang, rate, c.custom_cues);
             if (mixer_) mixer_->set_voice_guide_clip_bank(std::move(bank));
             return Result<void>::ok();
         }
@@ -3315,10 +3336,13 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         region.transpose_semitones = update.transpose_semitones;
                         region.warp_enabled = update.warp_enabled;
                         region.warp_source_bpm = update.warp_source_bpm;
+                        region.warp_segments = update.warp_segments;
+                        region.pitch_changes = update.pitch_changes;
                         region.master_gain = update.master_gain;
                         region.fade_in_frames = update.fade_in_frames;
                         region.fade_out_frames = update.fade_out_frames;
                         region.voice_guide_count_style = update.voice_guide_count_style;
+                        region.flows_into_next = update.flows_into_next;
                         song.regions.push_back(std::move(region));
                     }
                     changed = true;
@@ -3438,6 +3462,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         marker.frame = update.frame;
                         marker.kind = marker_kind_from_string(update.kind);
                         marker.variant = update.variant;
+                        marker.custom_cue = update.custom_cue;
                         marker.category_override = marker_category_override_from_string(update.category_override);
                         song.markers.push_back(std::move(marker));
                     }
@@ -3596,10 +3621,13 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         region.transpose_semitones = update.transpose_semitones;
                         region.warp_enabled = update.warp_enabled;
                         region.warp_source_bpm = update.warp_source_bpm;
+                        region.warp_segments = update.warp_segments;
+                        region.pitch_changes = update.pitch_changes;
                         region.master_gain = update.master_gain;
                         region.fade_in_frames = update.fade_in_frames;
                         region.fade_out_frames = update.fade_out_frames;
                         region.voice_guide_count_style = update.voice_guide_count_style;
+                        region.flows_into_next = update.flows_into_next;
                         song.regions.push_back(std::move(region));
                     }
 
@@ -3612,6 +3640,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         marker.frame = update.frame;
                         marker.kind = marker_kind_from_string(update.kind);
                         marker.variant = update.variant;
+                        marker.custom_cue = update.custom_cue;
                         marker.category_override = marker_category_override_from_string(update.category_override);
                         song.markers.push_back(std::move(marker));
                     }
@@ -3768,10 +3797,13 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     region.transpose_semitones = update.transpose_semitones;
                     region.warp_enabled = update.warp_enabled;
                     region.warp_source_bpm = update.warp_source_bpm;
+                    region.warp_segments = update.warp_segments;
+                    region.pitch_changes = update.pitch_changes;
                     region.master_gain = update.master_gain;
                     region.fade_in_frames = update.fade_in_frames;
                     region.fade_out_frames = update.fade_out_frames;
                     region.voice_guide_count_style = update.voice_guide_count_style;
+                    region.flows_into_next = update.flows_into_next;
                     song.regions.push_back(std::move(region));
                 }
 
@@ -3784,6 +3816,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     marker.frame = update.frame;
                     marker.kind = marker_kind_from_string(update.kind);
                     marker.variant = update.variant;
+                    marker.custom_cue = update.custom_cue;
                     marker.category_override = marker_category_override_from_string(update.category_override);
                     song.markers.push_back(std::move(marker));
                 }

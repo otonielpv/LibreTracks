@@ -10,6 +10,9 @@
 
 #include <lt_engine/core/types.h>
 #include <lt_engine/render/track_eq_params.h>
+#include <lt_engine/session/warp_map.h>
+#include <lt_engine/session/custom_cue.h>
+#include <lt_engine/session/pitch_change.h>
 #include <optional>
 #include <string>
 #include <variant>
@@ -133,6 +136,9 @@ struct CmdSetVoiceGuideConfig {
 struct CmdLoadVoiceGuideBank {
     std::string voices_dir;
     std::string lang;
+    // Anuncios personalizados (carpeta del usuario y WAV desconocidos de la
+    // carpeta de cues). Los recorre Rust; aquí solo se decodifican.
+    std::vector<CustomCueSource> custom_cues;
 };
 
 // ---------------------------------------------------------------------------
@@ -278,10 +284,15 @@ struct CmdSetSongRegions {
         Semitones   transpose_semitones = 0;
         bool        warp_enabled = false;
         double      warp_source_bpm = 0.0;
+        // Automatización de tempo (ver session/warp_map.h). Vacío = ritmo único.
+        std::vector<WarpSegment> warp_segments;
+        // Cambios de tono audibles (Region::pitch_changes), en fotogramas.
+        std::vector<PitchChangePoint> pitch_changes;
         float       master_gain = 1.0f;
         Frame       fade_in_frames = 0;
         Frame       fade_out_frames = 0;
         int         voice_guide_count_style = -1;   // -1 = follow global
+        bool        flows_into_next = false;        // medley: no pause at its end
     };
     Id song_id;
     std::vector<RegionUpdate> regions;
@@ -318,6 +329,8 @@ struct CmdSetSongMarkers {
         // the Marker::kind enum when applied to the session. Empty == custom.
         std::string kind;
         int variant = 0;   // numbered section variant; 0 = base
+        // Anuncio personalizado (kind "custom_cue"): el nombre de su WAV.
+        std::string custom_cue;
         // Lane the user dragged the marker into: "section", "cue", or empty to
         // derive the category from `kind` (the default for every older caller).
         std::string category_override;

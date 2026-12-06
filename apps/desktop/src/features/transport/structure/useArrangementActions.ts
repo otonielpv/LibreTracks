@@ -81,12 +81,22 @@ export function useArrangementActions(handlers: StructureHandlers) {
     void handlers.refreshOriginal(regionId);
   }, [handlers, regionId, song, structure]);
 
-  // First open, or the original was just captured: start a working copy.
+  // First open, or the original was just captured: start a working copy. A
+  // copy whose blocks are of sections the original no longer has was built
+  // from it before the recapture reached the song (the refresh above): start
+  // it again from the new one.
   useEffect(() => {
-    if (!regionId || !structure || draft?.regionId === regionId) return;
+    if (!regionId || !structure) return;
+    const outdated =
+      draft !== null &&
+      draft.blocks.some(
+        (block) =>
+          !structure.sections.some((section) => section.markerId === block.sectionMarkerId),
+      );
+    if (draft?.regionId === regionId && !outdated) return;
     const { draft: initial, saved } = initialDraft(regionId, structure, t);
     loadDraft(initial, saved);
-  }, [draft?.regionId, regionId, structure, t]);
+  }, [draft, regionId, structure, t]);
 
   const dirty = draft !== null && !draftsEqual(draft, savedDraft);
   const appliedId = structure?.appliedArrangementId ?? null;

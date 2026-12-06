@@ -25,6 +25,7 @@ fn marker(id: &str, kind: MarkerKind, variant: Option<u8>, start: f64) -> Marker
         variant,
         color: None,
         category_override: None,
+        cue_name: None,
     }
 }
 
@@ -47,6 +48,8 @@ fn region(id: &str, start: f64, end: f64, lyrics: Option<RegionLyrics>) -> SongR
         cover_image: None,
         voice_guide_count_style: None,
         structure: None,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 
@@ -285,6 +288,7 @@ fn song_lead_in_bars_seconds_and_across_a_tempo_change() {
         start_seconds: 24.0,
         bpm: 60.0,
         ramp: false,
+        source_bpm: None,
     });
     let mut runner = Runner::new(song);
     runner.run_to(70.0, None);

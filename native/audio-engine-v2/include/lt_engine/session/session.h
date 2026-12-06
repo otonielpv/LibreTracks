@@ -11,6 +11,8 @@
 #include <lt_engine/core/types.h>
 #include <lt_engine/core/result.h>
 #include <lt_engine/render/channel_mode.h>
+#include <lt_engine/session/warp_map.h>
+#include <lt_engine/session/pitch_change.h>
 #include <cstdint>
 #include <optional>
 
@@ -189,7 +191,10 @@ enum class MarkerKind : int {
     HereWeGo = 51,
     // Horns (ES "Metales"): instrument cue like Drums or Keys.
     Horns = 52,
-    Custom = 53,
+    // Anuncio personalizado: un WAV de la carpeta de cues, por su nombre
+    // (Marker::custom_cue). Un cue más; el clip sale del banco por nombre.
+    CustomCue = 53,
+    Custom = 54,
 };
 
 // Map a serialized snake_case kind token (as sent by Rust/TS) to the enum.
@@ -221,6 +226,8 @@ struct Marker {
     // Numbered section variant (Verse 2, Chorus 3); 0 = unnumbered base.
     int         variant = 0;
     MarkerCategoryOverride category_override = MarkerCategoryOverride::Inherit;
+    // Solo con kind == CustomCue: el nombre del WAV (sin extensión) que dice.
+    std::string custom_cue;
 
     // Whether this marker behaves as a dynamic cue: the lane the user dragged it
     // into wins, falling back to what its kind implies. Every count-in /
@@ -267,6 +274,15 @@ struct Region {
     // regardless of `warp_enabled`, mirroring the Rust validation.
     bool   warp_enabled    = false;
     double warp_source_bpm = 0.0;
+    // Automatización de tempo dentro de la región (marcas que cambian la
+    // velocidad del audio): tramos ordenados en fotogramas de la línea de
+    // tiempo. Vacío = un solo ritmo para toda la región, como siempre. Ver
+    // session/warp_map.h; lo calcula Rust (libretracks_core::warp_map).
+    std::vector<WarpSegment> warp_segments;
+    // Cambios de tono audibles dentro de la región: desde `frame` (línea de
+    // tiempo) suena transpuesta `semitones` en lugar de transpose_semitones.
+    // Ordenados por frame. Vacío = una sola transposición, como siempre.
+    std::vector<PitchChangePoint> pitch_changes;
 
     // Per-song master fader. The mixer multiplies the post-mix bus by this
     // value while the playhead lies inside the region. Defaults to unity.
@@ -286,6 +302,10 @@ struct Region {
     // Voice-guide count-in style for this song (VoiceGuideCountStyle value),
     // or -1 to follow the global setting. Only the voice guide reads it.
     int voice_guide_count_style = -1;
+
+    // La canción sigue de corrido en la siguiente (forma un medley con ella):
+    // «pausa al final de la canción» y el vamp entre canciones no paran aquí.
+    bool flows_into_next = false;
 };
 
 // ---------------------------------------------------------------------------

@@ -318,7 +318,9 @@ export function useDragListeners({
             clipDrag.originSeconds + rawDelta,
           );
           const tempoRegions = buildSongTempoRegions(effectSong);
-          const primaryTarget = snapEnabled
+          // Mayúsculas suelta el clip de la rejilla, como en el resto de
+          // arrastres (marcas, regiones, recortes, MIDI, vídeo).
+          const primaryTarget = snapEnabled && !event.shiftKey
             ? snapToTimelineGrid(
                 clipDrag.originSeconds + rawDelta,
                 timingRegion?.bpm ?? effectSong.bpm,

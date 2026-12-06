@@ -374,11 +374,14 @@ std::vector<VoiceSpec> enumerate_voices(const Session& session,
                 // ~ratio relative to where playback expects to start).
                 const Frame timeline_offset =
                     std::max<Frame>(0, playhead - clip.timeline_start_frame);
-                const double spec_ratio =
-                    decision.warp_active ? decision.warp_time_ratio : 1.0;
+                const double spec_ratio = decision.warp_active
+                    ? stable_warp_ratio(song, std::max(playhead, clip.timeline_start_frame),
+                                        decision.warp_time_ratio)
+                    : 1.0;
                 const Frame source_offset = decision.warp_active
-                    ? static_cast<Frame>(
-                        static_cast<double>(timeline_offset) * spec_ratio)
+                    ? static_cast<Frame>(clip_source_offset_frames(
+                        song, clip, clip.timeline_start_frame + timeline_offset,
+                        decision.warp_time_ratio))
                     : timeline_offset;
                 spec.source_frame = clip.source_start_frame + source_offset;
                 spec.timeline_start_frame = clip.timeline_start_frame;

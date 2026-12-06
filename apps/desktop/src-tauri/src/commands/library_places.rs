@@ -307,7 +307,7 @@ pub async fn pick_library_place(app: tauri::AppHandle) -> Result<Option<String>,
     {
         let _ = app;
         let picked = crate::platform::file_dialog::FileDialog::new()
-            .set_title("Añadir carpeta a la biblioteca")
+            .set_title(&crate::infra::ui_text::ui_text("nativeDialogs.addLibraryFolder"))
             .pick_folder();
         Ok(picked.map(|path| path.to_string_lossy().into_owned()))
     }

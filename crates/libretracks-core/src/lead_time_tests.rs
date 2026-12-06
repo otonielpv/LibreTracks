@@ -27,6 +27,7 @@ fn tempo(at: f64, bpm: f64, ramp: bool) -> TempoMarker {
         start_seconds: at,
         bpm,
         ramp,
+        source_bpm: None,
     }
 }
 

@@ -22,7 +22,7 @@ use crate::automation::{AutomationAction, AutomationCue, AutomationJumpTarget};
 use crate::model::{
     implicit_start_section_id, ArrangementBlock, BlockContent, Clip, Marker, MarkerCategory,
     MidiClip,
-    KeyChange, KeyMap, MidiEventKind, OriginalSection, OriginalSnapshot, Song, TempoMarker,
+    KeyChange, KeyMap, MidiEventKind, OriginalSection, OriginalSnapshot, PitchChange, PitchMap, Song, TempoMarker,
     TimeSignatureMarker, VideoClip,
 };
 
@@ -94,6 +94,9 @@ pub struct BuiltRegion {
     /// La nota de la región arreglada, relativa a su inicio (no se traslada).
     /// `None` si el original no la capturó: entonces no se toca.
     pub keys: Option<KeyMap>,
+    /// El tono audible de la región arreglada (transposición de arranque y
+    /// cambios, relativos a su inicio). `None` si el original no lo capturó.
+    pub pitch: Option<PitchMap>,
 }
 
 impl BuiltRegion {
@@ -283,6 +286,7 @@ pub fn capture_original(
         section_markers: filtered(&song.section_markers, |m| mine(m.start_seconds)),
         automation_cues: filtered(cues, |c| mine(c.at_seconds)),
         keys: Some(region.key_map()),
+        pitch: Some(region.pitch_map()),
     };
     check_snapshot_finite(&snapshot)?;
 
@@ -804,6 +808,7 @@ pub fn build_arrangement(
                 start_seconds: origin + span.destination,
                 bpm: wanted,
                 ramp: false,
+                source_bpm: None,
             });
             generated_tempo.push(true);
         }
@@ -816,6 +821,7 @@ pub fn build_arrangement(
                     start_seconds: marker.start_seconds + span.shift(),
                     bpm: marker.bpm,
                     ramp: marker.ramp,
+                    source_bpm: None,
                 });
             }
         }
@@ -858,6 +864,10 @@ pub fn build_arrangement(
         .keys
         .as_ref()
         .map(|keys| arranged_keys(keys, &spans, built.duration_seconds));
+    built.pitch = snapshot
+        .pitch
+        .as_ref()
+        .map(|pitch| arranged_pitch(pitch, &spans, built.duration_seconds));
     drop_redundant(
         &mut built.tempo_markers,
         &generated_tempo,
@@ -1193,6 +1203,65 @@ fn arranged_keys(keys: &KeyMap, spans: &[Span], duration: f64) -> KeyMap {
         changes,
     }
     .normalized(duration)
+}
+
+/// El tono de la canción arreglada, como `arranged_keys`: cada tramo arranca
+/// con la transposición que regía en su inicio en el original y trae los
+/// cambios de tono de dentro. Un coro que subía +2 sigue subiendo +2 aunque se
+/// coloque antes, y el verso que vuelve después vuelve a su tono.
+fn arranged_pitch(pitch: &PitchMap, spans: &[Span], duration: f64) -> PitchMap {
+    let mut ids = Appearances::default();
+    let mut changes: Vec<PitchChange> = Vec::new();
+    let mut initial = pitch.transpose;
+    for (index, span) in spans.iter().enumerate() {
+        let wanted = pitch.transpose_at(span.start);
+        if index == 0 {
+            initial = wanted;
+        } else {
+            let id = match pitch
+                .changes
+                .iter()
+                .filter(|change| change.offset_seconds <= span.start + POSITION_EPS)
+                .max_by(|left, right| left.offset_seconds.total_cmp(&right.offset_seconds))
+            {
+                Some(change) => ids.next(&change.id),
+                None => ids.next("pitch~start"),
+            };
+            changes.push(PitchChange {
+                id,
+                offset_seconds: span.destination,
+                semitones: wanted,
+            });
+        }
+        for change in &pitch.changes {
+            if change.offset_seconds > span.start + EDGE_EPS
+                && (span.closes_song || change.offset_seconds < span.end - EDGE_EPS)
+            {
+                changes.push(PitchChange {
+                    id: ids.next(&change.id),
+                    offset_seconds: change.offset_seconds + span.shift(),
+                    semitones: change.semitones,
+                });
+            }
+        }
+    }
+    // Sin cambios que repiten el tono que ya regía ni fuera de la canción.
+    changes.sort_by(|a, b| a.offset_seconds.total_cmp(&b.offset_seconds));
+    let mut current = initial;
+    let mut kept = Vec::new();
+    for change in changes {
+        if change.offset_seconds <= EDGE_EPS || change.offset_seconds >= duration - EDGE_EPS {
+            continue;
+        }
+        if change.semitones != current {
+            current = change.semitones;
+            kept.push(change);
+        }
+    }
+    PitchMap {
+        transpose: initial,
+        changes: kept,
+    }
 }
 
 fn start_tolerance(span: &Span) -> f64 {

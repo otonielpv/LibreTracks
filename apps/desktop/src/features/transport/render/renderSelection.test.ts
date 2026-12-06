@@ -135,10 +135,12 @@ describe("render preferences", () => {
     expect(loadRenderPreferences().sampleRate).toBe(44100);
     window.localStorage.setItem(
       "lt.render.preferences",
-      JSON.stringify({ format: "mp3", sampleRate: 12345, channels: 7 }),
+      JSON.stringify({ format: "mp3", fileType: "ogg", mp3Bitrate: 64, sampleRate: 12345, channels: 7 }),
     );
     const loaded = loadRenderPreferences();
     expect(loaded.format).toBe("pcm24");
+    expect(loaded.fileType).toBe("wav");
+    expect(loaded.mp3Bitrate).toBe(320);
     expect(loaded.sampleRate).toBeNull();
     expect(loaded.channels).toBe(2);
     window.localStorage.setItem("lt.render.preferences", "{not json");

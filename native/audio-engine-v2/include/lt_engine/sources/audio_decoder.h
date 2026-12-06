@@ -65,6 +65,9 @@ Result<std::vector<float>> decode_file_to_float32(
     int*               out_channel_count,
     Frame*             out_duration_frames,
     DecodeProgressCallback on_progress = {},
-    std::function<bool()> is_cancelled = {});
+    std::function<bool()> is_cancelled = {},
+    int*               out_sample_rate = nullptr);
+// `target_sample_rate <= 0` keeps the file's own rate (no resampling); the rate
+// of the returned samples goes to `out_sample_rate` either way.
 
 } // namespace lt

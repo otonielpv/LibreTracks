@@ -75,10 +75,10 @@ describe("CompactSongHeader", () => {
     fireEvent.contextMenu(container.firstElementChild!);
     expect(screen.queryByText("transport.menu.levelSongs")).toBeNull();
     fireEvent.click(screen.getByText("compactView.songKey ▸"));
-    expect(screen.getByText(/Sin nota/)).toBeTruthy();
+    expect(screen.getByText(/songKeyNone/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "common.back" }));
-    expect(screen.queryByText(/Sin nota/)).toBeNull();
+    expect(screen.queryByText(/songKeyNone/)).toBeNull();
     expect(screen.getByText("compactView.renameSong")).toBeTruthy();
   });
 

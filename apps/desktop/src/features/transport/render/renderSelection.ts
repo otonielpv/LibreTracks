@@ -1,5 +1,10 @@
 import type { SongRegionSummary, SongView, TrackSummary } from "@libretracks/shared/models";
-import type { RenderSampleFormat } from "@libretracks/shared/desktopApi";
+import {
+  RENDER_MP3_BITRATES,
+  type RenderFileType,
+  type RenderMp3Bitrate,
+  type RenderSampleFormat,
+} from "@libretracks/shared/desktopApi";
 import { songIdsByTrack } from "../panels/trackSongGroups";
 
 /**
@@ -128,7 +133,9 @@ export function defaultRenderFileName(
 
 export type RenderPreferences = {
   mode: "mix" | "stems";
+  fileType: RenderFileType;
   format: RenderSampleFormat;
+  mp3Bitrate: RenderMp3Bitrate;
   sampleRate: number | null;
   channels: 1 | 2;
   normalize: boolean;
@@ -143,8 +150,10 @@ export type RenderPreferences = {
 
 export const DEFAULT_RENDER_PREFERENCES: RenderPreferences = {
   mode: "mix",
+  fileType: "wav",
   // 24-bit: the common ground every DAW opens, with headroom to spare.
   format: "pcm24",
+  mp3Bitrate: 320,
   sampleRate: null,
   channels: 2,
   normalize: false,
@@ -175,6 +184,12 @@ export function loadRenderPreferences(): RenderPreferences {
     const merged = { ...DEFAULT_RENDER_PREFERENCES, ...parsed };
     return {
       mode: merged.mode === "stems" ? "stems" : "mix",
+      fileType: (["wav", "flac", "mp3"] as const).includes(merged.fileType)
+        ? merged.fileType
+        : DEFAULT_RENDER_PREFERENCES.fileType,
+      mp3Bitrate: (RENDER_MP3_BITRATES as readonly number[]).includes(merged.mp3Bitrate)
+        ? merged.mp3Bitrate
+        : DEFAULT_RENDER_PREFERENCES.mp3Bitrate,
       format: (["pcm16", "pcm24", "float32"] as const).includes(merged.format)
         ? merged.format
         : DEFAULT_RENDER_PREFERENCES.format,

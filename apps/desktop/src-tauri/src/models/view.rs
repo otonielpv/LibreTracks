@@ -389,12 +389,24 @@ pub struct SongRegionSummary {
     pub chart: Option<libretracks_core::SongChart>,
     /// Estilo de conteo de la voz guía propio de la canción; `None` = el global.
     pub voice_guide_count_style: Option<libretracks_core::VoiceGuideCountStyle>,
+    /// Medley al que pertenece la canción (las seguidas con el mismo nombre
+    /// suenan de corrido). Se omite si no tiene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub medley: Option<String>,
+    /// La canción sigue de corrido en la siguiente (ver
+    /// `libretracks_core::medley`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub flows_into_next: bool,
     /// Si alguna pista de guía de la secuencia suena en la canción (ver
     /// `libretracks_core::guide_track`). Con la voz guía en «solo en saltos»
     /// el frontend avisa de las canciones que no la tienen.
     pub has_guide_track: bool,
     /// Cambios de nota dentro de la canción, ordenados; `key` es la inicial.
     pub key_changes: Vec<KeyChangeSummary>,
+    /// Cambios de tono AUDIBLES dentro de la canción (segundos de vista). Se
+    /// omite si no hay.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pitch_changes: Vec<PitchChangeSummary>,
     /// Loop de batería propio de la canción (plan drum-loops); se omite si no
     /// tiene.
     #[serde(rename = "loop", skip_serializing_if = "Option::is_none")]
@@ -532,6 +544,11 @@ pub struct TempoMarkerSummary {
     pub source_start_seconds: f64,
     pub bpm: f64,
     pub ramp: bool,
+    /// Tempo de la grabación desde esta marca cuando es un punto de velocidad
+    /// (cambia la velocidad del audio). Ausente en las marcas que solo
+    /// describen la grabación.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_bpm: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -630,6 +647,9 @@ pub struct MarkerSummary {
     /// implies, which is how every untouched marker behaves.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub category_override: Option<MarkerCategory>,
+    /// Anuncio personalizado (`kind = custom_cue`): el nombre de su WAV.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cue_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -669,6 +689,21 @@ pub struct ClipSummary {
     /// Modo de canal de su pista: la onda pinta solo el canal que suena.
     #[serde(skip_serializing_if = "libretracks_core::ChannelMode::is_stereo")]
     pub channel_mode: libretracks_core::ChannelMode,
+    /// Automatización de tempo dentro del clip: trozos de estiramiento
+    /// uniforme para que la forma de onda se dibuje donde suena. Ausente
+    /// cuando el clip se estira igual de principio a fin.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warp_pieces: Option<Vec<ClipWarpPieceSummary>>,
+}
+
+/// Ver `libretracks_core::ClipWarpPiece` (segundos, relativos al clip).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipWarpPieceSummary {
+    pub view_offset_seconds: f64,
+    pub view_length_seconds: f64,
+    pub source_offset_seconds: f64,
+    pub source_length_seconds: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1198,6 +1233,22 @@ pub(crate) fn clip_to_summary(
         fade_in_curve: clip.fade_in_curve,
         fade_out_curve: clip.fade_out_curve,
         channel_mode: track.map(|t| t.channel_mode).unwrap_or_default(),
+        warp_pieces: libretracks_core::clip_warp_pieces(
+            song,
+            clip.timeline_start_seconds,
+            clip.duration_seconds,
+        )
+        .map(|pieces| {
+            pieces
+                .into_iter()
+                .map(|piece| ClipWarpPieceSummary {
+                    view_offset_seconds: piece.view_offset,
+                    view_length_seconds: piece.view_length,
+                    source_offset_seconds: piece.source_offset,
+                    source_length_seconds: piece.source_length,
+                })
+                .collect()
+        }),
     }
 }
 
@@ -1377,6 +1428,7 @@ pub(crate) fn marker_to_warped_summary(song: &Song, marker: &Marker) -> MarkerSu
         variant: marker.variant,
         color: marker.color.clone(),
         category_override: marker.category_override,
+        cue_name: marker.cue_name.clone(),
     }
 }
 
@@ -1388,6 +1440,15 @@ pub struct KeyChangeSummary {
     pub id: String,
     pub start_seconds: f64,
     pub key: String,
+}
+
+/// Un cambio de tono audible (ver `SongRegion::pitch_changes`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PitchChangeSummary {
+    pub id: String,
+    pub start_seconds: f64,
+    pub semitones: i32,
 }
 
 pub(crate) fn region_to_summary(song: &Song, region: &SongRegion) -> SongRegionSummary {
@@ -1412,6 +1473,8 @@ pub(crate) fn region_to_summary(song: &Song, region: &SongRegion) -> SongRegionS
         drum_loop: region.drum_loop.clone(),
         lyrics: region.lyrics.clone(),
         voice_guide_count_style: region.voice_guide_count_style,
+        medley: libretracks_core::medley::normalized_medley_name(region.medley.as_deref()),
+        flows_into_next: libretracks_core::medley::flows_into_next(song, region),
         has_guide_track: libretracks_core::guide_track::region_has_guide_track(song, region),
         key_changes: region
             .key_changes
@@ -1423,6 +1486,18 @@ pub(crate) fn region_to_summary(song: &Song, region: &SongRegion) -> SongRegionS
                     region.start_seconds + change.offset_seconds,
                 ),
                 key: change.key.clone(),
+            })
+            .collect(),
+        pitch_changes: region
+            .pitch_changes
+            .iter()
+            .map(|change| PitchChangeSummary {
+                id: change.id.clone(),
+                start_seconds: warp_timeline_seconds_at(
+                    song,
+                    region.start_seconds + change.offset_seconds,
+                ),
+                semitones: change.semitones,
             })
             .collect(),
         structure: region
@@ -1497,6 +1572,7 @@ fn tempo_marker_to_warped_summary(song: &Song, marker: &TempoMarker) -> TempoMar
         source_start_seconds: marker.start_seconds,
         bpm: marker.bpm,
         ramp: marker.ramp,
+        source_bpm: marker.source_bpm,
     }
 }
 
@@ -1840,6 +1916,8 @@ mod tests {
             cover_image: None,
             voice_guide_count_style: None,
             structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
         }
     }
 
@@ -1868,6 +1946,7 @@ mod tests {
                 variant: None,
                 color: None,
                 category_override: None,
+                cue_name: None,
             }],
         }
     }
@@ -1885,6 +1964,7 @@ mod tests {
             start_seconds: 0.0,
             bpm: 120.0,
             ramp: false,
+            source_bpm: None,
         }];
         song.regions = vec![region("r1", 0.0, 10.0), region("r2", 10.0, 26.0)];
         // r2 grabada a 100 BPM y estirada a los 120 del timeline.
@@ -1899,6 +1979,7 @@ mod tests {
             variant: None,
             color: None,
             category_override: None,
+            cue_name: None,
         };
         song.section_markers = vec![
             section_marker("verso", 10.0, MarkerKind::Verse),
@@ -1919,6 +2000,7 @@ mod tests {
                     start_seconds: 18.0,
                     bpm: 150.0,
                     ramp: false,
+                    source_bpm: None,
                 }],
                 ..OriginalSnapshot::default()
             },

@@ -34,6 +34,16 @@ pub type LtPeakProgressCallback = unsafe extern "C" fn(
 /// going, 0 to cancel. Mirrors `LtRenderProgressCallback` in lt_engine.h.
 pub type LtRenderProgressCallback = unsafe extern "C" fn(ctx: *mut c_void, fraction: f64) -> i32;
 
+/// Host probe for a driver's output channels. Mirrors `LtChannelProbeCallback`
+/// in lt_engine.h: return 0 = not handled, 1 = `out_json` holds the answer.
+pub type LtChannelProbeCallback = unsafe extern "C" fn(
+    ctx: *mut c_void,
+    backend: *const c_char,
+    device_name: *const c_char,
+    out_json: *mut c_char,
+    out_capacity: i32,
+) -> i32;
+
 pub const LT_OK: LtResult = 0;
 pub const LT_ERR_INVALID_HANDLE: LtResult = 1;
 pub const LT_ERR_ALREADY_INIT: LtResult = 2;
@@ -107,6 +117,11 @@ extern "C" {
         capacity: i32,
     ) -> i32;
     pub fn lt_audio_engine_list_devices(engine: *mut LtEngine, force_rescan: i32) -> *const c_char;
+    pub fn lt_audio_set_channel_probe_callback(cb: Option<LtChannelProbeCallback>, ctx: *mut c_void);
+    pub fn lt_audio_probe_device_channels(
+        backend: *const c_char,
+        device_name: *const c_char,
+    ) -> *const c_char;
     pub fn lt_audio_engine_get_source_peaks(
         engine: *mut LtEngine,
         source_id: *const c_char,
@@ -137,7 +152,7 @@ extern "C" {
         pad_id: *const c_char,
         key: i32,
         sample_rate: i32,
-    );
+    ) -> i32;
     pub fn lt_audio_engine_render_offline(
         request_json: *const c_char,
         on_progress: Option<LtRenderProgressCallback>,
@@ -325,6 +340,22 @@ pub unsafe fn lt_audio_engine_list_devices(_: *mut LtEngine, _force_rescan: i32)
     feature = "no-link",
     all(target_os = "android", not(lt_engine_android_link))
 ))]
+pub unsafe fn lt_audio_set_channel_probe_callback(
+    _: Option<LtChannelProbeCallback>,
+    _: *mut c_void,
+) {
+}
+#[cfg(any(
+    feature = "no-link",
+    all(target_os = "android", not(lt_engine_android_link))
+))]
+pub unsafe fn lt_audio_probe_device_channels(_: *const c_char, _: *const c_char) -> *const c_char {
+    c"{\"ok\":false,\"error\":\"engine not linked\"}".as_ptr()
+}
+#[cfg(any(
+    feature = "no-link",
+    all(target_os = "android", not(lt_engine_android_link))
+))]
 pub unsafe fn lt_audio_engine_get_source_peaks(
     _: *mut LtEngine,
     _: *const c_char,
@@ -409,7 +440,8 @@ pub unsafe fn lt_audio_engine_load_pad_clip(
     _: *const c_char,
     _: i32,
     _: i32,
-) {
+) -> i32 {
+    1
 }
 #[cfg(any(
     feature = "no-link",

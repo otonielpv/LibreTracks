@@ -102,7 +102,6 @@ import {
   updateLiveRegionMasterGain,
   updateSongRegion,
   updateSongRegionTranspose,
-  updateSongRegionWarp,
   setSongRegionTempo,
   updateSongRegionKey,
   setSongRegionCompactWidth,
@@ -123,6 +122,7 @@ import {
 } from "./desktopApi";
 import type { SessionTemplateSummary } from "./desktopApi";
 import { getSystemLanguage } from "../../shared/i18n";
+import { languageDisplayName } from "@libretracks/shared/i18n/locales";
 import { formatTransportError } from "./errors/formatTransportError";
 import { recordPlaybackTransition, recordProductEvent } from "../telemetry/telemetry";
 import { TimelineCanvasPane } from "./timeline/TimelineCanvasPane";
@@ -193,6 +193,7 @@ import {
 import { RenderSongModal } from "./render/RenderSongModal";
 import { openRenderSong } from "./render/renderStore";
 import { LevelSongsModal } from "./levelSongs/LevelSongsModal";
+import { CollectFilesModal } from "./collectFiles/CollectFilesModal";
 import { SongAnalysisModals } from "./songAnalysis/SongAnalysisModals";
 import { LevelSongsMenuItem } from "./levelSongs/LevelSongsMenuItem";
 import { BatchSongAnalysisMenuItem } from "./songAnalysis/BatchSongAnalysisMenuItem";
@@ -232,6 +233,8 @@ import { useRegionMeters } from "./hooks/useRegionMeters";
 import { useLibraryActions } from "./hooks/useLibraryActions";
 import { useSettingsState } from "./hooks/useSettingsState";
 import { GuideTrackMissingPrompt } from "./voiceGuide/GuideTrackMissingPrompt";
+import { SongInfoPrompt } from "./songInfo/SongInfoPrompt";
+import { MedleyDialogHost } from "./medley/MedleyDialog";
 import { useMidiCapabilities } from "./hooks/useMidiCapabilities";
 import {
   UI_ZOOM_STATUS_EVENT,
@@ -313,6 +316,7 @@ import {
 import { snapshotAgeSeconds } from "./snapshotRoundTrip";
 import {
   buildAudioRoutingOptions,
+  routingOutputChannels,
   buildMemoizedClipsByTrack,
   clamp,
   clipDisplayName,
@@ -385,6 +389,8 @@ import { useLibraryState } from "./hooks/useLibraryState";
 import { useSongWaveforms } from "./hooks/useSongWaveforms";
 import { useWaveformProgress } from "./hooks/useWaveformProgress";
 import { useVisibleTracks } from "./hooks/useVisibleTracks";
+import { useClipTrimDrag } from "./clipTrim/useClipTrimDrag";
+import { useLaneActions } from "./tempo/useLaneActions";
 import { useMidiRawMessages } from "./hooks/useMidiRawMessages";
 import { useMidiControllerSync } from "./hooks/useMidiControllerSync";
 import { MidiMapBanner } from "./midi/MidiMapBanner";
@@ -403,6 +409,7 @@ import { useMixerFilterStore } from "./mixerFilterStore";
 import { createMidiLearnHandlers } from "./midi/midiLearnHandlers";
 import { createTapTempoHandler } from "./tempo/tapTempoHandler";
 import { usePendingPitchGate } from "./tempo/usePendingPitchGate";
+import { useSoundingTransposeChange } from "./tempo/useSoundingTransposeChange";
 import { createRegionTempoHandler } from "./tempo/regionTempoHandler";
 import { AndroidBackGuard } from "./mobile/AndroidBackGuard";
 import { MissingMediaModal } from "./panels/MissingMediaModal";
@@ -594,11 +601,11 @@ function TimelineColorPopover({
         />
       </label>
       <label className="lt-color-popover-picker">
-        <span>Selector</span>
+        <span>{t("colorPicker.picker")}</span>
         <input
           type="color"
           value={normalizedColor}
-          aria-label="Selector de color"
+          aria-label={t("colorPicker.pickerAria")}
           onInput={(event) => {
             const nextColor = normalizeTimelineColorInput(
               event.currentTarget.value,
@@ -788,62 +795,6 @@ export function TransportPanelContent() {
     percent?: number;
     detail?: string;
   } | null>(null);
-  // Smoothed value the overlay actually renders. Loading/import progress from
-  // the backend can jump (e.g. a fully-cached .ltpkg goes 18 -> 100 because
-  // there's no slow decode to report), which reads as a frozen-then-snap bar.
-  // We ease the displayed percent toward the real target each frame so the bar
-  // always glides, without slowing the actual work. Null = no bar yet.
-  const [displayPercent, setDisplayPercent] = useState<number | null>(null);
-  const displayPercentRef = useRef<number | null>(null);
-  const displayPercentRafRef = useRef<number | null>(null);
-  const targetPercent =
-    typeof busyFeedback?.percent === "number" ? busyFeedback.percent : null;
-  useEffect(() => {
-    // No bar requested: drop any in-flight animation and clear the display.
-    if (targetPercent === null) {
-      if (displayPercentRafRef.current !== null) {
-        cancelAnimationFrame(displayPercentRafRef.current);
-        displayPercentRafRef.current = null;
-      }
-      displayPercentRef.current = null;
-      setDisplayPercent(null);
-      return;
-    }
-    // First sample for this overlay: snap (don't ease up from 0, which would
-    // look like a stutter when the very first event already reports e.g. 18%).
-    if (displayPercentRef.current === null) {
-      displayPercentRef.current = targetPercent;
-      setDisplayPercent(targetPercent);
-      return;
-    }
-    const step = () => {
-      const current = displayPercentRef.current ?? targetPercent;
-      const delta = targetPercent - current;
-      // Close enough: settle exactly on the target and stop animating.
-      if (Math.abs(delta) < 0.5) {
-        displayPercentRef.current = targetPercent;
-        setDisplayPercent(targetPercent);
-        displayPercentRafRef.current = null;
-        return;
-      }
-      // Ease ~15% of the remaining gap per frame, with a small floor so big
-      // jumps (18 -> 100) still glide visibly instead of snapping.
-      const next = current + Math.sign(delta) * Math.max(Math.abs(delta) * 0.15, 0.75);
-      displayPercentRef.current = next;
-      setDisplayPercent(next);
-      displayPercentRafRef.current = requestAnimationFrame(step);
-    };
-    if (displayPercentRafRef.current !== null) {
-      cancelAnimationFrame(displayPercentRafRef.current);
-    }
-    displayPercentRafRef.current = requestAnimationFrame(step);
-    return () => {
-      if (displayPercentRafRef.current !== null) {
-        cancelAnimationFrame(displayPercentRafRef.current);
-        displayPercentRafRef.current = null;
-      }
-    };
-  }, [targetPercent]);
   const [remoteServerInfo, setRemoteServerInfo] =
     useState<RemoteServerInfo | null>(null);
   const [tempoDraft, setTempoDraft] = useState("120");
@@ -1119,19 +1070,11 @@ export function TransportPanelContent() {
     },
     [t],
   );
-  const translateLanguageName = useCallback(
-    (language: "en" | "es") => {
-      return i18n.t(
-        language === "es"
-          ? "transport.settingsModal.languageSpanish"
-          : "transport.settingsModal.languageEnglish",
-      );
-    },
-    [i18n],
-  );
   const cameraX = useTimelineUIStore((state) => state.cameraX);
   const zoomLevel = useTimelineUIStore((state) => state.zoomLevel);
   const trackHeight = useTimelineUIStore((state) => state.trackHeight);
+  const tempoLaneVisible = useTimelineUIStore((state) => state.tempoLaneVisible);
+  const pitchLaneVisible = useTimelineUIStore((state) => state.pitchLaneVisible);
   const snapEnabled = useTimelineUIStore((state) => state.snapEnabled);
   // Maps an action id to its current display shortcut, for showing keys next to
   // context-menu items (Reaper-style).
@@ -1826,13 +1769,11 @@ export function TransportPanelContent() {
         translateLocaleMessage: (savedSettings) =>
           savedSettings.locale
             ? i18n.t("transport.status.settingsLanguageUpdated", {
-                name: translateLanguageName(
-                  savedSettings.locale === "es" ? "es" : "en",
-                ),
+                name: languageDisplayName(savedSettings.locale),
               })
             : i18n.t("transport.status.settingsLanguageSystem"),
       }),
-    [persistAudioSettings, t, i18n, translateLanguageName],
+    [persistAudioSettings, t, i18n],
   );
   const {
     handleAudioBackendChange,
@@ -1868,7 +1809,6 @@ export function TransportPanelContent() {
     handleSongTrackLayoutChange,
     handleDefaultSongTemplateChange,
     handleAutoColorNewTracksChange,
-    handleAutoWarpChange,
     handlePrerenderedPitchChange,
     handleReferenceImportedAudioChange,
     handleAutoSaveEnabledChange,
@@ -2120,6 +2060,7 @@ export function TransportPanelContent() {
         setSong,
         applyPlaybackSnapshot,
         setStatus,
+        t,
         optimisticallyAppliedRevisionsRef,
         clipDisplayName,
         updateTrackColor,
@@ -2128,10 +2069,20 @@ export function TransportPanelContent() {
         sortTracksByGroup,
         getProjectRevision: () => songRef.current?.projectRevision ?? null,
       }),
-    [runAction, setSong, applyPlaybackSnapshot, setStatus],
+    [runAction, setSong, applyPlaybackSnapshot, setStatus, t],
   );
 
   // Asas de fade de los clips de audio: ver ./clipFades.
+  // Recortar clips arrastrando sus bordes: ver ./clipTrim.
+  const clipTrimDrag = useClipTrimDrag({
+    getCameraX: () => getCameraX(),
+    getPixelsPerSecond: () => livePixelsPerSecondRef.current,
+    getRegions: () => songRef.current?.regions ?? [],
+    snapSeconds: (seconds, allowSnap) => normalizeTimelineSeekSeconds(seconds, { allowSnap }),
+    runAction,
+    applyPlaybackSnapshot,
+  });
+
   const clipFadeDrag = useClipFadeDrag({
     getCameraX: () => getCameraX(),
     getPixelsPerSecond: () => livePixelsPerSecondRef.current,
@@ -2178,6 +2129,7 @@ export function TransportPanelContent() {
     locateMissingFile: handleLocateMissingFile,
     relinkMissingFile: handleRelinkMissingFile,
     removeMissingFile: handleRemoveMissingFile,
+    applyRelinkedSnapshot: handleFilesCollected,
   } = useMemo(
       () =>
         createMissingMediaHandlers({
@@ -3193,42 +3145,6 @@ export function TransportPanelContent() {
     [applyPlaybackSnapshot, runAction, selectedRegion, setStatus, t],
   );
 
-  // Warp: keep the same shape as transpose handler. The IPC carries both
-  // the toggle and the source BPM; when enabling for the first time we
-  // auto-fill source BPM with the timeline's effective tempo at the region
-  // start so the initial ratio is 1.0 (no audible change). The user then
-  // fine-tunes via the +/- stepper.
-  const handleSelectedRegionWarpToggle = useCallback(
-    (nextEnabled: boolean) => {
-      if (!selectedRegion) return;
-      const targetRegionId = selectedRegion.id;
-      const previousSourceBpm = selectedRegion.warpSourceBpm;
-      // When enabling and no source BPM has been configured, seed it with the
-      // effective tempo at the region start. When disabling we pass null so the
-      // backend leaves the previously-configured value untouched.
-      const effectiveBpm = getEffectiveBpmAt(song, selectedRegion.startSeconds);
-      const sourceBpm = nextEnabled
-        ? (previousSourceBpm ?? effectiveBpm)
-        : null;
-      void runAction(async () => {
-        const nextSnapshot = await updateSongRegionWarp(
-          targetRegionId,
-          nextEnabled,
-          sourceBpm,
-        );
-        if (nextEnabled) recordProductEvent("feature_warp");
-        // Refetch the SongView: toggling warp can flip overlapping clips
-        // between Bungee (warp-on) and Varispeed (warp-off + pitch), and
-        // both paths produce different audible durations than Direct. The
-        // old optimistic patch left clip widths stale until the next
-        // structural mutation.
-        await refreshSongView({ sync: true });
-        applyPlaybackSnapshot(nextSnapshot);
-      });
-    },
-    [applyPlaybackSnapshot, refreshSongView, runAction, selectedRegion, song],
-  );
-
   // One last-wins stream per region so a master-gain drag never has two
   // update_live_region_master_gain calls in flight: the command is `(async)`
   // on the Rust side and takes the session lock, so overlapping calls could
@@ -3377,7 +3293,6 @@ export function TransportPanelContent() {
     () =>
       createCompactSongHandlers({
         getSong: () => songRef.current,
-        getAutoWarp: () => appSettingsRef.current.autoWarp,
         refreshSongView,
         runAction,
         applyPlaybackSnapshot,
@@ -3396,7 +3311,6 @@ export function TransportPanelContent() {
         updateSongRegion,
         updateSongRegionKey,
         setSongRegionCompactWidth,
-        upsertSongTempoMarker,
         setSongRegionTempo,
         deleteSongRegion,
         exportRegionAsPackage,
@@ -4902,6 +4816,8 @@ export function TransportPanelContent() {
     handleTrackHeaderContextMenu,
     clipContextMenu,
   } = timelineMenus;
+  // Carriles de tempo y tono y «Desde aquí»: ver ./tempo/useLaneActions.
+  const { tempoLaneActions, pitchLaneActions } = useLaneActions(timelineMenus, t);
 
   // Tap-tempo handler. song + playhead position read through getters/refs so
   // the factory stays stable across renders. See ./tempo/tapTempoHandler.
@@ -4951,6 +4867,11 @@ export function TransportPanelContent() {
     applyTempo: handleSelectedRegionTempoChange,
     bpmByRegion,
   });
+  const soundingTransposeChange = useSoundingTransposeChange(
+    selectedRegion?.id,
+    pendingPitchGate.onTransposeChange,
+    timelineMenus.setPitchChangeSemitones,
+  );
 
   // Ruler/lane drag commits + cue editing. `song` and editAutomationCue (which
   // the menu factory rebuilds each render) are read through getters, so this
@@ -5054,6 +4975,10 @@ export function TransportPanelContent() {
       song,
       pendingAudioImports,
       automationTrackName: t("transport.automation.trackName"),
+      tempoLaneVisible,
+      tempoTrackName: t("transport.tempoLane.trackName"),
+      pitchLaneVisible,
+      pitchTrackName: t("transport.pitchLane.trackName"),
     });
   // Mirror the visible-track order into a ref so the global mouse handlers
   // (which intentionally don't re-bind on every track/zoom change) can map a
@@ -5795,6 +5720,10 @@ export function TransportPanelContent() {
     if (clipFadeDrag.tryBegin(event, event.currentTarget, trackClips)) {
       return;
     }
+    // Un borde del clip: recortarlo en vez de moverlo (clipTrim).
+    if (clipTrimDrag.tryBegin(event, event.currentTarget, trackClips)) {
+      return;
+    }
 
     const hitClip = lanePointerToClip(
       trackClips,
@@ -6339,9 +6268,10 @@ export function TransportPanelContent() {
   audioDeviceDescriptorsRef.current = audioDeviceDescriptors;
   const effectiveEnabledOutputChannels = useMemo(
     () =>
-      normalizeEnabledOutputChannelsForOutputCount(
+      routingOutputChannels(
         appSettings.enabledOutputChannels,
         selectedOutputChannelCount,
+        isGuestMirrorMode(),
       ),
     [appSettings.enabledOutputChannels, selectedOutputChannelCount],
   );
@@ -6454,7 +6384,6 @@ export function TransportPanelContent() {
     onResizeSong: songViewHandlers.resizeSong, onMoveSong: songViewHandlers.moveSong,
     runAction, setStatus,
     onSelectedRegionTransposeChange: pendingPitchGate.onTransposeChange,
-    onSelectedRegionWarpToggle: handleSelectedRegionWarpToggle,
     onSelectedRegionTempoChange: pendingPitchGate.onTempoChange,
     workspaceEndSeconds: workspaceDurationSeconds,
     onRenameSong: handleCompactRenameSong,
@@ -6505,7 +6434,7 @@ export function TransportPanelContent() {
       >
         <AndroidBackGuard />
         <MidiMapBanner describe={formatMidiLearnCommandLabel} />
-        <BusyOverlay visible={isShellBusy} feedback={busyFeedback} displayPercent={displayPercent} />
+        <BusyOverlay visible={isShellBusy} feedback={busyFeedback} />
         <MissingMidiWarningModal deviceName={missingMidiDeviceWarning} onDismiss={handleDismissMissingMidiDeviceWarning} onDontShowAgain={handleHideMissingMidiDeviceWarning} />
         <StructureGuardDialog onEditOriginal={structureHandlers.editOriginal} />
         <SongStructurePanel handlers={structureHandlers} />
@@ -6687,6 +6616,8 @@ export function TransportPanelContent() {
           onCommitVolume={commitVoiceGuideVolumeDraft}
         />
         <GuideTrackMissingPrompt settings={appSettings} />
+        <SongInfoPrompt />
+        <MedleyDialogHost />
 
         <PadsPopover
           open={isPadsPopoverOpen}
@@ -7082,12 +7013,8 @@ export function TransportPanelContent() {
                         setStatus(t("transport.status.jumpCancelled"));
                       })
                     }
-                    onSelectedRegionTransposeChange={
-                      pendingPitchGate.onTransposeChange
-                    }
+                    onSelectedRegionTransposeChange={soundingTransposeChange}
                     selectedRegionEffectiveBpm={selectedRegionEffectiveBpm}
-                    autoWarp={appSettings.autoWarp}
-                    onSelectedRegionWarpToggle={handleSelectedRegionWarpToggle}
                     onSelectedRegionTempoChange={pendingPitchGate.onTempoChange}
                     onSelectedRegionMasterGainChange={
                       handleSelectedRegionMasterGainChange
@@ -7404,6 +7331,8 @@ export function TransportPanelContent() {
                           }}
                           onAutomationCueEdit={handleAutomationCueEdit}
                           keyChangeCallbacks={timelineMenus.keyChangeCallbacks}
+                          tempoLaneActions={tempoLaneActions}
+                          pitchLaneActions={pitchLaneActions}
                           onAutomationLaneContextMenu={(event) => {
                             if (!song) {
                               return;
@@ -7655,7 +7584,6 @@ export function TransportPanelContent() {
               }
               onDefaultSongTemplateChange={handleDefaultSongTemplateChange}
               onAutoColorNewTracksChange={handleAutoColorNewTracksChange}
-              onAutoWarpChange={handleAutoWarpChange}
               onPrerenderedPitchChange={handlePrerenderedPitchChange}
               onReferenceImportedAudioChange={handleReferenceImportedAudioChange}
               onAutoSaveEnabledChange={handleAutoSaveEnabledChange}
@@ -7767,6 +7695,7 @@ export function TransportPanelContent() {
 
             <RenderSongModal />
             <LevelSongsModal onApplied={applyPlaybackSnapshot} />
+            <CollectFilesModal onCollected={handleFilesCollected} />
             {FEATURE_FLAGS.songAnalysis ? (
               <SongAnalysisModals onApplied={applyPlaybackSnapshot} />
             ) : null}

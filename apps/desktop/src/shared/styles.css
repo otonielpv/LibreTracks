@@ -1464,8 +1464,9 @@ html.lt-ios body {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgb(var(--lt-c-040708, 4 7 8) / 0.78);
-  backdrop-filter: blur(10px);
+  /* No backdrop blur: with a modal open over a playing timeline it was
+     recomputed for the whole window every frame. */
+  background: rgb(var(--lt-c-040708, 4 7 8) / 0.86);
 }
 
 .lt-settings-modal {
@@ -2437,7 +2438,8 @@ html.lt-ios body {
 
 .lt-render-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Four selects: file type, depth or bitrate, rate, channels. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
 }
 
@@ -3853,6 +3855,31 @@ html.lt-ios body {
 .lt-settings-toggle-copy small {
   color: rgb(var(--lt-c-e5e2e1, 229 226 225) / 0.66);
   font: 500 0.84rem/1.55 "Space Grotesk", sans-serif;
+}
+
+.lt-blocked-audio-drivers {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-blocked-audio-drivers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lt-blocked-audio-drivers li > span {
+  display: grid;
+  min-width: 0;
+}
+
+.lt-blocked-audio-drivers strong {
+  overflow-wrap: anywhere;
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
 }
 
 .lt-settings-toggle {
@@ -6074,12 +6101,15 @@ html[data-lt-light="1"] .lt-track-header::before {
   box-shadow: inset 0 1px 0 rgb(var(--lt-highlight-rgb, 255 255 255) / 0.04);
 }
 
+/* Sin will-change en barra, pico y clip: con 41 pistas eran ~120 capas
+   compuestas y su layerización (PaintArtifactCompositor::Update) se comía más
+   de la mitad del frame en la Tab A7 (22 → 59 fps al quitarlo junto con no
+   pintar los medidores fuera de pantalla). */
 .lt-track-meter-bar {
   position: absolute;
   inset: 0;
   clip-path: inset(100% 0 0 0);
   opacity: 0;
-  will-change: clip-path, opacity;
   transition: opacity 90ms linear;
   background: linear-gradient(
     180deg,
@@ -6101,7 +6131,6 @@ html[data-lt-light="1"] .lt-track-header::before {
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  will-change: transform, opacity;
   transform: translateY(100%);
 }
 
@@ -6129,7 +6158,6 @@ html[data-lt-light="1"] .lt-track-header::before {
   pointer-events: none;
   transform: scale(0);
   transform-origin: center bottom;
-  will-change: transform, opacity;
   transition: transform 90ms linear, opacity 90ms linear;
 }
 
@@ -6591,27 +6619,24 @@ html[data-lt-light="1"] .lt-track-header::before {
 }
 
 /* Los hijos del overlay de la regla heredan el `scaleX` que CanvasTimeline
-   aplica MIENTRAS el zoom esta sin confirmar. Lo que mide en SEGUNDOS (la banda
-   de una region) DEBE estirarse con el; lo que mide en PIXELES -la zona tactil
-   de una marca- no: a 2x, una zona de 68px se vuelve un hueco invisible de
-   136px que se traga los toques de la marca vecina. Estas se contra-escalan con
-   1/scaleX, y su desplazamiento a la izquierda pasa de `margin-left` a una
-   traslacion multiplicada por la misma variable, para que siga valiendo los
-   mismos pixeles de pantalla (el padre escala tambien las traslaciones de sus
-   hijos).
+   aplica MIENTRAS el zoom esta sin confirmar (hasta 150 ms despues del ultimo
+   paso del gesto). Lo que mide en SEGUNDOS (la banda de una region) DEBE
+   estirarse con el; lo que mide en PIXELES -la zona tactil de una marca o de
+   un tempo- no: a 2x, una zona de 68px se vuelve un hueco invisible de 136px
+   que se traga los toques de la marca vecina.
 
-   Va bajo `.is-zoom-preview` a proposito: fuera del gesto la escala es 1 y esto
-   no haria nada, pero dejar un `transform` puesto en cada hotspot obliga al
-   WebView a tratarlos como capas propias en cada cuadro que la camara se mueve,
-   y con decenas de marcas se nota en un telefono. Ver
-   --lt-ruler-mark-scale-x en timeline/CanvasTimeline.tsx. */
+   Mientras dura, esas zonas se apartan en vez de contra-escalarse. Antes se
+   contra-escalaban con una variable CSS escrita en el overlay en cada cuadro,
+   pero una variable se hereda: cambiarla recalculaba el estilo de los ~140
+   hijos del overlay, y cada <button> se casa contra cientos de reglas
+   `... button` de este fichero. Eran ~19 ms por cuadro en la Tab A7 (pinch a
+   41 fps; sin esto, 53). Con dos dedos en la pantalla nadie toca una marca.
+
+   Va bajo `.is-zoom-preview`, que solo cambia al empezar y al acabar el gesto. */
 .lt-ruler-overlay-content.is-zoom-preview .lt-marker-hotspot,
 .lt-ruler-overlay-content.is-zoom-preview .lt-tempo-hotspot {
-  margin-left: 0;
-  transform-origin: 0 0;
-  transform:
-    translateX(calc(var(--lt-hotspot-offset-x) * var(--lt-ruler-mark-scale-x, 1)))
-    scaleX(var(--lt-ruler-mark-scale-x, 1));
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .lt-automation-hotspot {
@@ -7709,8 +7734,7 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   padding: 0.45rem 0.65rem;
   border: 1px solid rgb(var(--lt-accent-rgb) / 0.12);
   border-radius: 2px;
-  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.7);
-  backdrop-filter: blur(14px);
+  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.92);
   box-shadow: 0 12px 32px rgb(var(--lt-shadow-rgb, 0 0 0) / calc(0.24 * var(--lt-shadow-alpha, 1)));
   color: rgb(var(--lt-c-bacac5, 186 202 197) / 0.82);
   pointer-events: none;
@@ -7730,8 +7754,9 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   padding: 0.5rem 0.7rem;
   border: 1px solid rgb(var(--lt-accent-rgb) / 0.22);
   border-radius: 4px;
-  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.78);
-  backdrop-filter: blur(14px);
+  /* No backdrop blur: it sits over the timeline, whose playhead and
+     waveforms repaint every frame, so the blur was recomputed every frame. */
+  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.94);
   box-shadow: 0 12px 32px rgb(var(--lt-shadow-rgb, 0 0 0) / calc(0.28 * var(--lt-shadow-alpha, 1)));
   color: rgb(var(--lt-c-d2e0dc, 210 224 220) / 0.92);
   pointer-events: none;
@@ -8124,8 +8149,9 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(var(--lt-c-131313, 19 19 19) / 0.58);
-  backdrop-filter: blur(6px);
+  /* Opaque enough to read without a backdrop blur: the blur was recomputed
+     every frame for the whole window during long loads (see BusyOverlay). */
+  background: rgb(var(--lt-c-131313, 19 19 19) / 0.86);
 }
 
 .busy-overlay-card {
@@ -8186,25 +8212,10 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
 .busy-overlay-progress span {
   display: block;
   height: 100%;
+  width: 100%;
   background: rgb(var(--lt-c-5fd0a5, 95 208 165));
-  transition: width 160ms ease;
-  position: relative;
-}
-
-.busy-overlay-progress span::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgb(var(--lt-c-ffffff, 255 255 255) / 0.08) 35%,
-    rgb(var(--lt-c-ffffff, 255 255 255) / 0.22) 50%,
-    rgb(var(--lt-c-ffffff, 255 255 255) / 0.08) 65%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  animation: busy-overlay-progress-sheen 1.2s ease-in-out infinite;
+  transform-origin: left center;
+  transition: transform 400ms ease-out;
 }
 
 @keyframes busy-overlay-progress-sheen {
@@ -8225,8 +8236,7 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgb(var(--lt-c-131313, 19 19 19) / 0.6);
-  backdrop-filter: blur(12px);
+  background: rgb(var(--lt-c-131313, 19 19 19) / 0.86);
 }
 
 .lt-import-dialog {
@@ -15676,4 +15686,313 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
 
 .lt-disk-space-toast .lt-link-button {
   flex: none;
+}
+
+/* ── Carril de automatización de tempo (tempo/TempoLaneOverlay) ─────────────
+   Global como el de automatismos, en el color de acento: la curva y los
+   puntos los pinta el canvas (Renderer/drawTempoLane); esta capa solo recibe
+   el puntero y enseña el punto mientras se arrastra. */
+.lt-track-header.lt-midi-track-header.is-tempo {
+  background:
+    linear-gradient(180deg, rgb(var(--lt-accent-rgb) / 0.14) 0%, rgb(var(--lt-accent-rgb) / 0.07) 100%);
+  border-right-color: rgb(var(--lt-accent-rgb) / 0.25);
+  border-bottom-color: rgb(var(--lt-accent-rgb) / 0.2);
+  cursor: default;
+}
+
+.lt-track-header.is-tempo .lt-midi-header-row > .material-symbols-outlined {
+  color: var(--lt-accent);
+  font-size: 18px;
+}
+
+.lt-track-lane.is-tempo {
+  padding-top: 0;
+  border-top: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+  border-bottom: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+}
+
+.lt-tempo-lane-overlay {
+  touch-action: none;
+}
+
+.lt-tempo-drag-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.lt-tempo-drag-ghost-dot {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lt-accent);
+  box-shadow: 0 0 0 3px rgb(var(--lt-accent-rgb) / 0.3);
+}
+
+.lt-tempo-drag-ghost-label {
+  position: absolute;
+  left: 10px;
+  top: -24px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  font: 700 11px "Space Grotesk", sans-serif;
+  color: #000000;
+  background: var(--lt-accent);
+}
+
+/* Punto pegado al borde de arriba: la etiqueta, debajo (laneDrag.dragGhostClass). */
+.lt-tempo-drag-ghost.is-label-below .lt-tempo-drag-ghost-label {
+  top: 10px;
+}
+
+/* Anuncios personalizados en el panel de la voz guía (voiceGuide/customCuesStore). */
+.lt-voice-guide-custom-cues {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lt-voice-guide-custom-cues-hint {
+  flex-basis: 100%;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.lt-voice-guide-custom-cues-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* «Datos de la canción» (songInfo/SongInfoPrompt). */
+.lt-song-info-fields {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.lt-song-info-field {
+  display: grid;
+  gap: 4px;
+}
+
+.lt-song-info-field small {
+  opacity: 0.7;
+}
+
+.lt-song-info-never {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* Carril de tono (tempo/PitchLaneOverlay): lila, como los cambios de tono. */
+.lt-track-header.lt-midi-track-header.is-pitch {
+  background: linear-gradient(180deg, rgb(178 140 255 / 0.16) 0%, rgb(178 140 255 / 0.07) 100%);
+  border-right-color: rgb(178 140 255 / 0.28);
+  border-bottom-color: rgb(178 140 255 / 0.22);
+  cursor: default;
+}
+
+.lt-track-header.is-pitch .lt-midi-header-row > .material-symbols-outlined {
+  color: rgb(178 140 255);
+  font-size: 18px;
+}
+
+.lt-track-lane.is-pitch {
+  padding-top: 0;
+  border-top: 1px solid rgb(178 140 255 / 0.2);
+  border-bottom: 1px solid rgb(178 140 255 / 0.2);
+}
+
+.lt-pitch-drag-ghost .lt-tempo-drag-ghost-dot,
+.lt-pitch-drag-ghost .lt-tempo-drag-ghost-label {
+  background: rgb(178 140 255);
+}
+
+/* Asistente de medley */
+.lt-medley-modal {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.lt-medley-songs {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.lt-medley-song {
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.lt-medley-song-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lt-medley-song-index {
+  min-width: 18px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-medley-song-name {
+  flex: 1 1 140px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt-medley-song-key {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.lt-medley-icon-button {
+  background: transparent;
+  border: 1px solid var(--lt-border, rgba(127, 127, 127, 0.3));
+  border-radius: 6px;
+  color: inherit;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lt-medley-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lt-medley-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.lt-medley-section-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  background: transparent;
+  border: 1px dashed var(--lt-border, rgba(127, 127, 127, 0.4));
+  border-radius: 999px;
+  color: inherit;
+  padding: 2px 10px;
+  font-size: 12px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.lt-medley-section-chip.is-on {
+  border-style: solid;
+  border-color: var(--lt-accent, currentColor);
+  opacity: 1;
+}
+
+.lt-medley-section-chip small {
+  opacity: 0.7;
+}
+
+/* Teléfono en vertical (el asistente gira al abrirse): todo el ancho, botones
+   que se pueden tocar y el nombre de la canción en su propia línea. */
+@media (orientation: portrait) and (max-width: 500px) {
+  .lt-settings-modal.lt-medley-modal {
+    width: 100%;
+    max-height: calc(100dvh - var(--lt-safe-area-top) - var(--lt-safe-area-bottom) - 1rem);
+    padding: 0.85rem 0.75rem 0.75rem;
+  }
+
+  .lt-medley-modal .lt-settings-modal-header p {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .lt-medley-song-name {
+    flex: 1 1 calc(100% - 30px);
+    white-space: normal;
+  }
+
+  .lt-medley-song-key {
+    flex: 1 1 auto;
+  }
+
+  .lt-medley-icon-button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    font-size: 0.9rem;
+  }
+
+  .lt-medley-section-chip {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.85rem;
+  }
+}
+
+.lt-medley-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 1px 7px;
+  border: 1px solid var(--lt-accent, currentColor);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.lt-cleanup-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* Menú «Rejilla»: un botón de icono junto al imán y, al abrirlo, el mismo
+   popover que Vamp o Salto (en el móvil, la hoja de abajo). */
+.lt-grid-menu-panel {
+  left: 0;
+  transform: none;
+  width: max-content;
+  min-width: 0;
+  max-width: min(34rem, calc(100vw - 2rem));
+}
+
+.lt-grid-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lt-grid-menu-heading {
+  color: rgb(var(--lt-c-bacac5, 186 202 197));
+  font: 700 10px/1 "Space Grotesk", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.lt-grid-menu-panel .lt-segmented-control {
+  flex-wrap: wrap;
+}
+
+.lt-grid-menu-panel .lt-segmented-control button {
+  flex: 1 1 auto;
+  padding-inline: 0.6rem;
 }

@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { GridMenuButton } from "../grid/GridMenuButton";
 
 import {
   formatBpm,
@@ -26,6 +27,7 @@ import { SongGapVampToggle } from "../live/SongGapVampToggle";
 import { RegionTempoControl } from "./RegionTempoControl";
 import { PendingPitchApplyBar } from "../tempo/PendingPitchApplyBar";
 import { usePendingRegionPitch } from "../tempo/pendingPitchStore";
+import { soundingPitchChangeIn, useSoundingKeyStore } from "../keyChanges/soundingKeyStore";
 import { SnapIcon } from "./SnapIcon";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import { MidiMappable } from "../midi/MidiMappable";
@@ -59,6 +61,7 @@ function RegionMasterFaderComponent({
   onChange,
   onCommit,
 }: RegionMasterFaderProps) {
+  const { t } = useTranslation();
   const shiftPressedRef = useRef(false);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -80,7 +83,7 @@ function RegionMasterFaderComponent({
       <SongMasterMeter regionId={regionId} className="lt-region-master-fader-meter" />
       <input
         className="lt-region-master-fader-slider lt-fader is-master"
-        aria-label="Region master gain"
+        aria-label={t("timelineToolbar.regionMasterGainAria")}
         type="range"
         min={0}
         max={2}
@@ -155,8 +158,6 @@ type TimelineToolbarProps = {
   onSelectedRegionTransposeChange: (nextTransposeSemitones: number) => void;
   /** Effective timeline BPM at the start of the selected region. */
   selectedRegionEffectiveBpm: number;
-  autoWarp?: boolean;
-  onSelectedRegionWarpToggle: (nextEnabled: boolean) => void;
   onSelectedRegionTempoChange: (
     region: SongRegionSummary,
     nextBpm: number,
@@ -299,8 +300,6 @@ export function TimelineToolbar({
   onCancelPendingJump,
   onSelectedRegionTransposeChange,
   selectedRegionEffectiveBpm,
-  autoWarp = true,
-  onSelectedRegionWarpToggle,
   onSelectedRegionTempoChange,
   onSelectedRegionMasterGainChange,
   onSelectedRegionMasterGainCommit,
@@ -315,7 +314,13 @@ export function TimelineToolbar({
   const { t } = useTranslation();
   // Cambio de tono preparado: lo elegido y sin aplicar (ver pendingPitchStore).
   const pendingPitch = usePendingRegionPitch(selectedRegion?.id);
-  const shownTranspose = pendingPitch.transpose ?? selectedRegion?.transposeSemitones ?? 0;
+  // Pasado un cambio de tono de la pista de tono, lo que suena es el suyo:
+  // se enseña y se edita ese (ver useSoundingTransposeChange).
+  const soundingPitchChange = useSoundingKeyStore((state) =>
+    soundingPitchChangeIn(state, selectedRegion?.id)?.semitones ?? null,
+  );
+  const shownTranspose =
+    pendingPitch.transpose ?? soundingPitchChange ?? selectedRegion?.transposeSemitones ?? 0;
   const learnModeActive = midiLearnMode !== null;
   // Read here rather than threaded through the transport panel: only this
   // button and hooks/useFollowSongTracks use it.
@@ -382,29 +387,14 @@ export function TimelineToolbar({
       : t("timelineToolbar.songTransitionInstant");
   const songSummary = `${songJumpSummary} / ${songTransitionSummary}`;
   const regionSummary = selectedRegion
-    ? `${formatTransposeSemitones(selectedRegion.transposeSemitones)} st`
+    ? `${formatTransposeSemitones(shownTranspose)} st`
     : t("timelineToolbar.regionTransposeNoSelection");
   const regionControlsDisabled = !canEdit || controlsDisabled || !selectedRegion;
 
   const warpEnabled = selectedRegion?.warpEnabled ?? false;
   const warpSourceBpm = selectedRegion?.warpSourceBpm ?? null;
-  const warpRatio =
-    warpEnabled &&
-    warpSourceBpm &&
-    warpSourceBpm > 0 &&
-    selectedRegionEffectiveBpm > 0
-      ? selectedRegionEffectiveBpm / warpSourceBpm
-      : null;
   const warpSummary = selectedRegion
-    ? autoWarp
-      ? `${formatBpm(selectedRegionEffectiveBpm)} BPM`
-      : warpEnabled && warpSourceBpm && warpRatio
-      ? t("timelineToolbar.regionWarpRatioDisplay", {
-          source: formatBpm(warpSourceBpm),
-          target: formatBpm(selectedRegionEffectiveBpm),
-          ratio: warpRatio.toFixed(3),
-        })
-      : t("timelineToolbar.regionWarpSummaryOff")
+    ? `${formatBpm(selectedRegionEffectiveBpm)} BPM`
     : t("timelineToolbar.regionWarpNoSelection");
   const warpControlsDisabled = !canEdit || controlsDisabled || !selectedRegion;
 
@@ -514,6 +504,7 @@ export function TimelineToolbar({
           >
             <SnapIcon enabled={snapEnabled} />
           </button>
+          <GridMenuButton />
 
           {viewMode === "daw" ? (
             <button
@@ -1064,7 +1055,7 @@ export function TimelineToolbar({
                   />
                   <button
                     type="button"
-                    aria-label="Reset master gain to unity"
+                    aria-label={t("timelineToolbar.resetMasterGainAria")}
                     disabled={masterControlsDisabled}
                     onClick={() => onSelectedRegionMasterGainChange(1.0)}
                   >
@@ -1142,7 +1133,7 @@ export function TimelineToolbar({
           />
 
           <ControlGroup
-            title={t(autoWarp ? "setlistView.edit.tempoSection" : "timelineToolbar.regionWarpLabel")}
+            title={t("setlistView.edit.tempoSection")}
             summary={warpSummary}
             open={openGroup === "warp"}
             onToggleOpen={() =>
@@ -1153,28 +1144,6 @@ export function TimelineToolbar({
             details={
               selectedRegion ? (
                 <div className="lt-warp-panel">
-                  {!autoWarp ? <div className="lt-warp-panel-section">
-                    <span className="lt-warp-panel-label">Warp</span>
-                    <div className="lt-warp-panel-row">
-                      <button
-                        type="button"
-                        className={`lt-warp-toggle ${warpEnabled ? "is-active" : ""}`}
-                        aria-label={t("timelineToolbar.regionWarpToggleAria")}
-                        aria-pressed={warpEnabled}
-                        disabled={warpControlsDisabled}
-                        onClick={() => onSelectedRegionWarpToggle(!warpEnabled)}
-                      >
-                        {warpEnabled
-                          ? t("timelineToolbar.regionWarpToggleOn")
-                          : t("timelineToolbar.regionWarpToggleOff")}
-                      </button>
-                      <small className="lt-warp-semantics-hint">
-                        {warpEnabled
-                          ? t("timelineToolbar.regionWarpSemanticsOn")
-                          : t("timelineToolbar.regionWarpSemanticsOff")}
-                      </small>
-                    </div>
-                  </div> : null}
                   <RegionTempoControl
                     key={selectedRegion.id}
                     currentBpm={pendingPitch.bpm ?? selectedRegionEffectiveBpm}

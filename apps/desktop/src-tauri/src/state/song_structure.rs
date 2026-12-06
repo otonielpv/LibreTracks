@@ -262,6 +262,7 @@ pub(super) fn apply_structure(
         section_markers,
         automation_cues,
         keys,
+        pitch,
     } = built;
     let outside_before = governing_in_song(&previous, region.start_seconds, |p| !mine(p));
     let arranged_end_tempo = tempo_markers
@@ -324,6 +325,7 @@ pub(super) fn apply_structure(
                 start_seconds: next_start,
                 bpm,
                 ramp: false,
+                source_bpm: None,
             });
             tempo_flags.push(false);
         }
@@ -350,6 +352,11 @@ pub(super) fn apply_structure(
         // Cada sección suena en la nota que tenía en el original.
         if let Some(keys) = keys {
             target.set_key_map(keys);
+        }
+        // Y con el tono audible que tenía (cambios de tono incluidos).
+        if let Some(pitch) = pitch {
+            target.transpose_semitones = pitch.transpose;
+            target.pitch_changes = pitch.changes;
         }
     }
     if length_changes {
@@ -633,7 +640,7 @@ fn off_beat_warnings(
 /// tenía arreglos, se conservan; los bloques cuya sección ya no existe se
 /// quitan y se informa. Error si hay un arreglo aplicado: el timeline no es el
 /// original.
-fn capture_into(
+pub(super) fn capture_into(
     song: &mut Song,
     cues: &[AutomationCue],
     region_id: &str,

@@ -144,6 +144,8 @@ struct OfflineRenderRequest {
     VoiceGuideConfig voice_guide;           // used by outputs with include_voice_guide
     std::string      voice_guide_dir;
     std::string      voice_guide_lang;
+    // Anuncios personalizados (ver session/custom_cue.h).
+    std::vector<CustomCueSource> voice_guide_custom_cues;
 
     OfflineAutomation automation;
 };

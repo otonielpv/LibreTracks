@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { isTauriApp, listenToRegionMeters } from "../desktopApi";
 import { regionMeterDictionaryFromLevels, useMeterStore } from "../meterStore";
+import { cancelSharedFrame, requestSharedFrame } from "../frameGate";
 
 export function useRegionMeters() {
   useEffect(() => {
@@ -31,7 +32,7 @@ export function useRegionMeters() {
 
       pending = regionMeterDictionaryFromLevels(levels);
       if (frameId === null) {
-        frameId = window.requestAnimationFrame(flush);
+        frameId = requestSharedFrame(flush);
       }
     }).then((nextUnlisten) => {
       if (!active) {
@@ -45,7 +46,7 @@ export function useRegionMeters() {
     return () => {
       active = false;
       if (frameId !== null) {
-        window.cancelAnimationFrame(frameId);
+        cancelSharedFrame(frameId);
       }
       pending = null;
       unlisten?.();

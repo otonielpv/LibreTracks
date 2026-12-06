@@ -288,7 +288,8 @@ Result<std::vector<float>> decode_file_to_float32(
     int*               out_channel_count,
     Frame*             out_duration_frames,
     DecodeProgressCallback on_progress,
-    std::function<bool()> is_cancelled)
+    std::function<bool()> is_cancelled,
+    int*               out_sample_rate)
 {
     auto report_progress = [&](int progress_pct) {
         if (on_progress) {
@@ -346,6 +347,19 @@ Result<std::vector<float>> decode_file_to_float32(
     report_progress(72);
     if (is_cancelled && is_cancelled())
         return Result<std::vector<float>>::err("Decode cancelled");
+
+    // Already at the wanted rate (or the caller wants the file's own): hand the
+    // buffer over instead of letting the resampler's bypass copy it.
+    if (target_sample_rate <= 0 || target_sample_rate == fi.original_sample_rate) {
+        report_progress(85);
+        if (out_channel_count)   *out_channel_count   = fi.channel_count;
+        if (out_duration_frames) *out_duration_frames = total_read;
+        if (out_sample_rate)     *out_sample_rate     = fi.original_sample_rate;
+        raw.resize(static_cast<std::size_t>(total_read) *
+                   static_cast<std::size_t>(fi.channel_count));
+        return Result<std::vector<float>>::ok(std::move(raw));
+    }
+
     auto resampler = make_resampler();
     ResamplerDiagnostics resampler_diagnostics;
     auto resample_result = resampler->process(raw, fi.channel_count,
@@ -363,6 +377,7 @@ Result<std::vector<float>> decode_file_to_float32(
 
     if (out_channel_count)   *out_channel_count   = fi.channel_count;
     if (out_duration_frames) *out_duration_frames  = out_frames;
+    if (out_sample_rate)     *out_sample_rate      = target_sample_rate;
 
     return Result<std::vector<float>>::ok(std::move(resampled));
 }

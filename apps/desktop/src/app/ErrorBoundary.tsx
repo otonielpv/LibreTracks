@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { appendFrontendError } from "@libretracks/shared/desktopApi";
+import i18n from "../shared/i18n";
 
 interface Props {
   children: ReactNode;
@@ -46,11 +47,15 @@ export class ErrorBoundary extends Component<Props, State> {
         }}
       >
         <h1 style={{ fontSize: "18px", marginBottom: "8px" }}>
-          LibreTracks hit an unexpected error
+          {i18n.t("errorBoundary.title", {
+            defaultValue: "LibreTracks hit an unexpected error",
+          })}
         </h1>
         <p style={{ fontSize: "14px", opacity: 0.8, marginBottom: "16px" }}>
-          The error was saved to the log. Restart the app; if it keeps happening,
-          please report it with your error log.
+          {i18n.t("errorBoundary.body", {
+            defaultValue:
+              "The error was saved to the log. Restart the app; if it keeps happening, please report it with your error log.",
+          })}
         </p>
         <pre
           style={{

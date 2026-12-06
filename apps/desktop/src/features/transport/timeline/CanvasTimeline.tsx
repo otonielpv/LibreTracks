@@ -69,6 +69,7 @@ import { createTimelineVerticalScroller } from "./timelineVerticalScroll";
 import { isMobileApp } from "../desktopApi";
 import { consumeVideoRepaint } from "../video/videoCanvasState";
 import { consumeClipFadeRepaint } from "../clipFades/clipFadeCanvasState";
+import { consumeClipTrimRepaint } from "../clipTrim/clipTrimDrag";
 import { useTimelineUIStore } from "../uiStore";
 import {
   cancelGatedFrame,
@@ -715,16 +716,12 @@ export function TimelineRulerCanvas({
             // `left` + `scaleX(origin 0 0)` composition.
             overlayContentRef.current.style.transform = `translateX(${-cameraX}px) scaleX(${overlayScaleX})`;
             overlayContentRef.current.style.transformOrigin = "0 0";
-            overlayContentRef.current.style.setProperty(
-              "--lt-ruler-mark-scale-x",
-              `${overlayScaleX !== 0 ? 1 / overlayScaleX : 1}`,
-            );
-            // La contra-escala de las zonas tactiles de ancho fijo (banderas,
-            // tempo) sólo se activa mientras el zoom está sin confirmar. Fuera
-            // de ese rato la escala es 1 y la regla no haría nada: dejar un
-            // `transform` puesto en cada hotspot obliga al WebView a tratarlos
-            // como capas propias en cada cuadro que la cámara se mueve, que con
-            // decenas de marcas se nota en un teléfono.
+            // Mientras el zoom está sin confirmar, las zonas táctiles de ancho
+            // fijo (banderas, tempo) se apartan por CSS en vez de contra-
+            // escalarse: una variable heredada escrita aquí en cada cuadro
+            // recalculaba el estilo de todos los hijos del overlay (ver
+            // .is-zoom-preview en styles.css). La clase sólo cambia al empezar
+            // y al acabar el gesto.
             overlayContentRef.current.classList.toggle(
               "is-zoom-preview",
               overlayScaleX !== 1,
@@ -1160,7 +1157,8 @@ export function TimelineTrackCanvas({
           const drainedTiles = drainWaveformTileWork();
           const videoChanged = consumeVideoRepaint();
           const fadesChanged = consumeClipFadeRepaint();
-          return drainedTiles || videoChanged || fadesChanged;
+          const trimChanged = consumeClipTrimRepaint();
+          return drainedTiles || videoChanged || fadesChanged || trimChanged;
         },
       },
     );

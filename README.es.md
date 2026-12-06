@@ -4,6 +4,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111827)
 ![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-%3E%3D20-339933?logo=node.js&logoColor=white)
+[![Translation status](https://hosted.weblate.org/widget/libretracks/svg-badge.svg)](https://hosted.weblate.org/engage/libretracks/)
 
 LibreTracks es una DAW y estacion de reproduccion multitrack para directo, construida con Audio Engine v2 en C++ y una shell de escritorio en React/Tauri. El monorepo actual esta centrado en edicion no destructiva, saltos musicales entre secciones, importacion de audio y una frontera nativa que separa claramente la UI del audio realtime.
 
@@ -238,12 +239,18 @@ La transposicion por region de cancion tambien esta disponible, y los tracks exp
 └─ package.json            Manifest del workspace JavaScript y scripts raíz
 ```
 
+## Traducciones
+
+LibreTracks se traduce en [Weblate](https://hosted.weblate.org/engage/libretracks/): eliges tu idioma y traduces desde el navegador, sin Git. Lo que quede sin traducir sale en inglés. Detalles y convenciones en [docs/TRANSLATING.md](./docs/TRANSLATING.md).
+
+[![Estado de la traducción](https://hosted.weblate.org/widget/libretracks/multi-auto.svg)](https://hosted.weblate.org/engage/libretracks/)
+
 ## Notas para Desarrollo
 
 - La app es WAV-first en el estado actual del proyecto.
 - El routing de pistas parte de los buses `main` y `monitor`.
 - El transporte soporta saltos inmediatos, saltos a la siguiente marca y saltos cuantizados por compases.
-- Las etiquetas de UI salen de `apps/desktop/src/shared/i18n/en.ts` y `es.ts`; la documentación debe reutilizar esos textos exactos al describir la interfaz.
+- Las etiquetas de UI salen de `apps/desktop/src/locales/en.json` y `es.json`; la documentación debe reutilizar esos textos exactos al describir la interfaz. El resto de idiomas se traduce en Weblate: ver [docs/TRANSLATING.md](./docs/TRANSLATING.md).
 
 ## Licencia
 

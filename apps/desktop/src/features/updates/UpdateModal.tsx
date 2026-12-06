@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
-import type { AppLanguage } from "../../shared/i18n";
 import {
   downloadsPageUrl,
+  releaseNotesLanguage,
   extractReleaseNotesForLanguage,
   setSkippedVersion,
   snoozeUntil,
@@ -91,9 +91,7 @@ export function UpdateModal({
   onClose,
 }: UpdateModalProps) {
   const { t, i18n } = useTranslation();
-  const language: AppLanguage = i18n.language.toLowerCase().startsWith("es")
-    ? "es"
-    : "en";
+  const language = releaseNotesLanguage(i18n.language);
 
   const notes = useMemo(
     () => extractReleaseNotesForLanguage(release.body, language),
@@ -103,13 +101,13 @@ export function UpdateModal({
   const formattedDate = useMemo(() => {
     if (!release.publishedAt) return null;
     try {
-      return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+      return new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
         new Date(release.publishedAt),
       );
     } catch {
       return null;
     }
-  }, [release.publishedAt, language]);
+  }, [release.publishedAt, i18n.language]);
 
   const handleDownload = () => {
     void openUrl(downloadsPageUrl(language)).catch(() => undefined);

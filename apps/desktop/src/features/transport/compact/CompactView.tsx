@@ -129,7 +129,6 @@ type CompactViewProps = Omit<
   | "runAction"
   | "setStatus"
   | "onSelectedRegionTransposeChange"
-  | "onSelectedRegionWarpToggle"
   | "onSelectedRegionTempoChange"
   | "workspaceEndSeconds"
   | "waveformSummaries"
@@ -914,7 +913,7 @@ function CompactSongColumnComponent({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label={`Ancho de la columna ${region.name}`}
+        aria-label={t("compactView.columnWidthAria", { name: region.name })}
         aria-valuenow={Math.round(widthRem)}
         aria-valuemin={COMPACT_COLUMN_MIN_WIDTH_REM}
         aria-valuemax={COMPACT_COLUMN_MAX_WIDTH_REM}

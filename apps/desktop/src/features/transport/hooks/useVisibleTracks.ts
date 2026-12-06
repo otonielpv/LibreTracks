@@ -6,6 +6,8 @@ import { buildVisibleTracks } from "../helpers";
 import {
   toAutomationTrack,
   toPendingTrack,
+  toTempoTrack,
+  toPitchTrack,
   type PendingAudioImport,
   type TimelineTrackSummary,
 } from "../library/pendingAudioImports";
@@ -15,6 +17,12 @@ export type UseVisibleTracksOptions = {
   pendingAudioImports: PendingAudioImport[];
   /** Localised name for the synthetic automation lane. */
   automationTrackName: string;
+  /** Carril de automatización de tempo: arriba del todo cuando está visible. */
+  tempoLaneVisible?: boolean;
+  tempoTrackName?: string;
+  /** Carril de tono: debajo del de tempo. */
+  pitchLaneVisible?: boolean;
+  pitchTrackName?: string;
 };
 
 /** Folder ids the song says are collapsed, in a set the caller can diff. */
@@ -61,6 +69,10 @@ export function useVisibleTracks({
   song,
   pendingAudioImports,
   automationTrackName,
+  tempoLaneVisible = false,
+  tempoTrackName = "Tempo",
+  pitchLaneVisible = false,
+  pitchTrackName = "Tono",
 }: UseVisibleTracksOptions) {
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(
     new Set(),
@@ -110,13 +122,23 @@ export function useVisibleTracks({
       }
     }
 
+    // El carril de tempo va siempre el primero, como en Ableton (pertenece a
+    // la sesión entera, no a una pista). Solo con canciones: fuera de ellas el
+    // audio no se estira.
+    if (pitchLaneVisible && song && (song.regions ?? []).length > 0) {
+      realTracks.unshift(toPitchTrack(pitchTrackName));
+    }
+    if (tempoLaneVisible && song && (song.regions ?? []).length > 0) {
+      realTracks.unshift(toTempoTrack(tempoTrackName));
+    }
+
     return [
       ...realTracks,
       ...pendingAudioImports
         .filter((pendingImport) => pendingImport.showInTimeline)
         .map(toPendingTrack),
     ];
-  }, [automationTrackName, collapsedFolders, pendingAudioImports, song]);
+  }, [automationTrackName, collapsedFolders, pendingAudioImports, song, tempoLaneVisible, tempoTrackName, pitchLaneVisible, pitchTrackName]);
 
   return { collapsedFolders, setCollapsedFolders, visibleTracks };
 }

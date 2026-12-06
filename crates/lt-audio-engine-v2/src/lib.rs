@@ -3,6 +3,7 @@
 //! Exposes a safe `Engine` wrapper around the raw C ABI.
 //! The C++ shared library is loaded at link time (build.rs).
 
+mod channel_probe;
 mod commands;
 mod error;
 mod events;
@@ -15,6 +16,7 @@ mod snapshot;
 #[cfg(test)]
 mod tests;
 
+pub use channel_probe::*;
 pub use commands::*;
 pub use error::EngineError;
 pub use events::*;
@@ -130,14 +132,17 @@ impl PadClipLoader {
     /// Decode `<pads_dir>/<pad_id>/<key>.<ext>` and swap it into the pad
     /// renderer. Blocks for the decode duration (call off the engine lock, e.g.
     /// on a blocking task). `sample_rate <= 0` uses the current device rate.
-    pub fn load(&self, pads_dir: &str, pad_id: &str, key: i32, sample_rate: i32) {
+    /// Returns whether the renderer now holds a playable clip for that key:
+    /// false when the file is missing or could not be decoded. A key already
+    /// loaded from the same unchanged file returns at once without decoding.
+    pub fn load(&self, pads_dir: &str, pad_id: &str, key: i32, sample_rate: i32) -> bool {
         let pads_dir = match std::ffi::CString::new(pads_dir) {
             Ok(v) => v,
-            Err(_) => return,
+            Err(_) => return false,
         };
         let pad_id = match std::ffi::CString::new(pad_id) {
             Ok(v) => v,
-            Err(_) => return,
+            Err(_) => return false,
         };
         unsafe {
             lt_audio_engine_load_pad_clip(
@@ -146,7 +151,7 @@ impl PadClipLoader {
                 pad_id.as_ptr(),
                 key,
                 sample_rate,
-            );
+            ) != 0
         }
     }
 }

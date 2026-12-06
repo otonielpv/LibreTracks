@@ -7,6 +7,7 @@
 
 mod audio;
 mod commands;
+mod ableton_tempo;
 mod external_project;
 mod infra;
 mod link;
@@ -72,6 +73,12 @@ fn deep_link_plugin<R: tauri::Runtime>() -> impl tauri::plugin::Plugin<R> {
     // `()` explicito: sin plugin real que lo fije, el tipo de configuracion
     // del Builder no se puede inferir.
     tauri::plugin::Builder::<R, ()>::new("libretracks-deep-link-unused").build()
+}
+
+/// When this process was started as an ASIO probe child, probe, print and
+/// exit; otherwise return at once. `main` calls it before `run`.
+pub fn run_probe_child_if_requested() {
+    infra::audio_driver_probe::run_probe_child_if_requested();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -221,6 +228,10 @@ pub fn run() {
                 // matter of course, which would read as a crash every time.
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 infra::crash_report::install(&app_data_dir);
+                // Before the engine's first device scan: ASIO drivers are
+                // probed in a child process from here on (Windows).
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                infra::audio_driver_probe::install(&app_data_dir);
             }
             // A dead WebKit content process leaves a blank window; reload it.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -498,6 +509,8 @@ pub fn run() {
             commands::library::get_waveform_window,
             commands::library::get_library_waveform_summaries,
             audio::engine::get_audio_output_devices,
+            audio::engine::get_blocked_audio_drivers,
+            audio::engine::unblock_audio_driver,
             commands::system::get_audio_debug_snapshot,
             commands::system::get_audio_output_meter,
             commands::system::take_audio_idle_wake,
@@ -560,6 +573,9 @@ pub fn run() {
             commands::speech::download_speech_model,
             commands::project::import_song_package,
             commands::project::export_session_package,
+            commands::collect_files::get_collect_files_summary,
+            commands::collect_files::start_collect_files_into_session,
+            commands::collect_files::cancel_collect_files,
             commands::project::export_session_package_at,
             commands::project::import_session_package_at,
             commands::project::start_import_session_package_from_dialog,
@@ -568,6 +584,8 @@ pub fn run() {
             commands::project::remove_missing_file,
             commands::project::get_missing_media,
             commands::library::delete_library_asset,
+            commands::library::list_unused_library_assets,
+            commands::library::delete_unused_library_assets,
             commands::library::forget_library_assets,
             commands::library::move_library_asset,
             commands::library::create_library_folder,
@@ -727,6 +745,20 @@ pub fn run() {
             commands::timeline::upsert_song_tempo_marker,
             commands::timeline::delete_song_tempo_marker,
             commands::timeline::set_song_tempo_marker_ramp,
+            commands::timeline::insert_song_speed_point,
+            commands::timeline::apply_song_changes_at,
+            commands::timeline::set_song_click_tempo_at,
+            commands::timeline::get_song_sections_preview,
+            commands::timeline::create_medley,
+            commands::timeline::set_songs_medley,
+            commands::timeline::set_song_region_info,
+            commands::timeline::delete_song_pitch_change,
+            commands::timeline::update_song_pitch_change,
+            commands::settings::list_custom_voice_cues,
+            commands::settings::open_custom_cues_folder,
+            commands::timeline::set_song_speed_bpm,
+            commands::timeline::set_song_tempo_marker_speed,
+            commands::timeline::move_song_speed_point,
             commands::timeline::update_song_time_signature,
             commands::timeline::upsert_song_time_signature_marker,
             commands::timeline::delete_song_time_signature_marker,

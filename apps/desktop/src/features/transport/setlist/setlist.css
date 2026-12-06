@@ -3850,67 +3850,78 @@ html.lt-mobile .lt-setlist-video-clip.is-selected .lt-setlist-lane-trim {
   display: block;
 }
 
+/* ---- Pistas de tempo y tono de la DAW (lanes/EnvelopeLane) ---- */
+
+.lt-setlist-envelope-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.lt-setlist-lane-row.is-envelope .lt-setlist-lane-toggle .material-symbols-outlined {
+  font-size: 0.95rem;
+  vertical-align: middle;
+}
+
 /* ---- Tempo y compás (paso 15) ---- */
 
 .lt-setlist-lane-row.is-tempo {
   background: rgb(var(--lt-accent-rgb) / 0.03);
 }
 
-.lt-setlist-tempo-cell {
-  cursor: context-menu;
-}
-
-.lt-setlist-tempo-curve {
+/* Los cambios de compás que pinta el canvas del carril de tempo, pulsables:
+   abren el menú de la marca de la DAW. Invisibles, el texto ya está pintado. */
+.lt-setlist-envelope-meter {
   position: absolute;
-  inset: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.lt-setlist-tempo-curve path {
-  fill: none;
-  stroke: var(--lt-setlist-accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.lt-setlist-tempo-marker,
-.lt-setlist-meter-marker {
-  position: absolute;
-  top: 1px;
-  padding: 0 0.3rem;
+  bottom: 0;
+  width: 1.9rem;
+  height: 1rem;
+  padding: 0;
   border: 0;
-  border-left: 2px solid var(--lt-setlist-accent);
-  border-radius: 0 0.25rem 0.25rem 0;
-  background: rgb(var(--lt-c-131313, 19 19 19) / 0.85);
-  color: var(--lt-setlist-accent);
-  font: inherit;
-  font-size: 0.68rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1rem;
-  white-space: nowrap;
+  background: transparent;
   cursor: pointer;
 }
 
-.lt-setlist-tempo-marker.is-base {
-  border-left-color: var(--lt-setlist-text-muted);
+html.lt-mobile .lt-setlist-envelope-meter {
+  height: 1.6rem;
+}
+
+/* Edit → Canción: los cambios de tempo y de tono como lista (SongChangesSection). */
+.lt-song-changes-subheading {
+  margin: 0.4rem 0 0.2rem;
   color: var(--lt-setlist-text-muted);
-  cursor: default;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.lt-setlist-meter-marker {
-  top: auto;
-  bottom: 1px;
-  border-left-color: rgb(var(--lt-c-f2c45a, 242 196 90));
-  color: rgb(var(--lt-c-f2c45a, 242 196 90));
+.lt-song-changes-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-html.lt-mobile .lt-setlist-tempo-marker,
-html.lt-mobile .lt-setlist-meter-marker {
-  min-height: 1.6rem;
-  line-height: 1.6rem;
+.lt-song-changes-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
+
+.lt-song-changes-position {
+  min-width: 4.5rem;
+  color: var(--lt-setlist-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-setlist-settings-input.lt-song-changes-bpm {
+  width: 5.5rem;
+  flex: 0 0 auto;
+}
+
 
 /* ---- Letra (paso 16) ---- */
 

@@ -86,6 +86,12 @@ export const TIMELINE_RULER_HEIGHT = isMobileApp ? 94 : 134;
 /** The mounted row window snaps to multiples of this many rows, so scrolling
  * only re-renders when it crosses a block. */
 export const TRACK_WINDOW_BLOCK_ROWS = 8;
+/** Strips at or below which the compact/Setlist mixer mounts every strip. Much
+ * lower than the rows' threshold: a strip carries a fader, a pan, a routing
+ * select, a meter and several MIDI-mappable buttons, and a viewport shows ~10.
+ * Opening the Setlist with 41 tracks mounted them all and blocked the Tab A7
+ * for 0.4-1.0 s (2026-12-05). */
+export const MIXER_VIRTUALIZATION_MIN_STRIPS = 16;
 
 export const HARDWARE_OUTPUT_CHANNEL_COUNT = 8;
 export const LIBRARY_DRAG_EDGE_BUFFER_PX = 50;

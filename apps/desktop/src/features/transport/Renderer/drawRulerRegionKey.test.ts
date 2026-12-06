@@ -109,8 +109,8 @@ describe("drawRulerRegion key badge", () => {
   });
 });
 
-describe("drawRulerRegion warp badge", () => {
-  it("paints the warp badge next to the key and the source BPM", () => {
+describe("drawRulerRegion warp", () => {
+  it("paints no warp label nor source BPM on a warped region", () => {
     const { ctx, texts } = createContextSpy();
     drawRulerRegion(
       ctx,
@@ -120,27 +120,7 @@ describe("drawRulerRegion warp badge", () => {
       PPS,
       false,
     );
-    // All three ride together on the left, right after the region name.
-    expect(texts).toEqual(["Coro", "Dm", "warped", "100 BPM"]);
-  });
-
-  it("paints the warp badge even without a source BPM to show", () => {
-    const { ctx, texts } = createContextSpy();
-    drawRulerRegion(
-      ctx,
-      region({ warpEnabled: true, warpSourceBpm: null }),
-      WIDTH,
-      CAMERA_X,
-      PPS,
-      false,
-    );
-    expect(texts).toEqual(["Coro", "warped"]);
-  });
-
-  it("paints no warp badge when the region is not warped", () => {
-    const { ctx, texts } = createContextSpy();
-    drawRulerRegion(ctx, region({ key: "Dm" }), WIDTH, CAMERA_X, PPS, false);
-    expect(texts).not.toContain("warped");
+    expect(texts).toEqual(["Coro", "Dm"]);
   });
 });
 

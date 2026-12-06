@@ -26,6 +26,7 @@ import { clampRegionResizeEdge, regionResizeBounds } from "../timeline/regionRes
 import type { ContextMenuAction } from "../types";
 import { barSecondsAtFor } from "./songMapModel";
 import { SongCover } from "../songs/SongCoverImage";
+import { SongChangesSection } from "./SongChangesSection";
 
 type SetlistSongSettingsProps = { onOpenInDaw: () => void } & Pick<
   SongViewBindings,
@@ -41,7 +42,6 @@ type SetlistSongSettingsProps = { onOpenInDaw: () => void } & Pick<
   | "setStatus"
   | "onSnapshotApplied"
   | "onSelectedRegionTransposeChange"
-  | "onSelectedRegionWarpToggle"
   | "onSelectedRegionTempoChange"
   | "onTapTempo"
   | "workspaceEndSeconds"
@@ -190,7 +190,6 @@ function SetlistSongSettingsComponent({
   setStatus,
   onSnapshotApplied,
   onSelectedRegionTransposeChange,
-  onSelectedRegionWarpToggle,
   onSelectedRegionTempoChange,
   onTapTempo,
   onOpenInDaw,
@@ -318,21 +317,21 @@ function SetlistSongSettingsComponent({
           </button>
         </Field>
         <div className="lt-setlist-settings-row">
-          <ActionButton action={entry("transport.keyChanges.addAtCursor")} />
+          <button
+            type="button"
+            className="lt-setlist-settings-button"
+            aria-haspopup="menu"
+            onClick={(event) =>
+              menus.openMenu(event, t("transport.keyChanges.addAtPlace"), menus.addKeyChangeItems(region.id))
+            }
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">add</span>
+            {t("transport.keyChanges.addAtPlace")}
+          </button>
         </div>
       </SettingsSection>
 
       <SettingsSection icon="speed" title={t("setlistView.edit.tempoSection")}>
-        {!appSettings.autoWarp ? <Field label={t("setlistView.edit.warp")}>
-          <button
-            type="button"
-            className={`lt-setlist-settings-button${region.warpEnabled ? " is-active" : ""}`}
-            aria-pressed={region.warpEnabled}
-            onClick={() => onSelectedRegionWarpToggle(!region.warpEnabled)}
-          >
-            {region.warpEnabled ? t("setlistView.edit.warpOn") : t("setlistView.edit.warpOff")}
-          </button>
-        </Field> : null}
         <RegionTempoControl
           key={region.id}
           currentBpm={pendingPitch.bpm ?? currentBpm}
@@ -356,6 +355,8 @@ function SetlistSongSettingsComponent({
           <ActionButton action={entry("transport.menu.changeRegionWarpSourceBpm")} />
         </div>
       </SettingsSection>
+
+      <SongChangesSection song={song} region={region} menus={menus} />
 
       <SettingsSection icon="volume_up" title={t("setlistView.edit.levelSection")}>
         <Field label={t("setlistView.mixer.master")}>

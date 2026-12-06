@@ -264,7 +264,7 @@ TEST_CASE("a numbered variant plays its own clip when present") {
     auto session = make_session(MarkerKind::Chorus, 4.0, 120.0, 4, 4, /*variant=*/2);
     auto ch = render_all(r, session, kSampleRate * 6);
     // Section onset amplitude should be the variant's 0.70, not the base 0.50.
-    CHECK(section_onset_amplitude(ch[2]) == doctest::Approx(0.70f * 0.9f).epsilon(0.05));
+    CHECK(section_onset_amplitude(ch[2]) == doctest::Approx(0.70f * VoiceGuideRenderer::kClipGain).epsilon(0.05));
 }
 
 TEST_CASE("a numbered variant falls back to the base clip when absent") {
@@ -275,7 +275,7 @@ TEST_CASE("a numbered variant falls back to the base clip when absent") {
     auto session = make_session(MarkerKind::Verse, 4.0, 120.0, 4, 4, /*variant=*/3);
     auto ch = render_all(r, session, kSampleRate * 6);
     // Falls back to base amplitude 0.50.
-    CHECK(section_onset_amplitude(ch[2]) == doctest::Approx(0.50f * 0.9f).epsilon(0.05));
+    CHECK(section_onset_amplitude(ch[2]) == doctest::Approx(0.50f * VoiceGuideRenderer::kClipGain).epsilon(0.05));
 }
 
 TEST_CASE("section announcement ends right before the count bar, no overlap") {
@@ -294,12 +294,12 @@ TEST_CASE("section announcement ends right before the count bar, no overlap") {
     auto ch = render_all(r, session, kSampleRate * 6);
 
     // The section is amplitude 0.5; the counts are 0.10*n (n>=1 -> 0.1..). Find
-    // the last sample of the loud (>=0.4) section audio; it must land before the
+    // the last sample of the loud section audio (above every count); it must land before the
     // count bar start (2 s).
     int last_section = -1;
     const int count_bar_start = static_cast<int>(kSampleRate * 2.0);
     for (int i = 0; i < static_cast<int>(ch[2].size()); ++i)
-        if (std::abs(ch[2][static_cast<std::size_t>(i)]) > 0.4f) last_section = i;
+        if (std::abs(ch[2][static_cast<std::size_t>(i)]) > 0.45f * VoiceGuideRenderer::kClipGain) last_section = i;
     REQUIRE(last_section >= 0);
     // Section audio ends at or just before the count bar start (allow the choke
     // fade + a few ms of slack).
@@ -310,7 +310,7 @@ TEST_CASE("choke prevents overlapping voices from summing") {
     // A bank whose clips are LONG (1 s) so, without choke, the section clip
     // would still be playing when the count clips fire and they would sum to
     // ~2x amplitude. With choke the new clip silences the previous one, so the
-    // peak stays near a single voice (0.5 * gain 0.9 = 0.45), never ~0.9+.
+    // peak stays near a single voice (0.5 * kClipGain), never twice that.
     auto bank = std::make_shared<VoiceGuideClipBank>();
     bank->sample_rate = kSampleRate;
     const int len = kSampleRate; // 1 s clips
@@ -326,7 +326,7 @@ TEST_CASE("choke prevents overlapping voices from summing") {
     // territory without choke.
     auto session = make_session(MarkerKind::Chorus, 4.0, 240.0, 4, 4);
     auto ch = render_all(r, session, kSampleRate * 6);
-    // A single voice is 0.5 * gain 0.9 = 0.45. Two summed voices ~0.9. With the
+    // A single voice is 0.5 * kClipGain; two summed voices twice that. With the
     // ~20 ms choke crossfade, samples above the single-voice level should only
     // appear in those brief fade windows — never sustained for whole beats as
     // they would without choke. Assert the overlap fraction is tiny.
@@ -334,7 +334,7 @@ TEST_CASE("choke prevents overlapping voices from summing") {
     int audible = 0;
     for (float v : ch[2]) {
         if (std::abs(v) > 0.02f) ++audible;
-        if (std::abs(v) > 0.55f) ++overlapping;
+        if (std::abs(v) > 0.61f * VoiceGuideRenderer::kClipGain) ++overlapping;
     }
     REQUIRE(audible > 0);
     const double overlap_fraction =
@@ -415,8 +415,8 @@ TEST_CASE("nearby sections prioritize the section and cue over the count") {
         const auto channels = render_all(renderer, session, kSampleRate * 8);
         CHECK(renderer.diagnostics().announcements_fired == 3);
         CHECK(renderer.diagnostics().counts_fired == test_case.expected_counts);
-        CHECK(channels[2][4 * kSampleRate + kSampleRate / 4] == doctest::Approx(0.54f));
-        CHECK(channels[2][4 * kSampleRate + 3 * kSampleRate / 4] == doctest::Approx(0.63f));
+        CHECK(channels[2][4 * kSampleRate + kSampleRate / 4] == doctest::Approx(0.6f * VoiceGuideRenderer::kClipGain));
+        CHECK(channels[2][4 * kSampleRate + 3 * kSampleRate / 4] == doctest::Approx(0.7f * VoiceGuideRenderer::kClipGain));
     }
 }
 
@@ -457,7 +457,7 @@ TEST_CASE("an intro a bar into a song is announced from the song start") {
         r.render(out, 4, frames, static_cast<double>(kSampleRate), start, &session, {});
     }
     CHECK(r.diagnostics().announcements_fired == 1);
-    CHECK(ch[2][4 * kSampleRate + kSampleRate / 4] == doctest::Approx(0.54f));
+    CHECK(ch[2][4 * kSampleRate + kSampleRate / 4] == doctest::Approx(0.6f * VoiceGuideRenderer::kClipGain));
     // Beats at 4.0 and 4.5s fall under the name: only "3, 4" remain.
     CHECK(r.diagnostics().counts_fired == 2);
 }
@@ -722,7 +722,7 @@ TEST_CASE("count markers speak their number on their own beat") {
         CAPTURE(n);
         const auto at = static_cast<std::size_t>(kSampleRate * n / 2 + 10);
         // count[n] is a pulse of 0.10 * n, played at 0.9.
-        CHECK(std::abs(ch[2][at]) == doctest::Approx(0.09f * static_cast<float>(n)).epsilon(0.05));
+        CHECK(std::abs(ch[2][at]) == doctest::Approx(0.1f * VoiceGuideRenderer::kClipGain * static_cast<float>(n)).epsilon(0.05));
         CHECK(std::abs(ch[2][at - 20]) == doctest::Approx(0.0f));
     }
 }
@@ -788,8 +788,8 @@ TEST_CASE("a cue in a section's lead window is chained before the intact count")
     // Cue audio (0.30) is present somewhere before the count bar.
     bool cue_audio = false;
     for (int i = 0; i < static_cast<int>(kSampleRate * 2.0); ++i)
-        if (std::abs(ch[2][static_cast<std::size_t>(i)]) > 0.25f
-            && std::abs(ch[2][static_cast<std::size_t>(i)]) < 0.35f)
+        if (std::abs(ch[2][static_cast<std::size_t>(i)]) > 0.28f * VoiceGuideRenderer::kClipGain
+            && std::abs(ch[2][static_cast<std::size_t>(i)]) < 0.39f * VoiceGuideRenderer::kClipGain)
             cue_audio = true;
     CHECK(cue_audio);
 }
@@ -813,8 +813,8 @@ TEST_CASE("the chained cue does not displace the count off the downbeat") {
     for (int i = 0; i < static_cast<int>(ch[2].size()); ++i) {
         const float a = std::abs(ch[2][static_cast<std::size_t>(i)]);
         if (a > 0.02f) last_audible = i;
-        if (a > 0.40f) saw_section = true;            // 0.50 * 0.9 ≈ 0.45
-        if (a > 0.20f && a < 0.35f) saw_cue = true;   // 0.30 * 0.9 ≈ 0.27
+        if (a > 0.44f * VoiceGuideRenderer::kClipGain) saw_section = true;  // section 0.50 * gain
+        if (a > 0.22f * VoiceGuideRenderer::kClipGain && a < 0.39f * VoiceGuideRenderer::kClipGain) saw_cue = true;  // cue 0.30 * gain
     }
     CHECK(saw_section);
     CHECK(saw_cue);
@@ -1200,7 +1200,7 @@ std::shared_ptr<VoiceGuideClipBank> make_count_bank() {
 // off the marked amplitudes.
 int spoken_at(const std::vector<float>& ch, double seconds) {
     const auto frame = static_cast<std::size_t>(std::llround(seconds * kSampleRate)) + 20;
-    const float v = std::abs(ch[frame]) / 0.9f;   // clips fire at gain 0.9
+    const float v = std::abs(ch[frame]) / VoiceGuideRenderer::kClipGain;
     if (v < 0.02f) return 0;
     if (std::abs(v - 0.50f) < 0.01f) return -1;
     return static_cast<int>(std::lround(v / 0.10f));

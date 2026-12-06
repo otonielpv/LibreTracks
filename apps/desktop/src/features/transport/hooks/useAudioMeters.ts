@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { isTauriApp, listenToAudioMeters } from "../desktopApi";
 import { meterDictionaryFromLevels, useMeterStore } from "../meterStore";
 import { countUiActivity } from "../perf/uiActivity";
+import { cancelSharedFrame, requestSharedFrame } from "../frameGate";
 
 export function useAudioMeters() {
   useEffect(() => {
@@ -33,7 +34,7 @@ export function useAudioMeters() {
 
       pendingMeters = meterDictionaryFromLevels(levels);
       if (frameId === null) {
-        frameId = window.requestAnimationFrame(flushMeters);
+        frameId = requestSharedFrame(flushMeters);
       }
     }).then((nextUnlisten) => {
       if (!active) {
@@ -47,7 +48,7 @@ export function useAudioMeters() {
     return () => {
       active = false;
       if (frameId !== null) {
-        window.cancelAnimationFrame(frameId);
+        cancelSharedFrame(frameId);
       }
       pendingMeters = null;
       unlisten?.();

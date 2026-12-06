@@ -1,5 +1,5 @@
 import { act, render, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSongStore } from "../songStore";
 import { useMeterStore } from "../meterStore";
@@ -48,6 +48,41 @@ describe("TrackMeter", () => {
     expect(channels(container)).toHaveLength(2);
     // A panned-left signal fills the left bar and leaves the right one empty.
     expect(left.bar.style.clipPath).not.toBe(right.bar.style.clipPath);
+  });
+
+  // Fuera de pantalla no se anima; al volver muestra el nivel de ese momento.
+  it("stops painting while off screen and reseats on the current level", () => {
+    let report: ((visible: boolean) => void) | null = null;
+    class FakeObserver {
+      constructor(private readonly callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        report = (visible) =>
+          this.callback(
+            [{ target, isIntersecting: visible } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    try {
+      const { container, unmount } = render(<TrackMeter trackId="drums" />);
+      const [left] = channels(container);
+      const idle = left.bar.style.clipPath;
+
+      act(() => report!(false));
+      act(() => {
+        useMeterStore.setState({ meters: { drums: { leftPeak: 0.8, rightPeak: 0.8 } } });
+      });
+      expect(left.bar.style.clipPath).toBe(idle);
+
+      act(() => report!(true));
+      expect(left.bar.style.clipPath).not.toBe(idle);
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("lights the clip only on the channel that clips", async () => {

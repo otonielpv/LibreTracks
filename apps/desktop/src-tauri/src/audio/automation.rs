@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(
             target,
             &AutomationJumpTarget::Marker {
-                marker_id: "m1".into()
+                marker_id: "m1".into(),
             }
         );
 

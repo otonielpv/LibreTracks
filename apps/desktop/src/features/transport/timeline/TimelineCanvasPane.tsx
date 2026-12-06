@@ -1,4 +1,5 @@
 import { clipFadeCursorAt } from "../clipFades/clipFadeDrag";
+import { clipTrimCursorAt } from "../clipTrim/clipTrimDrag";
 import {
   useEffect,
   useMemo,
@@ -31,7 +32,6 @@ import type {
   TimelineTrackSummary,
 } from "../library/pendingAudioImports";
 import {
-  formatBpm,
   formatTransposeSemitones,
   isMobileApp,
 } from "../desktopApi";
@@ -102,6 +102,8 @@ import {
   externalDropGuideColors,
 } from "./externalDropLook";
 import { TIMELINE_RULER_HEIGHT } from "../constants";
+import { TempoLaneOverlay, type TempoLaneActions } from "../tempo/TempoLaneOverlay";
+import { PitchLaneOverlay, type PitchLaneActions } from "../tempo/PitchLaneOverlay";
 import { MidiLearnBadge } from "../midi/MidiMappable";
 
 // Must stay in sync with the lane layout in Renderer/drawBackground.ts and
@@ -221,6 +223,10 @@ type TimelineCanvasPaneProps = {
    * cursor X to timeline seconds and offers "create automation cue here".
    */
   onAutomationLaneContextMenu: (event: ReactMouseEvent<HTMLDivElement>) => void;
+  /** Carril de automatización de tempo: arrastrar puntos, añadir, menús. */
+  tempoLaneActions?: TempoLaneActions;
+  /** Carril de tono: arrastrar escalones de semitonos, añadir, menús. */
+  pitchLaneActions?: PitchLaneActions;
   /**
    * Commit a region resize. Called once on pointer-up with the final
    * start/end seconds after snap + clamp have already been applied. The
@@ -394,6 +400,8 @@ export function TimelineCanvasPane({
   onAutomationCueContextMenu,
   onAutomationCueEdit,
   onAutomationLaneContextMenu,
+  tempoLaneActions,
+  pitchLaneActions,
   onRegionResizeCommit,
   onRegionMoveCommit,
   onRegionReorderCommit,
@@ -831,7 +839,13 @@ export function TimelineCanvasPane({
                 region.endSeconds,
                 pixelsPerSecond,
               );
-              const regionDescription = `Carril superior: región ${region.name}${region.warpEnabled ? ", warped" : ""}${region.warpEnabled && region.warpSourceBpm ? `, BPM original ${formatBpm(region.warpSourceBpm)}` : ""}${region.transposeSemitones !== 0 ? `, ${formatTransposeSemitones(region.transposeSemitones)} semitonos` : ""}`;
+              const regionDescription =
+                region.transposeSemitones !== 0
+                  ? t("transport.hotspots.regionTransposed", {
+                      name: region.name,
+                      semitones: formatTransposeSemitones(region.transposeSemitones),
+                    })
+                  : t("transport.hotspots.region", { name: region.name });
               return (
                 <button
                   key={region.id}
@@ -840,7 +854,6 @@ export function TimelineCanvasPane({
                   className={[
                     "lt-region-hotspot",
                     selectedRegionId === region.id ? "is-selected" : "",
-                    region.warpEnabled ? "is-warped" : "",
                   ].filter(Boolean).join(" ")}
                   aria-label={regionDescription}
                   title={regionDescription}
@@ -1266,6 +1279,64 @@ export function TimelineCanvasPane({
               // which is the track's own height when it carries an offset.
               const rowHeight = trackLayout.heightOf(track.id);
 
+              if (track.isTempo) {
+                return (
+                  <div
+                    key={track.id}
+                    className="lt-track-lane-row"
+                    data-track-id={track.id}
+                    style={{ height: rowHeight }}
+                  >
+                    <div
+                      className="lt-track-lane is-tempo"
+                      style={{ height: rowHeight, position: "relative" }}
+                    >
+                      {song && tempoLaneActions ? (
+                        <TempoLaneOverlay
+                          song={song}
+                          laneHeight={rowHeight}
+                          getCameraX={() => cameraXRef.current}
+                          getPixelsPerSecond={() =>
+                            livePixelsPerSecondRef.current ?? pixelsPerSecond
+                          }
+                          actions={tempoLaneActions}
+                          onEmptyMouseDown={(event) => onTrackLaneMouseDown(event, track, [])}
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              }
+
+              if (track.isPitch) {
+                return (
+                  <div
+                    key={track.id}
+                    className="lt-track-lane-row"
+                    data-track-id={track.id}
+                    style={{ height: rowHeight }}
+                  >
+                    <div
+                      className="lt-track-lane is-pitch"
+                      style={{ height: rowHeight, position: "relative" }}
+                    >
+                      {song && pitchLaneActions ? (
+                        <PitchLaneOverlay
+                          song={song}
+                          laneHeight={rowHeight}
+                          getCameraX={() => cameraXRef.current}
+                          getPixelsPerSecond={() =>
+                            livePixelsPerSecondRef.current ?? pixelsPerSecond
+                          }
+                          actions={pitchLaneActions}
+                          onEmptyMouseDown={(event) => onTrackLaneMouseDown(event, track, [])}
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              }
+
               if (isAutomationTrack) {
                 return (
                   <div
@@ -1418,7 +1489,7 @@ export function TimelineCanvasPane({
                     data-video-lane-track-id={track.kind === "video" ? track.id : undefined}
                     className={`lt-track-lane ${track.kind === "folder" ? "is-folder" : ""} ${track.kind === "midi" ? "is-midi" : ""} ${isPendingTrack ? "is-pending" : ""}`}
                     style={{ height: rowHeight }}
-                    aria-label={`Lane ${track.name}`}
+                    aria-label={t("transport.hotspots.laneAria", { name: track.name })}
                     onDragEnter={handleTimelineDragEnter}
                     onPointerDown={(event) => {
                       if (!isPendingTrack && armLaneTouchDrag(event, laneTouchAtRef)) {
@@ -1434,14 +1505,23 @@ export function TimelineCanvasPane({
                       trackClips.length > 0 && track.kind !== "midi" && track.kind !== "video"
                         ? (event) => {
                             if (event.buttons !== 0) return;
-                            const cursor = clipFadeCursorAt(
-                              event,
-                              event.currentTarget,
-                              trackClips,
-                              cameraXRef.current,
-                              livePixelsPerSecondRef.current || pixelsPerSecond,
-                              useTimelineUIStore.getState().selectedClipIds,
-                            );
+                            const cursor =
+                              clipFadeCursorAt(
+                                event,
+                                event.currentTarget,
+                                trackClips,
+                                cameraXRef.current,
+                                livePixelsPerSecondRef.current || pixelsPerSecond,
+                                useTimelineUIStore.getState().selectedClipIds,
+                              ) ||
+                              // Los bordes del clip se arrastran para recortarlo.
+                              clipTrimCursorAt(
+                                event,
+                                event.currentTarget,
+                                trackClips,
+                                cameraXRef.current,
+                                livePixelsPerSecondRef.current || pixelsPerSecond,
+                              );
                             if (event.currentTarget.style.cursor !== cursor) {
                               event.currentTarget.style.cursor = cursor;
                             }

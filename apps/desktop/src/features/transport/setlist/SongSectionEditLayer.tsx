@@ -182,7 +182,7 @@ function SongSectionEditLayerComponent({ song, region, handlers }: SongSectionEd
         marker.startSeconds,
         scale.pxPerSecond > 0 ? dx / scale.pxPerSecond : 0,
         starts,
-        snapEnabled,
+        snapEnabled && !moveEvent.shiftKey,
         widthPx,
       );
       const offsetPx = delta * scale.pxPerSecond;

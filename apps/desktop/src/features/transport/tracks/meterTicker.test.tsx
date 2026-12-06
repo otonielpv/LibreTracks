@@ -144,6 +144,50 @@ describe("shared meter ticker", () => {
     expect(meterTickerStats()).toMatchObject({ moving: 0, frameScheduled: false });
   });
 
+  // Tab A7 (2026-12-05): parado, el reloj seguía girando para siempre. Un
+  // objetivo igual al pico retenido (silencio → silencio, o un nivel quieto)
+  // renovaba la retención en cada frame (`currentDb >= peakHoldDb` con los dos
+  // iguales) y el medidor nunca dejaba de moverse.
+  it("comes to rest when a new target equals the held peak", () => {
+    const frames = installManualFrames();
+    const ids = trackIds(3);
+    render(
+      <>
+        {ids.map((id) => (
+          <TrackMeter key={id} trackId={id} />
+        ))}
+      </>,
+    );
+
+    // Dos lecturas distintas que caen en el mismo silencio del medidor.
+    act(() => useMeterStore.setState({ meters: meterDictionary(ids, 0.0005) }));
+    act(() => useMeterStore.setState({ meters: meterDictionary(ids, 0.0008) }));
+    for (let index = 0; index < 600 && frames.pending() > 0; index += 1) {
+      frames.frame(16);
+    }
+
+    expect(meterTickerStats()).toMatchObject({ moving: 0, frameScheduled: false });
+  });
+
+  it("comes to rest at a steady non-silent level", () => {
+    const frames = installManualFrames();
+    const ids = trackIds(3);
+    render(
+      <>
+        {ids.map((id) => (
+          <TrackMeter key={id} trackId={id} />
+        ))}
+      </>,
+    );
+
+    act(() => useMeterStore.setState({ meters: meterDictionary(ids, 0.5) }));
+    for (let index = 0; index < 600 && frames.pending() > 0; index += 1) {
+      frames.frame(16);
+    }
+
+    expect(meterTickerStats()).toMatchObject({ moving: 0, frameScheduled: false });
+  });
+
   it("does not scan the song's tracks once per meter on a song edit", () => {
     installManualFrames();
     const ids = trackIds(100);

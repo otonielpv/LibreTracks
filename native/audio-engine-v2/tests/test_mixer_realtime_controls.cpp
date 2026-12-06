@@ -803,6 +803,31 @@ TEST_CASE("pause at song end stops on the exact end frame and silences the rest"
     CHECK(mixer.song_end_pause_count() == 1);
 }
 
+TEST_CASE("inside a medley the song end does not pause: it rolls into the next song") {
+    SourceManager sources;
+    add_source(sources, "source", 0.5f, 48000 * 4);
+    auto session = two_song_session();
+    session->songs[0].regions[0].flows_into_next = true;
+    TransportClock clock(test::kFixtureSampleRate);
+    JumpScheduler scheduler;
+    Mixer mixer(session, &sources, &clock, &scheduler);
+    mixer.set_pause_at_song_end(true);
+    mixer.set_song_gap_vamp(true);
+
+    clock.seek(95700);
+    clock.play();
+    clock.clear_pending_start();
+
+    std::vector<float> left(kBlock, 0.0f), right(kBlock, 0.0f);
+    float* out[2] = {left.data(), right.data()};
+    mixer.render(out, 2, kBlock, clock.sample_rate());
+
+    CHECK(clock.position().state == TransportState::Playing);
+    CHECK(clock.position().frame == 95700 + kBlock);
+    CHECK(mixer.song_end_pause_count() == 0);
+    CHECK_FALSE(mixer.song_gap_vamp_active());
+}
+
 // "Vamp between songs": at a song end the transport parks on the next song's
 // first frame, but the click goes on at the ENDED song's tempo, for as long as
 // the band needs, until Play starts the next song.

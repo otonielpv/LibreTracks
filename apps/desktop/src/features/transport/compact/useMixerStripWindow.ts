@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { MIXER_VIRTUALIZATION_MIN_STRIPS } from "../constants";
 import { buildUniformRowLayout, type TrackRowLayout } from "../tracks/trackLayout";
 import { useTrackRowWindowStore } from "../tracks/useTrackRowWindow";
 import {
@@ -97,7 +98,7 @@ export function useMixerStripWindow(
     return resolveVisibleTrackRows(
       forLayout,
       { scrollTop: metricsRef.current.scrollLeft, clientHeight: metricsRef.current.clientWidth },
-      {},
+      { minRows: MIXER_VIRTUALIZATION_MIN_STRIPS },
     );
   };
   const base = resolve(layout);

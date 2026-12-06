@@ -14,6 +14,7 @@ fn marker(id: &str, start: f64, kind: MarkerKind) -> Marker {
         variant: None,
         color: None,
         category_override: None,
+        cue_name: None,
     }
 }
 
@@ -71,6 +72,7 @@ fn full_structure() -> SongStructure {
                 start_seconds: 0.0,
                 bpm: 120.0,
                 ramp: false,
+                source_bpm: None,
             }],
             time_signature_markers: vec![TimeSignatureMarker {
                 id: "ts1".into(),
@@ -97,6 +99,7 @@ fn full_structure() -> SongStructure {
                     mix_scene_id: None,
                 }],
             }],
+            pitch: None,
         },
         sections: vec![
             OriginalSection {
@@ -154,6 +157,8 @@ fn region_with(structure: Option<SongStructure>) -> SongRegion {
         cover_image: None,
         voice_guide_count_style: None,
         structure,
+        pitch_changes: Vec::new(),
+        medley: None,
     }
 }
 

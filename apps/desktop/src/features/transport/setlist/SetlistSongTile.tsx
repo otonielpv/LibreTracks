@@ -179,6 +179,15 @@ function SetlistSongTileComponent({
           {layout !== "short" ? (
             <span className="lt-setlist-song-duration">{duration}</span>
           ) : null}
+          {region.medley ? (
+            <span
+              className="lt-medley-badge"
+              title={region.flowsIntoNext ? t("transport.medley.flowsAria") : undefined}
+            >
+              {t("transport.medley.badge", { name: region.medley })}
+              {region.flowsIntoNext ? " ↓" : ""}
+            </span>
+          ) : null}
         </span>
       </span>
       {layout !== "short" ? <ArrangementBadge region={region} /> : null}

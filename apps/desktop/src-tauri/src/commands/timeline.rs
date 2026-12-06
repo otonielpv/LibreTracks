@@ -320,6 +320,7 @@ pub fn create_section_marker(
     variant: Option<u8>,
     name: Option<String>,
     category_override: Option<libretracks_core::MarkerCategory>,
+    cue_name: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<TransportSnapshot, String> {
     let mut session = state
@@ -334,6 +335,7 @@ pub fn create_section_marker(
             variant,
             name,
             category_override,
+            cue_name,
             &state.audio,
         )
         .map_err(|error| error.to_string())
@@ -1070,6 +1072,7 @@ pub fn set_section_marker_kind(
     section_id: String,
     kind: MarkerKind,
     variant: Option<u8>,
+    cue_name: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<TransportSnapshot, String> {
     let mut session = state
@@ -1078,7 +1081,7 @@ pub fn set_section_marker_kind(
         .map_err(|_| DesktopError::StatePoisoned.to_string())?;
 
     session
-        .set_section_marker_kind(&section_id, kind, variant, &state.audio)
+        .set_section_marker_kind(&section_id, kind, variant, cue_name, &state.audio)
         .map_err(|error| error.to_string())
 }
 
@@ -1194,6 +1197,152 @@ pub fn set_song_tempo_marker_ramp(
 
     session
         .set_song_tempo_marker_ramp(&marker_id, ramp, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Añade un punto de velocidad (automatización de tempo que cambia la
+/// velocidad del audio) en `start_seconds` (vista), opcionalmente ya con tempo.
+#[tauri::command(async)]
+pub fn insert_song_speed_point(
+    start_seconds: f64,
+    bpm: Option<f64>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .insert_song_speed_point(start_seconds, bpm, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// «Desde aquí»: tempo (cambia la velocidad del audio) y/o tono (semitonos,
+/// sin cambiar la velocidad) desde `start_seconds` (vista). Un paso de deshacer.
+#[tauri::command(async)]
+pub fn apply_song_changes_at(
+    start_seconds: f64,
+    bpm: Option<f64>,
+    semitones: Option<i32>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .apply_song_changes_at(start_seconds, bpm, semitones, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Tempo, compás y escala de la grabación de una canción (diálogo «Datos de
+/// la canción»). `key`: ausente = no tocar; `null`/vacío = sin escala.
+#[tauri::command(async)]
+pub fn set_song_region_info(
+    region_id: String,
+    bpm: Option<f64>,
+    signature: Option<String>,
+    key: Option<String>,
+    set_key: Option<bool>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    let key = set_key.unwrap_or(false).then_some(key);
+    session
+        .set_song_region_info(&region_id, bpm, signature, key, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Cambia los semitonos y/o la posición (vista) de un cambio de tono.
+#[tauri::command(async)]
+pub fn update_song_pitch_change(
+    change_id: String,
+    semitones: Option<i32>,
+    start_seconds: Option<f64>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .update_song_pitch_change(&change_id, semitones, start_seconds, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Borra un cambio de tono audible.
+#[tauri::command(async)]
+pub fn delete_song_pitch_change(
+    change_id: String,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .delete_song_pitch_change(&change_id, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// El tempo que suena desde un punto de velocidad o el arranque de una canción.
+#[tauri::command(async)]
+pub fn set_song_speed_bpm(
+    point: crate::state::SpeedPointRef,
+    bpm: f64,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .set_song_speed_bpm(&point, bpm, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Convierte una marca de tempo en punto de velocidad o la devuelve a
+/// describir la grabación.
+#[tauri::command(async)]
+pub fn set_song_tempo_marker_speed(
+    marker_id: String,
+    changes_speed: bool,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .set_song_tempo_marker_speed(&marker_id, changes_speed, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Mueve un punto de velocidad a `start_seconds` (vista) dentro de su canción.
+#[tauri::command(async)]
+pub fn move_song_speed_point(
+    marker_id: String,
+    start_seconds: f64,
+    bpm: Option<f64>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .move_song_speed_point(&marker_id, start_seconds, bpm, &state.audio)
         .map_err(|error| error.to_string())
 }
 
@@ -1687,5 +1836,69 @@ pub fn delete_tracks(
 
     session
         .delete_tracks(&track_ids, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Las secciones de una canción para elegirlas en el asistente de medley, sin
+/// capturar ni cambiar nada.
+#[tauri::command(async)]
+pub fn get_song_sections_preview(
+    region_id: String,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<crate::models::view::StructureSectionSummary>, String> {
+    let session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .song_sections_preview(&region_id)
+        .map_err(|error| error.to_string())
+}
+
+/// Crea o rehace un medley (ver `state::medley`). Un paso de deshacer.
+#[tauri::command(async)]
+pub fn create_medley(
+    plan: crate::state::MedleyPlan,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .create_medley(plan, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// Pone o quita (`name` nulo/vacío) el medley de varias canciones.
+#[tauri::command(async)]
+pub fn set_songs_medley(
+    region_ids: Vec<String>,
+    name: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .set_songs_medley(&region_ids, name.as_deref(), &state.audio)
+        .map_err(|error| error.to_string())
+}
+
+/// «Ajustar el clic al tempo de la pista»: marca de tempo que mueve la
+/// cuadrícula, el clic y la voz guía sin cambiar nunca la velocidad del audio.
+#[tauri::command(async)]
+pub fn set_song_click_tempo_at(
+    start_seconds: f64,
+    bpm: f64,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .set_song_click_tempo_at(start_seconds, bpm, &state.audio)
         .map_err(|error| error.to_string())
 }

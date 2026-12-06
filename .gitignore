@@ -132,6 +132,9 @@ skills-lock.json
 # Generador del borrador de Reddit: herramienta de marketing, no del producto.
 scripts/announce/
 
+# Material del videotutorial (guion, notas y prompts de montaje)
+docs/video-tutorial/
+
 # Compatible speech workers (scripts/build-speech-worker.mjs)
 target-speech-avx/
 target-speech-sse2/

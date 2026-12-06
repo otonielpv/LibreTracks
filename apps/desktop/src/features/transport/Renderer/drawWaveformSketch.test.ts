@@ -139,12 +139,13 @@ describe("drawWaveformSketch", () => {
 
     drawWaveformSketch(ctx, clip(), waveform, RECT);
 
-    // Dos contornos de 64 buckets por arriba y por abajo. La versión anterior
+    // Dos contornos, uno por canal, cada uno en su mitad. La versión anterior
     // dibujaba siempre un único canal a altura completa y saltaba al llegar el
     // tile definitivo.
-    expect(points).toHaveLength(64 * 2 * 2);
-    expect(points.slice(0, 64 * 2).every((point) => point.y < 50)).toBe(true);
-    expect(points.slice(64 * 2).every((point) => point.y > 50)).toBe(true);
+    const half = points.length / 2;
+    expect(points.length).toBeGreaterThan(0);
+    expect(points.slice(0, half).every((point) => point.y < 50)).toBe(true);
+    expect(points.slice(half).every((point) => point.y > 50)).toBe(true);
   });
 
   it("no dibuja nada si no hay sitio o no hay onda", () => {
@@ -156,5 +157,92 @@ describe("drawWaveformSketch", () => {
       }),
     ).toBe(false);
     expect(narrow.points).toHaveLength(0);
+  });
+});
+
+describe("drawWaveformSketch: resolución y estabilidad", () => {
+  // Onda de 60 s con un LOD fino (256 frames) y otro grueso (4096).
+  function twoLodWaveform(): WaveformSummaryDto {
+    const make = (resolutionFrames: number) => {
+      const count = Math.ceil((60 * 48000) / resolutionFrames);
+      const maxPeaks = Array.from({ length: count }, (_, i) => (i % 7 === 0 ? 0.9 : 0.1));
+      return {
+        resolutionFrames,
+        bucketCount: count,
+        maxPeaks,
+        minPeaks: maxPeaks.map((peak) => -peak),
+      };
+    };
+    return {
+      waveformKey: "audio/long.wav",
+      version: 1,
+      durationSeconds: 60,
+      sampleRate: 48000,
+      lods: [make(256), make(4096)],
+    } as unknown as WaveformSummaryDto;
+  }
+  const longClip = {
+    ...clip(),
+    sourceWindowDurationSeconds: 60,
+    sourceDurationSeconds: 60,
+    durationSeconds: 60,
+  } as ClipSummary;
+
+  it("elige el LOD por lo que se ve, aunque sólo se pinte un trozo del clip", () => {
+    // 1 s del clip a 400 px (400 px/s): hace falta el LOD fino. Elegirlo como
+    // si 400 columnas cubriesen los 60 s cogía el de 16384 (bloques).
+    const { points, ctx } = createTracingContext();
+    drawWaveformSketch(ctx, longClip, twoLodWaveform(), {
+      fromRatio: 10 / 60,
+      toRatio: 11 / 60,
+      left: 0,
+      width: 400,
+      top: 0,
+      height: 100,
+      maxBuckets: 400,
+    });
+    // Un pico alto cada 7 valores del LOD: en 1 s hay ~27 con el fino
+    // (256 frames) y ~2 con el grueso (4096). Se cuentan los tramos altos del
+    // contorno superior.
+    const top = points.slice(0, points.length / 2);
+    let peaks = 0;
+    for (let i = 0; i < top.length; i += 1) {
+      const high = top[i].y < 50 - 0.5 * 42;
+      const wasHigh = i > 0 && top[i - 1].y < 50 - 0.5 * 42;
+      if (high && !wasHigh) peaks += 1;
+    }
+    expect(peaks).toBeGreaterThan(15);
+  });
+
+  it("mover el borde del clip no cambia las columnas que siguen visibles", () => {
+    // Recortar el PRINCIPIO a 10 px/s: borde e inicio en la fuente se mueven
+    // juntos. Las columnas en el tramo que sigue visible deben ser idénticas.
+    const tops = (trimSeconds: number) => {
+      const { points, ctx } = createTracingContext();
+      const duration = 30 - trimSeconds;
+      drawWaveformSketch(
+        ctx,
+        {
+          ...longClip,
+          sourceStartSeconds: trimSeconds,
+          durationSeconds: duration,
+          sourceWindowDurationSeconds: duration,
+        },
+        twoLodWaveform(),
+        {
+          fromRatio: 0,
+          toRatio: 1,
+          left: 0.3 + trimSeconds * 10,
+          width: duration * 10,
+          top: 0,
+          height: 100,
+          maxBuckets: Math.ceil(duration * 10),
+        },
+      );
+      return points
+        .filter((p) => p.x > 40 && p.x < 200 && p.y < 50)
+        .map((p) => `${p.x.toFixed(3)}:${p.y.toFixed(3)}`);
+    };
+    expect(tops(1.234)).toEqual(tops(0));
   });
 });

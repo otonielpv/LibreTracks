@@ -10,7 +10,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import i18n from "../shared/i18n";
-import enMessages from "../shared/i18n/en";
+import { LOCALES } from "../shared/i18n/resources";
+
+const enMessages = LOCALES.en;
 import { useTransportStore as transportStore } from "../features/transport/store";
 import { useSongStore } from "../features/transport/songStore";
 import { useChartEditorStore } from "../features/transport/charts/chartEditorStore";
@@ -46,6 +48,7 @@ import {
 } from "../features/redundancy/redundancyStore";
 import { INITIAL_LYRICS_STATE, useLyricsStore } from "../features/lyrics/lyricsStore";
 import { useLevelSongsStore } from "../features/transport/levelSongs/levelSongsStore";
+import { useCollectFilesStore } from "../features/transport/collectFiles/collectFilesStore";
 import { useMixSceneEditorStore } from "../features/transport/panels/mixScenes/mixSceneEditorStore";
 import { useTrackEqStore } from "../features/transport/eq/trackEqStore";
 import { useRenderStore } from "../features/transport/render/renderStore";
@@ -224,6 +227,22 @@ vi.mock("../features/transport/desktopApi", async (importOriginal) => {
     upsertSongTempoMarker: vi.fn(testDesktopApiMock.upsertSongTempoMarker),
     deleteSongTempoMarker: vi.fn(testDesktopApiMock.deleteSongTempoMarker),
     setSongTempoMarkerRamp: vi.fn(testDesktopApiMock.setSongTempoMarkerRamp),
+    applySongChangesAt: vi.fn(testDesktopApiMock.applySongChangesAt),
+    getSongSectionsPreview: vi.fn(testDesktopApiMock.getSongSectionsPreview),
+    createMedley: vi.fn(testDesktopApiMock.createMedley),
+    setSongClickTempoAt: vi.fn(testDesktopApiMock.setSongClickTempoAt),
+    listUnusedLibraryAssets: vi.fn(testDesktopApiMock.listUnusedLibraryAssets),
+    deleteUnusedLibraryAssets: vi.fn(testDesktopApiMock.deleteUnusedLibraryAssets),
+    setSongsMedley: vi.fn(testDesktopApiMock.setSongsMedley),
+    setSongRegionInfo: vi.fn(testDesktopApiMock.setSongRegionInfo),
+    deleteSongPitchChange: vi.fn(testDesktopApiMock.deleteSongPitchChange),
+    updateSongPitchChange: vi.fn(testDesktopApiMock.updateSongPitchChange),
+    listCustomVoiceCues: vi.fn(testDesktopApiMock.listCustomVoiceCues),
+    openCustomCuesFolder: vi.fn(testDesktopApiMock.openCustomCuesFolder),
+    insertSongSpeedPoint: vi.fn(testDesktopApiMock.insertSongSpeedPoint),
+    setSongSpeedBpm: vi.fn(testDesktopApiMock.setSongSpeedBpm),
+    setSongTempoMarkerSpeed: vi.fn(testDesktopApiMock.setSongTempoMarkerSpeed),
+    moveSongSpeedPoint: vi.fn(testDesktopApiMock.moveSongSpeedPoint),
     openProject: vi.fn(testDesktopApiMock.openProject),
     pickAndImportSong: vi.fn(testDesktopApiMock.pickAndImportSong),
     pickAndImportExternalProject: vi.fn(testDesktopApiMock.pickAndImportExternalProject),
@@ -465,6 +484,7 @@ beforeEach(async () => {
   // que lo abra lo dejaria abierto encima de la siguiente.
   useRenderStore.setState({ target: null });
   useLevelSongsStore.setState({ open: false });
+  useCollectFilesStore.setState({ open: false });
   useMixSceneEditorStore.setState({ open: false });
   useTrackEqStore.setState({ openTrackId: null });
   useSongAnalysisStore.setState({ target: null });
