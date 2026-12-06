@@ -1464,8 +1464,9 @@ html.lt-ios body {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgb(var(--lt-c-040708, 4 7 8) / 0.78);
-  backdrop-filter: blur(10px);
+  /* No backdrop blur: with a modal open over a playing timeline it was
+     recomputed for the whole window every frame. */
+  background: rgb(var(--lt-c-040708, 4 7 8) / 0.86);
 }
 
 .lt-settings-modal {
@@ -7733,8 +7734,7 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   padding: 0.45rem 0.65rem;
   border: 1px solid rgb(var(--lt-accent-rgb) / 0.12);
   border-radius: 2px;
-  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.7);
-  backdrop-filter: blur(14px);
+  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.92);
   box-shadow: 0 12px 32px rgb(var(--lt-shadow-rgb, 0 0 0) / calc(0.24 * var(--lt-shadow-alpha, 1)));
   color: rgb(var(--lt-c-bacac5, 186 202 197) / 0.82);
   pointer-events: none;
@@ -7754,8 +7754,9 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   padding: 0.5rem 0.7rem;
   border: 1px solid rgb(var(--lt-accent-rgb) / 0.22);
   border-radius: 4px;
-  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.78);
-  backdrop-filter: blur(14px);
+  /* No backdrop blur: it sits over the timeline, whose playhead and
+     waveforms repaint every frame, so the blur was recomputed every frame. */
+  background: rgb(var(--lt-c-0a0a0a, 10 10 10) / 0.94);
   box-shadow: 0 12px 32px rgb(var(--lt-shadow-rgb, 0 0 0) / calc(0.28 * var(--lt-shadow-alpha, 1)));
   color: rgb(var(--lt-c-d2e0dc, 210 224 220) / 0.92);
   pointer-events: none;
@@ -8148,8 +8149,9 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(var(--lt-c-131313, 19 19 19) / 0.58);
-  backdrop-filter: blur(6px);
+  /* Opaque enough to read without a backdrop blur: the blur was recomputed
+     every frame for the whole window during long loads (see BusyOverlay). */
+  background: rgb(var(--lt-c-131313, 19 19 19) / 0.86);
 }
 
 .busy-overlay-card {
@@ -8210,25 +8212,10 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
 .busy-overlay-progress span {
   display: block;
   height: 100%;
+  width: 100%;
   background: rgb(var(--lt-c-5fd0a5, 95 208 165));
-  transition: width 160ms ease;
-  position: relative;
-}
-
-.busy-overlay-progress span::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgb(var(--lt-c-ffffff, 255 255 255) / 0.08) 35%,
-    rgb(var(--lt-c-ffffff, 255 255 255) / 0.22) 50%,
-    rgb(var(--lt-c-ffffff, 255 255 255) / 0.08) 65%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  animation: busy-overlay-progress-sheen 1.2s ease-in-out infinite;
+  transform-origin: left center;
+  transition: transform 400ms ease-out;
 }
 
 @keyframes busy-overlay-progress-sheen {
@@ -8249,8 +8236,7 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgb(var(--lt-c-131313, 19 19 19) / 0.6);
-  backdrop-filter: blur(12px);
+  background: rgb(var(--lt-c-131313, 19 19 19) / 0.86);
 }
 
 .lt-import-dialog {

@@ -3,20 +3,23 @@ import { useTranslation } from "react-i18next";
 type BusyOverlayProps = {
   visible: boolean;
   feedback: { message: string; detail?: string; percent?: number } | null;
-  displayPercent: number | null;
 };
 
-export function BusyOverlay({
-  visible,
-  feedback,
-  displayPercent,
-}: BusyOverlayProps) {
+// Shown for the whole of a long load (a 3 GB session import takes minutes), so
+// it must cost the GPU next to nothing: no backdrop blur and no endless
+// animation behind it. A full-window blur with a spinner and a sheen inside
+// was recomputed every frame and held a church PC's GPU near 60% while
+// FreeShow and OBS ran beside it (field report 2026-12-06). The bar glides
+// between backend steps with a CSS transform transition instead of a
+// requestAnimationFrame loop, which re-rendered the whole transport panel on
+// every frame.
+export function BusyOverlay({ visible, feedback }: BusyOverlayProps) {
   const { t } = useTranslation();
   if (!visible) return null;
 
   const percent =
-    typeof displayPercent === "number"
-      ? Math.max(0, Math.min(100, displayPercent))
+    typeof feedback?.percent === "number"
+      ? Math.max(0, Math.min(100, feedback.percent))
       : null;
 
   return (
@@ -39,7 +42,7 @@ export function BusyOverlay({
             aria-valuenow={Math.round(percent)}
             aria-valuetext={feedback?.message}
           >
-            <span style={{ width: `${percent}%` }} />
+            <span style={{ transform: `scaleX(${percent / 100})` }} />
           </div>
         ) : null}
         {feedback?.detail ? <small>{feedback.detail}</small> : null}
