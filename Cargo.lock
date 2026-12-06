@@ -2692,7 +2692,7 @@ dependencies = [
 
 [[package]]
 name = "libretracks-desktop"
-version = "1.18.2"
+version = "1.19.0"
 dependencies = [
  "base64 0.22.1",
  "flacenc",
