@@ -38,6 +38,7 @@ import {
 } from "../../telemetry/telemetry";
 import { noteStoreReviewMoment } from "../../storeReview/storeReview";
 import { useOpenWithFile } from "./useOpenWithFile";
+import { isImportDestinationCancelled } from "../importDestinationCancelled";
 import { templateDroppedRuleCount } from "../panels/mixScenes/sceneRules";
 import { getSong } from "../songStore";
 import { readStoredDefaultViewMode } from "../defaultViewMode";
@@ -305,7 +306,24 @@ export function useProjectActions({
    */
   function handleImportSessionClick(sourcePath?: string) {
     return runProjectLoadFlow(
-      () => importSessionPackage(sourcePath),
+      async () => {
+        try {
+          return await importSessionPackage(sourcePath);
+        } catch (error) {
+          if (!isImportDestinationCancelled(error)) {
+            throw error;
+          }
+          // The .ltset was chosen but the "save imported session as" dialog
+          // was closed: say why nothing opened instead of failing silently.
+          setStatus(
+            t("transport.status.importSessionNeedsDestination", {
+              defaultValue:
+                "Importación cancelada. Tras elegir el archivo .ltset, elige dónde guardar la sesión importada.",
+            }),
+          );
+          return null;
+        }
+      },
       t("transport.shell.importingSession", {
         defaultValue: "Importando sesión...",
       }),

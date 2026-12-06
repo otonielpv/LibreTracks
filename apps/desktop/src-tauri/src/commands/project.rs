@@ -3311,6 +3311,12 @@ enum AndroidPackageSource {
     Local(std::path::PathBuf),
 }
 
+/// Returned when the user picks a `.ltset` but closes the "save imported
+/// session as" dialog. The frontend matches it (`isImportDestinationCancelled`)
+/// and explains that a destination is needed instead of doing nothing.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const IMPORT_DESTINATION_CANCELLED_TAG: &str = "LT_IMPORT_DESTINATION_CANCELLED";
+
 /// `package_path` skips the FIRST dialog only.
 ///
 /// A set fetched from the cloud is already on disk, so asking the user to pick
@@ -3446,8 +3452,11 @@ pub async fn start_import_session_package_from_dialog(
             .set_file_name(&crate::state::default_project_file_name(&default_name))
             .save_file();
 
+        // Not a silent `Ok(false)` like the first dialog: the user already chose
+        // the .ltset, so closing this one reads as "the import did nothing".
+        // A Mac user reported exactly that; the UI turns the tag into a hint.
         let Some(target_pick) = target_pick else {
-            return Ok(false);
+            return Err(IMPORT_DESTINATION_CANCELLED_TAG.to_string());
         };
 
         let target_song_dir = match session_dir_from_pick(&target_pick) {

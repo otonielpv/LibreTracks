@@ -1835,6 +1835,7 @@
       "settingsLanguageSystem": "Idioma ajustado al predeterminado del sistema.",
       "libraryImportStarting": "Preparando importacion de assets...",
       "songImported": "Cancion importada en la sesion actual.",
+      "importSessionNeedsDestination": "Importación cancelada. Tras elegir el archivo .ltset, elige dónde guardar la sesión importada.",
       "sessionExported": "Sesión exportada.",
       "externalProjectImported": "Proyecto de Reaper/Ableton importado en la sesion actual.",
       "externalProjectImportedAndSaved": "Proyecto de Reaper/Ableton importado y guardado.",
