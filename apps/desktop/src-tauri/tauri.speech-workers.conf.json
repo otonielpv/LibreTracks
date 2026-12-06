@@ -1,0 +1,5 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/lt-speech-worker", "binaries/lt-speech-worker-avx"]
+  }
+}

@@ -2671,6 +2671,7 @@ dependencies = [
  "libretracks-pco",
  "libretracks-project",
  "libretracks-remote",
+ "libretracks-speech",
  "libretracks-video",
  "lt-audio-engine-v2",
  "midir",
@@ -2697,7 +2698,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
- "whisper-rs",
  "zip",
 ]
 
@@ -2792,6 +2792,14 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tower-http 0.5.2",
+]
+
+[[package]]
+name = "libretracks-speech"
+version = "0.0.1"
+dependencies = [
+ "libretracks-analysis",
+ "whisper-rs",
 ]
 
 [[package]]

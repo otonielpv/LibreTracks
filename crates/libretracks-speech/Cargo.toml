@@ -1,0 +1,31 @@
+[package]
+name = "libretracks-speech"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Speech recognition of guide tracks ("Analizar canción"): whisper.cpp and the
+# protocol of the worker process that runs it apart from the app.
+#
+# Two builds of the same code:
+# - inside the app (default): whisper.cpp for the x86 baseline in
+#   .cargo/config.toml (AVX, AVX2, FMA, F16C), fast on any CPU since ~2013;
+# - `lt-speech-worker`, built twice by scripts/build-speech-worker.mjs for the
+#   CPUs the fast build would crash on: `--features compat-avx` (AVX only)
+#   and `--features compat` (no extension at all, plain SSE2). build.rs
+#   refuses a worker whose GGML_* flags would let more in.
+
+[features]
+# Basic worker: every x86 extension off (SSE2), runs on any x86-64.
+compat = []
+# AVX worker: AVX only (Sandy/Ivy Bridge, AMD FX). Twice as fast as the basic
+# one on the same CPU (1.8 s vs 3.7 s an announcement, measured 2026-12-06).
+compat-avx = []
+
+[[bin]]
+name = "lt-speech-worker"
+path = "src/bin/lt-speech-worker.rs"
+
+[dependencies]
+libretracks-analysis = { path = "../libretracks-analysis" }
+whisper-rs = "0.16"

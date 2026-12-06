@@ -337,13 +337,17 @@ switch (mode) {
       { env: runEnv },
     );
     break;
-  case "build":
-    run(
-      "npm",
-      ["--prefix", "apps/desktop", "run", "tauri:build"],
-      { env: runEnv },
-    );
+  case "build": {
+    // The compatible speech workers (CPUs without AVX2) go into the bundle on
+    // x86 Windows/Linux, as in release.yml.
+    const tauriArgs = ["--prefix", "apps/desktop", "run", "tauri:build"];
+    if (process.platform !== "darwin" && process.arch === "x64") {
+      run("node", ["scripts/build-speech-worker.mjs"], { env: runEnv });
+      tauriArgs.push("--", "--config", "src-tauri/tauri.speech-workers.conf.json");
+    }
+    run("npm", tauriArgs, { env: runEnv });
     break;
+  }
   // Build de MEDICIÓN (docs/plans/completed/ui-performance/PROTOCOLO.md).
   //
   // `tauri build --debug` empaqueta el bundle de frontend de PRODUCCIÓN (sin

@@ -43,8 +43,9 @@ futures-util = "0.3"
 sha2 = "0.10"
 # Speech recognition of guide tracks ("Analizar canción"): whisper.cpp,
 # built with CMake for every platform (see .cargo/whisper-msvc-release.cmake
-# for Windows, and the iOS and Android pipelines).
-whisper-rs = "0.16"
+# for Windows, and the iOS and Android pipelines), and the protocol of the
+# worker process it runs in on desktop.
+libretracks-speech = { path = "../../../crates/libretracks-speech" }
 zip = "2"
 hound = "3"
 symphonia = { version = "0.5", default-features = false, features = ["aac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }

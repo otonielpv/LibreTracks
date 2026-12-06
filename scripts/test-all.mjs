@@ -57,6 +57,8 @@ const suites = [
       "libretracks-link",
       "-p",
       "libretracks-analysis",
+      "-p",
+      "libretracks-speech",
     ],
   },
   {

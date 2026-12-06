@@ -1006,6 +1006,10 @@ const es = {
         "Para reconocer los anuncios de cualquier voz (hombre o mujer, español o inglés) hace falta descargar el reconocimiento de voz una vez ({{megabytes}} MB). Sin él solo se reconocen las guías grabadas con la voz de la app.",
       speechDownload: "Descargar ({{megabytes}} MB)",
       speechFailed: "No se pudo descargar: {{error}}",
+      speechCpu:
+        "El procesador de este equipo no puede ejecutar el reconocimiento de voz (necesita AVX2). Los anuncios se comparan con los clips de voz de la app.",
+      speechCrashed:
+        "El reconocimiento de voz falló y los anuncios se compararon con los clips de voz de la app. El detalle está en el registro de errores (Configuración > Diagnóstico).",
       speechSuggestion:
         "Descarga el reconocimiento de voz en la configuración y vuelve a analizar para reconocer estos anuncios solos.",
       fromMusic: "Sin click: estimarlo de la música",

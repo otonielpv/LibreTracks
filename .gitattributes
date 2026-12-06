@@ -5,3 +5,8 @@
 # Golden files compared byte for byte with include_str!: a CRLF checkout
 # would make the comparison fail on Windows.
 crates/libretracks-project/tests/fixtures/*.ltsession text eol=lf
+
+# Batch files need CRLF: cmd misparses labels and the PowerShell polyglot
+# header of scripts/support/*.cmd with LF endings.
+*.cmd text eol=crlf
+*.bat text eol=crlf

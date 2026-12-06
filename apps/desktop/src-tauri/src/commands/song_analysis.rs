@@ -198,6 +198,10 @@ pub struct GuideResult {
     /// Speech recognition read the announcements (otherwise only the app's
     /// voice clips labelled them).
     pub speech_recognition: bool,
+    /// Why speech recognition did not read it although the model is there:
+    /// `"cpu"` (this processor cannot run it) or `"crashed"` (it failed and
+    /// the voice clips read the guide instead).
+    pub speech_unavailable: Option<&'static str>,
 }
 
 /// Where the analysis is, for the progress bar and its caption.
@@ -729,14 +733,18 @@ fn run_job(
             };
             let heard: &[f32] = if heard.is_empty() { &samples } else { &heard };
             let templates = voices_dir.map(load_guide_templates).unwrap_or_default();
-            let mut recogniser = speech_model.and_then(|model| {
-                crate::commands::speech::WhisperTranscriber::load(
+            let started = speech_model.map(|model| {
+                crate::commands::speech::start_recogniser(
                     model,
                     Box::new(|| ANALYSIS_CANCEL.load(Ordering::Acquire)),
                 )
             });
-            let speech_recognition = recogniser.is_some();
-            let analysis = match recogniser.as_mut() {
+            let (mut recogniser, mut speech_unavailable) = match started {
+                Some(Ok(recogniser)) => (Some(recogniser), None),
+                Some(Err(reason)) => (None, Some(reason)),
+                None => (None, None),
+            };
+            let mut analysis = match recogniser.as_mut() {
                 Some(inner) => {
                     let mut reporting = ReportingTranscriber {
                         inner,
@@ -749,6 +757,16 @@ fn run_job(
             if ANALYSIS_CANCEL.load(Ordering::Acquire) {
                 return Err(JobError::Cancelled);
             }
+            // The recogniser died partway: what it heard before is fine but
+            // the rest went unread. Read the whole guide again with the voice
+            // clips, as if it had never started.
+            if recogniser.as_ref().is_some_and(|r| r.failed()) {
+                recogniser = None;
+                speech_unavailable = Some(crate::commands::speech::SpeechUnavailable::Crashed);
+                analysis = analyze_guide_heard_from(&samples, heard, rate, &templates, None);
+            }
+            let speech_recognition = recogniser.is_some();
+            drop(recogniser);
             if let (Some(tempo), Some((click, click_rate))) = (&job.tempo, &unaccented_click) {
                 let reread = |as_eighths: bool| {
                     analyze_click_with_guide(
@@ -775,6 +793,7 @@ fn run_job(
             result.guide = Some(GuideResult {
                 analysis: as_played_guide(analysis, job.view_scale),
                 speech_recognition,
+                speech_unavailable: speech_unavailable.map(|reason| reason.as_str()),
             });
         }
         Ok(())
@@ -1296,6 +1315,7 @@ mod tests {
                 guide: Some(GuideResult {
                     analysis: guide,
                     speech_recognition: true,
+                    speech_unavailable: None,
                 }),
                 missing_files: vec![],
             };

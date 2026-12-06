@@ -9,6 +9,7 @@ import type {
   ProposedTempoMarker,
   KeyChangeInput,
   SectionChange,
+  SpeechModelStatus,
   TempoReading,
 } from "@libretracks/shared/desktopApi";
 import type { SongView, TransportSnapshot } from "@libretracks/shared/models";
@@ -22,6 +23,12 @@ type TempoChange = {
   tempoMarkers: ProposedTempoMarker[];
   signatureMarkers: ProposedSignatureMarker[];
 };
+const defaultSpeechStatus: SpeechModelStatus = {
+  supported: true,
+  downloaded: false,
+  sizeBytes: 59_707_625,
+};
+let speechStatus: SpeechModelStatus = defaultSpeechStatus;
 const analyzeSong = vi.fn<(request: AnalyzeSongRequest) => Promise<AnalyzeSongResult>>();
 const listenToSongAnalysisProgress = vi.fn(async () => () => {});
 const applySongAnalysis =
@@ -69,7 +76,7 @@ vi.mock("@libretracks/shared/desktopApi", async (importOriginal) => ({
     keyChanges: KeyChangeInput[] | null,
   ) => applySongAnalysis(regionId, tempo, key, sections, keyChanges),
   seekTransport: async () => ({}) as TransportSnapshot,
-  speechModelStatus: async () => ({ supported: true, downloaded: false, sizeBytes: 59_707_625 }),
+  speechModelStatus: async () => speechStatus,
   downloadSpeechModel: () => downloadSpeechModel(),
   listenToSpeechModelProgress: async () => () => {},
 }));
@@ -191,6 +198,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useSongAnalysisStore.setState({ target: null });
+});
+
+it("says why speech recognition did not read the guide when its process crashed", async () => {
+  analyzeSong.mockResolvedValue(
+    result({
+      tempo: null,
+      key: null,
+      guide: {
+        speechRecognition: false,
+        speechUnavailable: "crashed",
+        analysis: { announcements: [], groups: [] },
+      },
+    }),
+  );
+  render(<SongAnalysisModal onApplied={() => {}} />);
+  await analyzeAndReview();
+  await screen.findByText("transport.songAnalysis.speechCrashed");
+  expect(screen.getByText("transport.songAnalysis.noAnnouncements")).toBeTruthy();
+});
+
+it("tells a user whose processor cannot run speech recognition, instead of offering the download", async () => {
+  speechStatus = { supported: false, downloaded: false, sizeBytes: 59_707_625, unsupportedReason: "cpu" };
+  render(<SongAnalysisModal onApplied={() => {}} />);
+  await screen.findByText("transport.songAnalysis.speechCpu");
+  expect(screen.queryByText(/transport\.songAnalysis\.speechDownload/)).toBeNull();
+  speechStatus = defaultSpeechStatus;
 });
 
 async function analyzeAndReview() {

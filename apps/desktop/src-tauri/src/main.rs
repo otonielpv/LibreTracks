@@ -4,5 +4,8 @@
 )]
 
 fn main() {
+    if libretracks_desktop_lib::run_speech_worker_if_requested() {
+        return;
+    }
     libretracks_desktop_lib::run()
 }

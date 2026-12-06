@@ -495,6 +495,9 @@ export function SongAnalysisDialog({
                     onDownload={() => void downloadModel()}
                   />
                 ) : null}
+                {guideTrackId && speechModel?.unsupportedReason === "cpu" ? (
+                  <p className="lt-render-hint">{t("transport.songAnalysis.speechCpu")}</p>
+                ) : null}
               </>
             )}
           </div>
@@ -837,6 +840,15 @@ function GuideReview({
           {t("transport.songAnalysis.applySections", { count: placedCount })}
         </label>
       </h3>
+      {result.guide.speechUnavailable ? (
+        <p className="lt-render-warning">
+          {t(
+            result.guide.speechUnavailable === "cpu"
+              ? "transport.songAnalysis.speechCpu"
+              : "transport.songAnalysis.speechCrashed",
+          )}
+        </p>
+      ) : null}
       {groups.length === 0 ? (
         <p className="lt-render-notice">{t("transport.songAnalysis.noAnnouncements")}</p>
       ) : (

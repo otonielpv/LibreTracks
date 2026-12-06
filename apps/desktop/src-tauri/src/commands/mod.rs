@@ -21,6 +21,8 @@ pub mod render_automation;
 pub mod settings;
 pub mod song_analysis;
 pub mod speech;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod speech_worker;
 pub mod store_review;
 pub mod system;
 pub mod timeline;

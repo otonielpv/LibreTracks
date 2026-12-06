@@ -1840,8 +1840,14 @@ export type AnalyzeSongResult = {
     transposeSemitones: number;
   } | null;
   /** `speechRecognition`: the announcements were read by speech recognition,
-   * not only matched against the app's voice clips. */
-  guide: { analysis: GuideAnalysis; speechRecognition: boolean } | null;
+   * not only matched against the app's voice clips. `speechUnavailable`: why
+   * it did not although the model is there: "cpu" (this processor cannot run
+   * it) or "crashed" (it failed and the voice clips read the guide). */
+  guide: {
+    analysis: GuideAnalysis;
+    speechRecognition: boolean;
+    speechUnavailable?: "cpu" | "crashed" | null;
+  } | null;
   missingFiles: string[];
 };
 
@@ -1854,6 +1860,8 @@ export type SpeechModelStatus = {
   supported: boolean;
   downloaded: boolean;
   sizeBytes: number;
+  /** Why it is not supported: "cpu" = this processor lacks AVX2/FMA/F16C. */
+  unsupportedReason?: "cpu" | null;
 };
 
 export async function speechModelStatus(): Promise<SpeechModelStatus> {

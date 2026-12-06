@@ -9,6 +9,7 @@ members = [
     "crates/libretracks-cloud",
     "crates/libretracks-video",
     "crates/libretracks-analysis",
+    "crates/libretracks-speech",
     "crates/libretracks-lyrics",
     "crates/libretracks-pco",
     "crates/libretracks-test-http",

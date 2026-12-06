@@ -75,6 +75,20 @@ fn deep_link_plugin<R: tauri::Runtime>() -> impl tauri::plugin::Plugin<R> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// When the app was started as the speech-recognition worker (see
+/// `commands::speech_worker`), run it and return true: `main` then exits
+/// without opening a window.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn run_speech_worker_if_requested() -> bool {
+    if std::env::args_os().nth(1).as_deref()
+        != Some(std::ffi::OsStr::new(commands::speech_worker::WORKER_ARG))
+    {
+        return false;
+    }
+    commands::speech_worker::run_worker();
+    true
+}
+
 pub fn run() {
     // Install the error-log panic hook before anything else so panics during
     // plugin init / setup are captured too. Until infra::error_log::init runs (in

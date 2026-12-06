@@ -107,7 +107,7 @@ jobs:
         run: npm test
 
       - name: Run Rust tests without native engine link
-        run: cargo test --locked -p libretracks-core -p libretracks-project -p libretracks-audio -p lt-audio-engine-v2 --features lt-audio-engine-v2/no-link
+        run: cargo test --locked -p libretracks-core -p libretracks-project -p libretracks-audio -p libretracks-speech -p lt-audio-engine-v2 --features lt-audio-engine-v2/no-link
 
       # Los ~250 tests de apps/desktop/src-tauri, que hasta ahora no corrian en
       # ningun sitio. `--lib` a proposito: el arnes del binario enlaza el
@@ -773,6 +773,17 @@ jobs:
           projectPath: 'apps/desktop'
           args: '--verbose --target universal-apple-darwin'
 
+      # whisper.cpp inside the app needs AVX2. These two workers (AVX only,
+      # and no x86 extension) let "Analizar canción" recognise speech on the
+      # CPUs that would crash on it; the bundle installs them next to the app
+      # (tauri.speech-workers.conf.json). macOS: the x86 slice of the
+      # universal app falls back to the voice clips on the one pre-AVX2 Mac
+      # Monterey supports (Mac Pro 2013).
+      - name: Build compatible speech workers
+        if: matrix.platform != 'macos'
+        shell: bash
+        run: node scripts/build-speech-worker.mjs
+
       - name: Build Tauri bundles
         if: matrix.platform != 'macos' || steps.macos-signing.outputs.enabled != 'true'
         uses: tauri-apps/tauri-action@v0.5
@@ -782,7 +793,7 @@ jobs:
           LT_ENGINE_V2_LIB_DIR: ${{ env.LT_ENGINE_V2_LIB_DIR }}
         with:
           projectPath: 'apps/desktop'
-          args: ${{ matrix.os == 'macos-latest' && '--verbose --target universal-apple-darwin' || matrix.os == 'macos-15-intel' && '--verbose --target x86_64-apple-darwin' || matrix.platform == 'linux' && '--verbose --bundles deb,rpm,appimage' || '--verbose' }}
+          args: ${{ matrix.os == 'macos-latest' && '--verbose --target universal-apple-darwin' || matrix.os == 'macos-15-intel' && '--verbose --target x86_64-apple-darwin' || matrix.platform == 'linux' && '--verbose --bundles deb,rpm,appimage --config src-tauri/tauri.speech-workers.conf.json' || '--verbose --config src-tauri/tauri.speech-workers.conf.json' }}
 
       - name: Use system WebKitGTK in AppImage
         if: matrix.platform == 'linux'
@@ -827,6 +838,8 @@ jobs:
         run: |
           .\scripts\verify-windows-no-vc-redist.ps1 -RequireBundledDependencies vendor\bin\native
           .\scripts\verify-windows-no-vc-redist.ps1 target-desktop-native\release\libretracks-desktop.exe
+          .\scripts\verify-windows-no-vc-redist.ps1 apps\desktop\src-tauri\binaries\lt-speech-worker-x86_64-pc-windows-msvc.exe
+          .\scripts\verify-windows-no-vc-redist.ps1 apps\desktop\src-tauri\binaries\lt-speech-worker-avx-x86_64-pc-windows-msvc.exe
           $installer = Get-ChildItem target-desktop-native\release\bundle\nsis -Filter "*.exe" |
             Sort-Object LastWriteTime -Descending |
             Select-Object -First 1
@@ -847,24 +860,41 @@ jobs:
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
           if (-not $dumpbin) { Write-Error "dumpbin.exe not found"; exit 1 }
-          $zmm = (& $dumpbin.FullName /nologo /disasm:nobytes target-desktop-native\release\libretracks-desktop.exe | Select-String -SimpleMatch 'zmm' | Measure-Object).Count
-          if ($zmm -gt 0) {
-            Write-Error "libretracks-desktop.exe has $zmm AVX-512 (zmm) instructions; check GGML_NATIVE in .cargo/config.toml and the Rust cache key."
-            exit 1
+          foreach ($exe in @(
+            "target-desktop-native\release\libretracks-desktop.exe",
+            "apps\desktop\src-tauri\binaries\lt-speech-worker-avx-x86_64-pc-windows-msvc.exe",
+            "apps\desktop\src-tauri\binaries\lt-speech-worker-x86_64-pc-windows-msvc.exe"
+          )) {
+            $zmm = (& $dumpbin.FullName /nologo /disasm:nobytes $exe | Select-String -SimpleMatch 'zmm' | Measure-Object).Count
+            if ($zmm -gt 0) {
+              Write-Error "$exe has $zmm AVX-512 (zmm) instructions; check GGML_NATIVE in .cargo/config.toml and the Rust cache key."
+              exit 1
+            }
+            Write-Host "No AVX-512 instructions in $exe."
           }
-          Write-Host "No AVX-512 instructions in libretracks-desktop.exe."
+          # The bundle must carry both compatible speech workers.
+          foreach ($worker in @("lt-speech-worker.exe", "lt-speech-worker-avx.exe")) {
+            if (-not (Test-Path "target-desktop-native\release\$worker")) {
+              Write-Error "$worker is missing from the bundle (tauri.speech-workers.conf.json)."
+              exit 1
+            }
+          }
 
       - name: Validate no AVX-512 in the app (Linux)
         if: matrix.platform == 'linux'
         shell: bash
         run: |
           set -euo pipefail
-          zmm=$(objdump -d --no-show-raw-insn target-desktop-native/release/libretracks-desktop | grep -c zmm || true)
-          if [ "$zmm" -gt 0 ]; then
-            echo "::error::libretracks-desktop has $zmm AVX-512 (zmm) instructions; check GGML_NATIVE in .cargo/config.toml and the Rust cache key."
-            exit 1
-          fi
-          echo "No AVX-512 instructions in libretracks-desktop."
+          for exe in target-desktop-native/release/libretracks-desktop \
+                     apps/desktop/src-tauri/binaries/lt-speech-worker-avx-x86_64-unknown-linux-gnu \
+                     apps/desktop/src-tauri/binaries/lt-speech-worker-x86_64-unknown-linux-gnu; do
+            zmm=$(objdump -d --no-show-raw-insn "$exe" | grep -c zmm || true)
+            if [ "$zmm" -gt 0 ]; then
+              echo "::error::$exe has $zmm AVX-512 (zmm) instructions; check GGML_NATIVE in .cargo/config.toml and the Rust cache key."
+              exit 1
+            fi
+            echo "No AVX-512 instructions in $exe."
+          done
 
       - name: Validate bundled libmpv (Windows)
         if: matrix.platform == 'windows'

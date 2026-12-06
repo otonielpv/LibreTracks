@@ -991,6 +991,10 @@ const en = {
         "To recognise announcements in any voice (male or female, Spanish or English) speech recognition must be downloaded once ({{megabytes}} MB). Without it only guides recorded with the app's own voice are recognised.",
       speechDownload: "Download ({{megabytes}} MB)",
       speechFailed: "Could not download: {{error}}",
+      speechCpu:
+        "This computer's processor cannot run speech recognition (it needs AVX2). Announcements are matched against the app's voice clips instead.",
+      speechCrashed:
+        "Speech recognition failed, so the announcements were matched against the app's voice clips. The details are in the error log (Settings > Diagnostics).",
       speechSuggestion:
         "Download speech recognition in the setup and analyze again to recognise these announcements automatically.",
       fromMusic: "No click: estimate it from the music",

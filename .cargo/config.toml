@@ -18,6 +18,10 @@ CMAKE_PROJECT_INCLUDE = { value = ".cargo/whisper-msvc-release.cmake", relative 
 # instructions, so "Analizar canción" crashed (illegal instruction) as soon as
 # Whisper ran on any PC without AVX-512. OFF = fixed baseline (SSE4.2, AVX,
 # AVX2, FMA, F16C on x86), the same level 1.16.0 happened to ship.
+# CPUs below that (no AVX2) run the compatible speech workers instead,
+# built by scripts/build-speech-worker.mjs with these flags overridden
+# (crates/libretracks-speech). This [env] never overrides a variable that is
+# already set, which is what lets that script turn AVX off.
 # whisper-rs-sys has no rerun-if-env-changed for this: after changing it,
 # `cargo clean -p whisper-rs-sys` on every local target.
 GGML_NATIVE = "OFF"
