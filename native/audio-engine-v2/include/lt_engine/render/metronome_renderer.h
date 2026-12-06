@@ -59,6 +59,15 @@ struct MetronomeDiagnostics {
 
 class MetronomeRenderer {
 public:
+    // Peak of one click at volume 1.0 (0 dB on the fader), in full-scale
+    // units. EVERY preset is calibrated to it, so switching sounds no longer
+    // changes the level. Picked for a mixing desk at its default trim: a click
+    // near 0 dBFS lit the clip LED of a Behringer X32 channel and forced the
+    // trim down ~11 dB (field report 2026-12-06). Want it louder? The fader
+    // goes to +20 dB.
+    static constexpr float kBeatPeak = 0.1778f;   // -15 dBFS
+    static constexpr float kAccentPeak = 0.2512f; // -12 dBFS
+
     void set_config(const MetronomeConfig& config);
     void set_enabled(bool enabled);
     void set_volume(float volume);
@@ -141,7 +150,11 @@ private:
         int waveform = 0;
     };
 
-    static VoiceSpec make_voice_spec(int preset, float pitch_semitones, float gain) noexcept;
+    // `peak` is the click's peak at volume 1.0; the preset table in the .cpp
+    // turns it into the synthesis gain. `accent` applies the accent shape
+    // (higher, longer) before calibrating, since it changes the peak.
+    static VoiceSpec make_voice_spec(int preset, float pitch_semitones, float peak,
+                                     bool accent = false) noexcept;
     void trigger_voice(const VoiceSpec& spec, double sample_rate) noexcept;
     void fire_beat(bool downbeat, double sample_rate) noexcept;
     void fire_subdivision(double sample_rate) noexcept;

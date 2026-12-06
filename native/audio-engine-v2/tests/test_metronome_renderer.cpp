@@ -49,7 +49,12 @@ int count_clicks(const std::vector<float>& samples, float threshold = 0.02f) {
 // Zero-crossing count over the audible part of the buffer. A rough brightness /
 // noisiness proxy: bright noisy clicks cross zero far more often than a clean
 // low-pitched tone. Used to assert presets are spectrally distinct.
-int zero_crossings(const std::vector<float>& samples, float threshold = 0.01f) {
+int zero_crossings(const std::vector<float>& samples) {
+    // Relative to the click's own peak: the presets are level-matched, so an
+    // absolute floor would favour whichever happens to ring longest above it.
+    float p = 0.0f;
+    for (float sample : samples) p = std::max(p, std::abs(sample));
+    const float threshold = 0.02f * p;
     int crossings = 0;
     float prev = 0.0f;
     for (float sample : samples) {
@@ -347,7 +352,48 @@ TEST_CASE("different presets produce audible output") {
         renderer.render(out, 2, 2048, 48000.0, 0, &session);
         // Every preset must be clearly audible, not just non-zero — guards
         // against a preset that technically renders but is too quiet to hear.
-        CHECK_MESSAGE(peak(left) > 0.1f, "preset ", preset, " too quiet to hear");
+        // The first click rides the enable ramp; its calibrated level is checked
+        // in "every preset peaks at the calibrated level at 0 dB".
+        CHECK_MESSAGE(peak(left) > 0.1f * MetronomeRenderer::kBeatPeak, "preset ", preset,
+                      " too quiet to hear");
+    }
+}
+
+// Field report 2026-12-06: at 0 dB the click reached the desk near (and with
+// some presets past) 0 dBFS, lighting the clip LED of an X32 channel at its
+// default trim. Every preset must now peak at the calibrated level, whatever
+// the timbre: the plain beat at kBeatPeak and the accent at kAccentPeak.
+TEST_CASE("every preset peaks at the calibrated level at 0 dB") {
+    auto session = make_session();  // 120 bpm, 4/4: beats every 24000 frames
+    const auto db = [](float linear) { return 20.0f * std::log10(linear); };
+    for (int preset = 0; preset < static_cast<int>(SoundPreset::Count); ++preset) {
+        MetronomeRenderer renderer;
+        MetronomeConfig config;
+        config.enabled = true;
+        config.volume = 1.0f;
+        config.accent_enabled = true;
+        config.beat_preset = preset;
+        config.accent_preset = preset;
+        renderer.set_config(config);
+
+        // Bar 1 and the next downbeat, in device-sized blocks. The first click
+        // rides the enable ramp, so measure beat 2 and the bar-2 accent.
+        std::vector<float> left(120000, 0.0f), right(120000, 0.0f);
+        for (int start = 0; start < 120000; start += 512) {
+            const int n = std::min(512, 120000 - start);
+            float* out[] = { left.data() + start, right.data() + start };
+            renderer.render(out, 2, n, 48000.0, start, &session);
+        }
+        const auto window_peak = [&](int from) {
+            return peak(std::vector<float>(left.begin() + from, left.begin() + from + 6000));
+        };
+        const float beat = window_peak(24000);
+        const float accent = window_peak(96000);
+        // +-2 dB: the noisy presets wander ~1.5 dB with the noise seed.
+        CHECK_MESSAGE(std::abs(db(beat) - db(MetronomeRenderer::kBeatPeak)) < 2.0f,
+                      "preset ", preset, " beat at ", db(beat), " dBFS");
+        CHECK_MESSAGE(std::abs(db(accent) - db(MetronomeRenderer::kAccentPeak)) < 2.0f,
+                      "preset ", preset, " accent at ", db(accent), " dBFS");
     }
 }
 
@@ -484,7 +530,7 @@ TEST_CASE("a timeline jump lets the sounding click ring out") {
     // 512 frames in it is still sounding at full amplitude.
     renderer.render(out, 2, 512, 48000.0, 0, &session);
     const float before_jump = left.back();
-    REQUIRE(std::abs(before_jump) > 0.1f);  // the click really is mid-cycle
+    REQUIRE(std::abs(before_jump) > 0.03f);  // the click really is mid-cycle
 
     // The wrap. Target is deliberately off the beat grid (beats land every
     // 24000 frames; 100000 is not one) so no new click fires and we measure the
@@ -499,7 +545,7 @@ TEST_CASE("a timeline jump lets the sounding click ring out") {
     // And it is still going at the end of this block — the click is 1440 frames
     // long and only 1024 have been rendered, so silence here means it was cut
     // short (hard or faded), which is the defect this test exists for.
-    CHECK(std::abs(left.back()) > 0.01f);
+    CHECK(std::abs(left.back()) > 0.002f);
 
     // It does finish on its own schedule: by ~1440 frames the envelope is spent.
     std::fill(left.begin(), left.end(), 0.0f);

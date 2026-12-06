@@ -17,6 +17,25 @@ namespace {
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kMaxMetronomeVolume = kMaxAuxGain;
 
+// Peak of each preset's click at unit synthesis gain: {beat shape, accent
+// shape}, indexed by SoundPreset. Measured by synthesizing the exact voice
+// below at 44.1/48/96 kHz (median over noise seeds; the noisy presets wander
+// about +-1.5 dB with the seed). Dividing the target peak by it makes every
+// sound hit the same level. A test renders each preset and checks it lands
+// on kBeatPeak/kAccentPeak, so a timbre change that forgets to re-measure
+// fails there. Before this table the presets carried hand-tuned multipliers
+// (up to 4.5x on Click) that pushed several of them past 0 dBFS.
+constexpr float kUnitPeak[static_cast<int>(SoundPreset::Count)][2] = {
+    {0.805f, 0.796f}, // Sine
+    {0.856f, 0.857f}, // Beep
+    {0.574f, 0.621f}, // Woodblock
+    {0.439f, 0.438f}, // Click
+    {0.497f, 0.523f}, // Rimshot
+    {0.818f, 0.788f}, // Cowbell
+    {0.725f, 0.685f}, // Clave
+    {0.441f, 0.579f}, // ClickTrack
+};
+
 void copy_text(std::array<char, 64>& dst, const std::string& text) noexcept {
     std::fill(dst.begin(), dst.end(), '\0');
     const std::size_t count = std::min(dst.size() - 1, text.size());
@@ -80,7 +99,7 @@ void MetronomeRenderer::set_config(const MetronomeConfig& config) {
     subdivision_preset_.store(clamp_preset(config.subdivision_preset), std::memory_order_release);
     subdivision_pitch_.store(std::clamp(config.subdivision_pitch, -24.0f, 24.0f),
                              std::memory_order_release);
-    // Relative to the beat click (see the 0.65f factor at the render site), but
+    // Relative to the beat click (kBeatPeak times this gain), but
     // driven by the same +20 dB aux fader as the other voices — so it clamps to
     // the same ceiling. A 1.0f cap here pinned it at 0 dB and made the whole
     // positive half of the fader inert.
@@ -142,10 +161,12 @@ void MetronomeRenderer::forget_fire_history() noexcept {
 // (semitones) and a base gain. Pure function — no engine state touched.
 MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
                                                                 float pitch_semitones,
-                                                                float gain) noexcept {
+                                                                float peak,
+                                                                bool accent) noexcept {
+    if (preset < 0 || preset >= static_cast<int>(SoundPreset::Count))
+        preset = static_cast<int>(SoundPreset::Sine); // the switch's default
     const double ratio = semitones_to_ratio(pitch_semitones);
     VoiceSpec spec;
-    spec.gain = gain;
     switch (static_cast<SoundPreset>(preset)) {
         case SoundPreset::Beep:
             spec.base_freq = 1000.0 * ratio;
@@ -159,7 +180,6 @@ MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
             spec.base_freq = 1200.0 * ratio;
             spec.duration_sec = 0.035;
             spec.decay_rate = 11.0f;
-            spec.gain = gain * 1.3f;
             spec.partial2_ratio = 2.4f;
             spec.partial2_mix = 0.3f;
             spec.noise_mix = 0.1f;
@@ -172,7 +192,6 @@ MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
             spec.base_freq = 3200.0 * ratio;
             spec.duration_sec = 0.014;
             spec.decay_rate = 12.0f;
-            spec.gain = gain * 4.5f;
             spec.noise_mix = 0.45f;
             spec.noise_hp_coeff = 0.7f;  // bright, fizzy edge
             break;
@@ -182,7 +201,6 @@ MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
             spec.base_freq = 1400.0 * ratio;
             spec.duration_sec = 0.045;
             spec.decay_rate = 13.0f;
-            spec.gain = gain * 2.4f;
             spec.noise_mix = 0.6f;
             spec.noise_hp_coeff = 0.4f;  // gritty, less fizzy than the click
             break;
@@ -201,7 +219,6 @@ MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
             spec.base_freq = 2500.0 * ratio;
             spec.duration_sec = 0.055;
             spec.decay_rate = 9.0f;
-            spec.gain = gain * 2.0f;
             spec.partial2_ratio = 1.47f;  // slight inharmonicity = wooden ring
             spec.partial2_mix = 0.35f;
             spec.noise_mix = 0.06f;       // tiny attack tick only
@@ -215,7 +232,6 @@ MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
             spec.base_freq = 775.0 * ratio;
             spec.duration_sec = 0.030;
             spec.decay_rate = 12.0f;
-            spec.gain = gain * 1.8f;
             spec.partial2_ratio = 1.67f;
             spec.partial2_mix = 0.45f;
             spec.noise_mix = 0.08f;
@@ -228,6 +244,13 @@ MetronomeRenderer::VoiceSpec MetronomeRenderer::make_voice_spec(int preset,
             spec.decay_rate = 7.0f;
             break;
     }
+    if (accent) {
+        // Accent emphasis: higher and longer than the chosen preset. With the
+        // default (Sine, +0 st) this is the legacy 1800 Hz / 30 ms accent.
+        spec.base_freq *= 1800.0 / 1100.0;
+        spec.duration_sec *= 0.030 / 0.022;
+    }
+    spec.gain = peak / kUnitPeak[preset][accent ? 1 : 0];
     return spec;
 }
 
@@ -264,27 +287,18 @@ void MetronomeRenderer::trigger_voice(const VoiceSpec& spec, double sample_rate)
 
 void MetronomeRenderer::fire_beat(bool downbeat, double sample_rate) noexcept {
     const bool accent = accent_enabled_.load(std::memory_order_acquire) && downbeat;
-    VoiceSpec spec;
-    if (accent) {
-        // Accent emphasis: built-in freq/duration/gain boost on top of
-        // the chosen accent preset. The default (Sine, +0 st) reproduces
-        // the legacy accent click (1800 Hz / 0.030 s / 0.9) exactly.
-        spec = make_voice_spec(accent_preset_.load(std::memory_order_acquire),
-                               accent_pitch_.load(std::memory_order_acquire), 0.65f);
-        spec.base_freq *= 1800.0 / 1100.0;
-        spec.duration_sec *= 0.030 / 0.022;
-        spec.gain *= 0.9f / 0.65f;
-    } else {
-        spec = make_voice_spec(beat_preset_.load(std::memory_order_acquire),
-                               beat_pitch_.load(std::memory_order_acquire), 0.65f);
-    }
+    const VoiceSpec spec = accent
+        ? make_voice_spec(accent_preset_.load(std::memory_order_acquire),
+                          accent_pitch_.load(std::memory_order_acquire), kAccentPeak, true)
+        : make_voice_spec(beat_preset_.load(std::memory_order_acquire),
+                          beat_pitch_.load(std::memory_order_acquire), kBeatPeak);
     trigger_voice(spec, sample_rate);
 }
 
 void MetronomeRenderer::fire_subdivision(double sample_rate) noexcept {
     VoiceSpec spec = make_voice_spec(subdivision_preset_.load(std::memory_order_acquire),
                                      subdivision_pitch_.load(std::memory_order_acquire),
-                                     0.65f * subdivision_gain_.load(std::memory_order_acquire));
+                                     kBeatPeak * subdivision_gain_.load(std::memory_order_acquire));
     trigger_voice(spec, sample_rate);
 }
 

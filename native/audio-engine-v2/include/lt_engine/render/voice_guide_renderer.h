@@ -172,6 +172,13 @@ struct VoiceGuideTarget {
 // ---------------------------------------------------------------------------
 class VoiceGuideRenderer {
 public:
+    // Gain of every spoken clip at volume 1.0 (0 dB on the fader). The bundled
+    // voices are recorded to -6 dBFS peak, so this lands them at -12 dBFS, the
+    // same headroom as the click (MetronomeRenderer::kAccentPeak). It was 0.9
+    // (~-7 dBFS) and, next to a click near 0 dBFS, made a desk at default trim
+    // clip (field report 2026-12-06). The fader goes to +20 dB.
+    static constexpr float kClipGain = 0.45f;
+
     void set_config(const VoiceGuideConfig& config);
     void set_enabled(bool enabled);
     void set_volume(float volume);

@@ -918,7 +918,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                             const Frame cue_start =
                                 block_start - static_cast<Frame>(chained[i]->samples.size());
                             if (cue_start == abs_frame && cue_start >= timeline_frame) {
-                                trigger_clip(chained[i], 0.9f, sample_rate, bank);
+                                trigger_clip(chained[i], kClipGain, sample_rate, bank);
                                 last_chained_cue_frame_ = chained_marker_frame[i];
                                 // For a jump, remember the destination cue's REAL
                                 // frame so the later linear pass over it doesn't
@@ -939,7 +939,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                             if (section_start == abs_frame
                                 && section_start >= timeline_frame
                                 && section_start != last_section_frame_) {
-                                trigger_clip(section, 0.9f, sample_rate, bank);
+                                trigger_clip(section, kClipGain, sample_rate, bank);
                                 last_section_frame_ = section_start;
                                 announcements_fired_.fetch_add(1, std::memory_order_relaxed);
                             }
@@ -963,7 +963,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                                     voice_guide_count_number(style, beats_per_bar, b);
                                 if (beat_number <= 0) continue;   // silent half beat
                                 if (beat_frame != last_count_frame_) {
-                                    trigger_clip(bank->count_for(beat_number), 0.9f,
+                                    trigger_clip(bank->count_for(beat_number), kClipGain,
                                                  sample_rate, bank);
                                     last_count_frame_ = beat_frame;
                                     counts_fired_.fetch_add(1, std::memory_order_relaxed);
@@ -1055,7 +1055,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                         // for this cue in the loaded language (an absent recording
                         // is a silent slot, not a fired announcement).
                         if (const VoiceGuideClip* clip = bank->cue_for_marker(*cue)) {
-                            trigger_clip(clip, 0.9f, sample_rate, bank);
+                            trigger_clip(clip, kClipGain, sample_rate, bank);
                             announcements_fired_.fetch_add(1, std::memory_order_relaxed);
                         }
                         last_cue_frame_ = cue->frame;
