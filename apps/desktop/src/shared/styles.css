@@ -7062,6 +7062,13 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   z-index: 35;
 }
 
+/* Every popover is its own stacking context at 35, so the toolbar groups
+   after the open one painted their icons through its panel (the Grid menu
+   sits before Vamp and Jump). The open one goes on top. */
+.lt-control-popover.is-open {
+  z-index: 36;
+}
+
 .lt-control-popover-trigger {
   width: 1.9rem;
   height: 1.9rem;
