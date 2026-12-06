@@ -22,23 +22,37 @@ deslizantes) que abre o painel de ajustes. O resumo mostrado no grupo, como
 
 <Legend>
 
-1. **DAW view**: a timeline completa, para montar e editar músicas.
-2. **Compact View**: uma coluna por música, com um mixer compartilhado. Veja
-   [Compact View](/pt/docs/compact-view/).
-3. **Live View**: botões grandes para tocar ao vivo, sem edição. Veja
-   [Live View](/pt/docs/live-view/).
-4. **Snap** (à grade): quando você move clipes, marcadores ou músicas, eles
+1. **View**: alterna entre a visualização **DAW** (a timeline completa, para
+   montar e editar músicas), a [Setlist View](/pt/docs/setlist-view/), a
+   [Compact View](/pt/docs/compact-view/) e a [Live View](/pt/docs/live-view/).
+2. **Snap** (à grade): quando você move clipes, marcadores ou músicas, eles
    grudam na subdivisão da grade. Desligue para posicioná-los livremente. Com
    o snap desligado, uma linha diagonal sobre o ícone indica isso.
-5. **Seguir o cursor**: durante a reprodução a timeline rola sozinha para o
+3. **Grid**: onde os clipes se encaixam. Veja [abaixo](#grade).
+4. **Seguir o cursor**: durante a reprodução a timeline rola sozinha para o
    cursor não sair da tela. Com a reprodução parada, ela também leva você à
    música quando você usa *Previous* ou *Next*.
-6. **Vamp**: repete um trecho em loop até você apertar de novo. Veja
+5. **Vamp**: repete um trecho em loop até você apertar de novo. Veja
    [abaixo](#vamp).
-7. **Marker Jump**: quando acontece um salto para um marcador. Veja
+6. **Marker Jump**: quando acontece um salto para um marcador. Veja
    [abaixo](#marker-jump).
 
 </Legend>
+
+### Grade
+
+Ao lado do snap, o botão **Grid** decide onde os clipes se encaixam quando você
+os move, corta ou divide, em todas as visualizações:
+
+![Menu Grid](/guide/desktop-en/toolbar-grid-menu.png)
+
+- **Adaptive (follows zoom)**: a grade fica mais fina quando você aproxima e
+  mais grossa quando afasta. Você escolhe quanto: de **Widest** a **Narrowest**.
+- **Fixed**: sempre a mesma, de **8 Bars** a **1/32**.
+- **Triplets**: divide em três em vez de dois.
+
+Segure <kbd>Shift</kbd> enquanto arrasta para colocar algo livre, sem encaixar
+na grade.
 
 ## Saltos e ajustes da música
 
@@ -46,17 +60,17 @@ deslizantes) que abre o painel de ajustes. O resumo mostrado no grupo, como
 
 <Legend>
 
-8. **Song Transition**: quando e como você passa para outra música. Veja
+7. **Song Transition**: quando e como você passa para outra música. Veja
    [abaixo](#song-transition).
-9. **Master** da música selecionada.
-10. **Transpose** da música selecionada, em semitons.
-11. **Warp** da música selecionada.
-12. **Cancel jump**: cancela um salto agendado que ainda não aconteceu.
+8. **Master** da música selecionada.
+9. **Transpose** da música selecionada, em semitons.
+10. **Tempo** da música selecionada.
+11. **Cancel jump**: cancela um salto agendado que ainda não aconteceu.
     Também com <kbd>Esc</kbd>.
 
 </Legend>
 
-Os grupos 9, 10 e 11 agem sobre **a música selecionada**. Clique no nome de
+Os grupos 8, 9 e 10 agem sobre **a música selecionada**. Clique no nome de
 uma música na régua para selecioná-la. Sem música selecionada, o grupo lembra
 você de selecionar uma região.
 
@@ -108,7 +122,7 @@ com <kbd>Shift</kbd>+número, pela Live View ou pelo Remote. A linha de cima diz
 A linha de baixo diz **como**: **Clean cut** vai direto para a outra música;
 **Fade out** abaixa a atual antes de saltar.
 
-## Master, transposição e warp
+## Master, transposição e andamento
 
 ![Master da música selecionada](/guide/desktop-en/toolbar-master-panel.png)
 
@@ -121,14 +135,12 @@ ou mais baixas.
 **Transpose** muda o tom da música selecionada entre −12 e +12 semitons com os
 botões <kbd>−</kbd> e <kbd>+</kbd>.
 
-![Warp da música selecionada](/guide/desktop-en/toolbar-warp-panel.png)
+![Andamento da música selecionada](/guide/desktop-en/toolbar-warp-panel.png)
 
-**Warp & tempo** muda o andamento sem mudar a afinação. Com o warp desligado,
-transpor também muda a velocidade, como um disco acelerado; com o warp ligado,
-a música mantém a sua duração. Abaixo, **Song tempo** acelera ou desacelera a
-música com <kbd>−</kbd> e <kbd>+</kbd> sem mudar a afinação (liga o warp se
-precisar), e **Original** a devolve ao andamento dela. O BPM original do áudio
+**Song tempo** acelera ou desacelera a música com <kbd>−</kbd> e <kbd>+</kbd>
+sem mudar o tom, e **Original** a devolve ao andamento dela. Transpor também não
+muda a duração: tom e velocidade ficam sempre separados. O BPM original do áudio
 é definido no menu da música, com *Change Original BPM*.
 
-Como a transposição, o warp e o botão **T** de cada faixa se combinam está
-explicado passo a passo em [Tom, warp e o botão T](/pt/docs/pitch-and-warp/).
+Como a transposição, o andamento e o botão **T** de cada faixa se combinam está
+explicado passo a passo em [Tom, andamento e o botão T](/pt/docs/pitch-and-warp/).

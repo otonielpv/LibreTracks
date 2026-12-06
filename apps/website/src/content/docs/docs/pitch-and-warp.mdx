@@ -1,19 +1,24 @@
 ---
-title: Pitch, warp and the T button
-description: "How to change a song's pitch and tempo in LibreTracks: per-song transposition, warp, original BPM and each track's T button so the click and the guide don't go out of tune."
+title: Key, tempo and the T button
+description: "How to change a song's key and tempo in LibreTracks: per-song transposition, song tempo, key and speed changes mid-song with the key and tempo tracks, and each track's T button so the click and the guide don't go out of tune."
 ---
 
 import Clip from "../../../components/guide/Clip.astro";
 
-Three controls decide how each song sounds, and it pays not to mix them up:
+These controls decide how each song sounds:
 
 | Control | Where it is | What it does |
 | --- | --- | --- |
-| **Transpose** | Toolbar, with the song selected | Raises or lowers the pitch, from −12 to +12 semitones |
-| **Warp** | Toolbar, with the song selected | Separates pitch and speed: the audio follows the timeline's tempo without going out of tune |
-| **T** | Each track's header | Decides whether that track changes pitch when you transpose (only with warp) |
+| **Transpose** | Toolbar, with the song selected | Raises or lowers the key of the whole song, from −12 to +12 semitones |
+| **Tempo** | Toolbar, with the song selected | Makes the song faster or slower without changing its key |
+| **Key and tempo tracks** | Above the tracks, once added | Change the key or the speed from a point in the song |
+| **T** | Each track's header | Decides whether that track changes key when you transpose |
 
-The model is the same as Warp in Ableton Live.
+Key and speed always stay separate: raising the key does not speed the song up
+and changing the tempo does not put it out of tune. LibreTracks uses **warp** for
+that, and it turns on by itself as soon as you change the key or the tempo, and
+off when you go back to the original values. There is nothing to switch on by
+hand.
 
 ## Transposing a song
 
@@ -22,123 +27,108 @@ The model is the same as Warp in Ableton Live.
 3. Press <kbd>+</kbd> or <kbd>−</kbd>: each press is one semitone.
 
 <Clip
-  src="/guide/desktop-en/transpose-varispeed.mp4"
-  poster="/guide/desktop-en/transpose-varispeed.webp"
-  caption="+2 semitones with warp off: the song goes up in pitch and also gets shorter, and its key goes from D to E."
+  src="/guide/desktop-en/transpose.mp4"
+  poster="/guide/desktop-en/transpose.webp"
+  caption="+2 semitones: the song goes up in key, keeps its length, and its key goes from D to E."
 />
 
-What happens depends on warp, which LibreTracks turns on by itself when you
-change the pitch (see [Automatic warp](#automatic-warp)):
+The key changes and the length does **not**. The song's key (the letter next to
+its name) is transposed with it, and the *+2 st* label reminds you it is
+transposed. If the song has key changes partway through (see below), the control
+shows and changes the one playing under the cursor.
 
-- **Warp on** (the usual case): the pitch changes and the length **doesn't**.
-  It is what you want almost always live.
-- **Warp off** (only with automatic warp turned off): it works like speeding
-  up or slowing down a tape. Raising the pitch **shortens** the song and
-  lowering it lengthens it. The following songs move by themselves so they
-  don't overlap. Every track changes, without exception.
+## Speeding up or slowing down a song
 
-The song's key (the letter next to its name) is transposed by itself, and the
-*+2 st* label reminds you it is transposed.
+![Tempo of the selected song](/guide/desktop-en/toolbar-warp-panel.png)
 
-## Automatic warp
+Select the song and open **Tempo** in the toolbar. In **Song tempo**,
+<kbd>−</kbd> and <kbd>+</kbd> (or typing the BPM) change the speed **without
+changing the key**. **Original** puts it back as it was recorded. If the song has
+several tempo markers or ramps, they all change in the same proportion, so
+nothing drifts.
 
-When you change a song's pitch or tempo, LibreTracks **turns warp on by
-itself** so pitch and speed stay independent. A song with no changes doesn't
-turn it on, and putting the pitch and tempo back to their original values
-turns it off again. The toolbar group is then called **Tempo**, with no warp
-switch.
+LibreTracks remembers the tempo the audio was recorded at (its **original
+BPM**). If it is wrong (say the audio was recorded at 72 and the session said
+70), fix it from the song's menu › **Change Original BPM**.
 
-It is set in **Settings › General › Editing**:
+## Changing key or speed partway through a song
 
-![Automatic warp](/guide/desktop-en/settings-auto-warp.png)
+To make a song go up a key in the last chorus, or slow down at the end, add its
+key and tempo tracks: right-click a track › **Add tempo track** or **Add key
+track**.
 
-Turn it off if you want to control warp by hand and use varispeed when you
-change the pitch. Changing this setting doesn't modify the songs you already
-have.
+![Track menu with Add tempo track and Add key track](/guide/desktop-en/menu-add-tempo-key-tracks.png)
+
+They appear above the other tracks, with a line running through the session:
+
+![Tempo and key tracks](/guide/desktop-en/tempo-key-tracks.png)
+
+1. **Tempo**: the line is the audio's tempo. Double-click it to add a point;
+   drag a point up or down to change the speed from there. Right-click a point:
+   **Change BPM…**, **Ramp to the next point** (the speed changes gradually up
+   to the next one) or **Delete point**.
+2. **Key**: the line is the semitones. Double-click to add a key change; drag it
+   up or down to raise or lower the key from there. Right-click a section marker
+   › **Key from this section** puts the change right at its start.
+
+The song's key and the chords in the lyrics follow the key change, and the
+click, the grid and the voice guide follow the tempo change. Dragging is finer
+with <kbd>Shift</kbd> held. The **×** in the header hides the track; its changes
+keep playing.
+
+If what you want is to **move the click and the grid without touching the
+audio** (because the session's tempo does not match the recording), use the
+ruler: see [Tempo and time signature](/docs/tasks/tempo/).
 
 ## Prepared pitch changes
 
-With warp, every transposed track is worked out while it plays, and on a
-modest tablet or computer many tracks at once can cause dropouts. **Prepared
-pitch changes** avoid that: the audio at the new key or tempo is prepared in
-advance, in the background, and playback barely uses any CPU.
+With warp, every transposed track is computed as it plays, and on a tablet or a
+modest computer many tracks at once can cause dropouts. **Prepared pitch
+change** avoids that: the audio with the new key or tempo is prepared ahead of
+time, in the background, and barely uses CPU when it plays.
 
 Turn it on in **Settings › General › Editing › Prepared pitch changes (slow
 devices)**. With the setting on:
 
-1. Pick the key or tempo in the toolbar, the Compact view or the Setlist.
+1. Pick the key or the tempo in the toolbar, the Compact view or the Setlist.
    Nothing changes yet.
-2. Press **Apply**. A bar shows how the preparation is going, and you can
-   **Cancel**.
-3. While it is being prepared the song keeps playing as before; when it is
-   ready it switches to the new key by itself.
+2. Press **Apply**. A bar shows the progress, and you can **Cancel**.
+3. While it is being prepared the song keeps playing as before; when it is done
+   it moves to the new key by itself.
 
-Keyboard shortcuts and MIDI apply the change straight away. The prepared audio
-takes disk space (about 1 GB per 5-minute song with 20 tracks, up to 8 GB in
-total; the oldest is deleted on its own) and is freed with **Clear cache**.
+Keyboard shortcuts and MIDI apply the change directly. The prepared audio takes
+disk space (about 1 GB for a 5-minute song with 20 tracks, up to 8 GB in total;
+the oldest is deleted automatically) and is freed with **Clear cache**.
 
-## Turning warp on by hand
-
-With automatic warp turned off, select the song, open **Warp & tempo** in the
-toolbar and flip the switch.
-
-<Clip
-  src="/guide/desktop-en/warp-on.mp4"
-  poster="/guide/desktop-en/warp-on.webp"
-  caption="When warp is turned on, the song keeps its new pitch and gets its original length back."
-/>
-
-When you turn it on, LibreTracks saves the song's current tempo as its
-**original BPM**: the tempo the audio was recorded at. From then on:
-
-- If you change the song's **BPM**, the audio stretches or shrinks to follow
-  it, **without changing pitch**. The panel shows it as *140 → 132 (×0.943)*.
-- If the original BPM isn't right (for example, the audio was recorded at 72
-  and the session said 70), fix it in the song's menu › **Change Original
-  BPM**.
-
-:::caution[Warp uses CPU]
-Each track with warp costs more CPU than one without. On a modest computer or
-phone, turn it on only for the songs that need it and keep an eye on the
-[resource meter](/docs/interface/main-screen/#readouts-and-resource-meter).
+:::caution[Changing key or tempo uses processor]
+Every track with its key or tempo changed costs more processor than one without.
+On a modest computer or phone, keep an eye on the
+[resource meter](/docs/interface/main-screen/#readouts-and-resource-meter) or use
+prepared pitch changes.
 :::
 
-## The T button: tracks that shouldn't change pitch
+## The T button: tracks that must not change key
 
-When you transpose, the **click**, the **spoken guide** or a **pad** recorded
-in its own key shouldn't change. That is what each track's **T** button is
-for:
+When you transpose, the **click**, the spoken **guide** or a **pad** recorded in
+its key should not change. That is what each track's **T** button is for:
 
-- **T on** (the default): the track follows the transposition.
-- **T off**: the track stays in its original pitch, but follows warp's tempo,
-  so it doesn't drift out of sync.
+- **T on** (default): the track follows the transposition.
+- **T off**: the track stays in its original key, but follows the tempo, so it
+  does not drift out of sync.
 
-The **T** button only has an effect with **warp on**. With warp off,
-transposing changes the speed, and a track that didn't change it would drift
-out of sync instantly; that is why, without warp, every track changes.
+## Recipe for live use
 
-| Warp | Transpose | Track's T | Result |
-| --- | --- | --- | --- |
-| Off | 0 | any | Original audio |
-| Off | ≠ 0 | any | Changes pitch **and** length (every track) |
-| On | 0 | any | Follows the tempo; original pitch |
-| On | ≠ 0 | on | Changes pitch; length set by warp |
-| On | ≠ 0 | off | Original pitch; length set by warp |
+1. Build the session with the BPM each song was recorded at.
+2. If the band wants a song **faster or slower**, change its **Tempo**.
+3. If they want **another key**, transpose. Turn off the **T** on the click and
+   guide tracks.
+4. Make key changes **before pressing Play**, or between songs. Changing the key
+   while it plays forces the engine to rearrange its voices and, on modest
+   machines, can cause small dropouts.
 
-## A recipe for live
+## Why markers stay on their musical spot
 
-1. Build the session with the BPM each song was recorded at and warp off.
-2. If the band asks for the song **faster or slower**, turn warp on and change
-   the BPM.
-3. If they ask for **another key**, turn warp on and transpose. Turn off the
-   **T** on the click and guide tracks.
-4. Make pitch changes **before pressing Play**, or between songs. Changing
-   pitch while it plays makes the engine rearrange its voices and, on modest
-   computers, can cause small dropouts.
-
-## Why markers don't move from their musical place
-
-Markers, song edges and tempo and time-signature changes are stored at the
-position of the **original audio**. When warp or transposition changes a
-song's length, everything moves with it and keeps landing on the same musical
-point: the Chorus still starts where the Chorus starts.
+Markers, song edges and tempo and time-signature changes are stored at their
+position in the **original audio**. When a song's tempo changes its length,
+everything moves with it and keeps landing on the same musical point: the Chorus
+still starts where the Chorus starts.

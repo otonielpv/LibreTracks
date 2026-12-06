@@ -1,19 +1,23 @@
 ---
-title: Cambio de tono, warp y el botón T
-description: "Cómo cambiar el tono y el tempo de una canción en LibreTracks: transposición por canción, warp, BPM original y el botón T de cada pista para que el click y la guía no se desafinen."
+title: Cambio de tono, tempo y el botón T
+description: "Cómo cambiar el tono y el tempo de una canción en LibreTracks: transposición por canción, tempo de la canción, cambios de tono y de velocidad a mitad de canción con las pistas de tono y tempo, y el botón T de cada pista para que el click y la guía no se desafinen."
 ---
 
 import Clip from "../../../../components/guide/Clip.astro";
 
-Tres controles deciden cómo suena cada canción, y conviene no mezclarlos:
+Estos controles deciden cómo suena cada canción:
 
 | Control | Dónde está | Qué hace |
 | --- | --- | --- |
-| **Transposición** | Barra de herramientas, con la canción seleccionada | Sube o baja el tono, de −12 a +12 semitonos |
-| **Warp** | Barra de herramientas, con la canción seleccionada | Separa tono y velocidad: el audio sigue el tempo del timeline sin desafinarse |
-| **T** | Cabecera de cada pista | Decide si esa pista cambia de tono al transponer (solo con warp) |
+| **Transposición** | Barra de herramientas, con la canción seleccionada | Sube o baja el tono de toda la canción, de −12 a +12 semitonos |
+| **Tempo** | Barra de herramientas, con la canción seleccionada | Hace la canción más rápida o más lenta sin cambiar el tono |
+| **Pistas de tono y tempo** | Encima de las pistas, al añadirlas | Cambian el tono o la velocidad a partir de un punto de la canción |
+| **T** | Cabecera de cada pista | Decide si esa pista cambia de tono al transponer |
 
-El modelo es el mismo que Warp en Ableton Live.
+Tono y velocidad siempre van por separado: subir el tono no acelera la canción
+y cambiar el tempo no la desafina. Para eso LibreTracks usa el **warp**, que se
+enciende solo en cuanto cambias el tono o el tempo y se apaga al volver a los
+valores originales. No hay que encenderlo a mano.
 
 ## Transponer una canción
 
@@ -22,38 +26,59 @@ El modelo es el mismo que Warp en Ableton Live.
 3. Pulsa <kbd>+</kbd> o <kbd>−</kbd>: cada pulsación es un semitono.
 
 <Clip
-  src="/guide/desktop/transpose-varispeed.mp4"
-  poster="/guide/desktop/transpose-varispeed.webp"
-  caption="+2 semitonos con el warp apagado: la canción sube de tono y además se acorta, y su tonalidad pasa de D a E."
+  src="/guide/desktop/transpose.mp4"
+  poster="/guide/desktop/transpose.webp"
+  caption="+2 semitonos: la canción sube de tono, dura lo mismo y su tonalidad pasa de D a E."
 />
 
-Lo que ocurre depende del warp, que LibreTracks enciende solo al cambiar el
-tono (ver [Warp automático](#warp-automático)):
+El tono cambia y la duración **no**. La tonalidad de la canción (la letra junto
+a su nombre) se transpone sola, y la etiqueta *+2 st* recuerda que está
+transpuesta. Si la canción tiene cambios de tono a mitad (ver más abajo), el
+control enseña y cambia el que suena bajo el cursor.
 
-- **Warp encendido** (lo normal): el tono cambia y la duración **no**. Es lo
-  que quieres casi siempre en directo.
-- **Warp apagado** (solo con el warp automático desactivado): funciona como
-  acelerar o frenar una cinta. Subir el tono **acorta** la canción y bajarlo
-  la alarga. Las canciones siguientes se recolocan solas para no solaparse.
-  Todas las pistas cambian, sin excepción.
+## Acelerar o frenar una canción
 
-La tonalidad de la canción (la letra junto a su nombre) se transpone sola, y la
-etiqueta *+2 st* recuerda que está transpuesta.
+![Tempo de la canción seleccionada](/guide/desktop/toolbar-warp-panel.png)
 
-## Warp automático
+Selecciona la canción y abre **Tempo** en la barra de herramientas. En **Tempo de
+la canción**, <kbd>−</kbd> y <kbd>+</kbd> (o escribir el BPM) cambian la
+velocidad **sin cambiar el tono**. **Original** la deja como se grabó. Si la
+canción tiene varias marcas de tempo o rampas, todas cambian en la misma
+proporción, así que no se descuadran.
 
-Al cambiar el tono o el tempo de una canción, LibreTracks **enciende el warp
-solo** para que tono y velocidad sigan siendo independientes. Una canción sin
-cambios no lo enciende, y al devolver el tono y el tempo a sus valores
-originales se vuelve a apagar. En la barra de herramientas el grupo se llama
-entonces **Tempo**, sin interruptor de warp.
+LibreTracks recuerda el tempo al que se grabó el audio (su **BPM original**). Si
+no es el correcto (por ejemplo, el audio se grabó a 72 y la sesión decía 70),
+corrígelo en el menú de la canción › **Cambiar BPM original**.
 
-Se cambia en **Configuración › General › Edición**:
+## Cambiar el tono o la velocidad a mitad de canción
 
-![Warp automático](/guide/desktop/settings-auto-warp.png)
+Para que una canción suba de tono en el último coro, o se frene al final, añade
+sus pistas de tono y de tempo: clic derecho en una pista › **Añadir pista de
+tempo** o **Añadir pista de tono**.
 
-Desactívalo si quieres controlar el warp a mano y usar varispeed al cambiar el
-tono. Cambiar este ajuste no modifica las canciones que ya tienes.
+![Menú de la pista con Añadir pista de tempo y Añadir pista de tono](/guide/desktop/menu-add-tempo-key-tracks.png)
+
+Aparecen encima de las demás pistas, con una línea que recorre la sesión:
+
+![Pistas de tempo y de tono](/guide/desktop/tempo-key-tracks.png)
+
+1. **Tempo**: la línea es el tempo del audio. Doble clic en ella añade un punto;
+   arrastra un punto arriba o abajo para cambiar la velocidad desde ahí. Clic
+   derecho en un punto: **Cambiar BPM…**, **Rampa hasta el siguiente punto**
+   (la velocidad cambia poco a poco hasta el siguiente) o **Eliminar punto**.
+2. **Tono**: la línea son los semitonos. Doble clic añade un cambio de tono;
+   arrástralo arriba o abajo para subir o bajar desde ahí. Clic derecho en una
+   marca de sección › **Tono desde esta sección** pone el cambio justo en su
+   inicio.
+
+La nota de la canción y los acordes de la letra siguen el cambio de tono, y el
+clic, la rejilla y la voz guía siguen el cambio de tempo. Arrastrar es más fino
+con <kbd>Mayús</kbd> pulsado. La **×** de la cabecera oculta la pista; sus
+cambios siguen sonando.
+
+Si lo que quieres es **mover el clic y la rejilla sin tocar el audio** (porque el
+tempo de la sesión no cuadra con lo grabado), usa la regla: ver
+[Tempo y compás](/es/docs/tasks/tempo/).
 
 ## Cambio de tono preparado
 
@@ -77,31 +102,11 @@ preparado ocupa disco (alrededor de 1 GB por canción de 5 minutos con 20
 pistas, hasta 8 GB en total; lo más antiguo se borra solo) y se libera con
 **Borrar caché**.
 
-## Encender el warp a mano
-
-Con el warp automático desactivado, selecciona la canción, abre **Warp y
-tempo** en la barra de herramientas y pulsa el interruptor.
-
-<Clip
-  src="/guide/desktop/warp-on.mp4"
-  poster="/guide/desktop/warp-on.webp"
-  caption="Al encender el warp, la canción conserva el tono nuevo y recupera su duración original."
-/>
-
-Al encenderlo, LibreTracks guarda el tempo actual de la canción como su
-**BPM original**: el tempo al que se grabó el audio. A partir de ahí:
-
-- Si cambias el **BPM** de la canción, el audio se estira o se encoge para
-  seguirlo, **sin cambiar de tono**. El panel lo muestra como
-  *140 → 132 (×0,943)*.
-- Si el BPM original no es el correcto (por ejemplo, el audio se grabó a 72 y
-  la sesión decía 70), corrígelo en el menú de la canción ›
-  **Cambiar BPM original**.
-
-:::caution[El warp consume procesador]
-Cada pista con warp cuesta más procesador que una sin él. En un ordenador o
-un móvil modesto, enciéndelo solo en las canciones que lo necesiten y vigila
-el [medidor de recursos](/es/docs/interface/main-screen/#lecturas-y-medidor-de-recursos).
+:::caution[Cambiar el tono o el tempo consume procesador]
+Cada pista con el tono o el tempo cambiados cuesta más procesador que una sin
+cambios. En un ordenador o un móvil modesto, vigila el
+[medidor de recursos](/es/docs/interface/main-screen/#lecturas-y-medidor-de-recursos)
+o usa el cambio de tono preparado.
 :::
 
 ## El botón T: pistas que no deben cambiar de tono
@@ -110,28 +115,15 @@ Al transponer, el **click**, la **guía hablada** o un **pad** grabado en su
 tonalidad no deberían cambiar. Para eso está el botón **T** de cada pista:
 
 - **T encendido** (por defecto): la pista sigue la transposición.
-- **T apagado**: la pista se queda en su tono original, pero sigue el tempo del
-  warp, así que no se desincroniza.
-
-El botón **T** solo tiene efecto con el **warp encendido**. Con el warp
-apagado, transponer cambia la velocidad, y una pista que no la cambiara se
-desincronizaría al instante; por eso, sin warp, todas las pistas cambian.
-
-| Warp | Transposición | T de la pista | Resultado |
-| --- | --- | --- | --- |
-| Apagado | 0 | cualquiera | Audio original |
-| Apagado | ≠ 0 | cualquiera | Cambia el tono **y** la duración (todas las pistas) |
-| Encendido | 0 | cualquiera | Sigue el tempo; tono original |
-| Encendido | ≠ 0 | encendido | Cambia el tono; duración según el warp |
-| Encendido | ≠ 0 | apagado | Tono original; duración según el warp |
+- **T apagado**: la pista se queda en su tono original, pero sigue el tempo, así
+  que no se desincroniza.
 
 ## Receta para el directo
 
-1. Monta la sesión con el BPM al que se grabó cada canción y el warp apagado.
-2. Si la banda pide la canción **más rápida o más lenta**, enciende el warp y
-   cambia el BPM.
-3. Si pide **otra tonalidad**, enciende el warp y transpón. Apaga la **T** de
-   las pistas de click y guía.
+1. Monta la sesión con el BPM al que se grabó cada canción.
+2. Si la banda pide la canción **más rápida o más lenta**, cambia su **Tempo**.
+3. Si pide **otra tonalidad**, transpón. Apaga la **T** de las pistas de click y
+   guía.
 4. Haz los cambios de tono **antes de dar a Play**, o entre canciones. Cambiar
    el tono mientras suena obliga al motor a recolocar sus voces y, en equipos
    modestos, puede producir pequeños cortes.
@@ -139,7 +131,6 @@ desincronizaría al instante; por eso, sin warp, todas las pistas cambian.
 ## Por qué las marcas no se mueven de su sitio musical
 
 Las marcas, los bordes de las canciones y los cambios de tempo y compás se
-guardan en la posición del **audio original**. Cuando el warp o la
-transposición cambian la duración de una canción, todo se desplaza con ella y
-sigue cayendo en el mismo punto musical: el Coro sigue empezando donde empieza
-el Coro.
+guardan en la posición del **audio original**. Cuando el tempo de una canción
+cambia su duración, todo se desplaza con ella y sigue cayendo en el mismo punto
+musical: el Coro sigue empezando donde empieza el Coro.

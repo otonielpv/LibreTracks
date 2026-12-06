@@ -107,7 +107,7 @@ pantalla el vídeo se puede ver en una ventana.
 - El [Remote](/es/docs/remote-control/) funciona en el **navegador** de
   cualquier móvil o tablet actual (Chrome, Safari, Firefox, Edge), sin
   instalar nada. Ordenador y dispositivo tienen que estar en la **misma red**.
-- La [nube](/es/docs/integration-ecosystem/#la-nube-tu-google-drive) necesita
+- La [nube](/es/docs/integration-ecosystem/#la-nube-google-drive-onedrive-y-dropbox) necesita
   una **cuenta de Google** (gratuita) y conexión a internet al subir o bajar.
   El espacio es el de tu Google Drive.
 

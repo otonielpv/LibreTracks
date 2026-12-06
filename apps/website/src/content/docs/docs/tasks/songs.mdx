@@ -86,7 +86,7 @@ cut are split too, without losing any audio.
 ## Each song's settings
 
 Each song has its own settings. Select it by clicking its bar to see them in
-the [toolbar](/docs/interface/toolbar/#master-transposition-and-warp), or use
+the [toolbar](/docs/interface/toolbar/#master-transposition-and-tempo), or use
 its menu (right-click):
 
 - **Rename Song** (<kbd>F2</kbd>).
@@ -97,11 +97,19 @@ its menu (right-click):
   [Key changes](#key-changes).
 - **Master**: the volume of the whole song. It does not affect the metronome
   or the voice guide.
-- **Transposition** and **warp**: see
-  [Pitch, warp and the T button](/docs/pitch-and-warp/). Note: without warp,
-  transposing changes the speed, so the song gets longer or shorter, and the
-  following ones shift so they don't overlap.
-- **Change Original BPM**: the tempo the audio was recorded at, used by warp.
+- **Transposition** and **tempo**: see
+  [Key, tempo and the T button](/docs/pitch-and-warp/). Transposing doesn't
+  change the song's length.
+- **Change Original BPM**: the tempo the audio was recorded at, which tempo
+  changes start from.
+- **Song details…**: the tempo, time signature and key it was recorded in.
+  LibreTracks asks for them when you load a new song; with the key it knows
+  where transposing starts from, and the tempo and time signature put the grid
+  on its beat. **Analyze automatically** reads them from the audio.
+
+  ![Song details](/guide/desktop-en/song-details.png)
+- **Create medley…**: joins this song with the following ones so they play
+  straight through. See [Medleys](#medleys).
 - **Song Fades ▸**: fade in and fade out. See
   [below](#fade-in-and-fade-out).
 - **Arrangement**: repeat, remove or reorder the song's sections without
@@ -262,6 +270,29 @@ To jump to another song: the **Previous** and **Next** buttons,
 <kbd>Shift</kbd>+number (<kbd>Shift</kbd>+<kbd>0</kbd> is the first song),
 Live View, the Remote or a MIDI pedal. When and how the jump happens is set by
 [Song Transition](/docs/interface/toolbar/#song-transition).
+
+## Medleys
+
+A medley is several songs that play **straight through**: pause at song end and
+the vamp do not stop between them. Right-click the first song (long-press on
+mobile) › **Create medley…**:
+
+![Create medley](/guide/desktop-en/medley-dialog.png)
+
+- **Medley songs**: it starts with the chosen song and the next one. Add more
+  with **Add song**, order them with the arrows and remove them with the **×**.
+- **Whole song** opens each one's sections: choose which ones play. They are
+  saved as an [arrangement](/docs/arrangements/), so the original is never lost.
+- **Keys**: keep each song in its own key, move them all to the first one's, make
+  a **Smooth link** between neighbouring keys or a **Staircase** that goes up a
+  half step or a whole step each song.
+- **Tempo**: each at its own, all at the first one's, or all at a tempo you type.
+  The audio changes speed, not key.
+- **Join the songs** removes the silence between them.
+
+**Create medley** does it all in one step, which <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+undoes. The medley's songs carry a *Medley* label on the ruler. From their menu,
+**Edit medley** opens the wizard again and **Undo medley** splits them up.
 
 ## Exporting, rendering and deleting
 

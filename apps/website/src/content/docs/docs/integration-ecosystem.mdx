@@ -1,6 +1,6 @@
 ---
 title: Export, import and share
-description: "Take songs and sessions to another computer or to your phone (.ltpkg and .ltset), the cloud (Google Drive, OneDrive or Dropbox), rendering to WAV, session templates and importing Reaper and Ableton projects."
+description: "Take songs and sessions to another computer or to your phone (.ltpkg and .ltset), the cloud (Google Drive, OneDrive or Dropbox), rendering to WAV, FLAC or MP3, session templates and importing Reaper and Ableton projects."
 ---
 
 import Legend from "../../../components/guide/Legend.astro";
@@ -139,7 +139,7 @@ accounts there too.
 ## Rendering audio
 
 To send the song to someone who does not use LibreTracks (the musician who has
-to learn it, a sound engineer, a recording), render it to WAV: right-click the
+to learn it, a sound engineer, a recording), render it to WAV, FLAC or MP3: right-click the
 song bar and choose **Render audio…**.
 
 ![The Render audio dialog](/guide/desktop-en/render-modal.png)
@@ -149,10 +149,12 @@ song bar and choose **Render audio…**.
 1. **All** / **None**, and how many tracks are ticked.
 2. The song's **tracks**. Tick the ones you want; a folder's checkbox ticks or
    unticks all of its tracks.
-3. **Mix (one file)**: the ticked tracks summed into a single WAV.
-4. **Separate tracks (.zip)**: one WAV per track, all aligned to the start of
+3. **Mix (one file)**: the ticked tracks summed into a single file.
+4. **Separate tracks (.zip)**: one file per track, all aligned to the start of
    the song, inside a `.zip`.
-5. **Format** (16-bit, 24-bit or 32-bit float WAV), **sample rate** (the
+5. **Format**: **WAV** (16-bit, 24-bit or 32-bit float), **FLAC** (lossless,
+   smaller) or **MP3** (compressed, for sending, with its **Quality** in kbps;
+   up to 48 kHz). Also the **sample rate** (the
    project's by default) and **channels** (stereo or mono).
 6. **Apply the mix**: the volume and pan of each track and folder, and the
    song's master, as they sound. Unticked, everything comes out at 0 dB and
@@ -216,8 +218,8 @@ What matters for playing live is kept, not every detail of the DAW:
   their basic mix; tempo and time-signature changes are imported; each
   **region** becomes a song and each **marker**, a section marker in it.
 - **Ableton Live**: the Arrangement's audio clips become clips on their
-  tracks; **locators** become section markers; tempo and time signature are
-  imported. The whole Arrangement is **one song**, because in Ableton locators
+  tracks; **locators** become section markers; the tempo curve with its ramps and
+  the time signature changes are imported. The whole Arrangement is **one song**, because in Ableton locators
   mark sections, not songs.
 
 The DAW's plugins and effects are not imported: LibreTracks plays the audio

@@ -1,6 +1,6 @@
 ---
 title: Exportar, importar e compartilhar
-description: "Leve músicas e sessões para outro computador ou para o celular (.ltpkg e .ltset), a nuvem (Google Drive, OneDrive ou Dropbox), renderizar em WAV, templates de sessão e importar projetos do Reaper e do Ableton."
+description: "Leve músicas e sessões para outro computador ou para o celular (.ltpkg e .ltset), a nuvem (Google Drive, OneDrive ou Dropbox), renderizar em WAV, FLAC ou MP3, templates de sessão e importar projetos do Reaper e do Ableton."
 ---
 
 import Legend from "../../../../components/guide/Legend.astro";
@@ -141,7 +141,7 @@ lá também.
 ## Renderizar áudio
 
 Para mandar a música para alguém que não usa o LibreTracks (o músico que
-precisa aprendê-la, um técnico de som, uma gravação), renderize em WAV: botão
+precisa aprendê-la, um técnico de som, uma gravação), renderize em WAV, FLAC ou MP3: botão
 direito na barra da música e escolha **Render audio…**.
 
 ![A janela Render audio](/guide/desktop-en/render-modal.png)
@@ -151,10 +151,12 @@ direito na barra da música e escolha **Render audio…**.
 1. **All** / **None**, e quantas faixas estão marcadas.
 2. As **faixas** da música. Marque as que você quer; a caixa de uma pasta marca
    ou desmarca todas as faixas dela.
-3. **Mix (one file)**: as faixas marcadas somadas num único WAV.
-4. **Separate tracks (.zip)**: um WAV por faixa, todos alinhados ao início da
+3. **Mix (one file)**: as faixas marcadas somadas num único arquivo.
+4. **Separate tracks (.zip)**: um arquivo por faixa, todos alinhados ao início da
    música, dentro de um `.zip`.
-5. **Formato** (WAV de 16 bits, 24 bits ou 32 bits float), **taxa de
+5. **Formato**: **WAV** (de 16 bits, 24 bits ou 32 bits float), **FLAC** (sem
+   perda, ocupa menos) ou **MP3** (comprimido, para enviar, com a sua
+   **Quality** em kbps; vai até 48 kHz). Também a **taxa de
    amostragem** (a do projeto por padrão) e **canais** (estéreo ou mono).
 6. **Apply the mix**: o volume e o pan de cada faixa e pasta, e o master da
    música, como soam. Desmarcado, tudo sai a 0 dB e no centro.
@@ -218,8 +220,8 @@ O que importa para tocar ao vivo é mantido, não cada detalhe da DAW:
   cada **região** vira uma música e cada **marcador**, um marcador de seção
   nela.
 - **Ableton Live**: os clipes de áudio do Arrangement viram clipes nas suas
-  faixas; os **locators** viram marcadores de seção; o andamento e a fórmula de
-  compasso são importados. O Arrangement inteiro é **uma música**, porque no
+  faixas; os **locators** viram marcadores de seção; a curva de andamento com as suas
+  rampas e as mudanças de fórmula de compasso são importadas. O Arrangement inteiro é **uma música**, porque no
   Ableton os locators marcam seções, não músicas.
 
 Os plugins e efeitos da DAW não são importados: o LibreTracks toca o áudio dos

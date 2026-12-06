@@ -102,7 +102,7 @@ the video can be shown in a window.
 - The [Remote](/docs/remote-control/) runs in the **browser** of any current
   phone or tablet (Chrome, Safari, Firefox, Edge), with nothing to install.
   The computer and the device have to be on the **same network**.
-- The [cloud](/docs/integration-ecosystem/#the-cloud-your-google-drive) needs a
+- The [cloud](/docs/integration-ecosystem/#the-cloud-google-drive-onedrive-and-dropbox) needs a
   (free) **Google account** and an internet connection while uploading or
   downloading. The space is that of your Google Drive.
 

@@ -22,24 +22,38 @@ como *En la siguiente marca*, es el ajuste que está activo ahora.
 
 <Legend>
 
-1. **Vista DAW**: la línea de tiempo completa, para montar y editar canciones.
-2. **Vista Compacta**: una columna por canción, con un mezclador compartido.
-   Ver [Vista Compacta](/es/docs/compact-view/).
-3. **Vista Live**: botones grandes para tocar en directo, sin edición. Ver
-   [Vista Live](/es/docs/live-view/).
-4. **Imán** (ajustar a la rejilla): al mover clips, marcas o canciones, se
+1. **Vista**: cambia entre la vista **DAW** (la línea de tiempo completa, para
+   montar y editar canciones), la [Vista Setlist](/es/docs/setlist-view/), la
+   [Vista Compacta](/es/docs/compact-view/) y la [Vista Live](/es/docs/live-view/).
+2. **Imán** (ajustar a la rejilla): al mover clips, marcas o canciones, se
    pegan a la subdivisión de la rejilla. Apágalo para colocarlos libremente.
    Con el imán apagado, la línea diagonal sobre el icono lo indica.
-5. **Seguir el cursor**: durante la reproducción, la línea de tiempo se
+3. **Rejilla**: a dónde se ajustan los clips. Ver [abajo](#rejilla).
+4. **Seguir el cursor**: durante la reproducción, la línea de tiempo se
    desplaza sola para que el cursor no se salga de la pantalla. Con la
    reproducción parada también te lleva a la canción cuando usas *Anterior* o
    *Siguiente*.
-6. **Vamp**: repite un tramo en bucle hasta que lo vuelvas a pulsar. Ver
+5. **Vamp**: repite un tramo en bucle hasta que lo vuelvas a pulsar. Ver
    [abajo](#vamp).
-7. **Salto de marca**: cuándo se ejecuta un salto a una marca. Ver
+6. **Salto de marca**: cuándo se ejecuta un salto a una marca. Ver
    [abajo](#salto-de-marca).
 
 </Legend>
+
+### Rejilla
+
+Junto al imán, el botón **Rejilla** decide a dónde se ajustan los clips al
+moverlos, recortarlos o cortarlos, en todas las vistas:
+
+![Menú Rejilla](/guide/desktop/toolbar-grid-menu.png)
+
+- **Adaptable (sigue el zoom)**: la rejilla se hace más fina al acercarte y más
+  gruesa al alejarte. Eliges cuánto: de **La más ancha** a **La más estrecha**.
+- **Fija**: siempre la misma, de **8 compases** a **1/32**.
+- **Tresillos**: divide en tres en vez de en dos.
+
+Mantén <kbd>Mayús</kbd> pulsado mientras arrastras para colocar algo libre, sin
+ajustarlo a la rejilla.
 
 ## Saltos y ajustes de la canción
 
@@ -47,17 +61,17 @@ como *En la siguiente marca*, es el ajuste que está activo ahora.
 
 <Legend>
 
-8. **Transición de canción**: cuándo y cómo se pasa a otra canción. Ver
+7. **Transición de canción**: cuándo y cómo se pasa a otra canción. Ver
    [abajo](#transición-de-canción).
-9. **Master** de la canción seleccionada.
-10. **Transposición** de la canción seleccionada, en semitonos.
-11. **Warp** de la canción seleccionada.
-12. **Cancelar salto**: anula un salto que está programado y aún no se ha
+8. **Master** de la canción seleccionada.
+9. **Transposición** de la canción seleccionada, en semitonos.
+10. **Tempo** de la canción seleccionada.
+11. **Cancelar salto**: anula un salto que está programado y aún no se ha
     ejecutado. También con <kbd>Esc</kbd>.
 
 </Legend>
 
-Los grupos 9, 10 y 11 actúan sobre **la canción seleccionada**. Haz clic en el
+Los grupos 8, 9 y 10 actúan sobre **la canción seleccionada**. Haz clic en el
 nombre de una canción, en la regla, para seleccionarla. Sin canción
 seleccionada, el grupo te lo recuerda: *Selecciona una región…*
 
@@ -110,7 +124,7 @@ Remote. La fila de arriba dice **cuándo**:
 La fila de abajo dice **cómo**: **Corte limpio** pasa directamente a la otra
 canción; **Fade out** baja el volumen de la actual antes de saltar.
 
-## Master, transposición y warp
+## Master, transposición y tempo
 
 ![Master de la canción seleccionada](/guide/desktop/toolbar-master-panel.png)
 
@@ -123,15 +137,12 @@ fuertes o más flojas.
 **Transposición** cambia el tono de la canción seleccionada entre −12 y +12
 semitonos con los botones <kbd>−</kbd> y <kbd>+</kbd>.
 
-![Warp de la canción seleccionada](/guide/desktop/toolbar-warp-panel.png)
+![Tempo de la canción seleccionada](/guide/desktop/toolbar-warp-panel.png)
 
-**Warp y tempo** cambia el tempo sin cambiar el tono. Con warp apagado,
-transponer cambia también la velocidad, como un disco acelerado; con warp
-encendido, la canción conserva su duración. Debajo, **Tempo de la canción**
-acelera o frena la canción con <kbd>−</kbd> y <kbd>+</kbd> sin cambiar el tono
-(enciende el warp si hacía falta), y **Original** la devuelve a su tempo. El BPM
-original del audio se ajusta desde el menú de la canción, en *Cambiar BPM
-original*.
+**Tempo de la canción** acelera o frena la canción con <kbd>−</kbd> y <kbd>+</kbd>
+sin cambiar el tono, y **Original** la devuelve a su tempo. Transponer tampoco
+cambia la duración: tono y velocidad van siempre por separado. El BPM original
+del audio se ajusta desde el menú de la canción, en *Cambiar BPM original*.
 
-La combinación de transposición, warp y el botón **T** de cada pista se explica
-paso a paso en [Cambio de tono, warp y el botón T](/es/docs/pitch-and-warp/).
+La combinación de transposición, tempo y el botón **T** de cada pista se explica
+paso a paso en [Cambio de tono, tempo y el botón T](/es/docs/pitch-and-warp/).

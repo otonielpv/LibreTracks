@@ -17,10 +17,10 @@ Each song has its own. When you import a song, it arrives with its tempo and
 time signature already set at its start.
 
 :::note[What if I want the music to go faster?]
-Changing the BPM doesn't speed up the audio. That is what **warp** is for:
-with the song's warp on, the audio stretches to follow the timeline's tempo
-without changing pitch. The quick way is the **Song tempo** in the *Warp &
-tempo* button: see [Speeding up or slowing down a song](#speeding-up-or-slowing-down-a-song).
+Changing the BPM doesn't speed up the audio. For the whole song, use the
+**Song tempo** in the *Tempo* button: see [Speeding up or slowing down a song](#speeding-up-or-slowing-down-a-song).
+To change speed partway through, use the **tempo track**: see
+[Changing key or speed partway through a song](/docs/pitch-and-warp/#changing-key-or-speed-partway-through-a-song).
 :::
 
 ## Changing the tempo of a section
@@ -41,17 +41,17 @@ already there.
 ## Changing tempo mid-song
 
 1. **Right-click the ruler**, at the point where the tempo changes.
-2. Choose **Change Timeline BPM**.
+2. Choose **Click and grid tempo from here…**.
 3. Type the new tempo.
 
 <Clip
   src="/guide/desktop-en/tempo-change.mp4"
   poster="/guide/desktop-en/tempo-change.webp"
-  caption="Right-click the ruler › Change Timeline BPM: from that point, the song plays at 132."
+  caption="Right-click the ruler › Click and grid tempo from here…: from that point, the click and the grid run at 132."
 />
 
-A turquoise marker with the BPM appears. From there to the next change,
-everything plays at that tempo. If you do the same at the start of the
+A turquoise marker with the BPM appears. From there to the next change, the
+click, the grid and the voice guide run at that tempo; the audio keeps its speed. If you do the same at the start of the
 session, you change the starting tempo instead of creating a marker.
 
 Right-click the marker: **Change BPM** or **Delete Marker** (the section goes
@@ -77,11 +77,11 @@ the voice guide's count and bar jumps follow the ramp. To remove it, choose
 
 ## Speeding up or slowing down a song
 
-![Warp & tempo of the selected song](/guide/desktop-en/toolbar-warp-panel.png)
+![Tempo of the selected song](/guide/desktop-en/toolbar-warp-panel.png)
 
-Select the song and open **Warp & tempo** in the toolbar. In **Song tempo**,
+Select the song and open **Tempo** in the toolbar. In **Song tempo**,
 <kbd>−</kbd> and <kbd>+</kbd> (or typing the BPM) change the song's speed
-**without changing its pitch**: warp turns on by itself if needed.
+**without changing its key**.
 **Original** puts it back as recorded. If the song has several tempo markers
 or ramps, they all change in the same proportion, so nothing drifts.
 

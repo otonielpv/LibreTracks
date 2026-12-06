@@ -86,7 +86,7 @@ o corte também são divididos, sem perder áudio.
 ## Os ajustes de cada música
 
 Cada música tem os seus ajustes. Selecione-a clicando na barra dela para vê-los
-na [barra de ferramentas](/pt/docs/interface/toolbar/#master-transposição-e-warp),
+na [barra de ferramentas](/pt/docs/interface/toolbar/#master-transposição-e-andamento),
 ou use o menu dela (botão direito):
 
 - **Rename Song** (<kbd>F2</kbd>).
@@ -97,12 +97,19 @@ ou use o menu dela (botão direito):
   [Mudanças de tom](#mudanças-de-tom).
 - **Master**: o volume da música inteira. Não afeta o metrônomo nem a guia
   falada.
-- **Transposição** e **warp**: veja
-  [Tom, warp e o botão T](/pt/docs/pitch-and-warp/). Atenção: sem warp, transpor
-  muda a velocidade, então a música fica mais longa ou mais curta, e as
-  seguintes se deslocam para não se sobreporem.
-- **Change Original BPM**: o andamento em que o áudio foi gravado, usado pelo
-  warp.
+- **Transposição** e **andamento**: veja
+  [Tom, andamento e o botão T](/pt/docs/pitch-and-warp/). Transpor não muda a
+  duração da música.
+- **Change Original BPM**: o andamento em que o áudio foi gravado, de onde
+  partem as mudanças de andamento.
+- **Song details…**: o andamento, o compasso e o tom em que ela foi gravada. O
+  LibreTracks pergunta isso quando você carrega uma música nova; com o tom ele
+  sabe de onde parte a transposição, e o andamento e o compasso põem a grade no
+  pulso dela. **Analyze automatically** tira os dados do áudio.
+
+  ![Song details](/guide/desktop-en/song-details.png)
+- **Create medley…**: junta esta música com as seguintes para tocarem
+  emendadas. Veja [Medleys](#medleys).
 - **Song Fades ▸**: fade in e fade out. Veja [abaixo](#fade-in-e-fade-out).
 - **Arrangement**: repetir, tirar ou reordenar as seções da música sem mexer
   no áudio. Veja [Arranjos de música](/pt/docs/arrangements/).
@@ -262,6 +269,30 @@ Para saltar para outra música: os botões **Previous** e **Next**,
 <kbd>Shift</kbd>+número (<kbd>Shift</kbd>+<kbd>0</kbd> é a primeira música), a
 Live View, o Remote ou um pedal MIDI. Quando e como o salto acontece é definido
 por [Song Transition](/pt/docs/interface/toolbar/#song-transition).
+
+## Medleys
+
+Um medley são várias músicas que tocam **emendadas**: a pausa no fim da música
+e o vamp não param entre elas. Botão direito na primeira música (toque longo no
+celular) › **Create medley…**:
+
+![Create medley](/guide/desktop-en/medley-dialog.png)
+
+- **Medley songs**: começa com a música escolhida e a seguinte. Adicione mais
+  com **Add song**, ordene com as setas e tire com o **×**.
+- **Whole song** abre as seções de cada uma: escolha quais tocam. Elas são
+  guardadas como um [arranjo](/pt/docs/arrangements/), então o original nunca se
+  perde.
+- **Keys**: deixe cada música no seu tom, passe todas para o da primeira, faça
+  um **Smooth link** entre tons vizinhos ou uma **Staircase** que sobe meio tom
+  ou um tom a cada música.
+- **Tempo**: cada uma no seu, todas no da primeira ou todas num andamento que
+  você digitar. O áudio muda de velocidade, não de tom.
+- **Join the songs** tira o silêncio entre elas.
+
+**Create medley** faz tudo de uma vez, e <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz. As
+músicas do medley levam a etiqueta *Medley* na régua. No menu delas, **Edit
+medley** abre o assistente de novo e **Undo medley** as separa.
 
 ## Exportar, renderizar e apagar
 

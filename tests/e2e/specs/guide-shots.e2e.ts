@@ -279,6 +279,19 @@ async function ensureMidiAndCue() {
   await dismissVideoNotice();
 }
 
+/**
+ * The song a step frames: by name in the session it was written for, or the
+ * nth song by position in any other (the shots session gets replaced).
+ */
+function songOrFallback<T extends { name: string; startSeconds: number }>(regions: T[], name: string, nth: number): T {
+  const named = regions.find((r) => r.name === name);
+  if (named) return named;
+  const sorted = [...regions].sort((a, b) => a.startSeconds - b.startSeconds);
+  const pick = sorted[Math.min(nth, sorted.length - 1)];
+  if (!pick) throw new Error(`no song for "${name}"`);
+  return pick;
+}
+
 async function ensureSession() {
   if (await rectOf(".lt-timeline-shell")) return;
   await AppPage.reopenSessionUntil(session, (s) => s.tracks.length >= 5, 180_000);
@@ -609,30 +622,30 @@ describe("user guide screenshots", function () {
   });
 
   it("toolbar", async () => {
-    const view = (n: number) => `${tour("view-mode-switcher")} button:nth-of-type(${n})`;
+    await ensureSession();
     // One 1920px row is unreadable at column width: two halves, numbering
-    // continued from the first into the second.
+    // continued from the first into the second. The view switcher is one
+    // menu button since 1.18.1, and the Grid menu sits next to snap (1.19.0).
     await annotatedShot(
       "toolbar-left",
       [
-        { selector: view(1), n: 1, badge: "below", pad: 1 },
-        { selector: view(2), n: 2, badge: "below", pad: 1 },
-        { selector: view(3), n: 3, badge: "below", pad: 1 },
-        { selector: tour("toolbar-snap"), n: 4, badge: "below", pad: 1 },
-        { selector: ".lt-timeline-controls > button:nth-of-type(2)", n: 5, badge: "below", pad: 1 },
-        { selector: tour("toolbar-vamp"), n: 6 },
-        { selector: tour("toolbar-marker-jump"), n: 7 },
+        { selector: ".lt-view-mode-menu-button", n: 1, badge: "below", pad: 1 },
+        { selector: tour("toolbar-snap"), n: 2, badge: "below", pad: 1 },
+        { selector: ".lt-grid-menu > button", n: 3, badge: "below", pad: 1 },
+        { selector: ".lt-timeline-controls > button:nth-of-type(2)", n: 4, badge: "below", pad: 1 },
+        { selector: tour("toolbar-vamp"), n: 5 },
+        { selector: tour("toolbar-marker-jump"), n: 6 },
       ],
       { crop: { marks: 16 } },
     );
     await annotatedShot(
       "toolbar-right",
       [
-        { selector: tour("toolbar-song-jump"), n: 8 },
-        { selector: tour("toolbar-master"), n: 9 },
-        { selector: tour("toolbar-transpose"), n: 10 },
-        { selector: tour("toolbar-warp"), n: 11 },
-        { selector: `button[aria-label="${L("Cancelar salto")}"]`, n: 12 },
+        { selector: tour("toolbar-song-jump"), n: 7 },
+        { selector: tour("toolbar-master"), n: 8 },
+        { selector: tour("toolbar-transpose"), n: 9 },
+        { selector: tour("toolbar-warp"), n: 10 },
+        { selector: `button[aria-label="${L("Cancelar salto")}"]`, n: 11 },
       ],
       { crop: { marks: 16 } },
     );
@@ -1202,8 +1215,7 @@ describe("user guide screenshots", function () {
     await ensureSession();
     await AppPage.resetShell();
     const view = async () => (await AppPage.songView())!;
-    const song = (await view()).regions.find((r) => r.name === "Único Dios");
-    if (!song) throw new Error("no Único Dios");
+    const song = songOrFallback((await view()).regions, "Único Dios", 1);
     await setTimelineView({ zoomLevel: 0.25 });
     await browser.pause(800);
     const cam = Math.max(0, song.startSeconds * 0.25 * 18 - 120);
@@ -1227,14 +1239,16 @@ describe("user guide screenshots", function () {
     const rec = new Recorder(cdp, "tempo-change", clip, outDir, { x: xAt(at) + 160, y: ruler.y + 200 });
     await rec.hold(0.4);
     await rec.rightClick({ x: xAt(at), y: ruler.y + 30 });
-    await rec.click(await tagByText(".lt-context-menu button", L("Cambiar BPM del timeline"), "menu-item"));
+    await rec.click(await tagByText(".lt-context-menu button", L("Tempo del clic y la rejilla desde aquí"), "menu-item"));
     await replaceDialogValue(rec, "132");
     await rec.hold(1.4);
     if ((await view()).tempoMarkers.length !== tempoBefore + 1) throw new Error("tempo-change: no tempo marker created");
     await rec.encode();
 
     const sigBefore = (await view()).timeSignatureMarkers.length;
-    const at2 = song.startSeconds + (song.endSeconds - song.startSeconds) * 0.7;
+    // A fixed distance after the tempo change, so it stays inside the clip
+    // whatever the song's length.
+    const at2 = Math.min(song.endSeconds - 1, at + 160 / (0.25 * 18));
     const rec2 = new Recorder(cdp, "time-signature-change", clip, outDir, { x: xAt(at2) + 160, y: ruler.y + 200 });
     await rec2.hold(0.4);
     await rec2.rightClick({ x: xAt(at2), y: ruler.y + 30 });
@@ -1257,8 +1271,8 @@ describe("user guide screenshots", function () {
     await setTimelineView({ zoomLevel: 0.0625 });
     await browser.pause(800);
     await setTimelineView({ cameraX: 0 });
-    const before = await regionNamed("Voy Cantando");
-    if (!before) throw new Error("no Voy Cantando");
+    const voy = songOrFallback((await view()).regions, "Voy Cantando", 0).name;
+    const before = await regionNamed(voy);
     const toolbar = await rectOf(".lt-timeline-topline");
     const ruler = await rectOf(tour("timeline-ruler"));
     const vp = await viewport();
@@ -1275,17 +1289,18 @@ describe("user guide screenshots", function () {
       w: Math.min(vp.w - clipLeft, lastRight + 160 - clipLeft),
       h: ruler.y + ruler.h + 60 - toolbar.y,
     };
-    const bar = await runInPage(() => {
+    const bar = await runInPage((name: string) => {
       const bars = Array.from(document.querySelectorAll(".lt-region-hotspot"));
       bars.forEach((el) => el.removeAttribute("data-guide"));
-      const target = bars.find((el) => (el.textContent ?? "").includes("Voy Cantando"));
+      const target = bars.find((el) => (el.textContent ?? "").includes(name));
       target?.setAttribute("data-guide", "voy");
       return Boolean(target);
-    });
-    if (!bar) throw new Error("no Voy Cantando bar");
+    }, voy);
+    if (!bar) throw new Error(`no ${voy} bar`);
 
-    // 1) +2 semitones with warp off: varispeed, the song gets shorter.
-    const rec = new Recorder(cdp, "transpose-varispeed", clip, outDir, { x: vp.w * 0.6, y: ruler.y + 120 });
+    // +2 semitones: warp turns on by itself (1.19.0 dropped the manual
+    // switch), so the key goes up and the song keeps its length.
+    const rec = new Recorder(cdp, "transpose", clip, outDir, { x: vp.w * 0.6, y: ruler.y + 120 });
     await rec.hold(0.5);
     await rec.click('[data-guide="voy"]');
     await rec.click(`${tour("toolbar-transpose")} .lt-control-popover-trigger`);
@@ -1293,26 +1308,13 @@ describe("user guide screenshots", function () {
     await rec.click(up, 900);
     await rec.click(up, 1200);
     await rec.hold(1.6);
-    const afterPitch = await regionNamed("Voy Cantando");
+    const afterPitch = await regionNamed(voy);
     if (afterPitch.transposeSemitones !== 2) throw new Error(`transpose: semitones ${afterPitch.transposeSemitones}`);
-    const shorter = afterPitch.endSeconds - afterPitch.startSeconds < before.endSeconds - before.startSeconds - 1;
-    if (!shorter) throw new Error("transpose: song did not get shorter without warp");
+    const sameLength =
+      Math.abs(afterPitch.endSeconds - afterPitch.startSeconds - (before.endSeconds - before.startSeconds)) < 1;
+    if (!sameLength) throw new Error("transpose: song length changed (warp did not turn on)");
     await rec.encode();
     await closeToolbarGroup("toolbar-transpose");
-
-    // 2) Warp on: the song keeps the new key and gets its length back.
-    const rec2 = new Recorder(cdp, "warp-on", clip, outDir, { x: vp.w * 0.6, y: ruler.y + 120 });
-    await rec2.hold(0.5);
-    await rec2.click(`${tour("toolbar-warp")} .lt-control-popover-trigger`);
-    await rec2.click(`button[aria-label="${L("Activar warp en la region seleccionada")}"]`, 1500);
-    await rec2.hold(1.8);
-    const afterWarp = await regionNamed("Voy Cantando");
-    if (!afterWarp.warpEnabled) throw new Error("warp: not enabled");
-    const restored =
-      Math.abs(afterWarp.endSeconds - afterWarp.startSeconds - (before.endSeconds - before.startSeconds)) < 1;
-    if (!restored) throw new Error("warp: song length was not restored");
-    await rec2.encode();
-    await closeToolbarGroup("toolbar-warp");
   });
 
   it("popovers and routing", async () => {
@@ -2461,7 +2463,7 @@ describe("user guide screenshots", function () {
     await browser.keys(["Escape"]);
     await AppPage.resetShell();
 
-    // Settings › Editing: the template for new songs and «Automatic warp»,
+    // Settings › Editing: the template for new songs and the track layout,
     // each cropped to its own field.
     await AppPage.openSettings();
     await (await AppPage.settingsTab("editing")).click();
@@ -2474,7 +2476,6 @@ describe("user guide screenshots", function () {
     };
     await fieldShot(".lt-settings-field", L("Plantilla para canciones nuevas"), "settings-song-template", "song-template-field");
     await fieldShot(".lt-settings-field", L("Pistas de cada canción"), "settings-song-track-layout", "song-layout-field");
-    await fieldShot(".lt-settings-toggle", L("Warp automático"), "settings-auto-warp", "auto-warp-toggle");
     await browser.keys(["Escape"]);
     await AppPage.resetShell();
 
@@ -2578,6 +2579,175 @@ describe("user guide screenshots", function () {
     } else {
       console.log("[guideshots] SKIPPED song-analysis-batch: no modal");
     }
+    await AppPage.resetShell();
+  });
+
+  it("novedades 1.19: grid, tempo and key tracks, medley, song details, collect files, custom cues, cleanup", async () => {
+    await ensureSession();
+    await AppPage.resetShell();
+    const view = async () => (await AppPage.songView())!;
+    const clickMenuItem = async (text: string, name: string) => {
+      await (await $(await tagByText(".lt-context-menu button", L(text), name))).click();
+      await browser.pause(900);
+    };
+
+    // Grid menu, next to the snap button.
+    const gridButton = ".lt-grid-menu > button";
+    await (await $(gridButton)).click();
+    await browser.pause(600);
+    await annotatedShot(
+      "toolbar-grid-menu",
+      [
+        { selector: gridButton, pad: 2 },
+        { selector: ".lt-grid-menu-panel", pad: 2 },
+      ],
+      { style: "spotlight", crop: { marks: 30 } },
+    );
+    await browser.keys(["Escape"]);
+    await browser.pause(400);
+    if (await rectOf(".lt-grid-menu-panel")) await (await $(gridButton)).click();
+    await AppPage.resetShell();
+
+    // Tempo and key tracks: the track menu that adds them, then the two lanes.
+    await setTimelineView({ zoomLevel: 0.0625 });
+    await setTimelineView({ cameraX: 0 });
+    await rightClick(".lt-track-header:not(.is-tempo):not(.is-pitch)", { fx: 0.4 });
+    await menuShot("menu-add-tempo-key-tracks", ".lt-track-header:not(.is-tempo):not(.is-pitch)");
+    for (const label of ["Añadir pista de tempo", "Añadir pista de tono"]) {
+      await rightClick(".lt-track-header:not(.is-tempo):not(.is-pitch)", { fx: 0.4 });
+      if (await rectOf(".lt-context-menu")) {
+        const has = await runInPage(
+          (needle: string) =>
+            Array.from(document.querySelectorAll(".lt-context-menu button")).some((b) =>
+              (b.textContent ?? "").toLowerCase().includes(needle.toLowerCase()),
+            ),
+          L(label),
+        );
+        if (has) await clickMenuItem(label, "add-lane");
+        else await browser.keys(["Escape"]);
+      }
+    }
+    await browser.pause(1200);
+    const tempoHeader = await rectOf(".lt-track-header.is-tempo");
+    const pitchHeader = await rectOf(".lt-track-header.is-pitch");
+    if (!tempoHeader || !pitchHeader) throw new Error("tempo/key tracks did not appear");
+    // A key change in the middle of the first song, so the lane shows one.
+    const first = [...(await view()).regions].sort((a, b) => a.startSeconds - b.startSeconds)[0];
+    const lanes = await rectOf(".lt-track-layers");
+    if (!lanes) throw new Error("no lanes");
+    const cam = await runInPage(() =>
+      (window as unknown as { __ltE2E: { getTimelineView: () => { cameraX: number; zoomLevel: number } } }).__ltE2E.getTimelineView(),
+    );
+    const pxPerSecond = cam.zoomLevel * 18;
+    const midX = lanes.x + (first.startSeconds + (first.endSeconds - first.startSeconds) * 0.5) * pxPerSecond - cam.cameraX;
+    await browser
+      .action("pointer", { id: "guide-mouse", parameters: { pointerType: "mouse" } })
+      .move({ x: Math.round(midX), y: Math.round(pitchHeader.y + pitchHeader.h / 2) })
+      .down()
+      .up()
+      .pause(80)
+      .down()
+      .up()
+      .perform();
+    await browser.pause(700);
+    if (await rectOf("#lt-dialog-input")) {
+      await browser.keys(["Control", "a"]);
+      await browser.keys(["Control"]);
+      await browser.keys(["2", "Enter"]);
+    } else if (await rectOf(".lt-context-menu")) {
+      const plusTwo = await runInPage(() => {
+        const b = Array.from(document.querySelectorAll<HTMLButtonElement>(".lt-context-menu button")).find((el) =>
+          /^\+2\b/.test((el.textContent ?? "").trim()),
+        );
+        b?.click();
+        return Boolean(b);
+      });
+      if (!plusTwo) await browser.keys(["Escape"]);
+    }
+    await browser.pause(1500);
+    const ruler = await rectOf(tour("timeline-ruler"));
+    const vp = await viewport();
+    if (!ruler) throw new Error("no ruler");
+    const top = ruler.y - 8;
+    const bottom = Math.max(tempoHeader.y + tempoHeader.h, pitchHeader.y + pitchHeader.h) + 8;
+    await annotatedShot(
+      "tempo-key-tracks",
+      [
+        { selector: ".lt-track-header.is-tempo", n: 1, pad: 2 },
+        { selector: ".lt-track-header.is-pitch", n: 2, pad: 2 },
+      ],
+      { crop: { x: Math.max(0, tempoHeader.x - 8), y: top, w: Math.min(vp.w - tempoHeader.x + 8, 1400), h: bottom - top } },
+    );
+    await AppPage.resetShell();
+
+    // Medley wizard and song details, both from the song's menu.
+    const regionBar = ".lt-region-hotspot";
+    await rightClick(regionBar, { fx: 0.3 });
+    await clickMenuItem("Crear medley", "medley-item");
+    if (await rectOf(".lt-medley-modal")) {
+      await shot("medley-dialog", { selector: ".lt-medley-modal", margin: 12 });
+      await runInPage(() => {
+        const close = document.querySelector<HTMLButtonElement>(".lt-medley-modal .lt-settings-modal-close");
+        close?.click();
+      });
+      await browser.keys(["Escape"]);
+      await browser.pause(600);
+    } else {
+      console.log("[guideshots] SKIPPED medley-dialog: no modal");
+    }
+    await AppPage.resetShell();
+    await rightClick(regionBar, { fx: 0.3 });
+    await clickMenuItem("Datos de la canción", "song-info-item");
+    const songInfo = '[aria-labelledby="lt-song-info-title"] .lt-settings-modal';
+    if (await rectOf(songInfo)) {
+      await shot("song-details", { selector: songInfo, margin: 12 });
+      await (await $(await tagByText(`${songInfo} button`, L("Ahora no"), "song-info-later"))).click();
+      await browser.pause(600);
+    } else {
+      console.log("[guideshots] SKIPPED song-details: no modal");
+    }
+    await AppPage.resetShell();
+
+    // Collect files, from File › Tools. The file list carries real paths
+    // (the account name): blurred.
+    await (await $(`${tour("topbar-file-menu")} .lt-top-menu-trigger`)).click();
+    await browser.pause(600);
+    await (await $(await tagByText(".lt-top-menu-dropdown button", L("Recopilar archivos en la sesión"), "collect-item"))).click();
+    await browser.pause(2500);
+    const collect = '[aria-labelledby="lt-collect-files-title"]';
+    if (await rectOf(collect)) {
+      await runInPage((sel: string) => {
+        document.querySelectorAll<HTMLElement>(`${sel} li, ${sel} code, ${sel} .lt-path`).forEach((el) => {
+          el.style.filter = "blur(5px)";
+        });
+      }, collect);
+      await shot("collect-files", { selector: collect, margin: 12 });
+      await browser.keys(["Escape"]);
+      await browser.pause(600);
+      await runInPage(() => (document.querySelector(".lt-modal-backdrop") as HTMLElement | null)?.click());
+      await browser.pause(400);
+    } else {
+      console.log("[guideshots] SKIPPED collect-files: no modal");
+    }
+    await AppPage.resetShell();
+
+    // Custom announcements: the group in the marker type list.
+    const rulerBox = await rectOf(tour("timeline-ruler"));
+    if (!rulerBox) throw new Error("no ruler");
+    await rightClickAt(rulerBox.x + rulerBox.w * 0.35, rulerBox.y + 30);
+    await clickMenuItem("Crear Marca", "create-marker-item");
+    await menuShot("menu-marker-kind-custom-cues", null);
+    await AppPage.resetShell();
+
+    // Settings › Storage: delete unused audio.
+    await AppPage.openSettings();
+    await (await AppPage.settingsTab("storage")).click();
+    await browser.pause(1500);
+    const cleanup = await tagByText(".lt-settings-field", L("Limpiar datos de la sesión"), "cleanup-field");
+    await runInPage((sel: string) => document.querySelector(sel)?.scrollIntoView({ block: "center" }), cleanup);
+    await browser.pause(1500);
+    await shot("settings-cleanup", { selector: cleanup, margin: 10 });
+    await browser.keys(["Escape"]);
     await AppPage.resetShell();
   });
 
