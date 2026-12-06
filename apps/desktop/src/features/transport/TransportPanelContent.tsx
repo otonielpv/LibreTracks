@@ -193,6 +193,7 @@ import {
 import { RenderSongModal } from "./render/RenderSongModal";
 import { openRenderSong } from "./render/renderStore";
 import { LevelSongsModal } from "./levelSongs/LevelSongsModal";
+import { CollectFilesModal } from "./collectFiles/CollectFilesModal";
 import { SongAnalysisModals } from "./songAnalysis/SongAnalysisModals";
 import { LevelSongsMenuItem } from "./levelSongs/LevelSongsMenuItem";
 import { BatchSongAnalysisMenuItem } from "./songAnalysis/BatchSongAnalysisMenuItem";
@@ -2128,6 +2129,7 @@ export function TransportPanelContent() {
     locateMissingFile: handleLocateMissingFile,
     relinkMissingFile: handleRelinkMissingFile,
     removeMissingFile: handleRemoveMissingFile,
+    applyRelinkedSnapshot: handleFilesCollected,
   } = useMemo(
       () =>
         createMissingMediaHandlers({
@@ -7693,6 +7695,7 @@ export function TransportPanelContent() {
 
             <RenderSongModal />
             <LevelSongsModal onApplied={applyPlaybackSnapshot} />
+            <CollectFilesModal onCollected={handleFilesCollected} />
             {FEATURE_FLAGS.songAnalysis ? (
               <SongAnalysisModals onApplied={applyPlaybackSnapshot} />
             ) : null}

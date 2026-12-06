@@ -1,5 +1,6 @@
 pub mod app_close;
 pub mod charts;
+pub mod collect_files;
 pub mod covers;
 pub mod cloud;
 pub mod demo;

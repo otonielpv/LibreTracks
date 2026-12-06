@@ -2238,6 +2238,55 @@ export async function resolveMissingFile(
   return invokeCommand<TransportSnapshot>("resolve_missing_file", { oldPath, newPath });
 }
 
+/** What "Recopilar archivos en la sesión" would copy into the session folder. */
+export type CollectFilesSummary = {
+  audioCount: number;
+  videoCount: number;
+  totalBytes: number;
+  /** External files the session references that are not on disk now. */
+  missingCount: number;
+  /** Free space on the session's volume; null when it cannot be measured. */
+  freeBytes: number | null;
+};
+
+export type CollectFilesProgressEvent = {
+  percent: number;
+  copiedFiles: number;
+  totalFiles: number;
+  done: boolean;
+  cancelled: boolean;
+  error: string | null;
+  /** On the terminal event of a run that repointed the session. */
+  snapshot: TransportSnapshot | null;
+  skippedFiles: number;
+};
+
+export async function getCollectFilesSummary(): Promise<CollectFilesSummary> {
+  return invokeCommand<CollectFilesSummary>("get_collect_files_summary");
+}
+
+/**
+ * Copy the session's external audio and video into its folder and repoint the
+ * session at the copies. Resolves once started; progress and the result come
+ * through {@link listenToCollectFilesProgress}, ending with `done`.
+ */
+export async function startCollectFilesIntoSession(): Promise<void> {
+  await invokeCommand<void>("start_collect_files_into_session");
+}
+
+export async function cancelCollectFiles(): Promise<void> {
+  await invokeCommand<void>("cancel_collect_files");
+}
+
+export async function listenToCollectFilesProgress(
+  handler: (event: CollectFilesProgressEvent) => void,
+): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<CollectFilesProgressEvent>("session:collect-progress", (event) => {
+    handler(event.payload);
+  });
+}
+
 /** Quitar de la sesión un fichero que falta: sus clips y su entrada de la
  * biblioteca, en un solo paso de deshacer. */
 export async function removeMissingFile(filePath: string): Promise<TransportSnapshot> {

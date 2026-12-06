@@ -128,6 +128,15 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
       });
     },
 
+    /**
+     * The session was repointed elsewhere (collecting its files into the
+     * folder): publish the snapshot and reload what shows the paths.
+     */
+    async applyRelinkedSnapshot(snapshot: TransportSnapshot) {
+      applyPlaybackSnapshot(snapshot);
+      await Promise.all([refreshSongView(), refreshLibraryState()]);
+    },
+
     async relinkMissingFile(missingPath: string, replacementPath: string) {
       await runAction(
         async () => {

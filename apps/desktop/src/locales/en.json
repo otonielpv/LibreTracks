@@ -1194,6 +1194,30 @@
         "downbeatFromTempoChange": "Beat 1 of the bar was taken from where the click changes tempo (always on a bar line), not from its first hit."
       }
     },
+    "collectFiles": {
+      "eyebrow": "File",
+      "title": "Collect files into the session",
+      "intro": "Copies the audio and video the session uses from elsewhere (another drive, Downloads…) into the session folder, so you can open it and play without them.",
+      "loading": "Looking for files outside the session…",
+      "summary": "Files to copy: {{audio}} audio, {{video}} video ({{size}}).",
+      "originalsKept": "The originals are not moved or deleted. The session will use the copies.",
+      "missing_one": "{{count}} file is not on disk and cannot be copied. Find it in “Missing files”.",
+      "missing_other": "{{count}} files are not on disk and cannot be copied. Find them in “Missing files”.",
+      "noSpace": "They do not fit: {{size}} needed and {{free}} free on the session's drive.",
+      "nothingToCollect": "All the audio and video of this session is already inside its folder.",
+      "copying": "Copying files… {{done}}/{{total}}",
+      "stopping": "Stopping…",
+      "done_one": "Done: {{count}} file copied. The session no longer depends on where it was.",
+      "done_other": "Done: {{count}} files copied. The session no longer depends on where they were.",
+      "stopped_one": "Stopped. {{count}} file copied; the rest still use the original.",
+      "stopped_other": "Stopped. {{count}} files copied; the rest still use the original.",
+      "skipped_one": "{{count}} file could not be copied and still points to its original location.",
+      "skipped_other": "{{count}} files could not be copied and still point to their original location.",
+      "cancel": "Cancel",
+      "collect": "Collect",
+      "stop": "Stop",
+      "close": "Close"
+    },
     "levelSongs": {
       "eyebrow": "Mix",
       "title": "Level songs",
@@ -2740,6 +2764,7 @@
     "importSong": "Import song",
     "importSession": "Import session…",
     "exportSession": "Export session…",
+    "collectFiles": "Collect files into the session…",
     "importExternalProject": "Import Reaper/Ableton",
     "save": "Save",
     "saveAs": "Save as",

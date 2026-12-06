@@ -856,3 +856,43 @@ fn a_file_that_is_there_is_not_removed_as_missing() {
     assert!(session.remove_missing_file("audio/test.wav", &audio).is_err());
     assert_eq!(song(&session).clips.len(), 2);
 }
+
+// ---------------------------------------------------------------------------
+// Repointing several files at once (collecting files into the session).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn relinking_several_files_repoints_clips_and_videos_in_one_undoable_edit() {
+    let mut session = two_song_session();
+    let audio = AudioController::default();
+    let song_dir = session.song_dir.clone().unwrap();
+    fs::create_dir_all(song_dir.join("audio/Song")).unwrap();
+    fs::copy(song_dir.join("audio/test.wav"), song_dir.join("audio/Song/test.wav")).unwrap();
+    session
+        .register_video_assets(vec![("D:/Visuales/letras.mp4".into(), video_info(true))], None)
+        .expect("register");
+
+    session
+        .relink_file_paths(
+            &[
+                ("audio/test.wav".into(), "audio/Song/test.wav".into()),
+                ("D:/Visuales/letras.mp4".into(), "video/Song/letras.mp4".into()),
+            ],
+            &audio,
+        )
+        .expect("relink");
+
+    let after = song(&session);
+    assert!(after.clips.iter().all(|clip| clip.file_path == "audio/Song/test.wav"));
+    assert!(after.video_clips.iter().all(|clip| clip.file_path == "video/Song/letras.mp4"));
+    assert!(session
+        .list_video_assets()
+        .expect("list")
+        .iter()
+        .all(|asset| asset.file_path == "video/Song/letras.mp4"));
+    let saved = libretracks_project::load_song(&song_dir).expect("saved");
+    assert!(saved.clips.iter().all(|clip| clip.file_path == "audio/Song/test.wav"));
+
+    session.undo_action(&audio).expect("undo");
+    assert!(song(&session).clips.iter().all(|clip| clip.file_path == "audio/test.wav"));
+}

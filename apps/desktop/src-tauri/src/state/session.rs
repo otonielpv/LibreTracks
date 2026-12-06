@@ -386,6 +386,22 @@ impl DesktopSession {
         new_path: &str,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.relink_file_paths(&[(old_path.to_string(), new_path.to_string())], audio)
+    }
+
+    /// Repoint every reference to each `old` path at its `new` path, as ONE
+    /// edit, and save: clips, video clips, the clips stored by arrangements,
+    /// the library and the video library.
+    ///
+    /// Shared by relinking a missing file (one pair) and by collecting the
+    /// session's external files into its folder (one pair per copied file).
+    /// Paths are matched exactly as stored, which is how the planner reported
+    /// them.
+    pub fn relink_file_paths(
+        &mut self,
+        mapping: &[(String, String)],
+        audio: &AudioController,
+    ) -> Result<TransportSnapshot, DesktopError> {
         let song_dir = self.song_dir.clone().ok_or(DesktopError::NoSongLoaded)?;
         let song_file_path = self.current_song_file_path()?;
         let mut song = self
@@ -393,47 +409,49 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
+        let by_old: std::collections::HashMap<&str, &str> = mapping
+            .iter()
+            .map(|(old, new)| (old.as_str(), new.as_str()))
+            .collect();
+        let repoint = |path: &mut String| {
+            if let Some(new_path) = by_old.get(path.as_str()) {
+                *path = (*new_path).to_string();
+            }
+        };
 
         for clip in song.clips.iter_mut() {
-            if clip.file_path == old_path {
-                clip.file_path = new_path.to_string();
-            }
+            repoint(&mut clip.file_path);
         }
         for clip in song.video_clips.iter_mut() {
-            if clip.file_path == old_path {
-                clip.file_path = new_path.to_string();
-            }
+            repoint(&mut clip.file_path);
         }
         // El original de un arreglo y sus bloques editados guardan sus
         // propios clips.
         for structure in song.structures_mut() {
             for clip in structure.stored_clips_mut() {
-                if clip.file_path == old_path {
-                    clip.file_path = new_path.to_string();
-                }
+                repoint(&mut clip.file_path);
             }
             for clip in structure.stored_video_clips_mut() {
-                if clip.file_path == old_path {
-                    clip.file_path = new_path.to_string();
-                }
+                repoint(&mut clip.file_path);
             }
         }
-        super::video_library::relink_video_entries(&song_dir, old_path, new_path)?;
+        for (old_path, new_path) in mapping {
+            super::video_library::relink_video_entries(&song_dir, old_path, new_path)?;
+        }
 
         if let Some(mut manifest) = read_library_manifest(&song_dir)? {
             for file_path in manifest.file_paths.iter_mut() {
-                if file_path == old_path {
-                    *file_path = new_path.to_string();
-                }
+                repoint(file_path);
             }
             for asset in manifest.assets.iter_mut() {
-                if asset.file_path == old_path {
-                    asset.file_path = new_path.to_string();
-                }
+                repoint(&mut asset.file_path);
             }
             let manifest_json = serde_json::to_vec_pretty(&manifest)
                 .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;
-            fs::write(library_manifest_path(&song_dir), manifest_json)?;
+            libretracks_project::write_file_atomically(
+                &library_manifest_path(&song_dir),
+                &manifest_json,
+            )?;
         }
 
         // Waveforms now live in the global per-file cache keyed by the audio's
@@ -441,7 +459,9 @@ impl DesktopSession {
         // entry: the new path migrates/regenerates on next load and the old
         // entry is reclaimed by the cache's purge — there is nothing per-project
         // to move here. We only drop the stale in-memory entry.
-        self.waveform_cache.remove(&song_dir, old_path);
+        for (old_path, _) in mapping {
+            self.waveform_cache.remove(&song_dir, old_path);
+        }
         self.persist_song_update(song, audio, AudioChangeImpact::StructureRebuild, true)?;
 
         let save_started_at = Instant::now();
