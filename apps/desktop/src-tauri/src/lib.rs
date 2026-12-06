@@ -81,7 +81,6 @@ pub fn run_probe_child_if_requested() {
     infra::audio_driver_probe::run_probe_child_if_requested();
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// When the app was started as the speech-recognition worker (see
 /// `commands::speech_worker`), run it and return true: `main` then exits
 /// without opening a window.
@@ -96,6 +95,7 @@ pub fn run_speech_worker_if_requested() -> bool {
     true
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Install the error-log panic hook before anything else so panics during
     // plugin init / setup are captured too. Until infra::error_log::init runs (in
