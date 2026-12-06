@@ -186,6 +186,24 @@ describe("Planning Center arrangements (recorded fixtures)", () => {
     expect(labels(result.text)).toEqual(["Verse 1", "Chorus", "Verse 2", "Bridge", "Tag"]);
     expect(result.sequence).toEqual(["Verse 1", "Chorus", "Verse 2", "Chorus", "Bridge", "Chorus", "Chorus", "Tag"]);
   });
+
+  it("a bracketed note at the top is a comment of the first section, never the title", () => {
+    const chordChart = [
+      "[*TOCAR EN GoA]",
+      "",
+      "INTRO G/B G Dm Am G4 G",
+      "",
+      "VERSO 1",
+      "          C        G",
+      "Al estar ante ti",
+    ].join("\n");
+    const imported = planningCenterToImported({ id: "a", songId: "s", songTitle: "Al estar ante ti", chordChart });
+    const doc = parseChordPro(imported.text);
+    expect(imported.title).toBe("Al estar ante ti");
+    expect(doc.title).toBeNull();
+    expect(doc.sections[0].label).toBe("Intro");
+    expect(doc.sections[0].lines[0]).toEqual({ kind: "comment", text: "TOCAR EN GoA" });
+  });
 });
 
 describe("the fingerprint of a saved chart", () => {
