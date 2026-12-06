@@ -21,6 +21,10 @@ function readDismissed(): string[] {
 }
 
 function readNever(): boolean {
+  // Under WebDriver the automatic prompt would pop over every spec that loads
+  // audio and intercept its clicks; the one opened from the song's menu still
+  // shows (forcedRegionId), which is what the guide screenshots use.
+  if (typeof navigator !== "undefined" && navigator.webdriver === true) return true;
   try {
     return window.localStorage.getItem(NEVER_KEY) === "true";
   } catch {

@@ -75,6 +75,7 @@ import {
   type TrackKind,
 } from "../desktopApi";
 import { useMeterStore, type MeterDictionary } from "../meterStore";
+import { setSong } from "../songStore";
 import { useTimelineUIStore, type ViewMode } from "../uiStore";
 
 /**
@@ -654,6 +655,9 @@ export function useE2ETestHooks(
       },
       updateSongRegionWarp: async (regionId, warpEnabled, warpSourceBpm) => {
         await updateSongRegionWarp(regionId, warpEnabled, warpSourceBpm);
+        // The real controls refresh the view after this; without it a menu
+        // opened next (Change Original BPM) acts on the stale warp state.
+        setSong(await getSongView());
       },
       updateSongRegionMasterGain: async (regionId, masterGain) => {
         await updateSongRegionMasterGain(regionId, masterGain);
