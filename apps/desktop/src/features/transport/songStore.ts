@@ -1,7 +1,10 @@
+import i18next from "i18next";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 
 import type { SongView } from "@libretracks/shared/models";
+
+import { localizeSongMarkers } from "./markerNameLocale";
 
 /**
  * The loaded project (tracks, clips, regions, tempo markers, waveform
@@ -31,7 +34,11 @@ export const useSongStore = create<SongStore>()(
     song: null,
     setSong: (next) =>
       set((state) => ({
-        song: typeof next === "function" ? next(state.song) : next,
+        // Standard marker names ("Coro 2") shown in the language on screen.
+        song: localizeSongMarkers(
+          typeof next === "function" ? next(state.song) : next,
+          i18next.language,
+        ),
       })),
   })),
 );
@@ -46,3 +53,8 @@ export const getSong = () => useSongStore.getState().song;
 export const setSong = (
   next: SongView | null | ((previous: SongView | null) => SongView | null),
 ) => useSongStore.getState().setSong(next);
+
+// Re-label the loaded song's markers when the language changes.
+if (typeof i18next.on === "function") {
+  i18next.on("languageChanged", () => setSong((song) => song));
+}
