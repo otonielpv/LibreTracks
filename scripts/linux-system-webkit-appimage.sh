@@ -79,6 +79,10 @@ printf '%s\n' \
 chmod +x "$APP_DIR/AppRun"
 rm -rf -- "$APP_DIR/apprun-hooks" "$APP_DIR/AppRun.wrapped"
 
+# mktemp -d is 0700 and the extracted tree keeps restrictive modes; since its
+# 2026-11 builds appimagetool refuses an AppDir other users cannot read.
+chmod -R a+rX "$APP_DIR"
+
 mkdir "$WORK_DIR/output"
 cd "$WORK_DIR/output"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$PACKAGER" --appdir="$APP_DIR"
