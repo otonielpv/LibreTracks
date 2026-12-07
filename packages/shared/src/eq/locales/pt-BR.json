@@ -1,1 +1,51 @@
-{}
+{
+  "title": "Equalizador",
+  "open": "EQ",
+  "openFor": "Equalizador de {{name}}",
+  "openForMaster": "Equalizador master de {{name}}",
+  "graph": "Curva do equalizador",
+  "band": "Banda {{number}}",
+  "enableBand": "Ligar a banda {{number}}",
+  "kindOf": "Tipo da banda {{number}}",
+  "frequencyOf": "Frequência da banda {{number}}",
+  "gainOf": "Ganho da banda {{number}}",
+  "qOf": "Q da banda {{number}}",
+  "slopeOf": "Inclinação da banda {{number}}",
+  "off": "desligado",
+  "bypass": "Bypass",
+  "rta": "RTA",
+  "rtaHint": "Analisador de espectro: o que a faixa entrega depois do equalizador",
+  "reset": "Restaurar",
+  "remove": "Remover EQ",
+  "close": "Fechar o equalizador",
+  "appliesTo": "Aplica-se a {{count}} faixas",
+  "copyToSelected": "Copiar o EQ de {{name}} para as faixas selecionadas",
+  "presets": {
+    "title": "Presets",
+    "factory": "De fábrica",
+    "user": "Meus presets",
+    "empty": "Você ainda não salvou nenhum",
+    "saveAs": "Salvar como…",
+    "namePlaceholder": "Nome do preset",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "delete": "Excluir o preset {{name}}",
+    "loadFailed": "Não foi possível carregar os presets",
+    "names": {
+      "factory-vocal-clean": "Voz: graves limpos",
+      "factory-bass-definition": "Baixo: definição",
+      "factory-kick": "Bumbo",
+      "factory-acoustic": "Violão",
+      "factory-hpf-80": "Tirar graves (HPF 80)",
+      "factory-telephone": "Telefone"
+    }
+  },
+  "kind": {
+    "lowCut": "Corte de graves",
+    "lowShelf": "Shelf de graves",
+    "peak": "Sino",
+    "highShelf": "Shelf de agudos",
+    "highCut": "Corte de agudos",
+    "notch": "Notch"
+  }
+}
