@@ -500,7 +500,11 @@ switch ($Mode) {
     cargo check -p libretracks-desktop
   }
   "build" {
-    npm --prefix apps/desktop run tauri:build
+    # Los workers de voz compatibles (CPU sin AVX2) van en el bundle, como en
+    # release.yml.
+    node scripts/build-speech-worker.mjs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    npm --prefix apps/desktop run tauri:build -- --config src-tauri/tauri.speech-workers.conf.json
   }
   # Build de MEDICION (docs/plans/completed/ui-performance/PROTOCOLO.md).
   #

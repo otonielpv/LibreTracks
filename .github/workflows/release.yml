@@ -872,9 +872,13 @@ jobs:
             }
             Write-Host "No AVX-512 instructions in $exe."
           }
-          # The bundle must carry both compatible speech workers.
+          # The installer must carry both compatible speech workers. Check the
+          # NSIS script the bundler wrote, not target\release: tauri-build only
+          # copies the sidecars there when its build script reruns, which a
+          # restored Rust cache can skip.
+          $nsi = Get-Content -Raw "target-desktop-native\release\nsis\x64\installer.nsi"
           foreach ($worker in @("lt-speech-worker.exe", "lt-speech-worker-avx.exe")) {
-            if (-not (Test-Path "target-desktop-native\release\$worker")) {
+            if (-not $nsi.Contains("/oname=$worker")) {
               Write-Error "$worker is missing from the bundle (tauri.speech-workers.conf.json)."
               exit 1
             }
