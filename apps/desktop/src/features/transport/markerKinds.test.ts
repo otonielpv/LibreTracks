@@ -10,6 +10,7 @@ import {
   availableSectionKinds,
   markerKindVariants,
 } from "./markerKinds";
+import { VOICE_GUIDE_LANGUAGE_OPTIONS } from "./panels/ClickGuideActionEditors";
 
 /** The bundled voice pack, relative to this file. */
 const VOICES = join(
@@ -17,7 +18,8 @@ const VOICES = join(
   "../../../src-tauri/resources/voices",
 );
 
-const LANGS = ["es", "en"] as const;
+// Every language the voice-guide pickers offer.
+const LANGS = VOICE_GUIDE_LANGUAGE_OPTIONS.map((option) => option.value);
 
 function clipPath(lang: string, folder: "sections" | "cues", kind: string) {
   return join(VOICES, lang, folder, `${kind}.wav`);

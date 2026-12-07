@@ -158,9 +158,10 @@ export function markerKindNeedsVariant(kind: MarkerKind | undefined): boolean {
  * in every language; hide those from the create/change menus for that language.
  * Keyed by the voice-guide language code (see resources/voices/<lang>/cues). */
 const CUE_KINDS_WITHOUT_RECORDING: Record<string, readonly MarkerKind[]> = {
-  // Both bundled languages now cover every cue.
+  // Every bundled language covers every cue.
   es: [],
   en: [],
+  pt: [],
 };
 
 /** Section kinds with no recording, in every language: the pack has never

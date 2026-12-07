@@ -2,7 +2,7 @@
 // Conform a generated voice clip (scripts/voice-guide/clone-cues.py) to the
 // voice pack and copy it in:
 //
-//   node scripts/voice-guide/conform-cue.mjs <take.wav> <es|en> <kind>
+//   node scripts/voice-guide/conform-cue.mjs <take.wav> <es|en|pt> <kind>
 //
 // Trims the silence around the voice, converts to the pack's format (44.1 kHz,
 // 16-bit stereo, padded to the pack's 1.28 s when shorter) and brings the
@@ -19,7 +19,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const voices = resolve(here, "../../apps/desktop/src-tauri/resources/voices");
 const [take, lang, kind] = process.argv.slice(2);
 if (!take || !lang || !kind) {
-  console.error("usage: conform-cue.mjs <take.wav> <es|en> <kind>");
+  console.error("usage: conform-cue.mjs <take.wav> <es|en|pt> <kind>");
   process.exit(1);
 }
 

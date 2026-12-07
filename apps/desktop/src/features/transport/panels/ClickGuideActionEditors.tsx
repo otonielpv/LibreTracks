@@ -18,6 +18,7 @@ export type SetVoiceGuideAction = Extract<AutomationActionSummary, { type: "setV
 export const VOICE_GUIDE_LANGUAGE_OPTIONS = [
   { value: "es", label: "Español" },
   { value: "en", label: "English" },
+  { value: "pt", label: "Português" },
 ] as const;
 
 // The "leave as it is" entry of every select. A cue usually changes one or two

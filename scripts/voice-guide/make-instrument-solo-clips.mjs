@@ -3,7 +3,7 @@
 // «Drums / Bass / Guitar solo» (EN) uniendo dos clips que el pack ya trae:
 // la sección `solo` y el aviso del instrumento (`cues/<instrumento>.wav`).
 //
-//   node scripts/voice-guide/make-instrument-solo-clips.mjs
+//   node scripts/voice-guide/make-instrument-solo-clips.mjs [es en pt]
 //
 // Requiere ffmpeg en el PATH. Sobrescribe los ficheros de salida.
 //
@@ -11,7 +11,7 @@
 // - Se recorta la cola muda de cada clip (el pack los rellena hasta 1,28 s)
 //   dejando un poco de caída natural, y se separan por un hueco corto: sin
 //   recortar, el silencio del primero partía la frase en dos.
-// - ES dice «Solo» + instrumento; EN dice instrumento + «solo».
+// - ES y PT dicen «Solo» + instrumento; EN dice instrumento + «solo».
 // - Todo a 44,1 kHz, 16 bits estéreo, la conformación del pack.
 // - Se mide la sonoridad (LUFS, ITU-R BS.1770) del resultado y se lleva con
 //   ganancia limpia, sin limitador, a la mediana de las secciones de su propio
@@ -108,12 +108,13 @@ function joinClips(first, second, output, gainDb) {
   ]);
 }
 
-for (const lang of ["es", "en"]) {
+const langs = process.argv.slice(2);
+for (const lang of langs.length ? langs : ["es", "en"]) {
   const target = packSectionMedian(lang);
   for (const { kind, cue } of INSTRUMENTS) {
     const solo = join(voices, lang, "sections", "solo.wav");
     const instrument = join(voices, lang, "cues", `${cue}.wav`);
-    const [first, second] = lang === "es" ? [solo, instrument] : [instrument, solo];
+    const [first, second] = lang === "en" ? [instrument, solo] : [solo, instrument];
     const output = join(voices, lang, "sections", `${kind}.wav`);
     joinClips(first, second, output, 0);
     const gain = target - integratedLufs(output);

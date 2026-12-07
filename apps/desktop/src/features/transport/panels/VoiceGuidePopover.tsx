@@ -15,6 +15,7 @@ import {
   positionToGain,
 } from "@libretracks/shared/faderScale";
 import { PopoverShell } from "./PopoverShell";
+import { VOICE_GUIDE_LANGUAGE_OPTIONS } from "./ClickGuideActionEditors";
 import { voiceGuideCountStyleLabel } from "../songs/songCountStyle";
 import { useMidiMappable } from "../midi/MidiMappable";
 import { useSongStore } from "../songStore";
@@ -168,8 +169,11 @@ export function VoiceGuideControls({
                   onChange({ voiceGuideLanguage: event.target.value })
                 }
               >
-                <option value="es">Español</option>
-                <option value="en">English</option>
+                {VOICE_GUIDE_LANGUAGE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
 
