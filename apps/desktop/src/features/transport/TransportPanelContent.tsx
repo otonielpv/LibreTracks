@@ -121,7 +121,7 @@ import {
   listSessionTemplates,
 } from "./desktopApi";
 import type { SessionTemplateSummary } from "./desktopApi";
-import { getSystemLanguage } from "../../shared/i18n";
+import { resolveSettingsLanguage } from "../../shared/i18n";
 import { languageDisplayName } from "@libretracks/shared/i18n/locales";
 import { formatTransportError } from "./errors/formatTransportError";
 import { recordPlaybackTransition, recordProductEvent } from "../telemetry/telemetry";
@@ -988,7 +988,7 @@ export function TransportPanelContent() {
   const tapTempoTimesRef = useRef<number[]>([]);
   const syncSettingsLanguage = useCallback(
     async (settings: AppSettings) => {
-      await i18n.changeLanguage(settings.locale || getSystemLanguage());
+      await i18n.changeLanguage(resolveSettingsLanguage(settings.locale));
     },
     [i18n],
   );

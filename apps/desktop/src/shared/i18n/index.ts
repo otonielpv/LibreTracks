@@ -18,6 +18,11 @@ export function getSystemLanguage(): AppLanguage {
   return pickLanguage(browserLanguagePreferences(), AVAILABLE_LANGUAGES);
 }
 
+/** The language to show for a saved setting: its closest bundled match, or the system one. */
+export function resolveSettingsLanguage(locale: string | null | undefined): AppLanguage {
+  return locale ? pickLanguage([locale], AVAILABLE_LANGUAGES) : getSystemLanguage();
+}
+
 void i18n
   .use(initReactI18next)
   .init({

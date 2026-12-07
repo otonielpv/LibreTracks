@@ -2116,6 +2116,22 @@ export function isSongTrackLayout(value: unknown): value is SongTrackLayout {
   return SONG_TRACK_LAYOUTS.includes(value as SongTrackLayout);
 }
 
+/**
+ * A saved language as a canonical BCP 47 tag (`pt-br` -> `pt-BR`), or null.
+ * Any well-formed tag is kept: which languages exist is decided by the
+ * locale files each app bundles, not here (it used to allow only en/es and
+ * silently dropped pt-BR).
+ */
+function canonicalLocale(value: string | null | undefined): string | null {
+  const trimmed = value?.trim().replace(/_/g, "-");
+  if (!trimmed) return null;
+  try {
+    return Intl.getCanonicalLocales(trimmed)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function normalizeAppSettings(settings: AppSettings): AppSettings {
   const selectedOutputDevice = settings.selectedOutputDevice?.trim() || null;
   const selectedAudioBackend = normalizeAudioBackendKind(
@@ -2140,7 +2156,7 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
   const selectedMidiOutputDevice =
     settings.selectedMidiOutputDevice?.trim() || null;
   const midiControllerOutput = settings.midiControllerOutput?.trim() || null;
-  const locale = settings.locale?.trim().toLowerCase();
+  const locale = canonicalLocale(settings.locale);
   // Aux faders (click / voice guide) run an Ableton-style dB scale up to
   // +20 dB, i.e. a linear gain of ~10. Clamp to that headroom, not to unity.
   const metronomeVolume = Number.isFinite(settings.metronomeVolume)
@@ -2290,7 +2306,7 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     enabledOutputChannels: enabledOutputChannels.length
       ? enabledOutputChannels
       : DEFAULT_APP_SETTINGS.enabledOutputChannels,
-    locale: locale === "en" || locale === "es" ? locale : null,
+    locale,
     metronomeEnabled: Boolean(settings.metronomeEnabled),
     metronomeVolume,
     metronomeOutput,

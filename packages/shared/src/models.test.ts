@@ -325,13 +325,15 @@ describe("normalizeAppSettings", () => {
     ).toBe(DEFAULT_APP_SETTINGS.metronomeSubdivision);
   });
 
-  it("normalizes locale to en/es or null", () => {
-    expect(
-      normalizeAppSettings({ ...DEFAULT_APP_SETTINGS, locale: "ES" }).locale,
-    ).toBe("es");
-    expect(
-      normalizeAppSettings({ ...DEFAULT_APP_SETTINGS, locale: "fr" }).locale,
-    ).toBeNull();
+  it("keeps any well-formed locale as a canonical tag", () => {
+    const locale = (value: string) =>
+      normalizeAppSettings({ ...DEFAULT_APP_SETTINGS, locale: value }).locale;
+    expect(locale("ES")).toBe("es");
+    expect(locale("pt-BR")).toBe("pt-BR");
+    expect(locale("pt_br")).toBe("pt-BR");
+    expect(locale("fr")).toBe("fr");
+    expect(locale("  ")).toBeNull();
+    expect(locale("not a locale!")).toBeNull();
   });
 
   it("deduplicates, floors, and sorts enabled output channels", () => {
