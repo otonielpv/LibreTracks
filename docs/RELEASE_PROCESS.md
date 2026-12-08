@@ -14,6 +14,8 @@ asks to "create a new version" or "tag vX.Y.Z".
   if it ships a new feature or another relevant user-visible change, a
   **poster** if it is fixes and polish only. Decide it from the release notes,
   and tell the user which one you picked.
+  A feature video also goes to YouTube (step 17), with its thumbnail, title,
+  description and chapters.
 
 ## 1. Inspect what's actually changing
 
@@ -1313,6 +1315,57 @@ Rules:
   the title and the first sentence must say what the release is on their own.
 - No greeting with `@todos` (that is the Facebook group's voice), no signature,
   no hashtags.
+
+## 16. Hand back a Telegram announcement draft
+
+Same text and rules as the WhatsApp draft (step 15), in
+`marketing/<poster|video>-<NEW>/mensaje-telegram.txt`, with two differences:
+
+- **1024 characters at most.** It goes as the caption of the video or poster,
+  and Telegram cuts a media caption at 1024 (counted in UTF-16 units: each
+  emoji with a variation selector, like 🎚️, costs 2-3). Check it with
+  `python -X utf8 -c "s=open(f,encoding='utf-8').read();print(len(s.encode('utf-16-le'))//2)"`
+  and aim for ~950. Shorten the 👉 paths and the "🔧 Además" line before
+  dropping a feature; the mobile gesture in brackets is the first thing to go.
+- **No `*bold*` title.** Telegram's caption box does not read WhatsApp's
+  asterisks, so the title line is plain text.
+
+## 17. Hand back the YouTube upload (only for releases with a feature video)
+
+The feature video (step 11a) also goes to YouTube. Hand back three things in
+`marketing/video-<NEW>/youtube/`, publish nothing: the user uploads it.
+
+```bash
+# Thumbnail (1280x720 PNG). shot.png = a 1920x1080 frame of the headline
+# feature, taken from the recorded scenes:
+ffmpeg -ss <s> -i marketing/video-<NEW>/scenes/<id>.mp4 -frames:v 1 marketing/video-<NEW>/youtube/shot.png
+# write marketing/video-<NEW>/youtube/thumbnail.json (see the header of the script), then:
+node scripts/youtube/make-thumbnail.mjs --spec marketing/video-<NEW>/youtube/thumbnail.json
+# Chapters, from the composed scenes and the cuts tighten.mjs made (save its
+# output to tighten.log when you run step 11a's last command, `| tee`):
+node scripts/youtube/chapters.mjs scripts/tutorial-video/novedades-<NEW>.es.json marketing/video-<NEW>
+```
+
+- **Thumbnail**: the same headline feature the video and the Facebook post
+  lead with, in 3-6 huge words; up to three chips with the next features.
+  A thumbnail is seen at the size of a stamp: open the PNG and read it from
+  across the room. Real frame only, no personal data, like the poster.
+- **Title** (`titulo.txt`, max 100 characters, ~70 visible in search):
+  `LibreTracks <NEW>: <headline feature>, <2nd> y <3rd>`. Spanish, no emojis,
+  no clickbait.
+- **Description** (`descripcion.txt`, max 5000): one line saying what
+  LibreTracks is (free, open source, platforms), a short paragraph with the
+  novelties, the download link (`https://libretracks.com/es/download/`) in the
+  first three lines (it is all that shows above "más"), the chapters, "Dónde
+  está cada cosa" with the paths from the release notes, any warning the
+  release notes carry (the headroom one in 1.19.0), the Weblate and GitHub
+  links, and 3-5 hashtags at the end. No long dashes (—).
+- **Chapters**: each scene's title is its `"chapter"` field in the
+  `novedades-<NEW>.es.json` script; write them when you write the script.
+  YouTube needs the first at 0:00, three or more, and each at least 10 s, so
+  the script merges a shorter one with the next. Paste its output as is.
+- The title, description and Telegram/WhatsApp copy end at their last
+  character, no trailing newline (like the store notes).
 
 ---
 

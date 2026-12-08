@@ -12,59 +12,73 @@
   "scenes": [
     {
       "id": "01-intro",
-      "text": "Libre Tracks uno punto diecinueve punto cero llega con tempo y tono a lo largo de la canción, medleys, una rejilla nueva, render en FLAC y eme pe tres, y la opción de recopilar todo el audio en la carpeta de la sesión."
+      "text": "Libre Tracks uno punto diecinueve punto cero llega con tempo y tono a lo largo de la canción, medleys, una rejilla nueva, render en FLAC y eme pe tres, y la opción de recopilar todo el audio en la carpeta de la sesión.",
+      "chapter": "Intro"
     },
     {
       "id": "02-pistas",
-      "text": "Ahora el tempo y el tono pueden cambiar a mitad de canción. Haz clic derecho en una pista y elige Añadir pista de tempo, o Añadir pista de tono."
+      "text": "Ahora el tempo y el tono pueden cambiar a mitad de canción. Haz clic derecho en una pista y elige Añadir pista de tempo, o Añadir pista de tono.",
+      "chapter": "Pistas de tempo y tono"
     },
     {
       "id": "03-tono",
-      "text": "En la pista de tono, haz doble clic donde quieras que cambie y elige los semitonos. Desde ahí el audio sube o baja, y la nota y los acordes siguen el cambio. En la pista de tempo, igual: el audio cambia de velocidad desde ese punto, también con rampas."
+      "text": "En la pista de tono, haz doble clic donde quieras que cambie y elige los semitonos. Desde ahí el audio sube o baja, y la nota y los acordes siguen el cambio. En la pista de tempo, igual: el audio cambia de velocidad desde ese punto, también con rampas.",
+      "chapter": "Cambiar el tono a mitad de canción"
     },
     {
       "id": "04-clic",
-      "text": "Si solo quieres mover el clic y la rejilla, sin tocar el audio, usa Tempo del clic y la rejilla desde aquí, en el menú de la regla. Y el warp ya no se enciende a mano: se activa solo al cambiar el tono o el tempo."
+      "text": "Si solo quieres mover el clic y la rejilla, sin tocar el audio, usa Tempo del clic y la rejilla desde aquí, en el menú de la regla. Y el warp ya no se enciende a mano: se activa solo al cambiar el tono o el tempo.",
+      "chapter": "Tempo del clic y la rejilla"
     },
     {
       "id": "05-medley",
-      "text": "Para que varias canciones suenen de corrido, sin pausa ni vamp entre ellas, haz clic derecho en la primera y elige Crear medley. Eliges las canciones, sus secciones, el tono de entrada y el tempo, y todo se deshace de una vez."
+      "text": "Para que varias canciones suenen de corrido, sin pausa ni vamp entre ellas, haz clic derecho en la primera y elige Crear medley. Eliges las canciones, sus secciones, el tono de entrada y el tempo, y todo se deshace de una vez.",
+      "chapter": "Medleys"
     },
     {
       "id": "06-rejilla",
-      "text": "El nuevo botón Rejilla, junto al imán, decide a dónde se ajustan los clips: adaptable, que sigue el zoom, o fija, con tresillos. Con Mayúsculas pulsado los colocas libres."
+      "text": "El nuevo botón Rejilla, junto al imán, decide a dónde se ajustan los clips: adaptable, que sigue el zoom, o fija, con tresillos. Con Mayúsculas pulsado los colocas libres.",
+      "chapter": "Rejilla nueva"
     },
     {
       "id": "07-recorte",
-      "text": "Y el clip seleccionado muestra un asa en cada borde: arrástrala para recortarlo. La onda se ve nítida al recortar y al hacer zoom."
+      "text": "Y el clip seleccionado muestra un asa en cada borde: arrástrala para recortarlo. La onda se ve nítida al recortar y al hacer zoom.",
+      "chapter": "Recortar clips"
     },
     {
       "id": "08-render",
-      "text": "Al renderizar el audio, con clic derecho en la canción, Renderizar audio, ya puedes elegir FLAC, sin pérdida, o eme pe tres para enviarlo, además de uve doble a uve."
+      "text": "Al renderizar el audio, con clic derecho en la canción, Renderizar audio, ya puedes elegir FLAC, sin pérdida, o eme pe tres para enviarlo, además de uve doble a uve.",
+      "chapter": "Render en FLAC y MP3"
     },
     {
       "id": "09-recopilar",
-      "text": "En Archivo, Herramientas, Recopilar archivos en la sesión copia a la carpeta de la sesión el audio y el vídeo que usa desde otros discos. Así tocas sin el disco externo o te llevas la sesión a otro equipo. Antes te dice cuánto ocupa, y los originales no se tocan."
+      "text": "En Archivo, Herramientas, Recopilar archivos en la sesión copia a la carpeta de la sesión el audio y el vídeo que usa desde otros discos. Así tocas sin el disco externo o te llevas la sesión a otro equipo. Antes te dice cuánto ocupa, y los originales no se tocan.",
+      "chapter": "Recopilar archivos en la sesión"
     },
     {
       "id": "10-anuncios",
-      "text": "La voz guía admite anuncios propios: en su panel abre la carpeta de anuncios y mete un archivo uve doble a uve. Aparece con su nombre al crear una marca, en Anuncios personalizados."
+      "text": "La voz guía admite anuncios propios: en su panel abre la carpeta de anuncios y mete un archivo uve doble a uve. Aparece con su nombre al crear una marca, en Anuncios personalizados.",
+      "chapter": "Anuncios propios de la voz guía"
     },
     {
       "id": "11-proyectos",
-      "text": "Al importar un proyecto de Ableton llegan también la curva de tempo, los cambios de compás y los marcadores. Y Libre Tracks ya está en portugués de Brasil: si quieres traducirlo a tu idioma, puedes ayudar desde Weblate."
+      "text": "Al importar un proyecto de Ableton llegan también la curva de tempo, los cambios de compás y los marcadores. Y Libre Tracks ya está en portugués de Brasil: si quieres traducirlo a tu idioma, puedes ayudar desde Weblate.",
+      "chapter": "Importar de Ableton y portugués"
     },
     {
       "id": "12-margen",
-      "text": "Ojo: el clic y la voz guía ahora suenan con margen para no saturar la mesa. Si los notas más bajos que antes, sube su fader."
+      "text": "Ojo: el clic y la voz guía ahora suenan con margen para no saturar la mesa. Si los notas más bajos que antes, sube su fader.",
+      "chapter": "Margen del clic y la voz guía"
     },
     {
       "id": "13-correcciones",
-      "text": "Y además, un buen montón de correcciones."
+      "text": "Y además, un buen montón de correcciones.",
+      "chapter": "Correcciones"
     },
     {
       "id": "14-final",
-      "text": "Descarga Libre Tracks uno punto diecinueve punto cero gratis en libretracks punto com."
+      "text": "Descarga Libre Tracks uno punto diecinueve punto cero gratis en libretracks punto com.",
+      "chapter": "Descarga"
     }
   ]
 }
