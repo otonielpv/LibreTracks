@@ -786,7 +786,8 @@ node scripts/tutorial-video/compose.mjs scripts/tutorial-video/novedades-<NEW>.e
 #    moves, so no sentence or app sound is split. The .tight.mp4 is the one
 #    that gets published.
 node scripts/tutorial-video/tighten.mjs marketing/video-<NEW>/novedades-<NEW>.mp4 \
-  marketing/video-<NEW>/novedades-<NEW>.tight.mp4
+  marketing/video-<NEW>/novedades-<NEW>.tight.mp4 | tee marketing/video-<NEW>/tighten.log
+#    (tighten.log keeps the cuts for the YouTube chapters, step 17)
 ```
 
 Both recorders write into the same `marketing/video-<NEW>/scenes/`, so one
