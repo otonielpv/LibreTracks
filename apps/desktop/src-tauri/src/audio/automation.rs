@@ -105,7 +105,12 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let document = AutomationDocument {
             cues: vec![AutomationCue {
-                origin: None,
+                // Plan cue-library, D7: el origen sobrevive a guardar y cargar.
+                origin: Some(libretracks_core::cue_library::CueOrigin {
+                    item_id: "item-1".into(),
+                    pack_id: None,
+                    rule_id: Some("rule-1".into()),
+                }),
                 lead: None,
                 id: "cue_1".into(),
                 name: "Jump early".into(),

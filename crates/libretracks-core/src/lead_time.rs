@@ -50,6 +50,10 @@ pub enum LeadUnit {
     Beats,
     Bars,
     Seconds,
+    /// Negras, sea cual sea el compás. No es una unidad de `LeadTime` (los leads
+    /// van en pulsos, compases o segundos): la usa la biblioteca de cues, que
+    /// guarda el tiempo en negras como Ableton y los ficheros MIDI.
+    Quarters,
 }
 
 impl LeadTime {
@@ -91,6 +95,11 @@ pub fn lead_of(unit: LeadUnit, amount: f64) -> LeadTime {
         LeadUnit::Beats => LeadTime::Beats { count: amount },
         LeadUnit::Bars => LeadTime::Bars { count: amount },
         LeadUnit::Seconds => LeadTime::Seconds { seconds: amount },
+        // Sin equivalente en `LeadTime`: nadie construye un lead en negras.
+        LeadUnit::Quarters => {
+            debug_assert!(false, "a lead is never measured in quarters");
+            LeadTime::Beats { count: amount }
+        }
     }
 }
 
@@ -120,6 +129,7 @@ impl GridSegment {
             LeadUnit::Beats => self.quarters_per_beat,
             LeadUnit::Bars => self.quarters_per_beat * self.beats_per_bar,
             LeadUnit::Seconds => 1.0,
+            LeadUnit::Quarters => 1.0,
         }
     }
 
@@ -271,8 +281,17 @@ impl LeadGrid {
         if !actual_start.is_finite() || actual_start <= 0.0 {
             return actual_start.max(0.0);
         }
-        let unit = lead.unit();
-        let mut remaining = lead.amount();
+        self.seconds_before(actual_start, lead.amount(), lead.unit())
+    }
+
+    /// The instant `amount` `unit`s before `actual_start`, never before 0. The
+    /// backward sibling of [`Self::seconds_after`]; [`Self::fire_seconds`] is
+    /// this with a lead's own unit.
+    pub fn seconds_before(&self, actual_start: f64, amount: f64, unit: LeadUnit) -> f64 {
+        if !actual_start.is_finite() || actual_start <= 0.0 {
+            return actual_start.max(0.0);
+        }
+        let mut remaining = amount;
         if unit == LeadUnit::Seconds {
             return (actual_start - remaining).max(0.0);
         }

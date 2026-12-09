@@ -3415,7 +3415,7 @@ export type RhythmPackProgress = {
 // ---------------------------------------------------------------------------
 
 export type CueMusicalTime =
-  | { unit: "beats"; count: number }
+  | { unit: "quarters"; count: number }
   | { unit: "seconds"; seconds: number };
 
 export type CuePortableSection = { kind: MarkerKind; variant?: number | null };

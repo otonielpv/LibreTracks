@@ -202,7 +202,7 @@ mod tests {
             color: None,
             body: CueBody::Midi {
                 events: vec![PortableMidiEvent {
-                    at: MusicalTime::Beats { count: 0.0 },
+                    at: MusicalTime::Quarters { count: 0.0 },
                     channel: None,
                     kind: PortableMidiKind::ProgramChange { program: 3 },
                 }],

@@ -4,9 +4,9 @@
 //! Un [`CueItem`] nunca lleva ids de la sesión de origen (D4): las pistas van
 //! por nombre, tipo y alias; las marcas por sección y aparición; las escenas
 //! por nombre (con la escena embebida); los saltos `Frame` relativos al inicio
-//! de la canción. El tiempo va en pulsos cuando es musical (D3) y se convierte
+//! de la canción. El tiempo va en negras cuando es musical (D3) y se convierte
 //! a segundos de fuente al colocar, con [`LeadGrid`], de modo que una curva de
-//! cuatro pulsos dura cuatro pulsos a 70 y a 140 BPM.
+//! cuatro negras dura cuatro negras a 70 y a 140 BPM (y en 6/8 como en 4/4).
 //!
 //! Todo es puro: nada aquí toca la sesión. Colocar de verdad es de los caminos
 //! de edición existentes (`upsert_midi_clip` / `commit_cue_edit`).
@@ -46,20 +46,21 @@ pub struct CueOrigin {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "unit", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum MusicalTime {
-    /// Pulsos de la rejilla (la nota del denominador del compás).
-    Beats { count: f64 },
+    /// Negras, sea cual sea el compás (como Ableton y los ficheros MIDI): un
+    /// cue de 4 negras dura 4 negras a 70 y a 140 BPM, en 4/4 y en 6/8.
+    Quarters { count: f64 },
     /// Segundos fijos, para lo que la persona fija en segundos.
     Seconds { seconds: f64 },
 }
 
 impl MusicalTime {
     pub fn zero() -> Self {
-        MusicalTime::Beats { count: 0.0 }
+        MusicalTime::Quarters { count: 0.0 }
     }
 
     fn amount(&self) -> f64 {
         match *self {
-            MusicalTime::Beats { count } => count,
+            MusicalTime::Quarters { count } => count,
             MusicalTime::Seconds { seconds } => seconds,
         }
     }
@@ -75,10 +76,9 @@ impl MusicalTime {
             return (from + amount).max(0.0);
         }
         if amount > 0.0 {
-            grid.seconds_after(from, amount, LeadUnit::Beats)
+            grid.seconds_after(from, amount, LeadUnit::Quarters)
         } else {
-            let lead = LeadTime::Beats { count: -amount };
-            grid.fire_seconds(from, Some(&lead))
+            grid.seconds_before(from, -amount, LeadUnit::Quarters)
         }
     }
 }
@@ -491,8 +491,8 @@ fn scene_ref(song: &Song, scenes: &[MixScene], scene_id: &str) -> SceneRef {
 pub fn midi_clip_to_item(song: &Song, clip: &MidiClip, item_id: &str, group: &str) -> CueItem {
     let grid = LeadGrid::new(song);
     let start = clip.timeline_start_seconds;
-    let beats = |from: f64, seconds: f64| MusicalTime::Beats {
-        count: grid.musical_span(from, from + seconds.max(0.0), LeadUnit::Beats),
+    let beats = |from: f64, seconds: f64| MusicalTime::Quarters {
+        count: grid.musical_span(from, from + seconds.max(0.0), LeadUnit::Quarters),
     };
     let events = clip
         .events
@@ -588,8 +588,8 @@ fn portable_action(
                 AutomationJumpTarget::Frame { seconds } => {
                     let from = region.map_or(0.0, |region| region.start_seconds);
                     PortableJumpTarget::SongOffset {
-                        at: MusicalTime::Beats {
-                            count: grid.musical_span(from, *seconds, LeadUnit::Beats),
+                        at: MusicalTime::Quarters {
+                            count: grid.musical_span(from, *seconds, LeadUnit::Quarters),
                         },
                     }
                 }

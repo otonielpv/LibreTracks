@@ -156,7 +156,7 @@ fn ableton_preview(
             .events
             .iter()
             .map(|event| PortableMidiEvent {
-                at: MusicalTime::Beats {
+                at: MusicalTime::Quarters {
                     count: event.at_seconds.max(0.0),
                 },
                 // D11: Ableton no guarda el canal en el clip, lo pone la pista.
@@ -292,7 +292,7 @@ fn rule(item_id: &str, anchor: Anchor, offset_beats: f64) -> PlacementRule {
         id: new_entry_id("rule"),
         item_ids: vec![item_id.to_string()],
         anchor,
-        offset: MusicalTime::Beats {
+        offset: MusicalTime::Quarters {
             count: offset_beats,
         },
     }
@@ -300,7 +300,7 @@ fn rule(item_id: &str, anchor: Anchor, offset_beats: f64) -> PlacementRule {
 
 /// Un evento cuyo tiempo y duraciones ya están en pulsos.
 fn portable_kind_in_beats(kind: &MidiEventKind) -> PortableMidiKind {
-    let beats = |count: f64| MusicalTime::Beats {
+    let beats = |count: f64| MusicalTime::Quarters {
         count: count.max(0.0),
     };
     match kind {
@@ -544,7 +544,7 @@ fn import_midi_file(bytes: &[u8], stem: &str, file: &str) -> Result<CueImportPre
         };
         let tick_time = |tick: u64| -> MusicalTime {
             match smf.division {
-                Division::Ppq(ppq) => MusicalTime::Beats {
+                Division::Ppq(ppq) => MusicalTime::Quarters {
                     count: tick as f64 / f64::from(ppq),
                 },
                 Division::Smpte(per_second) => MusicalTime::Seconds {
@@ -648,7 +648,7 @@ fn message_channel(message: &SmfMessage) -> u8 {
 fn diff_time(division: Division, from: u64, to: u64) -> MusicalTime {
     let ticks = to.saturating_sub(from) as f64;
     match division {
-        Division::Ppq(ppq) => MusicalTime::Beats {
+        Division::Ppq(ppq) => MusicalTime::Quarters {
             count: ticks / f64::from(ppq),
         },
         Division::Smpte(per_second) => MusicalTime::Seconds {

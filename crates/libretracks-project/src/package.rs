@@ -3186,6 +3186,82 @@ mod tests {
         assert_eq!(remapped.original.clips[0].track_id, "nueva");
     }
 
+    /// Plan cue-library, D7: lo colocado desde la biblioteca recuerda de dónde
+    /// salió también tras exportar e importar una canción, o reaplicar un pack
+    /// duplicaría lo que ya estaba.
+    #[test]
+    fn midi_clips_and_cues_keep_their_cue_origin_through_a_package() {
+        use libretracks_core::cue_library::CueOrigin;
+        use libretracks_core::{AutomationAction, AutomationCue, OriginalSnapshot, SongStructure};
+        let origin = CueOrigin { item_id: "item-1".into(), pack_id: Some("pack-1".into()), rule_id: None };
+
+        let dir = tempdir().expect("tempdir");
+        let song_dir = dir.path();
+        let mut source = song();
+        source.regions = vec![region("r1", "Chorus", 10.0, 20.0)];
+        source.tracks = vec![midi_track("midi", "Lyrics", 7, Some("FreeShow"))];
+        source.clips.clear();
+        source.midi_clips = vec![MidiClip {
+            origin: Some(origin.clone()),
+            lead: None,
+            id: "placed".into(),
+            track_id: "midi".into(),
+            timeline_start_seconds: 12.0,
+            name: "Siguiente".into(),
+            events: vec![program_event("e", 0.0, 1)],
+            color: None,
+        }];
+        let package_path = song_dir.join("chorus.ltsong");
+        export_region_as_package(song_dir, song_dir, &source, "r1", &package_path, false)
+            .expect("export");
+        let mut destination = song();
+        destination.tracks.clear();
+        destination.clips.clear();
+        destination.midi_clips.clear();
+        destination.regions.clear();
+        destination.section_markers.clear();
+        let result = import_song_package(
+            song_dir,
+            &destination,
+            &package_path,
+            100.0,
+            SongImportTrackMode::default(),
+        )
+        .expect("import");
+        assert_eq!(result.song.midi_clips.len(), 1);
+        assert_eq!(result.song.midi_clips[0].origin.as_ref(), Some(&origin));
+
+        // Las cues de la estructura también: remapear pistas no pierde el origen.
+        let cue = AutomationCue {
+            origin: Some(origin.clone()),
+            lead: None,
+            id: "k".into(),
+            name: "Mute".into(),
+            at_seconds: 1.0,
+            enabled: true,
+            max_runs: None,
+            actions: vec![AutomationAction::SetTrackMute { track_id: "t1".into(), muted: true }],
+        };
+        let structure = SongStructure {
+            original: OriginalSnapshot {
+                origin_seconds: 0.0,
+                duration_seconds: 8.0,
+                base_bpm: 120.0,
+                base_time_signature: "4/4".into(),
+                automation_cues: vec![cue],
+                ..Default::default()
+            },
+            sections: vec![],
+            arrangements: vec![],
+            applied_arrangement_id: None,
+        };
+        let tracks = HashMap::from([("t1".to_string(), "nueva".to_string())]);
+        let remapped = remap_structure_ids(structure, &tracks, &HashMap::new()).expect("remap");
+        let cue = &remapped.original.automation_cues[0];
+        assert_eq!(cue.origin.as_ref(), Some(&origin));
+        assert!(matches!(&cue.actions[0], AutomationAction::SetTrackMute { track_id, .. } if track_id == "nueva"));
+    }
+
     /// Plan track-eq-2, paso 04: las cues de EQ apuntan a la pista importada.
     #[test]
     fn importing_remaps_the_track_of_eq_cues() {

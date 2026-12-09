@@ -80,7 +80,7 @@ fn midi_events(item: &CueItem) -> &Vec<libretracks_core::cue_library::PortableMi
 
 fn beats(time: MusicalTime) -> f64 {
     match time {
-        MusicalTime::Beats { count } => count,
+        MusicalTime::Quarters { count } => count,
         other => panic!("expected beats, got {other:?}"),
     }
 }
@@ -374,7 +374,7 @@ fn als_gives_items_per_clip_fuses_equal_ones_and_deduces_rules_from_locators() {
     );
     assert!(rules_of("Suelto").is_empty());
     assert_eq!(rules_of("Escena 1").len(), 1);
-    assert!(rules_of("Intro")[0].offset == MusicalTime::Beats { count: 0.0 });
+    assert!(rules_of("Intro")[0].offset == MusicalTime::Quarters { count: 0.0 });
 
     let skipped = preview.warnings.iter().find(|w| w.code == "sessionClipsSkipped").expect("aviso");
     assert_eq!(skipped.count, 1);

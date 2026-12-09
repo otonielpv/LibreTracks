@@ -287,7 +287,7 @@ fn full_pack() -> CuePack {
             },
             occurrence: Occurrence::Nth { n: 2 },
         },
-        offset: MusicalTime::Beats { count: -1.0 },
+        offset: MusicalTime::Quarters { count: -1.0 },
     });
     pack
 }
@@ -346,7 +346,7 @@ fn cue_pack_round_trips_camel_case() {
     assert_eq!(rule["itemIds"][0], "item-midi");
     assert_eq!(rule["anchor"]["type"], "section");
     assert_eq!(rule["anchor"]["occurrence"], json!({"type": "nth", "n": 2}));
-    assert_eq!(rule["offset"], json!({"unit": "beats", "count": -1.0}));
+    assert_eq!(rule["offset"], json!({"unit": "quarters", "count": -1.0}));
 }
 
 #[test]
@@ -742,7 +742,7 @@ fn a_frame_jump_is_relative_to_the_song_start_in_beats() {
         panic!("expected an offset");
     };
     // 4 s a 120 BPM = 8 pulsos desde el inicio de la canción.
-    assert_eq!(*at, MusicalTime::Beats { count: 8.0 });
+    assert_eq!(*at, MusicalTime::Quarters { count: 8.0 });
 
     let mut dest = base_song(60.0);
     dest.regions = vec![region("r1", 100.0, 300.0, None)];
@@ -829,8 +829,8 @@ fn plan_rules_offsets_and_song_anchors() {
         occurrence: Occurrence::Nth { n: 1 },
     };
     // 120 BPM: un pulso = 0,5 s. -1 pulso cae un pulso antes.
-    assert_eq!(plan(chorus.clone(), MusicalTime::Beats { count: -1.0 }), vec![15.5]);
-    assert_eq!(plan(chorus.clone(), MusicalTime::Beats { count: 2.0 }), vec![17.0]);
+    assert_eq!(plan(chorus.clone(), MusicalTime::Quarters { count: -1.0 }), vec![15.5]);
+    assert_eq!(plan(chorus.clone(), MusicalTime::Quarters { count: 2.0 }), vec![17.0]);
     assert_eq!(plan(chorus, MusicalTime::Seconds { seconds: -0.25 }), vec![15.75]);
     assert_eq!(plan(Anchor::SongStart, MusicalTime::zero()), vec![0.0]);
     assert_eq!(plan(Anchor::SongEnd, MusicalTime::zero()), vec![200.0]);
@@ -864,4 +864,53 @@ fn plan_rules_lists_every_item_per_region_in_order() {
         vec![("r1", "a", 48.0), ("r1", "b", 48.0), ("r2", "a", 220.0), ("r2", "b", 220.0)]
     );
     assert!(placements.iter().all(|p| p.rule_id == "rule"));
+}
+
+// Unidad de tiempo ----------------------------------------------------------
+
+#[test]
+fn a_quarter_note_lasts_the_same_in_6_8_as_in_4_4_and_round_trips() {
+    // Ableton y los ficheros MIDI cuentan en negras: en 6/8 una negra son DOS
+    // corcheas (el pulso del compás), no una.
+    let item = CueItem {
+        id: "item".into(),
+        name: "Negra".into(),
+        group: String::new(),
+        color: None,
+        body: CueBody::Midi {
+            events: vec![PortableMidiEvent {
+                at: MusicalTime::Quarters { count: 1.0 },
+                channel: None,
+                kind: PortableMidiKind::Note {
+                    note: 60,
+                    velocity: 100,
+                    duration: MusicalTime::Quarters { count: 1.0 },
+                },
+            }],
+            lead: None,
+        },
+        destination: Some(MidiDestination {
+            track_name: "Luces".into(),
+            port: None,
+            channel: None,
+        }),
+    };
+    let common = base_song(120.0);
+    let mut six_eight = base_song(120.0);
+    six_eight.time_signature = "6/8".into();
+    let in_common = resolve_midi_clip(&item, &common, 0.0);
+    let in_six_eight = resolve_midi_clip(&item, &six_eight, 0.0);
+    // 120 BPM = 0,5 s por negra, con la firma que sea.
+    close(in_common.events[0].at_seconds, 0.5);
+    close(in_six_eight.events[0].at_seconds, 0.5);
+    close(in_common.events[0].duration_seconds(), 0.5);
+    close(in_six_eight.events[0].duration_seconds(), 0.5);
+
+    // Y ida y vuelta en 6/8: lo guardado en 6/8 vuelve igual.
+    round_trip_in(&six_eight, 3.0);
+    let captured = midi_clip_to_item(&six_eight, &sample_clip(0.0), "item", "");
+    let CueBody::Midi { events, .. } = &captured.body else { unreachable!() };
+    // El clip de muestra tiene una nota de 0,7 s y 120 BPM: 1,4 negras.
+    let PortableMidiKind::Note { duration, .. } = &events[0].kind else { panic!() };
+    assert!(matches!(duration, MusicalTime::Quarters { count } if (*count - 1.4).abs() < 1e-9));
 }

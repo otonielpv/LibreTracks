@@ -3500,7 +3500,7 @@ export async function saveEqPreset(args: {
 /** Borra un preset de usuario. Devuelve la lista completa. */
 export async function deleteEqPreset(presetId: string): Promise<EqPreset[]> {
   return invokeCommand<EqPreset[]>("delete_eq_preset", { presetId });
-}
+}
 /** Biblioteca de cues de esta máquina (plan cue-library): items sueltos y packs. */
 export async function listCueLibrary(): Promise<CueLibraryData> {
   return invokeCommand<CueLibraryData>("list_cue_library");
