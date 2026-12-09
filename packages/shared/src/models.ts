@@ -3607,3 +3607,55 @@ export type PlaceCueResult = {
   snapshot: TransportSnapshot;
   outcome: PlaceCueOutcome;
 };
+
+export type CuePlacedKind = "clip" | "cue";
+
+/** Algo que el pack colocaría (segundos de fuente). */
+export type CuePlannedPlacement = {
+  itemId: string;
+  itemName: string;
+  ruleId: string;
+  atSeconds: number;
+  kind: CuePlacedKind;
+};
+
+/** Algo que ya está en la canción. */
+export type CueExistingPlacement = {
+  id: string;
+  name: string;
+  atSeconds: number;
+  kind: CuePlacedKind;
+};
+
+export type CueSongPreview = {
+  regionId: string;
+  regionName: string;
+  toPlace: CuePlannedPlacement[];
+  /** Colocado antes por este pack y aún sin tocar: se sustituye. */
+  toReplace: CueExistingPlacement[];
+  /** Editado a mano: se queda y su hueco no se rellena. */
+  kept: CueExistingPlacement[];
+  /** Ninguna marca casa con las reglas: no se toca. */
+  noMatch: boolean;
+};
+
+/** La misma referencia sin casar en varias canciones es una sola entrada. */
+export type CueUnresolvedGroup = {
+  kind: CueAssignmentKind;
+  name: string;
+  songs: number;
+  itemNames: string[];
+};
+
+export type CuePackPreview = {
+  songs: CueSongPreview[];
+  unresolved: CueUnresolvedGroup[];
+};
+
+export type CueApplyPackResult = {
+  snapshot: TransportSnapshot;
+  outcome: PlaceCueOutcome;
+  songsWithoutMatch: { regionId: string; regionName: string }[];
+  kept: number;
+  replaced: number;
+};

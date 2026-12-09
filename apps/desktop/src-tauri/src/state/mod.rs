@@ -68,7 +68,9 @@ mod automation_runtime;
 mod cue_follow;
 mod cue_library;
 mod cue_place;
+mod cue_rules;
 pub(crate) use cue_place::{CueAssignment, CuePlacementRequest, PlaceCueResult};
+pub(crate) use cue_rules::{ApplyPackResult, PackPreview};
 mod external_import;
 mod fade_stop;
 mod history;
@@ -5074,6 +5076,8 @@ mod midi_song_ops_tests;
 mod cue_library_tests;
 #[cfg(test)]
 mod cue_place_tests;
+#[cfg(test)]
+mod cue_rules_tests;
 #[cfg(test)]
 mod song_template_tests;
 #[cfg(test)]

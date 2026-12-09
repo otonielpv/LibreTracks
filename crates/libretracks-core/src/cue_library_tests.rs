@@ -959,3 +959,72 @@ fn a_pad_matches_by_id_then_by_name_then_is_unresolved() {
     // Sin catálogo conocido el id pasa tal cual.
     assert_eq!(pad_of(&resolve(&item("nada", "Nada"), None)).as_deref(), Some("nada"));
 }
+
+// Reglas a partir de una canción montada ------------------------------------
+
+fn entry(item: &str, at: f64) -> InferEntry {
+    InferEntry { item_id: item.into(), at_seconds: at }
+}
+
+fn only_rule(rules: &[PlacementRule]) -> &PlacementRule {
+    assert_eq!(rules.len(), 1, "{rules:?}");
+    &rules[0]
+}
+
+#[test]
+fn infer_rules_fuses_equal_items_on_every_chorus_into_all() {
+    let song = sections_song();
+    let rules = infer_rules(&song, "r1", &[entry("x", 16.0), entry("x", 32.0), entry("x", 48.0)], &id_maker());
+    let rule = only_rule(&rules);
+    assert_eq!(rule.item_ids, vec!["x".to_string()]);
+    assert!(matches!(
+        rule.anchor,
+        Anchor::Section { occurrence: Occurrence::All, section } if section.kind == MarkerKind::Chorus
+    ));
+    assert_eq!(rule.offset, MusicalTime::zero());
+}
+
+#[test]
+fn infer_rules_gives_one_nth_per_chorus_when_not_all_are_covered() {
+    let song = sections_song();
+    let rules = infer_rules(&song, "r1", &[entry("x", 16.0), entry("x", 48.0)], &id_maker());
+    assert_eq!(rules.len(), 2);
+    let nths: Vec<u8> = rules
+        .iter()
+        .map(|rule| match rule.anchor {
+            Anchor::Section { occurrence: Occurrence::Nth { n }, .. } => n,
+            ref other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(nths, vec![1, 3]);
+}
+
+#[test]
+fn infer_rules_offsets_from_the_marker_before_and_snaps_close_ones() {
+    let song = sections_song();
+    // Una negra (0,5 s a 120 BPM) antes del puente: ancla la 2.ª aparición del
+    // coro, a +15 negras (offset positivo desde la marca ANTERIOR).
+    let rules = infer_rules(&song, "r1", &[entry("x", 39.5)], &id_maker());
+    let rule = only_rule(&rules);
+    assert!(matches!(
+        rule.anchor,
+        Anchor::Section { occurrence: Occurrence::Nth { n: 2 }, section } if section.kind == MarkerKind::Chorus
+    ));
+    assert!(matches!(rule.offset, MusicalTime::Quarters { count } if (count - 15.0).abs() < 1e-6));
+
+    // A menos de 1/16 de negra del puente, aunque sea justo antes: sobre él.
+    let rules = infer_rules(&song, "r1", &[entry("x", 40.0 - 0.01)], &id_maker());
+    let rule = only_rule(&rules);
+    assert!(matches!(rule.anchor, Anchor::Section { section, .. } if section.kind == MarkerKind::Bridge));
+    assert_eq!(rule.offset, MusicalTime::zero());
+}
+
+#[test]
+fn infer_rules_anchors_to_song_start_before_the_first_marker() {
+    let mut song = sections_song();
+    song.section_markers.retain(|m| m.start_seconds >= 8.0);
+    let rules = infer_rules(&song, "r1", &[entry("x", 3.0)], &id_maker());
+    let rule = only_rule(&rules);
+    assert_eq!(rule.anchor, Anchor::SongStart);
+    assert!(matches!(rule.offset, MusicalTime::Quarters { count } if (count - 6.0).abs() < 1e-6));
+}

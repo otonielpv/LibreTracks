@@ -149,7 +149,9 @@
     "video_media_status",
     "video_output_status",
     "video_sync_stats",
-    "capture_cue_items"
+    "capture_cue_items",
+    "preview_cue_pack",
+    "capture_cue_pack"
   ],
   "control": [
     "cancel_marker_jump",
@@ -299,6 +301,7 @@
     "upsert_automation_cue",
     "upsert_midi_clip",
     "place_cue_items",
+    "apply_cue_pack",
     "upsert_mix_scene",
     "upsert_song_tempo_marker",
     "upsert_song_time_signature_marker"

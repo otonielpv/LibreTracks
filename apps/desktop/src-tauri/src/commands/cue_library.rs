@@ -136,6 +136,64 @@ pub fn place_cue_items(
     Ok(crate::state::PlaceCueResult { snapshot, outcome })
 }
 
+/// Qué haría aplicar el pack a esas canciones, sin tocar nada.
+#[tauri::command(async)]
+pub fn preview_cue_pack(
+    pack: libretracks_core::cue_library::CuePack,
+    region_ids: Vec<String>,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<crate::state::PackPreview, String> {
+    let pads = super::pads::installed_pad_refs(&app);
+    let session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .preview_cue_pack(&pack, &region_ids, Some(&pads))
+        .map_err(|error| error.to_string())
+}
+
+/// Aplica el pack a las canciones pedidas en **un** paso de deshacer.
+#[tauri::command(async)]
+pub fn apply_cue_pack(
+    pack: libretracks_core::cue_library::CuePack,
+    region_ids: Vec<String>,
+    assignments: Option<Vec<crate::state::CueAssignment>>,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<crate::state::ApplyPackResult, String> {
+    let pads = super::pads::installed_pad_refs(&app);
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    let result = session
+        .apply_cue_pack(&pack, &region_ids, &assignments.unwrap_or_default(), Some(&pads), &state.audio)
+        .map_err(|error| error.to_string())?;
+    drop(session);
+    state.notify_midi_runtime();
+    Ok(result)
+}
+
+/// Un pack con lo montado en una canción (items, reglas y escenas), sin
+/// guardarlo. Sin ids, todo lo de la canción.
+#[tauri::command(async)]
+pub fn capture_cue_pack(
+    region_id: String,
+    clip_ids: Option<Vec<String>>,
+    cue_ids: Option<Vec<String>>,
+    state: State<'_, DesktopState>,
+) -> Result<libretracks_core::cue_library::CuePack, String> {
+    let session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .capture_cue_pack(&region_id, clip_ids.as_deref(), cue_ids.as_deref())
+        .map_err(|error| error.to_string())
+}
+
 /// Lee `.mid`, `.alc` y `.als` (los `.alp` dan un error claro) y devuelve la vista
 /// previa de items y reglas **sin guardar nada**. Lee ficheros de esta máquina,
 /// así que en sesiones de red es `local`.

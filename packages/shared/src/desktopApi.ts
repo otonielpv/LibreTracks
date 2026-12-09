@@ -86,7 +86,9 @@ import type {
   EqPreset,
   CueEntryKind,
   CueImportPreview,
+  CueApplyPackResult,
   CueAssignment,
+  CuePackPreview,
   CuePlacementRequest,
   PlaceCueResult,
   CueItem,
@@ -3572,6 +3574,36 @@ export async function placeCueItems(args: {
   assignments?: CueAssignment[];
 }): Promise<PlaceCueResult> {
   return invokeCommand<PlaceCueResult>("place_cue_items", args);
+}
+
+/** Qué haría aplicar el pack a esas canciones, sin tocar nada. */
+export async function previewCuePack(args: {
+  pack: CuePack;
+  regionIds: string[];
+}): Promise<CuePackPreview> {
+  return invokeCommand<CuePackPreview>("preview_cue_pack", args);
+}
+
+/**
+ * Aplica el pack a las canciones en un solo paso de deshacer: sustituye lo que
+ * colocó antes (si no se tocó a mano) y no rellena los huecos editados. Si hay
+ * referencias sin casar devuelve `outcome.needsAssignment` y no cambia nada.
+ */
+export async function applyCuePack(args: {
+  pack: CuePack;
+  regionIds: string[];
+  assignments?: CueAssignment[];
+}): Promise<CueApplyPackResult> {
+  return invokeCommand<CueApplyPackResult>("apply_cue_pack", args);
+}
+
+/** Un pack con lo montado en una canción (items, reglas, escenas); no guarda. */
+export async function captureCuePack(args: {
+  regionId: string;
+  clipIds?: string[];
+  cueIds?: string[];
+}): Promise<CuePack> {
+  return invokeCommand<CuePack>("capture_cue_pack", args);
 }
 
 

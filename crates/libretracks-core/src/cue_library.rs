@@ -1293,6 +1293,205 @@ pub fn plan_rules(pack: &CuePack, song: &Song, region_ids: &[String]) -> Vec<Pla
     placements
 }
 
+// ---------------------------------------------------------------------------
+// Reglas a partir de una canción montada (paso 06)
+// ---------------------------------------------------------------------------
+
+/// Un clip o cue ya colocado en la canción: qué elemento portable es y dónde
+/// cae (segundos de fuente).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InferEntry {
+    pub item_id: String,
+    pub at_seconds: f64,
+}
+
+/// Por debajo de esto (en negras) un elemento se considera sobre la marca.
+const ON_MARKER_QUARTERS: f64 = 1.0 / 16.0;
+
+/// Reglas que reproducen lo montado en `region_id`.
+///
+/// Cada elemento se ancla a la marca de sección más cercana **antes o en** su
+/// posición. A menos de 1/16 de negra de ella, offset 0; si no, **offset
+/// positivo en negras desde esa marca anterior** (un clip una negra antes del
+/// puente queda a +N de la marca previa, no a −1 del puente). Un elemento
+/// anterior a la primera marca se ancla a `SongStart` con su offset. Los
+/// elementos iguales en apariciones de la misma sección se funden en una regla
+/// `Occurrence::All` cuando cubren todas las apariciones; si no, una `Nth` por
+/// aparición. Reglas con el mismo ancla y offset comparten `item_ids`.
+pub fn infer_rules(
+    song: &Song,
+    region_id: &str,
+    entries: &[InferEntry],
+    new_id: &dyn Fn(&str) -> String,
+) -> Vec<PlacementRule> {
+    let Some(region) = song.regions.iter().find(|region| region.id == region_id) else {
+        return Vec::new();
+    };
+    let grid = LeadGrid::new(song);
+    let markers = region_section_markers(song, region);
+
+    // (clave de ancla, offset redondeado) -> datos de agrupación.
+    struct Hit {
+        item_id: String,
+        anchor_key: String,
+        anchor: AnchorShape,
+        occurrence: usize,
+        offset_quarters: f64,
+        at: f64,
+    }
+    #[derive(Clone)]
+    enum AnchorShape {
+        Section(PortableSection),
+        Text(String),
+        Start,
+    }
+
+    let mut hits: Vec<Hit> = Vec::new();
+    for entry in entries {
+        let at = entry.at_seconds;
+        let mut chosen = markers
+            .iter()
+            .rposition(|marker| marker.start_seconds <= at + 1e-9);
+        // Justo antes de una marca (1/16 de negra) también es «en» ella.
+        if let Some(next) = markers.get(chosen.map_or(0, |index| index + 1)) {
+            if next.start_seconds > at
+                && grid.musical_span(at, next.start_seconds, LeadUnit::Quarters) <= ON_MARKER_QUARTERS
+            {
+                chosen = Some(chosen.map_or(0, |index| index + 1));
+            }
+        }
+        let (anchor_key, anchor, occurrence, from) = match chosen {
+            Some(index) => {
+                let marker = markers[index];
+                match marker_section_id(marker) {
+                    Some(id) => {
+                        let same = markers_for_section(song, region, id);
+                        let position = same
+                            .iter()
+                            .position(|candidate| candidate.id == marker.id)
+                            .unwrap_or(0);
+                        let portable = PortableSection::from(id);
+                        (
+                            format!("section:{:?}:{:?}", portable.kind, portable.variant),
+                            AnchorShape::Section(portable),
+                            position,
+                            marker.start_seconds,
+                        )
+                    }
+                    None => (
+                        format!("text:{}", normalized(&marker.name)),
+                        AnchorShape::Text(marker.name.clone()),
+                        0,
+                        marker.start_seconds,
+                    ),
+                }
+            }
+            None => ("start".to_string(), AnchorShape::Start, 0, region.start_seconds),
+        };
+        let distance = grid.musical_span(from, at, LeadUnit::Quarters);
+        let offset_quarters = if distance <= ON_MARKER_QUARTERS { 0.0 } else { distance };
+        hits.push(Hit {
+            item_id: entry.item_id.clone(),
+            anchor_key,
+            anchor,
+            occurrence,
+            offset_quarters,
+            at,
+        });
+    }
+
+    let offset_key = |quarters: f64| (quarters * 1000.0).round() as i64;
+    // Cuántas apariciones tiene cada ancla en la región (para decidir All).
+    let total_of = |hit: &Hit| match &hit.anchor {
+        AnchorShape::Section(section) => {
+            markers_for_section(song, region, (*section).into()).len()
+        }
+        AnchorShape::Text(text) => markers_for_text(song, region, text).len(),
+        AnchorShape::Start => 1,
+    };
+
+    // Agrupa por (elemento, ancla, offset): las apariciones que cubre.
+    let mut groups: Vec<(String, String, i64, AnchorShape, f64, Vec<usize>, usize, f64)> = Vec::new();
+    for hit in &hits {
+        let key = offset_key(hit.offset_quarters);
+        match groups
+            .iter_mut()
+            .find(|group| group.0 == hit.item_id && group.1 == hit.anchor_key && group.2 == key)
+        {
+            Some(group) => {
+                if !group.5.contains(&hit.occurrence) {
+                    group.5.push(hit.occurrence);
+                }
+            }
+            None => groups.push((
+                hit.item_id.clone(),
+                hit.anchor_key.clone(),
+                key,
+                hit.anchor.clone(),
+                hit.offset_quarters,
+                vec![hit.occurrence],
+                total_of(hit),
+                hit.at,
+            )),
+        }
+    }
+
+    // Una regla por (ancla con ocurrencia, offset), con los elementos que la comparten.
+    let mut rules: Vec<(String, i64, PlacementRule, f64)> = Vec::new();
+    for (item_id, anchor_key, key, shape, offset, mut occurrences, total, first_at) in groups {
+        occurrences.sort_unstable();
+        let covers_all = total > 0 && occurrences.len() >= total;
+        let choices: Vec<Occurrence> = if matches!(shape, AnchorShape::Text(_) | AnchorShape::Start)
+            || covers_all
+        {
+            vec![Occurrence::All]
+        } else {
+            occurrences
+                .iter()
+                .map(|position| Occurrence::Nth { n: (*position + 1).min(u8::MAX as usize) as u8 })
+                .collect()
+        };
+        for occurrence in choices {
+            let rule_key = format!("{anchor_key}:{occurrence:?}");
+            match rules.iter_mut().find(|rule| rule.0 == rule_key && rule.1 == key) {
+                Some(rule) => {
+                    if !rule.2.item_ids.contains(&item_id) {
+                        rule.2.item_ids.push(item_id.clone());
+                    }
+                }
+                None => {
+                    let anchor = match &shape {
+                        AnchorShape::Section(section) => Anchor::Section {
+                            section: *section,
+                            occurrence,
+                        },
+                        AnchorShape::Text(text) => Anchor::SectionText { text: text.clone() },
+                        AnchorShape::Start => Anchor::SongStart,
+                    };
+                    let offset_time = if offset == 0.0 {
+                        MusicalTime::zero()
+                    } else {
+                        MusicalTime::Quarters { count: (offset * 1e6).round() / 1e6 }
+                    };
+                    rules.push((
+                        rule_key,
+                        key,
+                        PlacementRule {
+                            id: new_id("rule"),
+                            item_ids: vec![item_id.clone()],
+                            anchor,
+                            offset: offset_time,
+                        },
+                        first_at,
+                    ));
+                }
+            }
+        }
+    }
+    rules.sort_by(|left, right| left.3.total_cmp(&right.3));
+    rules.into_iter().map(|rule| rule.2).collect()
+}
+
 #[cfg(test)]
 #[path = "cue_library_tests.rs"]
 mod tests;

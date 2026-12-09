@@ -42,7 +42,9 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "video_media_status"
         | "video_output_status"
         | "video_sync_stats"
-        | "capture_cue_items" => Some(ProxyAccess::View),
+        | "capture_cue_items"
+        | "preview_cue_pack"
+        | "capture_cue_pack" => Some(ProxyAccess::View),
         "cancel_marker_jump"
         | "fade_out_and_stop"
         | "loop_set_all_rows"
@@ -188,6 +190,7 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "upsert_automation_cue"
         | "upsert_midi_clip"
         | "place_cue_items"
+        | "apply_cue_pack"
         | "upsert_mix_scene"
         | "upsert_song_tempo_marker"
         | "upsert_song_time_signature_marker" => Some(ProxyAccess::Edit),
@@ -236,6 +239,8 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "video_output_status",
     "video_sync_stats",
     "capture_cue_items",
+    "preview_cue_pack",
+    "capture_cue_pack",
     "cancel_marker_jump",
     "fade_out_and_stop",
     "loop_set_all_rows",
@@ -381,6 +386,7 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "upsert_automation_cue",
     "upsert_midi_clip",
     "place_cue_items",
+    "apply_cue_pack",
     "upsert_mix_scene",
     "upsert_song_tempo_marker",
     "upsert_song_time_signature_marker",
@@ -548,6 +554,22 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value_result(crate::commands::cue_library::capture_cue_items(arg(&args, "clipIds")?, arg(&args, "cueIds")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "preview_cue_pack" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::cue_library::preview_cue_pack(arg(&args, "pack")?, arg(&args, "regionIds")?, app.clone(), app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "capture_cue_pack" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::cue_library::capture_cue_pack(arg(&args, "regionId")?, arg(&args, "clipIds")?, arg(&args, "cueIds")?, app.state()))
             })
             .await
             .map_err(|error| error.to_string())?
@@ -1703,6 +1725,14 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value_result(crate::commands::cue_library::place_cue_items(arg(&args, "requests")?, arg(&args, "targetTrackId")?, arg(&args, "assignments")?, app.clone(), app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "apply_cue_pack" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::cue_library::apply_cue_pack(arg(&args, "pack")?, arg(&args, "regionIds")?, arg(&args, "assignments")?, app.clone(), app.state()))
             })
             .await
             .map_err(|error| error.to_string())?

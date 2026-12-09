@@ -114,6 +114,41 @@ fn key(kind: AssignmentKind, name: &str) -> (AssignmentKind, String) {
     (kind, name.trim().to_lowercase())
 }
 
+/// Un elemento a colocar ya con su posición en segundos de fuente.
+#[derive(Debug, Clone)]
+pub(super) struct Job {
+    pub item: CueItem,
+    pub at_source: f64,
+    pub pack_id: Option<String>,
+    pub rule_id: Option<String>,
+    /// La canción donde cae; sin ella, la que contiene `at_source`.
+    pub region_id: Option<String>,
+}
+
+/// Lo que un reaplicado quita antes de colocar lo nuevo.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Removals {
+    pub clip_ids: HashSet<String>,
+    pub cue_ids: HashSet<String>,
+}
+
+impl Removals {
+    fn is_empty(&self) -> bool {
+        self.clip_ids.is_empty() && self.cue_ids.is_empty()
+    }
+}
+
+/// El resultado de resolver un lote sobre copias de la sesión.
+#[derive(Debug, Default)]
+pub(super) struct Batch {
+    pub clips: Vec<MidiClip>,
+    pub cues: Vec<AutomationCue>,
+    pub scenes: Vec<MixScene>,
+    pub outcome: PlaceCueOutcome,
+    /// Referencias sin casar y sin omitir, con la canción donde ocurrieron.
+    pub pending: Vec<(UnresolvedReport, String)>,
+}
+
 impl DesktopSession {
     /// Coloca los elementos pedidos en **un** paso de deshacer.
     ///
@@ -130,16 +165,127 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<(TransportSnapshot, PlaceCueOutcome), DesktopError> {
         self.sync_position(audio)?;
+        let song = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
+        let jobs: Vec<Job> = requests
+            .iter()
+            .map(|request| Job {
+                item: request.item.clone(),
+                at_source: source_seconds_at_view(song, request.at_seconds.max(0.0)),
+                pack_id: request.pack_id.clone(),
+                rule_id: request.rule_id.clone(),
+                region_id: None,
+            })
+            .collect();
+        self.run_batch(&jobs, target_track_id, assignments, installed_pads, &Removals::default(), audio)
+    }
+
+    /// Resuelve y confirma un lote: todo o nada y **un** paso de deshacer.
+    pub(super) fn run_batch(
+        &mut self,
+        jobs: &[Job],
+        target_track_id: Option<&str>,
+        assignments: &[CueAssignment],
+        installed_pads: Option<&[(String, String)]>,
+        removals: &Removals,
+        audio: &AudioController,
+    ) -> Result<(TransportSnapshot, PlaceCueOutcome), DesktopError> {
         let mut song = self
             .engine
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
-        let mut outcome = PlaceCueOutcome::default();
+        let omitted = self.apply_assignments(&mut song, assignments)?;
+        let aliases_saved = alias_count(&song, self.engine.song());
+        let mut batch =
+            self.resolve_batch(&mut song, jobs, target_track_id, &omitted, installed_pads)?;
+        batch.outcome.aliases_saved = aliases_saved;
 
-        // Asignaciones: elegir una pista = guardar el nombre como alias de ella
-        // (en la copia; solo se persiste si el lote sale entero).
-        let mut omitted: HashSet<(AssignmentKind, String)> = HashSet::new();
+        if !batch.pending.is_empty() {
+            // D5: nada cambia hasta que no quede ninguna referencia sin casar.
+            return Ok((
+                self.snapshot(),
+                PlaceCueOutcome {
+                    needs_assignment: batch.pending.into_iter().map(|(report, _)| report).collect(),
+                    ..PlaceCueOutcome::default()
+                },
+            ));
+        }
+
+        let Batch { clips, cues, scenes, mut outcome, .. } = batch;
+        outcome.midi_clips_placed = clips.len();
+        outcome.cues_placed = cues.len();
+        let song_changed = !clips.is_empty()
+            || !outcome.tracks_created.is_empty()
+            || outcome.aliases_saved > 0
+            || song.midi_clips.iter().any(|clip| removals.clip_ids.contains(&clip.id));
+        let cues_changed = !cues.is_empty()
+            || self.automation.cues.iter().any(|cue| removals.cue_ids.contains(&cue.id));
+        if !song_changed && !cues_changed {
+            return Ok((self.snapshot(), outcome));
+        }
+        song.midi_clips.retain(|clip| !removals.clip_ids.contains(&clip.id));
+        for clip in clips {
+            Self::insert_midi_clip(&mut song, clip);
+        }
+
+        if !cues_changed && removals.is_empty() {
+            // Un solo paso: el historial se apila una vez, antes de cualquier
+            // cambio (también la pista creada), y se persiste una vez.
+            self.push_history_entry();
+            self.redo_stack.clear();
+            let snapshot = self.commit_midi_clips(song, audio)?;
+            return Ok((snapshot, outcome));
+        }
+
+        let mut automation = self.automation.clone();
+        automation.mix_scenes = scenes;
+        let mut all_cues: Vec<AutomationCue> = automation
+            .cues
+            .iter()
+            .filter(|cue| !removals.cue_ids.contains(&cue.id))
+            .cloned()
+            .collect();
+        for cue in cues {
+            validate_automation_cue(&song, &automation, &cue)?;
+            all_cues.push(cue);
+        }
+        all_cues.sort_by(|left, right| {
+            left.at_seconds
+                .partial_cmp(&right.at_seconds)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        // Una canción con arreglo aplicado se queda con sus cues en su bloque
+        // (`absorb_cue_edits`), igual que al crear una a mano.
+        super::structure_guard::absorb_cue_edits(&mut song, &self.automation.cues, &mut all_cues)?;
+        automation.cues = all_cues;
+        if !automation.cues.is_empty() {
+            automation.track_present = true;
+        }
+
+        // El mismo paso recuerda las cues de antes: deshacer quita clips y cues
+        // a la vez (no hay una segunda pila).
+        self.push_history_entry_with_cues();
+        self.redo_stack.clear();
+        self.persist_song_and_automation(
+            song,
+            Some(automation),
+            audio,
+            AudioChangeImpact::TimelineWindow,
+            false,
+            UpdatePhase::Commit,
+        )?;
+        self.reset_midi_cursor(self.engine.position_seconds());
+        Ok((self.snapshot(), outcome))
+    }
+
+    /// Aplica las asignaciones a la copia de la canción (elegir una pista =
+    /// guardar el nombre como alias de ella) y devuelve lo que se omite.
+    fn apply_assignments(
+        &self,
+        song: &mut Song,
+        assignments: &[CueAssignment],
+    ) -> Result<HashSet<(AssignmentKind, String)>, DesktopError> {
+        let mut omitted = HashSet::new();
         for assignment in assignments {
             match (&assignment.choice, assignment.kind) {
                 (None, kind) => {
@@ -151,9 +297,7 @@ impl DesktopSession {
                         .iter_mut()
                         .find(|track| &track.id == track_id)
                         .ok_or_else(|| DesktopError::TrackNotFound(track_id.clone()))?;
-                    if add_alias(track, &assignment.name) {
-                        outcome.aliases_saved += 1;
-                    }
+                    add_alias(track, &assignment.name);
                 }
                 (Some(_), kind) => {
                     return Err(DesktopError::AudioCommand(format!(
@@ -162,27 +306,37 @@ impl DesktopSession {
                 }
             }
         }
+        Ok(omitted)
+    }
 
+    /// Resuelve cada elemento contra la canción (copia) sin tocar la sesión.
+    pub(super) fn resolve_batch(
+        &self,
+        song: &mut Song,
+        jobs: &[Job],
+        target_track_id: Option<&str>,
+        omitted: &HashSet<(AssignmentKind, String)>,
+        installed_pads: Option<&[(String, String)]>,
+    ) -> Result<Batch, DesktopError> {
+        let mut batch = Batch::default();
         let mut scenes: Vec<MixScene> = self.automation.mix_scenes.clone();
-        let mut clips: Vec<MidiClip> = Vec::new();
-        let mut cues: Vec<AutomationCue> = Vec::new();
-        let mut pending: Vec<UnresolvedReport> = Vec::new();
         let new_id = |kind: &str| new_entry_id(kind);
 
-        for request in requests {
-            let item = &request.item;
-            let at_source = source_seconds_at_view(&song, request.at_seconds.max(0.0));
-            let region_id = region_at(&song, at_source)
-                .map(|region| region.id.clone())
-                .unwrap_or_default();
+        for job in jobs {
+            let item = &job.item;
+            let region_id = job.region_id.clone().unwrap_or_else(|| {
+                region_at(song, job.at_source)
+                    .map(|region| region.id.clone())
+                    .unwrap_or_default()
+            });
             let scenes_now = scenes.clone();
             let mut context = ResolveContext::new(&scenes_now);
             context.target_track_id = target_track_id;
-            context.pack_id = request.pack_id.as_deref();
-            context.rule_id = request.rule_id.as_deref();
+            context.pack_id = job.pack_id.as_deref();
+            context.rule_id = job.rule_id.as_deref();
             context.pads = installed_pads;
 
-            let mut resolution = resolve_item(item, &song, &region_id, at_source, &context, &new_id);
+            let mut resolution = resolve_item(item, song, &region_id, job.at_source, &context, &new_id);
             let is_midi = matches!(item.body, CueBody::Midi { .. });
 
             // D6: un clip MIDI sin pista que case crea la suya, salvo que el
@@ -200,9 +354,9 @@ impl DesktopSession {
                 if omitted.contains(&key(AssignmentKind::Track, midi_name)) {
                     continue;
                 }
-                let created = create_midi_track(&mut song, item)?;
-                outcome.tracks_created.push(created);
-                resolution = resolve_item(item, &song, &region_id, at_source, &context, &new_id);
+                let created = create_midi_track(song, item)?;
+                batch.outcome.tracks_created.push(created);
+                resolution = resolve_item(item, song, &region_id, job.at_source, &context, &new_id);
             }
 
             let mut blocked = false;
@@ -210,12 +364,15 @@ impl DesktopSession {
                 let kind = AssignmentKind::from(reference.kind);
                 if !omitted.contains(&key(kind, &reference.name)) {
                     blocked = true;
-                    pending.push(UnresolvedReport {
-                        item_id: item.id.clone(),
-                        item_name: item.name.clone(),
-                        kind,
-                        name: reference.name.clone(),
-                    });
+                    batch.pending.push((
+                        UnresolvedReport {
+                            item_id: item.id.clone(),
+                            item_name: item.name.clone(),
+                            kind,
+                            name: reference.name.clone(),
+                        },
+                        region_id.clone(),
+                    ));
                 }
             }
             if blocked {
@@ -223,7 +380,7 @@ impl DesktopSession {
             }
 
             match resolution.resolved {
-                Some(Resolved::Midi(clip)) => clips.push(Self::normalized_midi_clip(&song, clip)?),
+                Some(Resolved::Midi(clip)) => batch.clips.push(Self::normalized_midi_clip(song, clip)?),
                 Some(Resolved::Automation {
                     mut cue,
                     scenes_to_create,
@@ -238,80 +395,34 @@ impl DesktopSession {
                         cue.name = "Automation cue".into();
                     }
                     for scene in scenes_to_create {
-                        outcome.scenes_created.push(scene.id.clone());
+                        batch.outcome.scenes_created.push(scene.id.clone());
                         scenes.push(scene);
                     }
-                    cues.push(cue);
+                    batch.cues.push(cue);
                 }
                 None => {}
             }
         }
-
-        if !pending.is_empty() {
-            // D5: nada cambia hasta que no quede ninguna referencia sin casar.
-            return Ok((
-                self.snapshot(),
-                PlaceCueOutcome {
-                    needs_assignment: pending,
-                    ..PlaceCueOutcome::default()
-                },
-            ));
-        }
-
-        outcome.midi_clips_placed = clips.len();
-        outcome.cues_placed = cues.len();
-        let songs_changed = !clips.is_empty()
-            || !outcome.tracks_created.is_empty()
-            || outcome.aliases_saved > 0;
-        if clips.is_empty() && cues.is_empty() && !songs_changed {
-            return Ok((self.snapshot(), outcome));
-        }
-        for clip in clips {
-            Self::insert_midi_clip(&mut song, clip);
-        }
-
-        if cues.is_empty() {
-            // Un solo paso: el historial se apila una vez, antes de cualquier
-            // cambio (también la pista creada), y se persiste una vez.
-            self.push_history_entry();
-            self.redo_stack.clear();
-            let snapshot = self.commit_midi_clips(song, audio)?;
-            return Ok((snapshot, outcome));
-        }
-
-        let mut automation = self.automation.clone();
-        automation.mix_scenes = scenes;
-        let mut all_cues = automation.cues.clone();
-        for cue in cues {
-            validate_automation_cue(&song, &automation, &cue)?;
-            all_cues.push(cue);
-        }
-        all_cues.sort_by(|left, right| {
-            left.at_seconds
-                .partial_cmp(&right.at_seconds)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        // Una canción con arreglo aplicado se queda con sus cues en su bloque
-        // (`absorb_cue_edits`), igual que al crear una a mano.
-        super::structure_guard::absorb_cue_edits(&mut song, &self.automation.cues, &mut all_cues)?;
-        automation.cues = all_cues;
-        automation.track_present = true;
-
-        // El mismo paso recuerda las cues de antes: deshacer quita clips y cues
-        // a la vez (no hay una segunda pila).
-        self.push_history_entry_with_cues();
-        self.redo_stack.clear();
-        self.persist_song_and_automation(
-            song,
-            Some(automation),
-            audio,
-            AudioChangeImpact::TimelineWindow,
-            false,
-            UpdatePhase::Commit,
-        )?;
-        self.reset_midi_cursor(self.engine.position_seconds());
-        Ok((self.snapshot(), outcome))
+        batch.scenes = scenes;
+        Ok(batch)
     }
+}
+
+/// Cuántos alias nuevos hay en `after` respecto a `before` (la sesión actual).
+fn alias_count(after: &Song, before: Option<&Song>) -> usize {
+    let Some(before) = before else { return 0 };
+    after
+        .tracks
+        .iter()
+        .map(|track| {
+            let previous = before
+                .tracks
+                .iter()
+                .find(|candidate| candidate.id == track.id)
+                .map_or(0, |candidate| candidate.match_aliases.len());
+            track.match_aliases.len().saturating_sub(previous)
+        })
+        .sum()
 }
 
 /// Suma `name` a los alias de la pista si no lo tiene ya (sin distinguir
