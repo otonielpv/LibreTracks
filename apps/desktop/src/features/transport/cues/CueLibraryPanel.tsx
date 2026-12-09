@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CueEntryKind, CueItem, CuePack } from "../desktopApi";
 import { editPackRules, openApplyCuesToAll } from "./applyCuesActions";
 import { startCuePointerDrag } from "./cueDrop";
+import { clearCueDropMarker, showCueDropMarker } from "./cueDropMarker";
 import { pickCueFiles, previewCueFiles } from "./cueFiles";
 import { resolveCueDropTarget, type TimelineDrop } from "./cueDropTarget";
 import { useCueLibraryStore } from "./cueLibraryStore";
@@ -54,6 +55,8 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
     startCuePointerDrag({
       event,
       label: item.name,
+      onHover: (x, y) => showCueDropMarker(resolveDrop(x, y), x, y, item.body.type === "midi", isMidiTrack),
+      onEnd: clearCueDropMarker,
       onDrop: (x, y) => {
         const target = resolveCueDropTarget(item, resolveDrop(x, y), isMidiTrack);
         if (target) void handlers?.place([target.request], target.targetTrackId);

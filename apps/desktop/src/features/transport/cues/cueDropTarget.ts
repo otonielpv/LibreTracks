@@ -7,6 +7,8 @@ export type TimelineDrop = {
   /** Tiempo de vista. */
   dropSeconds: number;
   targetTrackId: string | null;
+  /** X de pantalla del instante de caída (con snap), si se conoce. */
+  previewClientX?: number | null;
 };
 
 /**

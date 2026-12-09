@@ -13,9 +13,13 @@ export type CueDragStart = {
   event: ReactPointerEvent<HTMLElement>;
   label: string;
   onDrop: (clientX: number, clientY: number) => void;
+  /** Mientras se arrastra, una vez por cuadro (sin setState): pinta el destino. */
+  onHover?: (clientX: number, clientY: number) => void;
+  /** Al terminar o cancelar: quita lo que pintó `onHover`. */
+  onEnd?: () => void;
 };
 
-export function startCuePointerDrag({ event, label, onDrop }: CueDragStart) {
+export function startCuePointerDrag({ event, label, onDrop, onHover, onEnd }: CueDragStart) {
   // jsdom no lleva `button` en los eventos de puntero (undefined = principal).
   if (event.button != null && event.button !== 0) return;
   const origin = { x: event.clientX, y: event.clientY };
@@ -26,6 +30,7 @@ export function startCuePointerDrag({ event, label, onDrop }: CueDragStart) {
   const place = () => {
     frame = null;
     if (ghost) ghost.style.transform = `translate(${latest.x + 14}px, ${latest.y + 14}px)`;
+    onHover?.(latest.x, latest.y);
   };
 
   const move = (moveEvent: PointerEvent) => {
@@ -36,7 +41,9 @@ export function startCuePointerDrag({ event, label, onDrop }: CueDragStart) {
       ghost.className = "lt-cue-drag-ghost";
       ghost.setAttribute("aria-hidden", "true");
       ghost.textContent = label;
+      ghost.style.transform = `translate(${latest.x + 14}px, ${latest.y + 14}px)`;
       document.body.appendChild(ghost);
+      document.body.classList.add("lt-cue-dragging");
     }
     if (frame === null) frame = window.requestAnimationFrame(place);
   };
@@ -50,6 +57,8 @@ export function startCuePointerDrag({ event, label, onDrop }: CueDragStart) {
     const dragged = ghost !== null;
     ghost?.remove();
     ghost = null;
+    document.body.classList.remove("lt-cue-dragging");
+    onEnd?.();
     if (commit && dragged) onDrop(x, y);
   };
   const up = (upEvent: PointerEvent) => finish(true, upEvent.clientX, upEvent.clientY);
