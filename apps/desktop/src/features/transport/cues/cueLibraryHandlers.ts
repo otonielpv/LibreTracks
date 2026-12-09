@@ -8,8 +8,12 @@ import {
   saveCueItem,
   saveCuePack,
   updateCueItemMeta,
+  applyCuePack,
+  previewCuePack,
   type CueAssignment,
   type CueEntryKind,
+  type CuePack,
+  type CuePackPreview,
   type CuePlacementRequest,
   type SongView,
   type TransportSnapshot,
@@ -143,6 +147,59 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
     await place(pending.requests, pending.targetTrackId, assignments);
   }
 
+  const findPack = (packId: string): CuePack | undefined =>
+    store().data.packs.find((pack) => pack.id === packId);
+
+  async function savePack(pack: CuePack) {
+    await runAction(async () => {
+      store().setData(await saveCuePack(pack));
+    });
+  }
+
+  /** Qué haría el pack en esas canciones (nada se toca). */
+  async function previewPack(packId: string, regionIds: string[]): Promise<CuePackPreview | null> {
+    const pack = findPack(packId);
+    if (!pack) return null;
+    let preview: CuePackPreview | null = null;
+    await runAction(async () => {
+      preview = await previewCuePack({ pack, regionIds });
+    });
+    return preview;
+  }
+
+  /** La acción única de «Aplicar cues…» (D13): una canción, varias o el setlist. */
+  async function applyPack(packId: string, regionIds: string[], assignments?: CueAssignment[]) {
+    const pack = findPack(packId);
+    if (!pack) return;
+    await runAction(async () => {
+      const result = await applyCuePack({ pack, regionIds, assignments });
+      applyPlaybackSnapshot(result.snapshot);
+      await refreshSongView({ sync: true });
+      setStatus(
+        translate("cues.status.applied", {
+          placed: result.outcome.midiClipsPlaced + result.outcome.cuesPlaced,
+          kept: result.kept,
+        }),
+      );
+    });
+  }
+
+  /** «Guardar cues de esta canción como pack…»: pack deducido, listo para revisar. */
+  async function capturePackForSong(regionId: string): Promise<CuePack | null> {
+    const song = deps.getSong();
+    let pack: CuePack | null = null;
+    await runAction(async () => {
+      const region = song?.regions.find((r) => r.id === regionId);
+      const inRegion = (at: number) => !!region && at >= region.startSeconds && at < region.endSeconds;
+      pack = await captureCuePack({
+        regionId,
+        clipIds: (song?.midiClips ?? []).filter((c) => inRegion(c.timelineStartSeconds)).map((c) => c.id),
+        cueIds: (song?.automationCues ?? []).filter((c) => inRegion(c.atSeconds)).map((c) => c.id),
+      });
+    });
+    return pack;
+  }
+
   function cancelAssignment() {
     store().setPending(null);
   }
@@ -157,6 +214,10 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
     place,
     confirmAssignment,
     cancelAssignment,
+    savePack,
+    previewPack,
+    applyPack,
+    capturePackForSong,
   };
 }
 

@@ -4754,7 +4754,8 @@
       "packSaved": "Pack «{{name}}» guardado en la biblioteca de cues.",
       "placed_one": "{{count}} cue colocado.",
       "placed_other": "{{count}} cues colocados.",
-      "placed_many": "{{count}} cues colocados."
+      "placed_many": "{{count}} cues colocados.",
+      "applied": "Pack aplicado: {{placed}} colocados, {{kept}} mantenidos."
     },
     "assign": {
       "title": "Asignar lo que falta",
@@ -4769,6 +4770,45 @@
         "scene": "Escena «{{name}}»",
         "pad": "Pad «{{name}}»"
       }
+    },
+    "apply": {
+      "menu": "Aplicar cues…",
+      "menuAll": "Aplicar cues al setlist…",
+      "saveSongPack": "Guardar cues de esta canción como pack…",
+      "toAll": "Aplicar a todo el setlist",
+      "title": "Aplicar cues",
+      "pack": "Pack de cues",
+      "choosePack": "Elige un pack…",
+      "noMarkers": "Esta canción no tiene marcas de sección que casen con las reglas. Analiza la canción o pon las marcas a mano.",
+      "counts": "{{toPlace}} por colocar, {{toReplace}} por sustituir, {{keptCount}} se mantienen (editados a mano).",
+      "confirm": "Aplicar"
+    },
+    "editor": {
+      "title": "Reglas del pack",
+      "name": "Nombre del pack",
+      "edit": "Editar reglas",
+      "anchor": "Ancla",
+      "anchorSection": "Sección",
+      "anchorText": "Texto libre",
+      "anchorStart": "Inicio de la canción",
+      "anchorEnd": "Final de la canción",
+      "sectionKind": "Tipo de sección",
+      "variant": "Número",
+      "occurrence": "Aparición",
+      "occAll": "Todas",
+      "occNth": "La n-ésima",
+      "occLast": "La última",
+      "occurrenceN": "Cuál",
+      "text": "Texto",
+      "offset": "Desplazamiento",
+      "offsetUnit": "Unidad",
+      "beats": "pulsos",
+      "bars": "compases",
+      "up": "Subir",
+      "down": "Bajar",
+      "remove": "Quitar regla",
+      "add": "Añadir regla",
+      "save": "Guardar"
     }
   }
 }

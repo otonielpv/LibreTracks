@@ -31,6 +31,7 @@ import { FadeStopButton } from "./FadeStopButton";
 import { openLevelSongs } from "../levelSongs/levelSongsStore";
 import { openCollectFiles } from "../collectFiles/collectFilesStore";
 import { openBatchSongAnalysis } from "../songAnalysis/songAnalysisStore";
+import { openApplyCuesToAll } from "../cues/applyCuesActions";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { openMixSceneEditor } from "../panels/mixScenes/mixSceneEditorStore";
 import { openRenderSong } from "../render/renderStore";
@@ -531,6 +532,14 @@ export function TimelineTopbar({
                   onClick={() => onTopMenuAction(openLevelSongs)}
                 >
                   <span>{t("transport.menu.levelSongs")}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canPersistProject}
+                  onClick={() => onTopMenuAction(() => openApplyCuesToAll())}
+                >
+                  <span>{t("cues.apply.menuAll")}</span>
                 </button>
                 {FEATURE_FLAGS.songAnalysis ? (
                   <button

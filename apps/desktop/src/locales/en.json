@@ -4682,7 +4682,8 @@
       "itemSaved": "“{{name}}” saved to the cue library.",
       "packSaved": "Pack “{{name}}” saved to the cue library.",
       "placed_one": "{{count}} cue placed.",
-      "placed_other": "{{count}} cues placed."
+      "placed_other": "{{count}} cues placed.",
+      "applied": "Pack applied: {{placed}} placed, {{kept}} kept."
     },
     "assign": {
       "title": "Assign what is missing",
@@ -4697,6 +4698,45 @@
         "scene": "Scene “{{name}}”",
         "pad": "Pad “{{name}}”"
       }
+    },
+    "apply": {
+      "menu": "Apply cues…",
+      "menuAll": "Apply cues to the setlist…",
+      "saveSongPack": "Save this song's cues as a pack…",
+      "toAll": "Apply to the whole setlist",
+      "title": "Apply cues",
+      "pack": "Cue pack",
+      "choosePack": "Choose a pack…",
+      "noMarkers": "This song has no section markers the rules match. Analyze the song or add markers by hand.",
+      "counts": "{{toPlace}} to place, {{toReplace}} to replace, {{keptCount}} kept (edited by hand).",
+      "confirm": "Apply"
+    },
+    "editor": {
+      "title": "Pack rules",
+      "name": "Pack name",
+      "edit": "Edit rules",
+      "anchor": "Anchor",
+      "anchorSection": "Section",
+      "anchorText": "Free text",
+      "anchorStart": "Song start",
+      "anchorEnd": "Song end",
+      "sectionKind": "Section type",
+      "variant": "Number",
+      "occurrence": "Occurrence",
+      "occAll": "Every one",
+      "occNth": "Nth",
+      "occLast": "Last",
+      "occurrenceN": "Which one",
+      "text": "Text",
+      "offset": "Offset",
+      "offsetUnit": "Unit",
+      "beats": "beats",
+      "bars": "bars",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Remove rule",
+      "add": "Add rule",
+      "save": "Save"
     }
   }
 }

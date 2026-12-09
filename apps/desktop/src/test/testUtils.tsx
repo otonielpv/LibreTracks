@@ -49,6 +49,7 @@ import {
 import { INITIAL_LYRICS_STATE, useLyricsStore } from "../features/lyrics/lyricsStore";
 import { useLevelSongsStore } from "../features/transport/levelSongs/levelSongsStore";
 import { resetCueLibraryStore } from "../features/transport/cues/cueLibraryStore";
+import { resetApplyCuesStore } from "../features/transport/cues/applyCuesStore";
 import { useCollectFilesStore } from "../features/transport/collectFiles/collectFilesStore";
 import { useMixSceneEditorStore } from "../features/transport/panels/mixScenes/mixSceneEditorStore";
 import { useTrackEqStore } from "../features/transport/eq/trackEqStore";
@@ -486,6 +487,7 @@ beforeEach(async () => {
   useRenderStore.setState({ target: null });
   useLevelSongsStore.setState({ open: false });
   resetCueLibraryStore();
+  resetApplyCuesStore();
   useCollectFilesStore.setState({ open: false });
   useMixSceneEditorStore.setState({ open: false });
   useTrackEqStore.setState({ openTrackId: null });

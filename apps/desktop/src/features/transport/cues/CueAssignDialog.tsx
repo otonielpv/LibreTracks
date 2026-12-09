@@ -19,6 +19,8 @@ function distinct(unresolved: CueUnresolvedReport[]) {
 
 type CueAssignDialogProps = {
   tracks: TrackSummary[];
+  /** Si se da, se pregunta por esto en lugar de por la colocación en curso. */
+  unresolved?: CueUnresolvedReport[];
   /** Quien llama al reenviar: cada decisión es `choice` (pista) o `null` (omitir). */
   onConfirm: (assignments: CueAssignment[]) => void;
   onCancel: () => void;
@@ -30,14 +32,15 @@ type CueAssignDialogProps = {
  * acción. Las marcas, canciones, escenas y pads solo se pueden omitir. Se
  * reutiliza tal cual en el editor de reglas.
  */
-export function CueAssignDialog({ tracks, onConfirm, onCancel }: CueAssignDialogProps) {
+export function CueAssignDialog({ tracks, unresolved, onConfirm, onCancel }: CueAssignDialogProps) {
   const { t } = useTranslation();
   const pending = useCueLibraryStore((state) => state.pending);
   const [choices, setChoices] = useState<Record<string, string>>({});
-  useEffect(() => setChoices({}), [pending]);
-  if (!pending) return null;
+  useEffect(() => setChoices({}), [pending, unresolved]);
+  const reports = unresolved ?? pending?.unresolved;
+  if (!reports) return null;
 
-  const questions = distinct(pending.unresolved);
+  const questions = distinct(reports);
   const confirm = () =>
     onConfirm(
       questions.map(([key, report]) => {

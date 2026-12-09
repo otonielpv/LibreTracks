@@ -210,6 +210,8 @@ import { useMidiDrafts } from "./midi/useMidiDrafts";
 import { buildMidiOutputSettings } from "./midi/midiOutputSettings";
 import { createMidiClipHandlers } from "./midi/midiClipHandlers";
 import { CueAssignDialog } from "./cues/CueAssignDialog";
+import { ApplyCuesDialog } from "./cues/ApplyCuesDialog";
+import { CuePackEditor } from "./cues/CuePackEditor";
 import { CueLibraryPanel } from "./cues/CueLibraryPanel";
 import { useCueLibraryHandlers } from "./cues/useCueLibraryHandlers";
 import { useVideoFeature } from "./video/useVideoFeature";
@@ -6750,6 +6752,8 @@ export function TransportPanelContent() {
                 onConfirm={(assignments) => void cueLibraryHandlers.confirmAssignment(assignments)}
                 onCancel={cueLibraryHandlers.cancelAssignment}
               />
+              <ApplyCuesDialog tracks={song?.tracks ?? []} />
+              <CuePackEditor />
               <LibraryPanel
                 activeSidebarTab={activeSidebarTab}
                 assets={visibleLibraryAssets}

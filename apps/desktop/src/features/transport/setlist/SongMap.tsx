@@ -15,6 +15,7 @@ import { isMobileApp } from "../desktopApi";
 import { MidiLearnBadge } from "../midi/MidiMappable";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
+import { openApplyCues } from "../cues/applyCuesStore";
 import type {
   PerformanceBindings,
   SongViewBindings,
@@ -310,6 +311,13 @@ function SongMapComponent({
       {part === "blocks" ? null : (
       <div className="lt-setlist-map-actions">
         {arrangementPicker}
+        <button
+          type="button"
+          className="lt-setlist-map-action"
+          onClick={() => openApplyCues({ regionIds: [region.id] })}
+        >
+          {t("cues.apply.menu")}
+        </button>
         {isEmpty ? (
           <span className="lt-setlist-map-hint">
             {t("setlistView.map.noSections")}

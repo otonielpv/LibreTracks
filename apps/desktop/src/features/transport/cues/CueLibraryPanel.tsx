@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CueEntryKind, CueItem, CuePack } from "../desktopApi";
+import { editPackRules, openApplyCuesToAll } from "./applyCuesActions";
 import { startCuePointerDrag } from "./cueDrop";
 import { resolveCueDropTarget, type TimelineDrop } from "./cueDropTarget";
 import { useCueLibraryStore } from "./cueLibraryStore";
@@ -111,6 +112,14 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
             <span className="lt-cue-row-name">{pack.name}</span>
             <span className="lt-cue-row-count">{pack.items.length}</span>
           </button>
+          <span className="lt-cue-row-actions">
+            <button type="button" aria-label={t("cues.editor.edit")} title={t("cues.editor.edit")} onClick={() => editPackRules(pack.id)}>
+              <span className="material-symbols-outlined">tune</span>
+            </button>
+            <button type="button" aria-label={t("cues.apply.toAll")} title={t("cues.apply.toAll")} onClick={() => openApplyCuesToAll(pack.id)}>
+              <span className="material-symbols-outlined">playlist_add_check</span>
+            </button>
+          </span>
           {rowActions("pack", pack.id, pack.name, "")}
         </div>
         {open ? (

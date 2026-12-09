@@ -16,6 +16,8 @@ import { clientToZoomedCoords } from "../../../shared/uiZoom";
 import { useDismissOnBack } from "../mobile/backNavigation";
 import { openRenderSong } from "../render/renderStore";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
+import { openApplyCues } from "../cues/applyCuesStore";
+import { saveSongCuesAsPack } from "../cues/applyCuesActions";
 import { ArrangementBadge } from "../structure/ArrangementBadge";
 import { KeySequenceLabel } from "../keyChanges/SoundingKeyLabel";
 import { openStructureEditor } from "../structure/structureEditor";
@@ -396,6 +398,26 @@ export function CompactSongHeaderComponent({
                   {t("transport.menu.analyzeSong")}
                 </button>
               ) : null}
+              <button
+                type="button"
+                className="lt-compact-clip-menu-item"
+                onClick={() => {
+                  setContextMenu(null);
+                  openApplyCues({ regionIds: [region.id] });
+                }}
+              >
+                {t("cues.apply.menu")}
+              </button>
+              <button
+                type="button"
+                className="lt-compact-clip-menu-item"
+                onClick={() => {
+                  setContextMenu(null);
+                  void saveSongCuesAsPack(region.id);
+                }}
+              >
+                {t("cues.apply.saveSongPack")}
+              </button>
               <div className="lt-compact-clip-menu-divider" aria-hidden="true" />
               <button
                 type="button"
