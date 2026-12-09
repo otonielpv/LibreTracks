@@ -75,6 +75,14 @@ import type {
   TimelineViewportMetrics,
 } from "./TimelineRenderer";
 
+// Path2D no existe en jsdom; la rejilla de la banda de carpeta lo necesita.
+if (typeof (globalThis as Record<string, unknown>).Path2D === "undefined") {
+  (globalThis as Record<string, unknown>).Path2D = class {
+    moveTo() {}
+    lineTo() {}
+  };
+}
+
 function createContextSpy() {
   return {
     save: vi.fn(),

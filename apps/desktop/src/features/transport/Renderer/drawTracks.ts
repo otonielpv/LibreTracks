@@ -7,6 +7,7 @@ import { drawClipFades } from "../clipFades/drawClipFades";
 // singleton directly (whose .t always reflects the current language) rather
 // than threading `t` through every snapshot construction site.
 import i18n from "../../../shared/i18n";
+import { drawGridLines } from "./drawBackground";
 import { recordTileDrain, reportWaveformTileCache } from "../perf/perfMetrics";
 import type { TrackSceneSnapshot, TimelineViewportMetrics } from "./TimelineRenderer";
 import { clamp, secondsToScreenX } from "../timeline/timelineMath";
@@ -257,6 +258,9 @@ export function drawTrackCanvasBackground(
   context.fillRect(0, 0, snapshot.width, snapshot.height);
 }
 
+/** Fracción de la intensidad normal de la rejilla que se repinta sobre la banda. */
+const FOLDER_GRID_HINT_SCALE = 0.35;
+
 /** Re-state the bar lines faintly across an opaque folder band, so the row does
  * not read as a flat slab cutting the timeline in two. Bars only (never the
  * denser beat lines) and at a low alpha, so the caption stays legible — the
@@ -267,26 +271,26 @@ function drawFolderBandGridHint(
   trackTop: number,
   rowHeight: number,
 ) {
-  const bars = snapshot.timelineGrid?.bars;
-  if (!bars || bars.length === 0) {
+  const grid = snapshot.timelineGrid;
+  if (!grid) {
     return;
   }
 
+  // Misma rejilla que el resto del timeline (compases saltados al alejar,
+  // pulsos, divisiones del menú «Rejilla»), recortada a la fila y atenuada.
   context.save();
-  context.strokeStyle = themedRgba(255, 255, 255, 0.07);
-  context.lineWidth = 1;
   context.beginPath();
-  for (const seconds of bars) {
-    const x =
-      Math.round(secondsToScreenX(seconds, snapshot.cameraX, snapshot.zoomLevel)) +
-      0.5;
-    if (x < 0 || x > snapshot.width) {
-      continue;
-    }
-    context.moveTo(x, trackTop);
-    context.lineTo(x, trackTop + rowHeight);
-  }
-  context.stroke();
+  context.rect(0, trackTop, snapshot.width, rowHeight);
+  context.clip();
+  drawGridLines(
+    context,
+    grid,
+    snapshot.width,
+    trackTop + rowHeight,
+    snapshot.cameraX,
+    snapshot.zoomLevel,
+    FOLDER_GRID_HINT_SCALE,
+  );
   context.restore();
 }
 
