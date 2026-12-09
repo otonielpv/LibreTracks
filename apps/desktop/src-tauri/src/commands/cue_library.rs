@@ -107,6 +107,26 @@ pub fn capture_cue_items(
         .map_err(|error| error.to_string())
 }
 
+/// Coloca elementos de la biblioteca en la sesión como **un** paso de deshacer.
+/// Muta la sesión, así que en sesiones de red va al host (D15).
+#[tauri::command(async)]
+pub fn place_cue_items(
+    requests: Vec<crate::state::CuePlacementRequest>,
+    target_track_id: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<crate::state::PlaceCueResult, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    let (snapshot, outcome) = session
+        .place_cue_items(&requests, target_track_id.as_deref(), &state.audio)
+        .map_err(|error| error.to_string())?;
+    drop(session);
+    state.notify_midi_runtime();
+    Ok(crate::state::PlaceCueResult { snapshot, outcome })
+}
+
 /// Lee `.mid`, `.alc` y `.als` (los `.alp` dan un error claro) y devuelve la vista
 /// previa de items y reglas **sin guardar nada**. Lee ficheros de esta máquina,
 /// así que en sesiones de red es `local`.

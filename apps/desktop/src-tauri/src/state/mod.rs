@@ -67,6 +67,8 @@ mod disk_space_notice;
 mod automation_runtime;
 mod cue_follow;
 mod cue_library;
+mod cue_place;
+pub(crate) use cue_place::{CuePlacementRequest, PlaceCueResult};
 mod external_import;
 mod fade_stop;
 mod history;
@@ -5070,6 +5072,8 @@ mod lyrics_tests;
 mod midi_song_ops_tests;
 #[cfg(test)]
 mod cue_library_tests;
+#[cfg(test)]
+mod cue_place_tests;
 #[cfg(test)]
 mod song_template_tests;
 #[cfg(test)]

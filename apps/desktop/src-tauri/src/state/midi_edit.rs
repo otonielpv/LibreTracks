@@ -34,11 +34,31 @@ impl DesktopSession {
 
         clip.timeline_start_seconds =
             source_seconds_at_view(&song, clip.timeline_start_seconds.max(0.0));
+        // Plan cue-library, D7: esta es la edición a mano (modal, duplicar,
+        // Alt+arrastrar), así que el clip deja de ser «lo que puso el pack».
+        // Colocar desde la biblioteca no pasa por aquí (`place_cue_items`).
+        clip.origin = None;
+
+        // Validar antes de apilar el deshacer: un clip rechazado no deja huella.
+        let clip = Self::normalized_midi_clip(&song, clip)?;
+        self.push_history_entry();
+        self.redo_stack.clear();
+        Self::insert_midi_clip(&mut song, clip);
+
+        self.commit_midi_clips(song, audio)
+    }
+
+    /// Nombre saneado y pista MIDI válida; el tiempo ya va en segundos de
+    /// fuente. Parte común de `upsert_midi_clip` y de colocar desde la
+    /// biblioteca.
+    pub(super) fn normalized_midi_clip(
+        song: &libretracks_core::Song,
+        mut clip: MidiClip,
+    ) -> Result<MidiClip, DesktopError> {
         clip.name = clip.name.trim().to_string();
         if clip.name.is_empty() {
             clip.name = "MIDI".into();
         }
-
         let track_is_midi = song
             .tracks
             .iter()
@@ -48,10 +68,12 @@ impl DesktopSession {
                 "midi clip must target a midi track".into(),
             ));
         }
+        Ok(clip)
+    }
 
-        self.push_history_entry();
-        self.redo_stack.clear();
-
+    /// Inserta o reemplaza por id y deja los clips ordenados. Sin historial:
+    /// quien llama decide cuántos pasos de deshacer es.
+    pub(super) fn insert_midi_clip(song: &mut libretracks_core::Song, clip: MidiClip) {
         if let Some(existing) = song
             .midi_clips
             .iter_mut()
@@ -66,8 +88,6 @@ impl DesktopSession {
                 .partial_cmp(&right.timeline_start_seconds)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-
-        self.commit_midi_clips(song, audio)
     }
 
     pub fn delete_midi_clip(
@@ -126,6 +146,8 @@ impl DesktopSession {
             return Ok(self.snapshot());
         };
         clip.timeline_start_seconds = source_seconds;
+        // D7: moverlo a mano lo desvincula de la biblioteca.
+        clip.origin = None;
         if let Some(track_id) = target_track_id {
             clip.track_id = track_id.to_string();
         }
@@ -237,7 +259,7 @@ impl DesktopSession {
     /// `persist_song_update_internal` is called with `record_history: false`.
     /// The playback cursor is re-anchored so an edit made mid-playback doesn't
     /// replay events the playhead has already passed.
-    fn commit_midi_clips(
+    pub(super) fn commit_midi_clips(
         &mut self,
         song: libretracks_core::Song,
         audio: &AudioController,

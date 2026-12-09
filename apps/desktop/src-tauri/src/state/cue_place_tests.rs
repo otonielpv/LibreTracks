@@ -1,0 +1,312 @@
+//! Colocar elementos MIDI de la biblioteca (plan `cue-library`, paso 04): un
+//! solo paso de deshacer, pista por nombre o creada, tiempo de vista y
+//! `origin` que se pierde al editar a mano.
+
+use libretracks_core::cue_library::{
+    CueBody, CueItem, CueOrigin, MidiDestination, MusicalTime, PortableMidiEvent, PortableMidiKind,
+};
+use libretracks_core::{
+    MidiClip, MidiEvent, MidiEventKind, Song, Track, TrackKind,
+};
+
+use super::song_structure::tests::{
+    arrangement, base_cues, base_song, captured, song_of,
+};
+use super::cue_place::CuePlacementRequest;
+use crate::audio::engine::AudioController;
+use crate::state::DesktopSession;
+
+fn midi_track(id: &str, name: &str) -> Track {
+    Track {
+        eq: None,
+        id: id.into(),
+        name: name.into(),
+        kind: TrackKind::Midi,
+        parent_track_id: None,
+        volume: 1.0,
+        pan: 0.0,
+        muted: false,
+        solo: false,
+        transpose_enabled: true,
+        audio_to: "master".into(),
+        channel_mode: Default::default(),
+        color: None,
+        auto_created: false,
+        midi_port: None,
+        midi_channel: 1,
+        midi_enabled: true,
+        collapsed: false,
+        height_offset: None,
+        match_aliases: Vec::new(),
+        guide: None,
+        song_region_id: None,
+    }
+}
+
+fn item(id: &str, destination: Option<&str>) -> CueItem {
+    CueItem {
+        id: id.into(),
+        name: format!("Item {id}"),
+        group: String::new(),
+        color: None,
+        body: CueBody::Midi {
+            events: vec![PortableMidiEvent {
+                at: MusicalTime::Quarters { count: 0.0 },
+                channel: None,
+                kind: PortableMidiKind::ProgramChange { program: 5 },
+            }],
+            lead: None,
+        },
+        destination: destination.map(|name| MidiDestination {
+            track_name: name.into(),
+            port: Some("ProPresenter Port".into()),
+            channel: Some(7),
+        }),
+    }
+}
+
+fn request(item: CueItem, at: f64) -> CuePlacementRequest {
+    CuePlacementRequest {
+        item,
+        at_seconds: at,
+        pack_id: Some("pack-1".into()),
+        rule_id: None,
+    }
+}
+
+fn session_with_midi_track(name: Option<&str>) -> (DesktopSession, AudioController) {
+    let mut song = base_song();
+    if let Some(name) = name {
+        song.tracks.push(midi_track("luces", name));
+    }
+    captured(song, base_cues())
+}
+
+/// C1: tres items en una pista = tres clips; un deshacer los quita todos y
+/// rehacer los devuelve.
+#[test]
+fn a_batch_of_three_is_one_undo_step() {
+    let (mut session, audio) = session_with_midi_track(Some("ProPresenter"));
+    let before = song_of(&session).midi_clips.len();
+    let (_, outcome) = session
+        .place_cue_items(
+            &[
+                request(item("a", Some("ProPresenter")), 10.0),
+                request(item("b", Some("ProPresenter")), 12.0),
+                request(item("c", Some("ProPresenter")), 14.0),
+            ],
+            None,
+            &audio,
+        )
+        .expect("colocar");
+    assert_eq!(outcome.midi_clips_placed, 3);
+    assert_eq!(song_of(&session).midi_clips.len(), before + 3);
+
+    session.undo_action(&audio).expect("deshacer");
+    assert_eq!(song_of(&session).midi_clips.len(), before, "un solo deshacer los quita");
+    session.redo_action(&audio).expect("rehacer");
+    assert_eq!(song_of(&session).midi_clips.len(), before + 3);
+}
+
+/// C2: `Auto` con la pista existente la usa; sin ella crea una MIDI con el
+/// nombre, puerto y canal del destino.
+#[test]
+fn auto_uses_the_named_track_or_creates_it() {
+    let (mut session, audio) = session_with_midi_track(Some("ProPresenter"));
+    let tracks_before = song_of(&session).tracks.len();
+    let (_, outcome) = session
+        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], None, &audio)
+        .expect("colocar");
+    assert!(outcome.tracks_created.is_empty());
+    let song = song_of(&session);
+    assert_eq!(song.tracks.len(), tracks_before);
+    assert_eq!(song.midi_clips.last().map(|c| c.track_id.as_str()), Some("luces"));
+
+    let (mut session, audio) = session_with_midi_track(None);
+    let tracks_before = song_of(&session).tracks.len();
+    let (_, outcome) = session
+        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], None, &audio)
+        .expect("colocar y crear");
+    assert_eq!(outcome.tracks_created.len(), 1);
+    let song = song_of(&session);
+    assert_eq!(song.tracks.len(), tracks_before + 1);
+    let created = song.tracks.iter().find(|t| t.id == outcome.tracks_created[0]).unwrap();
+    assert_eq!(created.kind, TrackKind::Midi);
+    assert_eq!(created.name, "ProPresenter");
+    assert_eq!(created.midi_port.as_deref(), Some("ProPresenter Port"));
+    assert_eq!(created.midi_channel, 7);
+    assert!(song.midi_clips.iter().any(|c| c.track_id == created.id));
+    // Crear la pista y colocar el clip es un solo paso.
+    session.undo_action(&audio).expect("deshacer");
+    let song = song_of(&session);
+    assert_eq!(song.tracks.len(), tracks_before);
+    assert!(song.midi_clips.is_empty());
+}
+
+/// Un carril concreto manda sobre el nombre del destino.
+#[test]
+fn a_target_track_wins_over_the_destination_name() {
+    let (mut session, audio) = session_with_midi_track(Some("Otra"));
+    session
+        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], Some("luces"), &audio)
+        .expect("colocar");
+    let song = song_of(&session);
+    assert_eq!(song.tracks.len(), base_song().tracks.len() + 1, "no crea pista");
+    assert_eq!(song.midi_clips[0].track_id, "luces");
+}
+
+fn warped() -> Song {
+    let mut song = base_song();
+    song.tracks.push(midi_track("luces", "Luces"));
+    for region in song.regions.iter_mut() {
+        region.warp_enabled = true;
+        region.warp_source_bpm = Some(song.bpm / 2.0);
+    }
+    song
+}
+
+/// C3: en una región con warp el clip cae donde se soltó en vista.
+#[test]
+fn placing_in_a_warped_region_lands_where_it_was_dropped() {
+    let (mut placed, audio) = captured(warped(), base_cues());
+    let (mut manual, _) = captured(warped(), base_cues());
+    placed
+        .place_cue_items(&[request(item("a", Some("Luces")), 20.0)], None, &audio)
+        .expect("colocar");
+    let mut clip = midi_clip_at("manual", "luces", 20.0);
+    clip.name = "Item a".into();
+    manual.upsert_midi_clip(clip, &audio).expect("a mano");
+
+    let by_place = song_of(&placed).midi_clips.last().unwrap().timeline_start_seconds;
+    let by_hand = song_of(&manual).midi_clips.last().unwrap().timeline_start_seconds;
+    assert!((by_place - by_hand).abs() < 1e-9, "{by_place} vs {by_hand}");
+    assert!((by_place - 20.0).abs() > 0.5, "el warp hace que vista y fuente difieran");
+}
+
+fn midi_clip_at(id: &str, track: &str, at: f64) -> MidiClip {
+    MidiClip {
+        origin: None,
+        lead: None,
+        id: id.into(),
+        track_id: track.into(),
+        timeline_start_seconds: at,
+        name: "Item a".into(),
+        events: vec![MidiEvent {
+            id: "e".into(),
+            at_seconds: 0.0,
+            channel: None,
+            kind: MidiEventKind::ProgramChange { program: 5 },
+        }],
+        color: None,
+    }
+}
+
+/// C4: con un arreglo aplicado el clip queda donde cae, igual que crearlo a
+/// mano ahí.
+#[test]
+fn placing_in_an_applied_arrangement_matches_creating_the_clip_by_hand() {
+    let build = || {
+        let mut song = base_song();
+        song.tracks.push(midi_track("luces", "Luces"));
+        let (mut session, audio) = captured(song, base_cues());
+        session
+            .save_song_arrangement("r2", arrangement("largo", &["a", "b", "b", "c"]), true, &audio)
+            .expect("aplicar");
+        (session, audio)
+    };
+    let (mut placed, audio) = build();
+    let (mut manual, _) = build();
+    placed
+        .place_cue_items(&[request(item("a", Some("Luces")), 40.0)], None, &audio)
+        .expect("colocar");
+    manual.upsert_midi_clip(midi_clip_at("manual", "luces", 40.0), &audio).expect("a mano");
+
+    let key = |song: &Song| {
+        song.midi_clips
+            .iter()
+            .map(|c| {
+                let events: Vec<_> =
+                    c.events.iter().map(|e| (e.at_seconds, e.channel, e.kind.clone())).collect();
+                (c.track_id.clone(), c.timeline_start_seconds, events)
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(key(&song_of(&placed)), key(&song_of(&manual)));
+    assert_eq!(song_of(&placed).midi_clips.len(), 1);
+}
+
+fn placed_with_origin() -> (DesktopSession, AudioController, String) {
+    let (mut session, audio) = session_with_midi_track(Some("Luces"));
+    session
+        .place_cue_items(&[request(item("a", Some("Luces")), 10.0)], None, &audio)
+        .expect("colocar");
+    let clip = song_of(&session).midi_clips[0].clone();
+    assert_eq!(
+        clip.origin,
+        Some(CueOrigin { item_id: "a".into(), pack_id: Some("pack-1".into()), rule_id: None })
+    );
+    (session, audio, clip.id)
+}
+
+/// C5, un camino cada vez: editar, mover, duplicar y Alt+arrastrar dejan el
+/// clip sin `origin` (D7).
+#[test]
+fn editing_a_placed_clip_clears_its_origin() {
+    let (mut session, audio, id) = placed_with_origin();
+    let mut edited = song_of(&session).midi_clips[0].clone();
+    edited.name = "Retocado".into();
+    session.upsert_midi_clip(edited, &audio).expect("editar");
+    let clip = song_of(&session).midi_clips.iter().find(|c| c.id == id).cloned().unwrap();
+    assert_eq!(clip.origin, None);
+}
+
+#[test]
+fn moving_a_placed_clip_clears_its_origin() {
+    let (mut session, audio, id) = placed_with_origin();
+    session.move_midi_clip(&id, 20.0, None, &audio).expect("mover");
+    let clip = song_of(&session).midi_clips.iter().find(|c| c.id == id).cloned().unwrap();
+    assert_eq!(clip.origin, None);
+}
+
+#[test]
+fn duplicating_a_placed_clip_gives_a_copy_without_origin() {
+    // Duplicar y Alt+arrastrar llegan al backend como un `upsert_midi_clip`
+    // con id nuevo y el contenido del original, `origin` incluido.
+    let (mut session, audio, id) = placed_with_origin();
+    let mut copy = song_of(&session).midi_clips.iter().find(|c| c.id == id).cloned().unwrap();
+    copy.id = "copia".into();
+    copy.timeline_start_seconds = 30.0;
+    assert!(copy.origin.is_some());
+    session.upsert_midi_clip(copy, &audio).expect("duplicar");
+    let song = song_of(&session);
+    assert_eq!(song.midi_clips.iter().find(|c| c.id == "copia").unwrap().origin, None);
+    // El original no se toca.
+    assert!(song.midi_clips.iter().find(|c| c.id == id).unwrap().origin.is_some());
+}
+
+#[test]
+fn alt_dragging_a_placed_clip_gives_a_copy_without_origin() {
+    // Alt+arrastrar = copia con id nuevo en otra posición (y a veces otra
+    // pista); mismo camino que duplicar pero a otro carril.
+    let (mut session, audio, id) = placed_with_origin();
+    let mut other = midi_track("otra", "Otra");
+    other.midi_channel = 3;
+    let mut song = song_of(&session);
+    song.tracks.push(other);
+    session
+        .persist_song_update(song, &audio, crate::state::AudioChangeImpact::MixerOnly, true)
+        .expect("pista");
+    let mut copy = song_of(&session).midi_clips.iter().find(|c| c.id == id).cloned().unwrap();
+    copy.id = "arrastrada".into();
+    copy.track_id = "otra".into();
+    copy.timeline_start_seconds = 25.0;
+    session.upsert_midi_clip(copy, &audio).expect("alt+arrastrar");
+    let clip = song_of(&session)
+        .midi_clips
+        .iter()
+        .find(|c| c.id == "arrastrada")
+        .cloned()
+        .unwrap();
+    assert_eq!(clip.origin, None);
+    assert_eq!(clip.track_id, "otra");
+}

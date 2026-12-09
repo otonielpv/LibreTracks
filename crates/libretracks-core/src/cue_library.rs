@@ -394,7 +394,7 @@ impl CuePack {
 // Sesión → portable
 // ---------------------------------------------------------------------------
 
-fn region_at(song: &Song, seconds: f64) -> Option<&SongRegion> {
+pub fn region_at(song: &Song, seconds: f64) -> Option<&SongRegion> {
     song.regions
         .iter()
         .find(|region| seconds >= region.start_seconds && seconds < region.end_seconds)

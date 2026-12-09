@@ -298,6 +298,7 @@
     "update_video_clip",
     "upsert_automation_cue",
     "upsert_midi_clip",
+    "place_cue_items",
     "upsert_mix_scene",
     "upsert_song_tempo_marker",
     "upsert_song_time_signature_marker"

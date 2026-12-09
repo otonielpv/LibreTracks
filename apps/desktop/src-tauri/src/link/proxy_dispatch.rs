@@ -187,6 +187,7 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "update_video_clip"
         | "upsert_automation_cue"
         | "upsert_midi_clip"
+        | "place_cue_items"
         | "upsert_mix_scene"
         | "upsert_song_tempo_marker"
         | "upsert_song_time_signature_marker" => Some(ProxyAccess::Edit),
@@ -379,6 +380,7 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "update_video_clip",
     "upsert_automation_cue",
     "upsert_midi_clip",
+    "place_cue_items",
     "upsert_mix_scene",
     "upsert_song_tempo_marker",
     "upsert_song_time_signature_marker",
@@ -1693,6 +1695,14 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value_result(crate::commands::timeline::upsert_midi_clip(arg(&args, "clip")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "place_cue_items" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::cue_library::place_cue_items(arg(&args, "requests")?, arg(&args, "targetTrackId")?, app.state()))
             })
             .await
             .map_err(|error| error.to_string())?

@@ -3560,3 +3560,24 @@ export type CueImportPreview = {
   rules: CuePlacementRule[];
   warnings: CueImportWarning[];
 };
+
+/** Un elemento de la biblioteca y dónde colocarlo (tiempo de vista). */
+export type CuePlacementRequest = {
+  item: CueItem;
+  atSeconds: number;
+  packId?: string | null;
+  ruleId?: string | null;
+};
+
+export type PlaceCueOutcome = {
+  midiClipsPlaced: number;
+  /** Pistas MIDI creadas porque ninguna casaba con el destino. */
+  tracksCreated: string[];
+  /** Automatizaciones ignoradas (las coloca el paso 05). */
+  automationSkipped: number;
+};
+
+export type PlaceCueResult = {
+  snapshot: TransportSnapshot;
+  outcome: PlaceCueOutcome;
+};

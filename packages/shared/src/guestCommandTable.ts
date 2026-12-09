@@ -296,6 +296,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   update_video_clip: "edit",
   upsert_automation_cue: "edit",
   upsert_midi_clip: "edit",
+  place_cue_items: "edit",
   upsert_mix_scene: "edit",
   upsert_song_tempo_marker: "edit",
   upsert_song_time_signature_marker: "edit",
