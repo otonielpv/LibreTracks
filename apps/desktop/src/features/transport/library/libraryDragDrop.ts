@@ -41,6 +41,7 @@ import {
 } from "./pendingAudioImports";
 import { pickFilesViaWebView, stageFileForImport } from "./mobileFilePicker";
 import { previewCueFiles, routeCueDrop } from "../cues/cueFiles";
+import { droppedFilePaths, isCueFilePath } from "./dragDrop";
 import { AUTOMATION_TRACK_ID } from "./pendingAudioImports";
 import {
   runNativeLibraryImport,
@@ -1774,6 +1775,15 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
     deps().nativeDropKindRef.current = null;
     deps().domExternalDropPreviewUntilRef.current = 0;
     deps().lastNativeTimelineDropRef.current = null;
+
+    // Cue files dropped through the DOM: the native drop imports them (or, with
+    // paths in hand, this does); either way they are never "unsupported".
+    const droppedFiles = classification.files as File[];
+    if (droppedFiles.length > 0 && droppedFiles.every((file) => isCueFilePath(file.name))) {
+      const paths = droppedFilePaths(droppedFiles);
+      if (paths) void previewCueFiles(paths);
+      return;
+    }
 
     if (
       classification.kind === "mixed" ||

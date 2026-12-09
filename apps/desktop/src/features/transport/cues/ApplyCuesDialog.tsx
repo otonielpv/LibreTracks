@@ -10,7 +10,7 @@ import { useCueLibraryStore } from "./cueLibraryStore";
  * «Aplicar cues…»: pack → vista previa por canción → «Asignar» si hace falta →
  * aplicar. Las cuatro vistas llegan aquí por `openApplyCues`.
  */
-export function ApplyCuesDialog({ tracks }: { tracks: TrackSummary[] }) {
+export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; scenes?: { id: string; name: string }[] }) {
   const { t } = useTranslation();
   const target = useApplyCuesStore((state) => state.target);
   const close = useApplyCuesStore((state) => state.close);
@@ -48,6 +48,7 @@ export function ApplyCuesDialog({ tracks }: { tracks: TrackSummary[] }) {
     return (
       <CueAssignDialog
         tracks={tracks}
+        scenes={scenes}
         unresolved={preview.unresolved.map((group) => ({
           itemId: "",
           itemName: group.itemNames.join(", "),

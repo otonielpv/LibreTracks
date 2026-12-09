@@ -6750,10 +6750,11 @@ export function TransportPanelContent() {
               ) : null}
               <CueAssignDialog
                 tracks={song?.tracks ?? []}
+                scenes={song?.mixScenes ?? []}
                 onConfirm={(assignments) => void cueLibraryHandlers.confirmAssignment(assignments)}
                 onCancel={cueLibraryHandlers.cancelAssignment}
               />
-              <ApplyCuesDialog tracks={song?.tracks ?? []} />
+              <ApplyCuesDialog tracks={song?.tracks ?? []} scenes={song?.mixScenes ?? []} />
               <CuePackEditor />
               <CueImportDialog />
               <LibraryPanel

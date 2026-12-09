@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { CueAssignment, CueUnresolvedReport, TrackSummary } from "../desktopApi";
+import { getPadsCatalog, type CueAssignment, type CueUnresolvedReport, type TrackSummary } from "../desktopApi";
 import { useCueLibraryStore } from "./cueLibraryStore";
 
 /** Un valor de desplegable: «omitir» o el id de una pista elegida. */
@@ -19,6 +19,8 @@ function distinct(unresolved: CueUnresolvedReport[]) {
 
 type CueAssignDialogProps = {
   tracks: TrackSummary[];
+  /** Escenas de mezcla de la sesión: lo que se puede elegir para una escena. */
+  scenes?: { id: string; name: string }[];
   /** Si se da, se pregunta por esto en lugar de por la colocación en curso. */
   unresolved?: CueUnresolvedReport[];
   /** Quien llama al reenviar: cada decisión es `choice` (pista) o `null` (omitir). */
@@ -29,15 +31,27 @@ type CueAssignDialogProps = {
 /**
  * Diálogo «Asignar» (D5): por cada referencia que no casó con nada de la
  * canción, elegir una pista de la sesión (se recuerda como alias) u omitir la
- * acción. Las marcas, canciones, escenas y pads solo se pueden omitir. Se
+ * acción. Las marcas y canciones solo se pueden omitir; las escenas y los pads se eligen entre los que ya existen. Se
  * reutiliza tal cual en el editor de reglas.
  */
-export function CueAssignDialog({ tracks, unresolved, onConfirm, onCancel }: CueAssignDialogProps) {
+export function CueAssignDialog({ tracks, scenes = [], unresolved, onConfirm, onCancel }: CueAssignDialogProps) {
   const { t } = useTranslation();
   const pending = useCueLibraryStore((state) => state.pending);
   const [choices, setChoices] = useState<Record<string, string>>({});
   useEffect(() => setChoices({}), [pending, unresolved]);
   const reports = unresolved ?? pending?.unresolved;
+  const needsPads = !!reports?.some((report) => report.kind === "pad");
+  const [pads, setPads] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!needsPads) return;
+    let live = true;
+    void getPadsCatalog()
+      .then((catalog) => live && setPads(catalog.pads.filter((pad) => pad.installed)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [needsPads]);
   if (!reports) return null;
 
   const questions = distinct(reports);
@@ -68,13 +82,13 @@ export function CueAssignDialog({ tracks, unresolved, onConfirm, onCancel }: Cue
                   onChange={(event) => setChoices((current) => ({ ...current, [key]: event.target.value }))}
                 >
                   <option value={OMIT}>{t("cues.assign.omit")}</option>
-                  {report.kind === "track"
-                    ? tracks.map((track) => (
-                        <option key={track.id} value={track.id}>
-                          {track.name}
-                        </option>
-                      ))
-                    : null}
+                  {(report.kind === "track" ? tracks : report.kind === "scene" ? scenes : report.kind === "pad" ? pads : []).map(
+                    (option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ),
+                  )}
                 </select>
               </label>
             </li>

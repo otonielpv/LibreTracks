@@ -122,7 +122,7 @@ describe("cue files: drop, import and picker", () => {
   it("C4: a .ltcues with rules on a song offers both options; Apply opens the apply dialog", async () => {
     const pack = { format: "libretracks-cues", version: 1, id: "p9", name: "Pack", items: [item("a")], rules: [{ id: "r", itemIds: ["a"], anchor: { type: "songStart" }, offset: { unit: "quarters", count: 0 } }], scenes: [] };
     api.readCueFiles.mockResolvedValue({ items: pack.items, rules: pack.rules, warnings: [], packName: "Pack", scenes: [] });
-    api.saveCuePack.mockResolvedValue({ items: [], packs: [pack] });
+    api.saveCuePack.mockImplementation(async (saved: { id: string }) => ({ items: [], packs: [{ ...pack, ...saved }] }));
     expect(routeCueDrop(context({ paths: ["C:/x/p.ltcues"], regionAt: () => "r1" }))).toBe(true);
     await vi.waitFor(() => expect(useCueImportStore.getState().request?.regionId).toBe("r1"));
     render(<CueImportDialog />);
@@ -132,6 +132,41 @@ describe("cue files: drop, import and picker", () => {
     });
     expect(api.saveCuePack).toHaveBeenCalled();
     expect(useApplyCuesStore.getState().target?.regionIds).toEqual(["r1"]);
+  });
+
+  it("D12: an .als on an audio lane stays a project import; on a MIDI lane it is cues", () => {
+    const row = (id: string) => {
+      const r = document.createElement("div");
+      r.setAttribute("data-track-id", id);
+      const lane = document.createElement("div");
+      lane.className = "lt-track-lane";
+      r.appendChild(lane);
+      document.body.appendChild(r);
+      return { lane, r };
+    };
+    api.readCueFiles.mockResolvedValue({ items: [item("a")], rules: [], warnings: [] });
+    api.placeCueItems.mockResolvedValue({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 1, cuesPlaced: 0, tracksCreated: [], scenesCreated: [], aliasesSaved: 0, needsAssignment: [] },
+    });
+    const audio = row("audio1");
+    expect(routeCueDrop(context({ paths: ["C:/x/p.als"], at: audio.lane }))).toBe(false);
+    const midi = row("t1");
+    expect(routeCueDrop(context({ paths: ["C:/x/p.als"], at: midi.lane }))).toBe(true);
+    audio.r.remove();
+    midi.r.remove();
+  });
+
+  it("importing the same .ltcues twice finds each pack by its own id", async () => {
+    api.saveCuePack.mockImplementation(async (pack: { id: string; name: string }) => ({
+      items: [],
+      packs: [{ ...pack, id: "old", name: "Pack" }, pack],
+    }));
+    const preview = { items: [item("a")], rules: [{ id: "r" } as never], warnings: [] };
+    const handlers = useCueLibraryStore.getState().handlers!;
+    const first = await handlers.saveImported(preview as never, "Pack");
+    expect(first?.id).not.toBe("old");
+    expect(first?.id).toBe(api.saveCuePack.mock.calls[0][0].id);
   });
 
   it("does not take audio drops", () => {

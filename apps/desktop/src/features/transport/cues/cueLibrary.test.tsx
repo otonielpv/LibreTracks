@@ -154,6 +154,27 @@ describe("cue library", () => {
     expect(api.placeCueItems.mock.calls[1][0].assignments).toEqual([{ kind: "marker", name: "Coro", choice: null }]);
   });
 
+  it("C4c: a scene can be chosen among the session's scenes", async () => {
+    const { handlers } = makeHandlers();
+    api.placeCueItems.mockResolvedValueOnce({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 0, cuesPlaced: 0, tracksCreated: [], scenesCreated: [], aliasesSaved: 0, needsAssignment: [{ itemId: "i1", itemName: "x", kind: "scene", name: "Coro suave" }] },
+    });
+    await act(async () => {
+      render(<CueAssignDialog tracks={[]} scenes={[{ id: "s7", name: "Suave" }]} onConfirm={(a) => void handlers.confirmAssignment(a)} onCancel={handlers.cancelAssignment} />);
+      await handlers.place([{ item, atSeconds: 1 }], null);
+    });
+    api.placeCueItems.mockResolvedValueOnce({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 1, cuesPlaced: 0, tracksCreated: [], scenesCreated: [], aliasesSaved: 0, needsAssignment: [] },
+    });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "s7" } });
+    await act(async () => {
+      fireEvent.click(screen.getByText(/Place|Colocar/));
+    });
+    expect(api.placeCueItems.mock.calls[1][0].assignments).toEqual([{ kind: "scene", name: "Coro suave", choice: "s7" }]);
+  });
+
   it("C5: pointermove does not re-render the panel", async () => {
     makeHandlers();
     let renders = 0;

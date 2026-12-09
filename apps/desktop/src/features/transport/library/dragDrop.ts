@@ -54,8 +54,7 @@ export function isAcceptedDroppedFileName(name: string): boolean {
     ext === "ltpkg" ||
     SUPPORTED_AUDIO_EXTENSIONS.has(ext) ||
     SUPPORTED_VIDEO_EXTENSIONS.has(ext) ||
-    EXTERNAL_PROJECT_EXTENSIONS.has(ext) ||
-    CUE_FILE_EXTENSIONS.has(ext)
+    EXTERNAL_PROJECT_EXTENSIONS.has(ext)
   );
 }
 

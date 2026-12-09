@@ -41,6 +41,8 @@ export type CueLibraryHandlerDeps = {
 /** Lo que el usuario tiene seleccionado en el timeline. */
 export type CueSelection = { clipIds: string[]; cueIds: string[] };
 
+let packCounter = 0;
+
 export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
   const { runAction, applyPlaybackSnapshot, setStatus, translate, refreshSongView } = deps;
   const store = () => useCueLibraryStore.getState();
@@ -224,9 +226,12 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
         rules: preview.rules,
         scenes: preview.scenes ?? [],
       };
-      const data = await saveCuePack(draft);
+      // El id se acuña aquí: buscar por nombre aplicaría el pack viejo si se
+      // importa dos veces el mismo fichero.
+      const id = `pack-${Date.now().toString(16)}-${(packCounter += 1).toString(16)}`;
+      const data = await saveCuePack({ ...draft, id });
       store().setData(data);
-      saved = data.packs.find((pack) => pack.name === name) ?? data.packs[data.packs.length - 1] ?? null;
+      saved = data.packs.find((pack) => pack.id === id) ?? null;
       setStatus(translate("cues.status.imported", { count: preview.items.length }));
     });
     return saved;

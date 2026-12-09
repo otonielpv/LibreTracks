@@ -86,7 +86,12 @@ export function routeCueDrop(context: CueDropContext): boolean {
   const { paths, position } = context;
   const element = document.elementFromPoint(position.x, position.y);
   const overPanel = !!element?.closest(".lt-cue-library");
-  const destination = overPanel || element?.closest(".lt-track-lane") ? "cues" : undefined;
+  // D12: an .als counts as cues only over the panel or a MIDI/automation lane;
+  // on an audio lane it stays the project import it always was.
+  const laneTrackId = element?.closest(".lt-track-lane")?.closest("[data-track-id]")?.getAttribute("data-track-id");
+  const overCueLane =
+    !!laneTrackId && (context.isMidiTrack(laneTrackId) || context.isAutomationTrack(laneTrackId));
+  const destination = overPanel || overCueLane ? "cues" : undefined;
   if (!paths.length || !paths.every((path) => isCueFilePath(path, destination))) return false;
 
   if (overPanel) {
