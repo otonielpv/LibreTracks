@@ -2304,7 +2304,10 @@ fn handle_ableton_midi_clip_node(
         else {
             return;
         };
-        if !enabled || duration <= 0.0 {
+        // Zero-length notes are real: presentation software (EasyWorship,
+        // ProPresenter) is driven by trigger notes Live saves with
+        // Duration="0", the slide number in the velocity.
+        if !enabled || duration < 0.0 {
             return;
         }
         let velocity = attr_f64(attributes, "Velocity")
@@ -3822,6 +3825,71 @@ mod tests {
         assert!(approx(notes[2].0, 1.0));
         assert!(approx(notes[3].0, 1.75));
         assert!(approx(parsed.duration_seconds, 6.0));
+    }
+
+    #[test]
+    fn ableton_keeps_zero_length_trigger_notes() {
+        // EasyWorship templates: one Duration="0" note per clip, the slide
+        // number in the velocity. They used to be dropped, leaving the track
+        // out of the import.
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project_path = temp.path().join("easyworship.als");
+        let als = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Ableton>
+  <LiveSet>
+    <Tracks>
+      <MidiTrack Id="1">
+        <Name><EffectiveName Value="Goto Slide" /><UserName Value="Goto Slide" /></Name>
+        <DeviceChain>
+          <MainSequencer>
+            <ClipTimeable><ArrangerAutomation><Events>
+              <MidiClip Id="0" Time="4">
+                <CurrentStart Value="4" />
+                <CurrentEnd Value="8" />
+                <Loop>
+                  <LoopStart Value="0" />
+                  <LoopEnd Value="4" />
+                  <StartRelative Value="0" />
+                  <LoopOn Value="false" />
+                </Loop>
+                <Name Value="Slide #7" />
+                <Notes><KeyTracks>
+                  <KeyTrack Id="0">
+                    <Notes>
+                      <MidiNoteEvent Time="0" Duration="0" Velocity="7" IsEnabled="true" />
+                    </Notes>
+                    <MidiKey Value="16" />
+                  </KeyTrack>
+                </KeyTracks></Notes>
+              </MidiClip>
+            </Events></ArrangerAutomation></ClipTimeable>
+          </MainSequencer>
+        </DeviceChain>
+      </MidiTrack>
+    </Tracks>
+    <MasterTrack><DeviceChain><Mixer><Tempo><Manual Value="120" /></Tempo></Mixer></DeviceChain></MasterTrack>
+  </LiveSet>
+</Ableton>"#;
+        fs::write(&project_path, als).expect("write als");
+
+        let parsed = parse_ableton_project(&project_path).expect("parse ableton");
+        assert_eq!(parsed.tracks.len(), 1);
+        let track = &parsed.tracks[0];
+        assert_eq!(track.midi_items.len(), 1);
+        let item = &track.midi_items[0];
+        assert!(approx(item.position_seconds, 2.0));
+        assert_eq!(item.events.len(), 1);
+        match item.events[0].kind {
+            libretracks_core::MidiEventKind::Note {
+                note,
+                velocity,
+                duration_seconds,
+            } => {
+                assert_eq!((note, velocity), (16, 7));
+                assert!(duration_seconds > 0.0);
+            }
+            ref other => panic!("expected a note, got {other:?}"),
+        }
     }
 
     #[test]
