@@ -38,7 +38,7 @@ fn audio_that_undo_can_bring_back_is_not_offered() {
     write_library_manifest(&song_dir, &["audio/test.wav".to_string()]).expect("manifest");
     // El historial aún tiene la canción con el clip: deshacer lo devolvería.
     let with_clip = session.engine.song().cloned().expect("song");
-    session.undo_stack.push(with_clip);
+    session.undo_stack.push(with_clip.into());
     let mut without = session.engine.song().cloned().expect("song");
     without.clips.clear();
     session.engine.load_song(without).expect("load");

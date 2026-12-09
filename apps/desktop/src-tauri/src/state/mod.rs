@@ -510,8 +510,8 @@ pub struct DesktopSession {
     /// Lo que organizó la plantilla en el último drop de stems, para el
     /// toast. El comando lo recoge (`take`) y lo emite como evento.
     pub(crate) last_template_drop: Option<song_templates::TemplateDropSummary>,
-    pub(super) undo_stack: Vec<Song>,
-    pub(super) redo_stack: Vec<Song>,
+    pub(super) undo_stack: Vec<history::HistoryEntry>,
+    pub(super) redo_stack: Vec<history::HistoryEntry>,
     pub(super) live_history_anchor: Option<Song>,
     pub(super) transpose_history_group: Option<TransposeHistoryGroup>,
     pub(super) waveform_cache: WaveformMemoryCache,

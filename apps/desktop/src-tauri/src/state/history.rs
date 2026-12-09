@@ -11,10 +11,29 @@ use crate::audio::engine::AudioController;
 use crate::infra::error::DesktopError;
 use crate::models::TransportSnapshot;
 
+use libretracks_core::{AutomationCue, Song};
+
 use super::{
     AudioChangeImpact, DesktopSession, TransposeHistoryGroup, TransposeHistoryTarget, UpdatePhase,
     MAX_TRACK_GAIN,
 };
+
+/// Una entrada de deshacer/rehacer: la canción y, solo cuando el paso también
+/// cambió las cues de automatización (colocar desde la biblioteca de cues),
+/// las cues de antes. Sin ellas (`None`) deshacer no toca las cues, como
+/// siempre: las ediciones de cues a mano no se deshacen. Una sola pila (plan
+/// `cue-library`, paso 05).
+#[derive(Debug, Clone)]
+pub(crate) struct HistoryEntry {
+    pub(super) song: Song,
+    pub(super) cues: Option<Vec<AutomationCue>>,
+}
+
+impl From<Song> for HistoryEntry {
+    fn from(song: Song) -> Self {
+        Self { song, cues: None }
+    }
+}
 
 impl DesktopSession {
     pub(super) fn capture_live_history_anchor(&mut self) {
@@ -30,10 +49,20 @@ impl DesktopSession {
             .or_else(|| self.engine.song().cloned());
 
         if let Some(song) = history_entry {
-            self.undo_stack.push(song);
+            self.undo_stack.push(song.into());
             if self.undo_stack.len() > 50 {
                 self.undo_stack.remove(0);
             }
+        }
+    }
+
+    /// Como [`Self::push_history_entry`], pero la entrada recuerda también las
+    /// cues actuales para que deshacer las devuelva (colocar cues, paso 05).
+    pub(super) fn push_history_entry_with_cues(&mut self) {
+        self.push_history_entry();
+        let cues = self.automation.cues.clone();
+        if let Some(entry) = self.undo_stack.last_mut() {
+            entry.cues = Some(cues);
         }
     }
 
@@ -119,7 +148,7 @@ impl DesktopSession {
     ) -> Result<TransportSnapshot, DesktopError> {
         self.live_history_anchor = None;
         self.transpose_history_group = None;
-        let Some(previous_song) = self.undo_stack.pop() else {
+        let Some(previous) = self.undo_stack.pop() else {
             return Ok(self.snapshot());
         };
 
@@ -128,20 +157,12 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
-        self.redo_stack.push(current_song);
+        self.redo_stack.push(HistoryEntry {
+            song: current_song,
+            cues: previous.cues.as_ref().map(|_| self.automation.cues.clone()),
+        });
 
-        // El historial sólo apila `Song`: las cues de automatización de las
-        // canciones que el deshacer devuelve a su sitio se arrastran aquí.
-        self.persist_song_update_carrying_cues(
-            previous_song,
-            audio,
-            AudioChangeImpact::StructureRebuild,
-            false,
-            // Undo/redo skips history because it IS the history; the resulting
-            // state is settled, not a gesture in progress.
-            UpdatePhase::Commit,
-        )?;
-
+        self.restore_history_entry(previous, audio)?;
         Ok(self.snapshot())
     }
 
@@ -151,7 +172,7 @@ impl DesktopSession {
     ) -> Result<TransportSnapshot, DesktopError> {
         self.live_history_anchor = None;
         self.transpose_history_group = None;
-        let Some(next_song) = self.redo_stack.pop() else {
+        let Some(next) = self.redo_stack.pop() else {
             return Ok(self.snapshot());
         };
 
@@ -160,21 +181,49 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
-        self.undo_stack.push(current_song);
+        self.undo_stack.push(HistoryEntry {
+            song: current_song,
+            cues: next.cues.as_ref().map(|_| self.automation.cues.clone()),
+        });
         if self.undo_stack.len() > 50 {
             self.undo_stack.remove(0);
         }
 
-        self.persist_song_update_carrying_cues(
-            next_song,
-            audio,
-            AudioChangeImpact::StructureRebuild,
-            false,
-            // Undo/redo skips history because it IS the history; the resulting
-            // state is settled, not a gesture in progress.
-            UpdatePhase::Commit,
-        )?;
-
+        self.restore_history_entry(next, audio)?;
         Ok(self.snapshot())
+    }
+
+    /// Devuelve la sesión al estado de la entrada. Con cues guardadas se
+    /// restauran junto a la canción (todo o nada); sin ellas las cues de
+    /// automatización de las canciones que el deshacer devuelve a su sitio se
+    /// arrastran, porque el historial sólo apilaba `Song`.
+    fn restore_history_entry(
+        &mut self,
+        entry: HistoryEntry,
+        audio: &AudioController,
+    ) -> Result<(), DesktopError> {
+        match entry.cues {
+            Some(cues) => {
+                let mut automation = self.automation.clone();
+                automation.cues = cues;
+                self.persist_song_and_automation(
+                    entry.song,
+                    Some(automation),
+                    audio,
+                    AudioChangeImpact::StructureRebuild,
+                    false,
+                    UpdatePhase::Commit,
+                )
+            }
+            None => self.persist_song_update_carrying_cues(
+                entry.song,
+                audio,
+                AudioChangeImpact::StructureRebuild,
+                false,
+                // Undo/redo skips history because it IS the history; the
+                // resulting state is settled, not a gesture in progress.
+                UpdatePhase::Commit,
+            ),
+        }
     }
 }

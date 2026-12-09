@@ -310,3 +310,49 @@ fn alt_dragging_a_placed_clip_gives_a_copy_without_origin() {
     assert_eq!(clip.origin, None);
     assert_eq!(clip.track_id, "otra");
 }
+
+/// Paso 05, historial: una entrada con cues las devuelve al deshacer y al
+/// rehacer; una sin ellas deja las cues como están (las ediciones de cues a
+/// mano no se deshacen, como siempre).
+#[test]
+fn an_entry_with_cues_restores_them_and_one_without_leaves_them_alone() {
+    let (mut session, audio) = session_with_midi_track(Some("Luces"));
+    let original = session.automation.cues.clone();
+    assert!(!original.is_empty(), "el fixture trae cues");
+
+    // Paso con cues: las quitamos a la vez que el historial las recuerda.
+    session.push_history_entry_with_cues();
+    session.redo_stack.clear();
+    let song = song_of(&session);
+    let mut automation = session.automation.clone();
+    automation.cues.clear();
+    session
+        .persist_song_and_automation(
+            song,
+            Some(automation),
+            &audio,
+            crate::state::AudioChangeImpact::TimelineWindow,
+            false,
+            crate::state::UpdatePhase::Commit,
+        )
+        .expect("quitar cues");
+    assert!(session.automation.cues.is_empty());
+
+    session.undo_action(&audio).expect("deshacer");
+    assert_eq!(session.automation.cues, original, "deshacer devuelve las cues");
+    session.redo_action(&audio).expect("rehacer");
+    assert!(session.automation.cues.is_empty(), "rehacer las vuelve a quitar");
+
+    // Paso sin cues: deshacer no las toca.
+    session.undo_action(&audio).expect("deshacer");
+    let mut edited = session.automation.clone();
+    edited.cues.truncate(1);
+    session.automation = edited.clone();
+    let mut tracks = song_of(&session);
+    tracks.tracks.push(midi_track("extra", "Extra"));
+    session
+        .persist_song_update(tracks, &audio, crate::state::AudioChangeImpact::MixerOnly, true)
+        .expect("pista");
+    session.undo_action(&audio).expect("deshacer la pista");
+    assert_eq!(session.automation.cues, edited.cues);
+}

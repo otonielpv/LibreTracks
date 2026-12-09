@@ -36,8 +36,8 @@ impl DesktopSession {
         let song_dir = self.song_dir.clone().ok_or(DesktopError::NoSongLoaded)?;
         let song = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
         let in_use: HashSet<String> = std::iter::once(song)
-            .chain(self.undo_stack.iter())
-            .chain(self.redo_stack.iter())
+            .chain(self.undo_stack.iter().map(|entry| &entry.song))
+            .chain(self.redo_stack.iter().map(|entry| &entry.song))
             .flat_map(song_audio_paths)
             .map(|path| library_file_identity(&song_dir, path))
             .collect();

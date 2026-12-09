@@ -333,11 +333,11 @@ impl DesktopSession {
     /// Devuelve si la sesión cambió.
     fn collapse_history_since(&mut self, before: &Song) -> bool {
         let changed = self.engine.song().is_some_and(|song| song != before);
-        if let Some(index) = self.undo_stack.iter().rposition(|entry| entry == before) {
+        if let Some(index) = self.undo_stack.iter().rposition(|entry| &entry.song == before) {
             self.undo_stack.truncate(index);
         }
         if changed {
-            self.undo_stack.push(before.clone());
+            self.undo_stack.push(before.clone().into());
             if self.undo_stack.len() > 50 {
                 self.undo_stack.remove(0);
             }
