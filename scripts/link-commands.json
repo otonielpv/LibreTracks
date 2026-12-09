@@ -118,7 +118,13 @@
     "video_calibration",
     "video_identify_displays",
     "video_list_displays",
-    "video_test_pattern"
+    "video_test_pattern",
+    "list_cue_library",
+    "save_cue_item",
+    "save_cue_pack",
+    "update_cue_item_meta",
+    "duplicate_cue_entry",
+    "delete_cue_entry"
   ],
   "view": [
     "list_custom_voice_cues",
@@ -141,7 +147,8 @@
     "video_live_state",
     "video_media_status",
     "video_output_status",
-    "video_sync_stats"
+    "video_sync_stats",
+    "capture_cue_items"
   ],
   "control": [
     "cancel_marker_jump",

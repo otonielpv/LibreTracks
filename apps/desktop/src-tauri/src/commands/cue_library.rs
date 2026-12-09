@@ -1,0 +1,108 @@
+//! Biblioteca de cues (plan `cue-library`, paso 02).
+//!
+//! Biblioteca de cada máquina en `<app_local_data>/cue-library/` (comandos
+//! `local` en sesiones de red, D15). `capture_cue_items` lee la sesión abierta
+//! y por eso viaja al anfitrión como una lectura (`view`).
+
+use libretracks_core::cue_library::{CueItem, CuePack};
+use libretracks_project::cue_library::{CueEntryKind, CueLibrary, CueLibraryData};
+use tauri::{AppHandle, Manager, State};
+
+use crate::infra::error::DesktopError;
+use crate::state::DesktopState;
+
+fn library(app: &AppHandle) -> Result<CueLibrary, String> {
+    let base = app
+        .path()
+        .app_local_data_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|error| format!("no app data dir: {error}"))?;
+    Ok(CueLibrary::new(base.join("cue-library")))
+}
+
+/// Items sueltos y packs. Un JSON roto se salta.
+#[tauri::command(async)]
+pub fn list_cue_library(app: AppHandle) -> Result<CueLibraryData, String> {
+    library(&app)?.list().map_err(|e| e.to_string())
+}
+
+/// Sin `id` crea; con él sustituye. Devuelve la biblioteca ya actualizada.
+#[tauri::command(async)]
+pub fn save_cue_item(item: CueItem, app: AppHandle) -> Result<CueLibraryData, String> {
+    let library = library(&app)?;
+    library.save_item(item).map_err(|e| e.to_string())?;
+    library.list().map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn save_cue_pack(pack: CuePack, app: AppHandle) -> Result<CueLibraryData, String> {
+    let library = library(&app)?;
+    library.save_pack(pack).map_err(|e| e.to_string())?;
+    library.list().map_err(|e| e.to_string())
+}
+
+/// Nombre, grupo y color; `None` deja el campo como está.
+#[tauri::command(async)]
+pub fn update_cue_item_meta(
+    entry_kind: CueEntryKind,
+    entry_id: String,
+    name: Option<String>,
+    group: Option<String>,
+    color: Option<String>,
+    app: AppHandle,
+) -> Result<CueLibraryData, String> {
+    let library = library(&app)?;
+    library
+        .update_meta(
+            entry_kind,
+            &entry_id,
+            name.as_deref(),
+            group.as_deref(),
+            color.as_deref(),
+        )
+        .map_err(|e| e.to_string())?;
+    library.list().map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn duplicate_cue_entry(
+    entry_kind: CueEntryKind,
+    entry_id: String,
+    app: AppHandle,
+) -> Result<CueLibraryData, String> {
+    let library = library(&app)?;
+    library
+        .duplicate(entry_kind, &entry_id)
+        .map_err(|e| e.to_string())?;
+    library.list().map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn delete_cue_entry(
+    entry_kind: CueEntryKind,
+    entry_id: String,
+    app: AppHandle,
+) -> Result<CueLibraryData, String> {
+    let library = library(&app)?;
+    library
+        .delete(entry_kind, &entry_id)
+        .map_err(|e| e.to_string())?;
+    library.list().map_err(|e| e.to_string())
+}
+
+/// Los clips MIDI y cues de la sesión abierta como elementos portables, sin
+/// guardarlos (guardar es `save_cue_item`).
+#[tauri::command(async)]
+pub fn capture_cue_items(
+    clip_ids: Vec<String>,
+    cue_ids: Vec<String>,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<CueItem>, String> {
+    let session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .capture_cue_items(&clip_ids, &cue_ids)
+        .map_err(|error| error.to_string())
+}

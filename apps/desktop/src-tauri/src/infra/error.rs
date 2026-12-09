@@ -21,6 +21,8 @@ pub enum DesktopError {
     Audio(#[from] AudioEngineError),
     #[error("clip not found: {0}")]
     ClipNotFound(String),
+    #[error("cue not found: {0}")]
+    CueNotFound(String),
     #[error("track not found: {0}")]
     TrackNotFound(String),
     #[error("region not found: {0}")]

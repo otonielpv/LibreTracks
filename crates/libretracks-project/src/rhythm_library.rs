@@ -25,7 +25,7 @@ use serde::Serialize;
 use crate::{ensure_free_space, write_file_atomically, ProjectError};
 
 /// Margen que se deja libre al escribir una entrada de la biblioteca.
-const LIBRARY_HEADROOM_BYTES: u64 = 1024 * 1024;
+pub(crate) const LIBRARY_HEADROOM_BYTES: u64 = 1024 * 1024;
 const ONE_SHOT_SET_FILE: &str = "set.json";
 
 #[derive(Debug, Clone, PartialEq, Default)]

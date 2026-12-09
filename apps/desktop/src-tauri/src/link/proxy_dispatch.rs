@@ -41,7 +41,8 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "video_live_state"
         | "video_media_status"
         | "video_output_status"
-        | "video_sync_stats" => Some(ProxyAccess::View),
+        | "video_sync_stats"
+        | "capture_cue_items" => Some(ProxyAccess::View),
         "cancel_marker_jump"
         | "fade_out_and_stop"
         | "loop_set_all_rows"
@@ -233,6 +234,7 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "video_media_status",
     "video_output_status",
     "video_sync_stats",
+    "capture_cue_items",
     "cancel_marker_jump",
     "fade_out_and_stop",
     "loop_set_all_rows",
@@ -536,6 +538,14 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value(crate::commands::video::video_sync_stats(app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "capture_cue_items" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::cue_library::capture_cue_items(arg(&args, "clipIds")?, arg(&args, "cueIds")?, app.state()))
             })
             .await
             .map_err(|error| error.to_string())?

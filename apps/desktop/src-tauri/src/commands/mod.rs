@@ -5,6 +5,7 @@ pub mod covers;
 pub mod cloud;
 pub mod demo;
 pub mod engine_v2;
+pub mod cue_library;
 pub mod eq_presets;
 pub mod fonts;
 pub mod events;

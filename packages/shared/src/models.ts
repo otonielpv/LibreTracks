@@ -3408,3 +3408,140 @@ export type RhythmPackProgress = {
   done: boolean;
   error?: string;
 };
+
+// ---------------------------------------------------------------------------
+// Biblioteca de cues (plan cue-library). Espejo de
+// `libretracks-core::cue_library`: nada aquí lleva ids de una sesión.
+// ---------------------------------------------------------------------------
+
+export type CueMusicalTime =
+  | { unit: "beats"; count: number }
+  | { unit: "seconds"; seconds: number };
+
+export type CuePortableSection = { kind: MarkerKind; variant?: number | null };
+
+export type CuePortableMidiKind =
+  | { type: "note"; note: number; velocity: number; duration: CueMusicalTime }
+  | { type: "controlChange"; controller: number; value: number }
+  | { type: "programChange"; program: number }
+  | {
+      type: "controlCurve";
+      controller: number;
+      fromValue: number;
+      toValue: number;
+      duration: CueMusicalTime;
+    };
+
+export type CuePortableMidiEvent = {
+  at: CueMusicalTime;
+  channel?: number | null;
+  kind: CuePortableMidiKind;
+};
+
+export type CueTrackRef = { name: string; kind: TrackKind; aliases?: string[] };
+export type CueMarkerRef = {
+  section?: CuePortableSection | null;
+  name: string;
+  /** Desde 1. */
+  occurrence: number;
+};
+export type CueSceneRef = { name: string; scene?: MixSceneSummary | null };
+export type CuePadRef = { padId: string; name: string };
+
+export type CuePortableJumpTarget =
+  | { kind: "marker"; marker: CueMarkerRef }
+  | { kind: "song"; name: string }
+  | { kind: "songOffset"; at: CueMusicalTime };
+
+export type CuePortableAction =
+  | {
+      type: "jump";
+      target: CuePortableJumpTarget;
+      transition?: AutomationTransitionSummary;
+      mixScene?: CueSceneRef | null;
+    }
+  | { type: "setTrackMute"; track: CueTrackRef; muted: boolean }
+  | { type: "setTrackSolo"; track: CueTrackRef; solo: boolean }
+  | {
+      type: "setTrackMix";
+      track: CueTrackRef;
+      volume?: number | null;
+      pan?: number | null;
+      rampSeconds?: number | null;
+    }
+  | {
+      type: "setTrackEq";
+      track: CueTrackRef;
+      eq: TrackEq | null;
+      rampSeconds?: number | null;
+    }
+  | { type: "setTrackEqEnabled"; track: CueTrackRef; enabled: boolean }
+  | {
+      type: "applyScene";
+      scene: CueSceneRef;
+      rampSeconds?: number | null;
+      mode?: MixSceneMode;
+    }
+  | {
+      type: "setPad";
+      enabled: boolean;
+      pad: CuePadRef;
+      padKey: number;
+      volume: number;
+      output: string;
+      fadeInSeconds?: number | null;
+      fadeOutSeconds?: number | null;
+    }
+  | { type: "plain"; action: AutomationActionSummary };
+
+export type CueBody =
+  | { type: "midi"; events: CuePortableMidiEvent[]; lead?: LeadTime | null }
+  | {
+      type: "automation";
+      actions: CuePortableAction[];
+      maxRuns?: number | null;
+      lead?: LeadTime | null;
+    };
+
+export type CueMidiDestination = {
+  trackName: string;
+  port?: string | null;
+  channel?: number | null;
+};
+
+export type CueItem = {
+  id: string;
+  name: string;
+  group: string;
+  color?: string | null;
+  body: CueBody;
+  destination?: CueMidiDestination | null;
+};
+
+export type CueOccurrence = { type: "all" } | { type: "nth"; n: number } | { type: "last" };
+
+export type CueAnchor =
+  | { type: "section"; section: CuePortableSection; occurrence: CueOccurrence }
+  | { type: "sectionText"; text: string }
+  | { type: "songStart" }
+  | { type: "songEnd" };
+
+export type CuePlacementRule = {
+  id: string;
+  itemIds: string[];
+  anchor: CueAnchor;
+  offset: CueMusicalTime;
+};
+
+export type CuePack = {
+  format: "libretracks-cues";
+  version: number;
+  id: string;
+  name: string;
+  items: CueItem[];
+  rules: CuePlacementRule[];
+  scenes: MixSceneSummary[];
+};
+
+export type CueLibraryData = { items: CueItem[]; packs: CuePack[] };
+export type CueEntryKind = "item" | "pack";

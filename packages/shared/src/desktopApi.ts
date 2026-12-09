@@ -84,6 +84,10 @@ import type {
   WaveformWindowDto,
   TrackEq,
   EqPreset,
+  CueEntryKind,
+  CueItem,
+  CueLibraryData,
+  CuePack,
 } from "./models";
 
 export * from "./models";
@@ -3495,7 +3499,54 @@ export async function saveEqPreset(args: {
 /** Borra un preset de usuario. Devuelve la lista completa. */
 export async function deleteEqPreset(presetId: string): Promise<EqPreset[]> {
   return invokeCommand<EqPreset[]>("delete_eq_preset", { presetId });
+}
+/** Biblioteca de cues de esta máquina (plan cue-library): items sueltos y packs. */
+export async function listCueLibrary(): Promise<CueLibraryData> {
+  return invokeCommand<CueLibraryData>("list_cue_library");
 }
+
+/** Sin `id` crea un item; con él lo sustituye. Devuelve la biblioteca. */
+export async function saveCueItem(item: CueItem): Promise<CueLibraryData> {
+  return invokeCommand<CueLibraryData>("save_cue_item", { item });
+}
+
+export async function saveCuePack(pack: CuePack): Promise<CueLibraryData> {
+  return invokeCommand<CueLibraryData>("save_cue_pack", { pack });
+}
+
+/** Nombre, grupo y color; omitir un campo lo deja como está. */
+export async function updateCueItemMeta(args: {
+  entryKind: CueEntryKind;
+  entryId: string;
+  name?: string;
+  group?: string;
+  color?: string;
+}): Promise<CueLibraryData> {
+  return invokeCommand<CueLibraryData>("update_cue_item_meta", args);
+}
+
+export async function duplicateCueEntry(
+  entryKind: CueEntryKind,
+  entryId: string,
+): Promise<CueLibraryData> {
+  return invokeCommand<CueLibraryData>("duplicate_cue_entry", { entryKind, entryId });
+}
+
+export async function deleteCueEntry(
+  entryKind: CueEntryKind,
+  entryId: string,
+): Promise<CueLibraryData> {
+  return invokeCommand<CueLibraryData>("delete_cue_entry", { entryKind, entryId });
+}
+
+/** Clips MIDI y cues de la sesión abierta como elementos portables, sin guardarlos. */
+export async function captureCueItems(args: {
+  clipIds: string[];
+  cueIds: string[];
+}): Promise<CueItem[]> {
+  return invokeCommand<CueItem[]>("capture_cue_items", args);
+}
+
 
 /**
  * RTA del editor de EQ: qué pista analiza el motor (después de su EQ, antes
