@@ -824,6 +824,7 @@ fn build_imported_midi_clip(
         })
         .collect();
     MidiClip {
+        origin: None,
         id: clip_id,
         track_id: track_id.to_string(),
         timeline_start_seconds: insert_at_seconds + item.position_seconds.max(0.0),

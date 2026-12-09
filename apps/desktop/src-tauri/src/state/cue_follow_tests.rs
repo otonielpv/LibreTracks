@@ -108,6 +108,7 @@ fn three_songs() -> Song {
 
 fn mute_cue(id: &str, at: f64) -> AutomationCue {
     AutomationCue {
+        origin: None,
         lead: None,
         id: id.into(),
         name: id.into(),
@@ -123,6 +124,7 @@ fn mute_cue(id: &str, at: f64) -> AutomationCue {
 
 fn frame_jump_cue(id: &str, at: f64, target: f64) -> AutomationCue {
     AutomationCue {
+        origin: None,
         lead: None,
         id: id.into(),
         name: id.into(),

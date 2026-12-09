@@ -86,6 +86,7 @@ fn audio_clip(id: &str, start: f64) -> Clip {
 
 fn midi_clip(id: &str, start: f64) -> MidiClip {
     MidiClip {
+        origin: None,
         lead: None,
         id: id.into(),
         track_id: "m1".into(),

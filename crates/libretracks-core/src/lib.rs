@@ -1,5 +1,6 @@
 pub mod audio_clock;
 pub mod automation;
+pub mod cue_library;
 pub mod custom_cues;
 pub mod drum_loop_resolve;
 pub mod drum_loops;

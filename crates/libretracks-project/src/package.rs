@@ -2171,6 +2171,7 @@ mod tests {
         source.clips.clear();
         source.midi_clips = vec![
             MidiClip {
+                origin: None,
                 lead: None,
                 id: "crossing".into(),
                 track_id: "midi".into(),
@@ -2185,6 +2186,7 @@ mod tests {
                 color: None,
             },
             MidiClip {
+                origin: None,
                 lead: None,
                 id: "inside_clip".into(),
                 track_id: "midi".into(),
@@ -2194,6 +2196,7 @@ mod tests {
                 color: None,
             },
             MidiClip {
+                origin: None,
                 lead: None,
                 id: "outside".into(),
                 track_id: "midi".into(),
@@ -3188,6 +3191,7 @@ mod tests {
     fn importing_remaps_the_track_of_eq_cues() {
         use libretracks_core::{AutomationAction, AutomationCue, OriginalSnapshot, SongStructure};
         let cue = AutomationCue {
+            origin: None,
             lead: None,
             id: "k".into(),
             name: "EQ".into(),

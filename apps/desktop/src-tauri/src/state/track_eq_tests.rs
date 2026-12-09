@@ -272,6 +272,7 @@ fn an_eq_cue_on_a_missing_track_is_rejected() {
     let song = session.engine.song().unwrap();
     let check = |action: AutomationAction| {
         let cue = AutomationCue {
+            origin: None,
             lead: None,
             id: "k".into(),
             name: "EQ".into(),

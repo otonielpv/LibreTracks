@@ -52,6 +52,12 @@ fn score(section: SectionId, group: SectionId) -> u8 {
     }
 }
 
+/// Qué tan bien casa `section` con `group` (0 = no casa). Lo reutilizan las
+/// reglas de la biblioteca de cues: mismo criterio que la letra por red.
+pub fn section_match_score(section: SectionId, group: SectionId) -> u8 {
+    score(section, group)
+}
+
 fn candidate_sections(group: &GroupCandidate) -> Vec<SectionId> {
     let mut sections: Vec<SectionId> = group.canonical.into_iter().collect();
     sections.extend(

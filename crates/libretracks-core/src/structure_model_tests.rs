@@ -42,6 +42,7 @@ fn full_structure() -> SongStructure {
                 color: None,
             }],
             midi_clips: vec![MidiClip {
+                origin: None,
                 lead: None,
                 id: "m1".into(),
                 track_id: "midi".into(),
@@ -85,6 +86,7 @@ fn full_structure() -> SongStructure {
                 marker("build", 12.0, MarkerKind::Build),
             ],
             automation_cues: vec![AutomationCue {
+                origin: None,
                 lead: None,
                 id: "k1".into(),
                 name: "Al coro".into(),

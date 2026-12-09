@@ -104,6 +104,7 @@ fn region(id: &str, start: f64, end: f64) -> SongRegion {
 
 fn jump_to_marker(id: &str, rel: f64, target: &str) -> AutomationCue {
     AutomationCue {
+        origin: None,
         lead: None,
         id: id.into(),
         name: id.into(),
@@ -167,6 +168,7 @@ fn base_song() -> Song {
             },
         ],
         midi_clips: vec![MidiClip {
+            origin: None,
             lead: None,
             id: "m1".into(),
             track_id: "midi".into(),
@@ -1268,6 +1270,7 @@ fn extract(fixture: &Fixture, list: &[ArrangementBlock], index: usize, built: &B
 /// y una cue con acción MIDI, en relativo al bloque.
 fn second_chorus_edits(mut content: BlockContent) -> BlockContent {
     content.midi_clips.push(MidiClip {
+        origin: None,
         lead: None,
         id: "midi_propio".into(),
         track_id: "midi".into(),
@@ -1305,6 +1308,7 @@ fn second_chorus_edits(mut content: BlockContent) -> BlockContent {
         cue_name: None,
     });
     content.automation_cues.push(AutomationCue {
+        origin: None,
         lead: None,
         id: "cue_propia".into(),
         name: "MIDI coro 2".into(),
@@ -1321,6 +1325,7 @@ fn second_chorus_edits(mut content: BlockContent) -> BlockContent {
     });
     // Salto al inicio de su propio bloque (relativo al bloque).
     content.automation_cues.push(AutomationCue {
+        origin: None,
         lead: None,
         id: "vuelta_propia".into(),
         name: "Otra vez".into(),

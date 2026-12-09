@@ -1279,6 +1279,7 @@ mod tests {
             song_region_id: None,
         });
         song.midi_clips.push(libretracks_core::MidiClip {
+            origin: None,
             lead: None,
             id: "mc1".into(),
             track_id: "midi1".into(),

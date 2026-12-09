@@ -72,6 +72,10 @@ pub struct AutomationCue {
     /// [`crate::lead_time`]. `None` = fire on the anchor, as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead: Option<crate::lead_time::LeadTime>,
+    /// De qué elemento de la biblioteca de cues salió (D7). Editarlo a mano
+    /// lo borra: pasa a ser de la persona y reaplicar nunca lo pisa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<crate::cue_library::CueOrigin>,
 }
 
 /// Deserialize `actions: [...]` (new) or legacy `action: {...}` (single).

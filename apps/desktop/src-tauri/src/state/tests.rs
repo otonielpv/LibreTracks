@@ -6258,6 +6258,7 @@ fn song_with_intro_chorus_bridge() -> Song {
 
 fn mute_cue_at(at_seconds: f64) -> crate::audio::automation::AutomationCue {
     crate::audio::automation::AutomationCue {
+        origin: None,
         lead: None,
         id: "mute_before_chorus".into(),
         name: "Mute".into(),
@@ -6398,6 +6399,7 @@ fn a_jump_puts_the_midi_cursor_just_before_the_landing_point() {
 
 fn jump_cue(id: &str, at_seconds: f64, marker_id: &str) -> crate::audio::automation::AutomationCue {
     crate::audio::automation::AutomationCue {
+        origin: None,
         lead: None,
         id: id.into(),
         name: id.into(),
@@ -6755,6 +6757,7 @@ fn click_guide_cue(
     action: crate::audio::automation::AutomationAction,
 ) -> crate::audio::automation::AutomationCue {
     crate::audio::automation::AutomationCue {
+        origin: None,
         lead: None,
         id: "cue_click".into(),
         name: "Click".into(),
@@ -7032,6 +7035,7 @@ fn lead_cue(
     action: crate::audio::automation::AutomationAction,
 ) -> crate::audio::automation::AutomationCue {
     crate::audio::automation::AutomationCue {
+        origin: None,
         lead: Some(libretracks_core::lead_time::LeadTime::Seconds {
             seconds: lead_seconds,
         }),

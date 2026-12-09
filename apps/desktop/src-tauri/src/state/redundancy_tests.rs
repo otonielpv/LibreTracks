@@ -407,6 +407,7 @@ fn playing_session_with_midi_clip() -> (
     midi_track.kind = TrackKind::Midi;
     song.tracks.push(midi_track);
     song.midi_clips.push(MidiClip {
+        origin: None,
         lead: None,
         id: "mc1".into(),
         track_id: "m1".into(),

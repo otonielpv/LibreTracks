@@ -105,6 +105,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let document = AutomationDocument {
             cues: vec![AutomationCue {
+                origin: None,
                 lead: None,
                 id: "cue_1".into(),
                 name: "Jump early".into(),

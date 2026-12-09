@@ -372,6 +372,7 @@ mod tests {
 
     fn clip(id: &str, start: f64, events: Vec<MidiEvent>) -> MidiClip {
         MidiClip {
+            origin: None,
             lead: None,
             id: id.into(),
             track_id: "midi1".into(),
@@ -788,6 +789,7 @@ mod tests {
             vec![
                 clip("lights", 1.0, vec![note_event("e1", 0.0, 60, 100, 1.0)]),
                 MidiClip {
+                    origin: None,
                     lead: None,
                     id: "lyrics".into(),
                     track_id: "midi2".into(),

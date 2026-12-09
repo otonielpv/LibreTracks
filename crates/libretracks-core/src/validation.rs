@@ -1100,6 +1100,7 @@ mod tests {
         let mut song = valid_song();
         song.tracks.push(track("midi1", TrackKind::Midi, None));
         song.midi_clips.push(MidiClip {
+            origin: None,
             lead: None,
             id: "mc1".into(),
             track_id: "midi1".into(),
@@ -1380,6 +1381,7 @@ mod tests {
         song.regions.clear();
         song.tracks = vec![track("midi1", TrackKind::Midi, None)];
         song.midi_clips = vec![MidiClip {
+            origin: None,
             lead: None,
             id: "mc1".into(),
             track_id: "midi1".into(),
@@ -1394,6 +1396,7 @@ mod tests {
     #[test]
     fn midi_clip_duration_spans_its_longest_event() {
         let clip = MidiClip {
+            origin: None,
             lead: None,
             id: "mc".into(),
             track_id: "midi1".into(),
@@ -1429,6 +1432,7 @@ mod tests {
     #[test]
     fn a_clip_of_instantaneous_messages_has_zero_duration() {
         let clip = MidiClip {
+            origin: None,
             lead: None,
             id: "mc".into(),
             track_id: "midi1".into(),
