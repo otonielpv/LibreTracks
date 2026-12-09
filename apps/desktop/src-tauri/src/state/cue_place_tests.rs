@@ -10,9 +10,13 @@ use libretracks_core::{
 };
 
 use super::song_structure::tests::{
-    arrangement, base_cues, base_song, captured, song_of,
+    arrangement, base_cues, base_song, captured, marker, song_of,
 };
-use super::cue_place::CuePlacementRequest;
+use super::cue_place::{AssignmentKind, CueAssignment, CuePlacementRequest};
+use libretracks_core::cue_library::{
+    MarkerRef, PadRef, PortableAction, PortableJumpTarget, PortableSection, SceneRef, TrackRef,
+};
+use libretracks_core::mix_scene::MixScene;
 use crate::audio::engine::AudioController;
 use crate::state::DesktopSession;
 
@@ -96,6 +100,8 @@ fn a_batch_of_three_is_one_undo_step() {
                 request(item("c", Some("ProPresenter")), 14.0),
             ],
             None,
+            &[],
+            None,
             &audio,
         )
         .expect("colocar");
@@ -115,7 +121,7 @@ fn auto_uses_the_named_track_or_creates_it() {
     let (mut session, audio) = session_with_midi_track(Some("ProPresenter"));
     let tracks_before = song_of(&session).tracks.len();
     let (_, outcome) = session
-        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], None, &audio)
+        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], None, &[], None, &audio)
         .expect("colocar");
     assert!(outcome.tracks_created.is_empty());
     let song = song_of(&session);
@@ -125,7 +131,7 @@ fn auto_uses_the_named_track_or_creates_it() {
     let (mut session, audio) = session_with_midi_track(None);
     let tracks_before = song_of(&session).tracks.len();
     let (_, outcome) = session
-        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], None, &audio)
+        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], None, &[], None, &audio)
         .expect("colocar y crear");
     assert_eq!(outcome.tracks_created.len(), 1);
     let song = song_of(&session);
@@ -148,7 +154,7 @@ fn auto_uses_the_named_track_or_creates_it() {
 fn a_target_track_wins_over_the_destination_name() {
     let (mut session, audio) = session_with_midi_track(Some("Otra"));
     session
-        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], Some("luces"), &audio)
+        .place_cue_items(&[request(item("a", Some("ProPresenter")), 10.0)], Some("luces"), &[], None, &audio)
         .expect("colocar");
     let song = song_of(&session);
     assert_eq!(song.tracks.len(), base_song().tracks.len() + 1, "no crea pista");
@@ -171,7 +177,7 @@ fn placing_in_a_warped_region_lands_where_it_was_dropped() {
     let (mut placed, audio) = captured(warped(), base_cues());
     let (mut manual, _) = captured(warped(), base_cues());
     placed
-        .place_cue_items(&[request(item("a", Some("Luces")), 20.0)], None, &audio)
+        .place_cue_items(&[request(item("a", Some("Luces")), 20.0)], None, &[], None, &audio)
         .expect("colocar");
     let mut clip = midi_clip_at("manual", "luces", 20.0);
     clip.name = "Item a".into();
@@ -217,7 +223,7 @@ fn placing_in_an_applied_arrangement_matches_creating_the_clip_by_hand() {
     let (mut placed, audio) = build();
     let (mut manual, _) = build();
     placed
-        .place_cue_items(&[request(item("a", Some("Luces")), 40.0)], None, &audio)
+        .place_cue_items(&[request(item("a", Some("Luces")), 40.0)], None, &[], None, &audio)
         .expect("colocar");
     manual.upsert_midi_clip(midi_clip_at("manual", "luces", 40.0), &audio).expect("a mano");
 
@@ -238,7 +244,7 @@ fn placing_in_an_applied_arrangement_matches_creating_the_clip_by_hand() {
 fn placed_with_origin() -> (DesktopSession, AudioController, String) {
     let (mut session, audio) = session_with_midi_track(Some("Luces"));
     session
-        .place_cue_items(&[request(item("a", Some("Luces")), 10.0)], None, &audio)
+        .place_cue_items(&[request(item("a", Some("Luces")), 10.0)], None, &[], None, &audio)
         .expect("colocar");
     let clip = song_of(&session).midi_clips[0].clone();
     assert_eq!(
@@ -355,4 +361,360 @@ fn an_entry_with_cues_restores_them_and_one_without_leaves_them_alone() {
         .expect("pista");
     session.undo_action(&audio).expect("deshacer la pista");
     assert_eq!(session.automation.cues, edited.cues);
+}
+
+
+// ---------------------------------------------------------------------------
+// Paso 05: automatizaciones
+// ---------------------------------------------------------------------------
+
+fn automation_item(id: &str, actions: Vec<PortableAction>) -> CueItem {
+    CueItem {
+        id: id.into(),
+        name: format!("Cue {id}"),
+        group: String::new(),
+        color: None,
+        body: CueBody::Automation { actions, max_runs: None, lead: None },
+        destination: None,
+    }
+}
+
+fn mute(track: &str) -> PortableAction {
+    PortableAction::SetTrackMute {
+        track: TrackRef { name: track.into(), kind: TrackKind::Audio, aliases: Vec::new() },
+        muted: true,
+    }
+}
+
+fn automation_session() -> (DesktopSession, AudioController) {
+    let mut song = base_song();
+    let mut click = midi_track("click-id", "Click");
+    click.kind = TrackKind::Audio;
+    song.tracks.push(click);
+    let mut other = midi_track("bajo-id", "Bajo");
+    other.kind = TrackKind::Audio;
+    song.tracks.push(other);
+    song.tracks.push(midi_track("luces", "Luces"));
+    captured(song, Vec::new())
+}
+
+fn first_cue_track(session: &DesktopSession) -> String {
+    use libretracks_core::AutomationAction;
+    match &session.automation.cues[0].actions[0] {
+        AutomationAction::SetTrackMute { track_id, .. } => track_id.clone(),
+        other => panic!("unexpected action {other:?}"),
+    }
+}
+
+/// C1: el cue apunta al id de la pista de esta sesión.
+#[test]
+fn a_cue_resolves_its_track_by_name() {
+    let (mut session, audio) = automation_session();
+    let (_, outcome) = session
+        .place_cue_items(
+            &[request(automation_item("m", vec![mute("Click")]), 10.0)],
+            None,
+            &[],
+            None,
+            &audio,
+        )
+        .expect("colocar");
+    assert_eq!(outcome.cues_placed, 1);
+    assert_eq!(first_cue_track(&session), "click-id");
+    assert!(session.automation.track_present);
+    assert_eq!(
+        session.automation.cues[0].origin.as_ref().map(|o| o.item_id.as_str()),
+        Some("m")
+    );
+}
+
+/// C2: sin pista, `NeedsAssignment` y la sesión no cambia; con la asignación
+/// se coloca y el alias queda; la siguiente vez casa sin preguntar.
+#[test]
+fn a_missing_track_asks_then_remembers_the_alias() {
+    let (mut session, audio) = automation_session();
+    let before_song = song_of(&session);
+    let before_cues = session.automation.cues.clone();
+    let before_undo = session.undo_stack.len();
+    let requests = [request(automation_item("m", vec![mute("Metrónomo")]), 10.0)];
+
+    let (_, outcome) = session.place_cue_items(&requests, None, &[], None, &audio).expect("pedir");
+    assert_eq!(outcome.needs_assignment.len(), 1);
+    assert_eq!(outcome.needs_assignment[0].kind, AssignmentKind::Track);
+    assert_eq!(outcome.needs_assignment[0].name, "Metrónomo");
+    assert_eq!(song_of(&session), before_song, "la canción no cambia");
+    assert_eq!(session.automation.cues, before_cues, "las cues no cambian");
+    assert_eq!(session.undo_stack.len(), before_undo, "ni el historial");
+
+    let assignments = [CueAssignment {
+        kind: AssignmentKind::Track,
+        name: "Metrónomo".into(),
+        choice: Some("click-id".into()),
+    }];
+    let (_, outcome) =
+        session.place_cue_items(&requests, None, &assignments, None, &audio).expect("asignar");
+    assert_eq!(outcome.cues_placed, 1);
+    assert_eq!(outcome.aliases_saved, 1);
+    assert_eq!(first_cue_track(&session), "click-id");
+    let click = song_of(&session).tracks.into_iter().find(|t| t.id == "click-id").unwrap();
+    assert!(click.match_aliases.iter().any(|alias| alias == "Metrónomo"));
+
+    // Segunda colocación: casa sola.
+    let (_, outcome) = session.place_cue_items(&requests, None, &[], None, &audio).expect("otra vez");
+    assert!(outcome.needs_assignment.is_empty());
+    assert_eq!(outcome.cues_placed, 1);
+}
+
+/// Omitir una referencia quita esa acción; sin acciones, el cue no se coloca.
+#[test]
+fn omitting_a_reference_drops_its_action() {
+    let (mut session, audio) = automation_session();
+    let omit = [CueAssignment {
+        kind: AssignmentKind::Track,
+        name: "Metrónomo".into(),
+        choice: None,
+    }];
+    let (_, outcome) = session
+        .place_cue_items(
+            &[
+                request(automation_item("m", vec![mute("Metrónomo")]), 10.0),
+                request(automation_item("n", vec![mute("Metrónomo"), mute("Bajo")]), 12.0),
+            ],
+            None,
+            &omit,
+            None,
+            &audio,
+        )
+        .expect("omitir");
+    assert_eq!(outcome.cues_placed, 1, "el que quedó sin acciones no se coloca");
+    assert_eq!(session.automation.cues[0].actions.len(), 1);
+    assert_eq!(first_cue_track(&session), "bajo-id");
+}
+
+fn scene(id: &str, name: &str, ramp: f64) -> MixScene {
+    MixScene { id: id.into(), name: name.into(), ramp_seconds: ramp, rules: Vec::new() }
+}
+
+fn apply_scene(name: &str, embedded: Option<MixScene>) -> PortableAction {
+    PortableAction::ApplyScene {
+        scene: SceneRef { name: name.into(), scene: embedded },
+        ramp_seconds: None,
+        mode: Default::default(),
+    }
+}
+
+/// C3: la escena embebida que no existe se crea; la que ya existe con ese
+/// nombre se usa y no se toca.
+#[test]
+fn embedded_scenes_are_created_or_reused_never_overwritten() {
+    use libretracks_core::AutomationAction;
+    let (mut session, audio) = automation_session();
+    session
+        .place_cue_items(
+            &[request(automation_item("e", vec![apply_scene("Coro", Some(scene("x", "Coro", 0.5)))]), 10.0)],
+            None, &[], None, &audio,
+        )
+        .expect("crear");
+    assert_eq!(session.automation.mix_scenes.len(), 1);
+    let created = session.automation.mix_scenes[0].clone();
+    assert_ne!(created.id, "x", "id nuevo");
+    match &session.automation.cues[0].actions[0] {
+        AutomationAction::ApplyScene { scene_id, .. } => assert_eq!(scene_id, &created.id),
+        other => panic!("{other:?}"),
+    }
+
+    // Misma escena por nombre, con otro contenido: se reutiliza sin pisar.
+    session
+        .place_cue_items(
+            &[request(automation_item("f", vec![apply_scene("coro", Some(scene("y", "Coro", 0.9)))]), 20.0)],
+            None, &[], None, &audio,
+        )
+        .expect("reutilizar");
+    assert_eq!(session.automation.mix_scenes.len(), 1, "no se duplica");
+    assert_eq!(session.automation.mix_scenes[0], created, "no se modifica");
+
+    // Y dentro del mismo lote, dos items con la misma escena nueva = una sola.
+    let (mut fresh, audio) = automation_session();
+    fresh
+        .place_cue_items(
+            &[
+                request(automation_item("g", vec![apply_scene("Puente", Some(scene("p", "Puente", 0.4)))]), 10.0),
+                request(automation_item("h", vec![apply_scene("Puente", Some(scene("p", "Puente", 0.4)))]), 20.0),
+            ],
+            None, &[], None, &audio,
+        )
+        .expect("lote");
+    assert_eq!(fresh.automation.mix_scenes.len(), 1);
+}
+
+fn jump_to(section: PortableSection, n: u32) -> PortableAction {
+    PortableAction::Jump {
+        target: PortableJumpTarget::Marker {
+            marker: MarkerRef { name: "Coro".into(), section: Some(section), occurrence: n },
+        },
+        transition: Default::default(),
+        mix_scene: None,
+    }
+}
+
+/// C4: el salto a Coro/2 apunta a la segunda marca Coro de ESA canción, no a la
+/// de otra canción de la sesión.
+#[test]
+fn a_marker_jump_targets_the_marker_of_its_own_song() {
+    use libretracks_core::{AutomationAction, AutomationJumpTarget, MarkerKind};
+    let mut song = base_song();
+    let r1 = song.regions[0].clone();
+    let r2 = song.regions.iter().find(|r| r.id == "r2").expect("r2").clone();
+    song.section_markers.retain(|m| m.kind != MarkerKind::Chorus);
+    let chorus = |id: &str, at: f64| {
+        let mut m = marker(id, at, MarkerKind::Chorus);
+        m.name = "Coro".into();
+        m
+    };
+    song.section_markers.push(chorus("c1-uno", r1.start_seconds + 1.0));
+    song.section_markers.push(chorus("c1-dos", r1.start_seconds + 3.0));
+    song.section_markers.push(chorus("c2-uno", r2.start_seconds + 1.0));
+    song.section_markers.push(chorus("c2-dos", r2.start_seconds + 3.0));
+    song.section_markers.sort_by(|l, r| l.start_seconds.partial_cmp(&r.start_seconds).unwrap());
+    let (mut session, audio) = captured(song, Vec::new());
+    let at = r2.start_seconds + 0.5;
+    session
+        .place_cue_items(
+            &[request(automation_item("j", vec![jump_to(PortableSection { kind: MarkerKind::Chorus, variant: None }, 2)]), at)],
+            None, &[], None, &audio,
+        )
+        .expect("colocar salto");
+    match &session.automation.cues[0].actions[0] {
+        AutomationAction::Jump { target: AutomationJumpTarget::Marker { marker_id }, .. } => {
+            assert_eq!(marker_id, "c2-dos", "la segunda de r2, no la de r1")
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Pads: por id, si no por nombre, si no sin resolver.
+#[test]
+fn pads_match_by_id_then_by_name_then_ask() {
+    use libretracks_core::AutomationAction;
+    let (mut session, audio) = automation_session();
+    let pad = |id: &str, name: &str| PortableAction::SetPad {
+        enabled: true,
+        pad: PadRef { pad_id: id.into(), name: name.into() },
+        pad_key: 0,
+        volume: 0.7,
+        output: "master".into(),
+        fade_in_seconds: None,
+        fade_out_seconds: None,
+    };
+    let installed = vec![("organic".to_string(), "Organic".to_string())];
+    let place = |session: &mut DesktopSession, action| {
+        session
+            .place_cue_items(
+                &[request(automation_item("p", vec![action]), 10.0)],
+                None, &[], Some(&installed), &audio,
+            )
+            .expect("colocar")
+            .1
+    };
+    let by_id = place(&mut session, pad("organic", "Cualquiera"));
+    assert_eq!(by_id.cues_placed, 1);
+    let by_name = place(&mut session, pad("otro-id", "organic"));
+    assert_eq!(by_name.cues_placed, 1);
+    let ids: Vec<_> = session
+        .automation
+        .cues
+        .iter()
+        .map(|cue| match &cue.actions[0] {
+            AutomationAction::SetPad { pad_id, .. } => pad_id.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(ids, vec!["organic", "organic"]);
+    let missing = place(&mut session, pad("no-instalado", "Nada"));
+    assert_eq!(missing.needs_assignment.len(), 1);
+    assert_eq!(missing.needs_assignment[0].kind, AssignmentKind::Pad);
+}
+
+/// C5: 2 clips + 2 cues en un lote se deshacen de golpe, y se rehacen.
+#[test]
+fn a_mixed_batch_is_one_undo_step() {
+    let (mut session, audio) = automation_session();
+    let clips_before = song_of(&session).midi_clips.len();
+    let undo_before = session.undo_stack.len();
+    session
+        .place_cue_items(
+            &[
+                request(item("a", Some("Luces")), 10.0),
+                request(item("b", Some("Luces")), 12.0),
+                request(automation_item("m", vec![mute("Click")]), 14.0),
+                request(automation_item("n", vec![mute("Bajo")]), 16.0),
+            ],
+            None, &[], None, &audio,
+        )
+        .expect("lote");
+    assert_eq!(song_of(&session).midi_clips.len(), clips_before + 2);
+    assert_eq!(session.automation.cues.len(), 2);
+    assert_eq!(session.undo_stack.len(), undo_before + 1, "una sola entrada");
+
+    session.undo_action(&audio).expect("deshacer");
+    assert_eq!(song_of(&session).midi_clips.len(), clips_before);
+    assert!(session.automation.cues.is_empty(), "las cues también");
+    session.redo_action(&audio).expect("rehacer");
+    assert_eq!(song_of(&session).midi_clips.len(), clips_before + 2);
+    assert_eq!(session.automation.cues.len(), 2);
+}
+
+/// C6: con arreglo aplicado el cue queda en su bloque (igual que a mano).
+#[test]
+fn cues_in_an_applied_arrangement_land_in_their_block() {
+    let build = || {
+        let mut song = base_song();
+        let mut click = midi_track("click-id", "Click");
+        click.kind = TrackKind::Audio;
+        song.tracks.push(click);
+        let (mut session, audio) = captured(song, base_cues());
+        session
+            .save_song_arrangement("r2", arrangement("largo", &["a", "b", "b", "c"]), true, &audio)
+            .expect("aplicar");
+        (session, audio)
+    };
+    let (mut placed, audio) = build();
+    let (mut manual, _) = build();
+    placed
+        .place_cue_items(&[request(automation_item("m", vec![mute("Click")]), 40.0)], None, &[], None, &audio)
+        .expect("colocar");
+    let mut cue = manual.automation.cues[0].clone();
+    cue.id = "a-mano".into();
+    cue.at_seconds = 40.0;
+    cue.actions = vec![libretracks_core::AutomationAction::SetTrackMute {
+        track_id: "click-id".into(),
+        muted: true,
+    }];
+    manual.upsert_automation_cue(cue, &audio).expect("a mano");
+
+    let shape = |session: &DesktopSession| {
+        session.automation.cues.iter().map(|c| (c.at_seconds, c.actions.clone())).collect::<Vec<_>>()
+    };
+    assert_eq!(shape(&placed), shape(&manual));
+    let song = song_of(&placed);
+    let in_block = song.regions.iter().filter_map(|r| r.structure.as_ref()).any(|structure| {
+        structure.arrangements.iter().flat_map(|a| &a.blocks).any(|block| {
+            block.content.as_ref().is_some_and(|c| c.automation_cues.iter().any(|cue| cue.origin.is_some()))
+        })
+    });
+    assert!(in_block, "el cue vive en el contenido de su bloque");
+}
+
+/// C7: editar un cue colocado le quita `origin`.
+#[test]
+fn editing_a_placed_cue_clears_its_origin() {
+    let (mut session, audio) = automation_session();
+    session
+        .place_cue_items(&[request(automation_item("m", vec![mute("Click")]), 10.0)], None, &[], None, &audio)
+        .expect("colocar");
+    let mut cue = session.automation.cues[0].clone();
+    assert!(cue.origin.is_some());
+    cue.name = "Retocado".into();
+    session.upsert_automation_cue(cue, &audio).expect("editar");
+    assert_eq!(session.automation.cues[0].origin, None);
 }

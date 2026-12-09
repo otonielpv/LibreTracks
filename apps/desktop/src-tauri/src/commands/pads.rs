@@ -227,6 +227,24 @@ fn installed_pad_states(app: &AppHandle) -> Vec<InstalledPad> {
     out
 }
 
+/// Los pads instalados como `(id, nombre)` para resolver referencias de la
+/// biblioteca de cues. El nombre es el de la ficha del pad (los propios) o,
+/// sin ella, el id.
+pub(crate) fn installed_pad_refs(app: &AppHandle) -> Vec<(String, String)> {
+    installed_pad_states(app)
+        .into_iter()
+        .map(|pad| {
+            let name = pad
+                .meta
+                .as_ref()
+                .map(|meta| meta.name.clone())
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| pad.id.clone());
+            (pad.id, name)
+        })
+        .collect()
+}
+
 fn emit_pad_progress(
     app: &AppHandle,
     pad_id: &str,

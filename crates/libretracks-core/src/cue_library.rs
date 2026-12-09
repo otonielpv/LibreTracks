@@ -709,6 +709,10 @@ pub struct ResolveContext<'a> {
     pub target_track_id: Option<&'a str>,
     pub pack_id: Option<&'a str>,
     pub rule_id: Option<&'a str>,
+    /// Pads instalados en esta máquina como `(id, nombre)`. `None` = no se sabe
+    /// y el id del pack pasa tal cual; `Some` = el pad casa por id, si no por
+    /// nombre y, si no, queda sin resolver.
+    pub pads: Option<&'a [(String, String)]>,
 }
 
 impl<'a> ResolveContext<'a> {
@@ -718,6 +722,7 @@ impl<'a> ResolveContext<'a> {
             target_track_id: None,
             pack_id: None,
             rule_id: None,
+            pads: None,
         }
     }
 }
@@ -728,6 +733,7 @@ pub enum UnresolvedKind {
     Marker,
     Song,
     Scene,
+    Pad,
 }
 
 /// Una referencia que no casó con nada de la canción destino (D5).
@@ -1108,15 +1114,35 @@ fn resolve_action(
             output,
             fade_in_seconds,
             fade_out_seconds,
-        } => Some(AutomationAction::SetPad {
-            enabled: *enabled,
-            pad_id: pad.pad_id.clone(),
-            pad_key: *pad_key,
-            volume: *volume,
-            output: output.clone(),
-            fade_in_seconds: *fade_in_seconds,
-            fade_out_seconds: *fade_out_seconds,
-        }),
+        } => {
+            let pad_id = match ctx.pads {
+                None => Some(pad.pad_id.clone()),
+                Some(installed) => installed
+                    .iter()
+                    .find(|(id, _)| *id == pad.pad_id)
+                    .or_else(|| {
+                        let wanted = normalized(&pad.name);
+                        installed
+                            .iter()
+                            .find(|(_, name)| !wanted.is_empty() && normalized(name) == wanted)
+                    })
+                    .map(|(id, _)| id.clone()),
+            };
+            let Some(pad_id) = pad_id else {
+                let label = if pad.name.is_empty() { &pad.pad_id } else { &pad.name };
+                miss(UnresolvedKind::Pad, label);
+                return None;
+            };
+            Some(AutomationAction::SetPad {
+                enabled: *enabled,
+                pad_id,
+                pad_key: *pad_key,
+                volume: *volume,
+                output: output.clone(),
+                fade_in_seconds: *fade_in_seconds,
+                fade_out_seconds: *fade_out_seconds,
+            })
+        }
         PortableAction::Plain { action } => Some(action.clone()),
     }
 }

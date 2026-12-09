@@ -914,3 +914,48 @@ fn a_quarter_note_lasts_the_same_in_6_8_as_in_4_4_and_round_trips() {
     let PortableMidiKind::Note { duration, .. } = &events[0].kind else { panic!() };
     assert!(matches!(duration, MusicalTime::Quarters { count } if (*count - 1.4).abs() < 1e-9));
 }
+
+// Pads ----------------------------------------------------------------------
+
+#[test]
+fn a_pad_matches_by_id_then_by_name_then_is_unresolved() {
+    let action = |id: &str, name: &str| PortableAction::SetPad {
+        enabled: true,
+        pad: PadRef { pad_id: id.into(), name: name.into() },
+        pad_key: 0,
+        volume: 0.7,
+        output: "master".into(),
+        fade_in_seconds: None,
+        fade_out_seconds: None,
+    };
+    let item = |id: &str, name: &str| CueItem {
+        id: "i".into(),
+        name: "Pad".into(),
+        group: String::new(),
+        color: None,
+        body: CueBody::Automation { actions: vec![action(id, name)], max_runs: None, lead: None },
+        destination: None,
+    };
+    let song = base_song(120.0);
+    let installed = vec![("organic".to_string(), "Organic".to_string())];
+    let resolve = |item: &CueItem, pads: Option<&[(String, String)]>| {
+        let mut ctx = ResolveContext::new(&[]);
+        ctx.pads = pads;
+        resolve_item(item, &song, "r1", 0.0, &ctx, &id_maker())
+    };
+    let pad_of = |resolution: &Resolution| match &resolution.resolved {
+        Some(Resolved::Automation { cue, .. }) => match cue.actions.first() {
+            Some(AutomationAction::SetPad { pad_id, .. }) => Some(pad_id.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    assert_eq!(pad_of(&resolve(&item("organic", "x"), Some(&installed))).as_deref(), Some("organic"));
+    assert_eq!(pad_of(&resolve(&item("otro", "ORGANIC"), Some(&installed))).as_deref(), Some("organic"));
+    let missing = resolve(&item("nada", "Nada"), Some(&installed));
+    assert_eq!(pad_of(&missing), None);
+    assert_eq!(missing.unresolved.len(), 1);
+    assert_eq!(missing.unresolved[0].kind, UnresolvedKind::Pad);
+    // Sin catálogo conocido el id pasa tal cual.
+    assert_eq!(pad_of(&resolve(&item("nada", "Nada"), None)).as_deref(), Some("nada"));
+}

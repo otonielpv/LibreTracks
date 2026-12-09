@@ -86,6 +86,7 @@ import type {
   EqPreset,
   CueEntryKind,
   CueImportPreview,
+  CueAssignment,
   CuePlacementRequest,
   PlaceCueResult,
   CueItem,
@@ -3562,10 +3563,13 @@ export async function captureCueItems(args: {
  * Coloca elementos de la biblioteca en la sesión como un solo paso de deshacer.
  * `atSeconds` va en tiempo de vista. Con `targetTrackId` manda ese carril MIDI;
  * sin él se casa por el nombre del destino y, si no hay pista, se crea (D6).
+ * Si alguna referencia no casa, `outcome.needsAssignment` la lista y no se toca
+ * nada: se vuelve a llamar con `assignments`.
  */
 export async function placeCueItems(args: {
   requests: CuePlacementRequest[];
   targetTrackId?: string | null;
+  assignments?: CueAssignment[];
 }): Promise<PlaceCueResult> {
   return invokeCommand<PlaceCueResult>("place_cue_items", args);
 }

@@ -113,14 +113,23 @@ pub fn capture_cue_items(
 pub fn place_cue_items(
     requests: Vec<crate::state::CuePlacementRequest>,
     target_track_id: Option<String>,
+    assignments: Option<Vec<crate::state::CueAssignment>>,
+    app: AppHandle,
     state: State<'_, DesktopState>,
 ) -> Result<crate::state::PlaceCueResult, String> {
+    let pads = super::pads::installed_pad_refs(&app);
     let mut session = state
         .session
         .lock()
         .map_err(|_| DesktopError::StatePoisoned.to_string())?;
     let (snapshot, outcome) = session
-        .place_cue_items(&requests, target_track_id.as_deref(), &state.audio)
+        .place_cue_items(
+            &requests,
+            target_track_id.as_deref(),
+            &assignments.unwrap_or_default(),
+            Some(&pads),
+            &state.audio,
+        )
         .map_err(|error| error.to_string())?;
     drop(session);
     state.notify_midi_runtime();

@@ -110,6 +110,9 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
+        // Plan cue-library, D7: editar, mover o duplicar a mano lo desvincula de la
+        // biblioteca; colocar desde ella no pasa por aquí (`place_cue_items`).
+        cue.origin = None;
         cue.at_seconds = source_seconds_at_view(&song, cue.at_seconds);
         // Normalize any frame-target jump's seconds from view → source space.
         for action in &mut cue.actions {

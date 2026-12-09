@@ -3569,12 +3569,38 @@ export type CuePlacementRequest = {
   ruleId?: string | null;
 };
 
+export type CueAssignmentKind = "track" | "marker" | "song" | "scene" | "pad";
+
+/**
+ * La decisión para una referencia sin casar. `choice` = id de la pista elegida
+ * (se guarda el nombre como alias); `null` = omitir esa acción. Vale para todo
+ * el lote. Solo las pistas admiten elegir.
+ */
+export type CueAssignment = {
+  kind: CueAssignmentKind;
+  name: string;
+  choice?: string | null;
+};
+
+/** Una referencia que hay que asignar antes de colocar. */
+export type CueUnresolvedReport = {
+  itemId: string;
+  itemName: string;
+  kind: CueAssignmentKind;
+  name: string;
+};
+
 export type PlaceCueOutcome = {
   midiClipsPlaced: number;
+  cuesPlaced: number;
   /** Pistas MIDI creadas porque ninguna casaba con el destino. */
   tracksCreated: string[];
-  /** Automatizaciones ignoradas (las coloca el paso 05). */
-  automationSkipped: number;
+  /** Ids de las escenas embebidas que se han creado. */
+  scenesCreated: string[];
+  /** Alias guardados en pistas por una asignación. */
+  aliasesSaved: number;
+  /** Si hay alguna, no se ha tocado nada: asignar y volver a llamar. */
+  needsAssignment: CueUnresolvedReport[];
 };
 
 export type PlaceCueResult = {

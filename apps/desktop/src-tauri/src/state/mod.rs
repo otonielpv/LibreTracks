@@ -68,7 +68,7 @@ mod automation_runtime;
 mod cue_follow;
 mod cue_library;
 mod cue_place;
-pub(crate) use cue_place::{CuePlacementRequest, PlaceCueResult};
+pub(crate) use cue_place::{CueAssignment, CuePlacementRequest, PlaceCueResult};
 mod external_import;
 mod fade_stop;
 mod history;

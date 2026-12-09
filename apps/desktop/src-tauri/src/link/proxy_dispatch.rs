@@ -1702,7 +1702,7 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
         "place_cue_items" => {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
-                into_value_result(crate::commands::cue_library::place_cue_items(arg(&args, "requests")?, arg(&args, "targetTrackId")?, app.state()))
+                into_value_result(crate::commands::cue_library::place_cue_items(arg(&args, "requests")?, arg(&args, "targetTrackId")?, arg(&args, "assignments")?, app.clone(), app.state()))
             })
             .await
             .map_err(|error| error.to_string())?
