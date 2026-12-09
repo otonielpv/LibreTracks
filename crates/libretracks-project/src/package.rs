@@ -307,17 +307,58 @@ pub fn export_region_as_package_with_audio(
     )
 }
 
-/// Video clips whose start falls inside `region`, rebased to it (the same rule
-/// as the audio clips).
-fn video_clips_in_region(song: &Song, region: &SongRegion) -> Vec<VideoClip> {
+/// The song a video clip travels with when a song is exported: the region it
+/// overlaps the most, the one holding its start on a tie. Unlike audio, a
+/// video is often laid down a little before the song starts (a lead-in, or
+/// the song's start marker moved later), and the old "start inside" rule
+/// left those out of the package and hid the "include videos" option.
+fn video_clip_owner<'a>(song: &'a Song, clip: &VideoClip) -> Option<&'a SongRegion> {
+    let start = clip.timeline_start_seconds;
+    let end = clip.end_seconds();
+    let holds_start = |region: &SongRegion| {
+        start >= region.start_seconds - 0.01 && start < region.end_seconds
+    };
+    let mut best: Option<(&SongRegion, f64)> = None;
+    for region in &song.regions {
+        let overlap = end.min(region.end_seconds) - start.max(region.start_seconds);
+        if overlap <= 0.0 {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some((current, best_overlap)) => {
+                overlap > best_overlap + 1e-6
+                    || ((overlap - best_overlap).abs() <= 1e-6 && holds_start(region) && !holds_start(current))
+            }
+        };
+        if better {
+            best = Some((region, overlap));
+        }
+    }
+    best.map(|(region, _)| region)
+}
+
+/// The video clips a song export carries, rebased to `region`. A clip that
+/// starts before the song is trimmed at the song's start (the package has no
+/// negative time), keeping what is left of its fade in.
+pub fn video_clips_in_region(song: &Song, region: &SongRegion) -> Vec<VideoClip> {
     song.video_clips
         .iter()
-        .filter(|clip| {
-            clip.timeline_start_seconds >= region.start_seconds - 0.01
-                && clip.timeline_start_seconds < region.end_seconds
-        })
+        .filter(|clip| video_clip_owner(song, clip).is_some_and(|owner| owner.id == region.id))
         .cloned()
         .map(|mut clip| {
+            let trim = region.start_seconds - clip.timeline_start_seconds;
+            if trim > 0.0 {
+                clip.source_start_seconds += trim;
+                clip.duration_seconds -= trim;
+                clip.timeline_start_seconds = region.start_seconds;
+                clip.fade_in_seconds = clip
+                    .fade_in_seconds
+                    .map(|fade| fade - trim)
+                    .filter(|fade| *fade > 0.0);
+                let room = clip.duration_seconds - clip.fade_in_seconds.unwrap_or(0.0);
+                clip.fade_out_seconds = clip.fade_out_seconds.map(|fade| fade.min(room.max(0.0)));
+            }
             clip.timeline_start_seconds -= region.start_seconds;
             clip
         })
@@ -2983,6 +3024,61 @@ mod tests {
         assert!(validate_song(&result.song).is_ok());
         // Not included: nothing staged, the meta keeps the original paths.
         assert!(result.video_library_meta.iter().all(|entry| entry.bundled_entry.is_none()));
+    }
+
+    /// Field report: a video laid down a little before its song started was
+    /// left out of the song's package (and the dialog offered no videos).
+    #[test]
+    fn a_video_starting_before_its_song_travels_trimmed_at_the_song_start() {
+        let mut source = song();
+        source.regions = vec![region("r1", "Verse", 0.0, 30.0), region("r2", "Coro", 30.0, 60.0)];
+        source.tracks.push(video_track("va", "Video"));
+        let mut early = video_clip("v_early", "va", "video/letras.mp4", 28.5);
+        early.duration_seconds = 20.0;
+        early.fade_in_seconds = Some(2.0);
+        early.fade_out_seconds = Some(1.0);
+        // Wholly inside song 1, close to its end.
+        let mut tail = video_clip("v_tail", "va", "video/fondo.mp4", 29.0);
+        tail.duration_seconds = 0.5;
+        source.video_clips = vec![early, tail];
+
+        let r1 = &source.regions[0];
+        let r2 = &source.regions[1];
+        let in_r2 = video_clips_in_region(&source, r2);
+        assert_eq!(in_r2.len(), 1, "the clip mostly inside song 2 goes with it");
+        let clip = &in_r2[0];
+        assert_eq!(clip.id, "v_early");
+        assert_eq!(clip.timeline_start_seconds, 0.0);
+        assert!((clip.source_start_seconds - 2.5).abs() < 1e-9);
+        assert!((clip.duration_seconds - 18.5).abs() < 1e-9);
+        assert!((clip.fade_in_seconds.expect("fade in left") - 0.5).abs() < 1e-9);
+        assert_eq!(clip.fade_out_seconds, Some(1.0));
+
+        let in_r1 = video_clips_in_region(&source, r1);
+        assert_eq!(
+            in_r1.iter().map(|clip| clip.id.as_str()).collect::<Vec<_>>(),
+            vec!["v_tail"],
+            "a clip wholly inside song 1 stays there and is not cloned into song 2"
+        );
+    }
+
+    #[test]
+    fn a_trim_that_eats_the_fade_in_drops_it_and_keeps_fades_valid() {
+        let mut source = song();
+        source.regions = vec![region("r1", "Coro", 10.0, 40.0)];
+        source.tracks.push(video_track("va", "Video"));
+        let mut clip = video_clip("v", "va", "video/letras.mp4", 7.0);
+        clip.duration_seconds = 5.0;
+        clip.fade_in_seconds = Some(1.0);
+        clip.fade_out_seconds = Some(4.0);
+        source.video_clips = vec![clip];
+
+        let exported = video_clips_in_region(&source, &source.regions[0]);
+        assert_eq!(exported.len(), 1);
+        let clip = &exported[0];
+        assert_eq!(clip.fade_in_seconds, None);
+        assert!((clip.duration_seconds - 2.0).abs() < 1e-9);
+        assert_eq!(clip.fade_out_seconds, Some(2.0));
     }
 
     #[test]

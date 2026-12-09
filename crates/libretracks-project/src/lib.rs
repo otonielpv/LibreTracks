@@ -41,7 +41,7 @@ pub use package::{
     StagedPackageAudio,
     export_region_as_package_with_options, export_region_as_package_with_progress,
     extract_song_package_from_reader_with_options,
-    PackageVideoEntry,
+    PackageVideoEntry, video_clips_in_region,
 };
 pub use prepared_audio::{prepare_audio_to_wav, prepared_relative_path, PreparedAudioInfo};
 pub use session_package::{

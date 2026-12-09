@@ -3805,13 +3805,12 @@ pub fn video_export_payload(
                 .iter()
                 .find(|region| region.id == region_id)
                 .ok_or_else(|| "Region not found".to_string())?;
+            // The same rule the export uses, so the dialog never offers or
+            // hides videos the package would not carry.
             let mut seen = std::collections::HashSet::new();
             let mut bytes = 0_u64;
-            for clip in &song.video_clips {
-                if clip.timeline_start_seconds < region.start_seconds - 0.01
-                    || clip.timeline_start_seconds >= region.end_seconds
-                    || !seen.insert(clip.file_path.to_lowercase())
-                {
+            for clip in libretracks_project::video_clips_in_region(&song, region) {
+                if !seen.insert(clip.file_path.to_lowercase()) {
                     continue;
                 }
                 let path = crate::state::resolve_audio_file_path(&song_dir, &clip.file_path);
