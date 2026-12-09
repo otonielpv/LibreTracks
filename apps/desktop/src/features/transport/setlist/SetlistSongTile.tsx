@@ -160,6 +160,18 @@ function SetlistSongTileComponent({
             </span>
           ) : null}
         </span>
+        {/* En la carátula y no en la fila de datos: ahí competía con nota,
+            BPM y duración y se cortaba en «Medley: Med…». El enlace entre
+            tarjetas (SetlistSongRow) dice además qué canciones van seguidas. */}
+        {region.medley ? (
+          <span
+            className="lt-setlist-medley-chip"
+            title={t("transport.medley.badge", { name: region.medley })}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">link</span>
+            <span className="lt-setlist-medley-chip-name">{region.medley}</span>
+          </span>
+        ) : null}
       </span>
       <span className="lt-setlist-song-main">
         <span className="lt-setlist-song-name" title={region.name}>
@@ -178,15 +190,6 @@ function SetlistSongTileComponent({
           ) : null}
           {layout !== "short" ? (
             <span className="lt-setlist-song-duration">{duration}</span>
-          ) : null}
-          {region.medley ? (
-            <span
-              className="lt-medley-badge"
-              title={region.flowsIntoNext ? t("transport.medley.flowsAria") : undefined}
-            >
-              {t("transport.medley.badge", { name: region.medley })}
-              {region.flowsIntoNext ? " ↓" : ""}
-            </span>
           ) : null}
         </span>
       </span>

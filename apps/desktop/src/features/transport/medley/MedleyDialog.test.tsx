@@ -56,7 +56,8 @@ afterEach(() => {
 describe("asistente de medley", () => {
   it("crea el medley con el orden, los tonos y las secciones elegidas", async () => {
     useSongStore.getState().setSong(song);
-    render(<MedleyDialogHost />);
+    const onStatus = vi.fn();
+    render(<MedleyDialogHost onStatus={onStatus} />);
     act(() => openMedleyDialog(["a", "b"]));
 
     // Añadir la tercera canción y llevarlas al tono de la primera.
@@ -81,6 +82,8 @@ describe("asistente de medley", () => {
       targetBpm: null,
       closeGaps: true,
     });
+    // Aviso al crearlo: desde la DAW no se veía que hubiera pasado nada.
+    await waitFor(() => expect(onStatus).toHaveBeenCalledWith("transport.medley.created"));
   });
 
   it("con una sola canción no deja crearlo", () => {

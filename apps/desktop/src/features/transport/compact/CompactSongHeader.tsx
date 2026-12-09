@@ -254,13 +254,20 @@ export function CompactSongHeaderComponent({
             <KeySequenceLabel region={region} />
           </div>
         ) : null}
+        {/* Solo el eslabón: con el nombre en texto la fila no daba para él y
+            apretaba el nombre de la canción. El nombre va en el título. */}
         {region.medley ? (
           <div
-            className="lt-medley-badge"
-            title={region.flowsIntoNext ? t("transport.medley.flowsAria") : undefined}
+            className={`lt-compact-song-medley${region.flowsIntoNext ? " flows-into-next" : ""}`}
+            role="img"
+            aria-label={t("transport.medley.badge", { name: region.medley })}
+            title={
+              region.flowsIntoNext
+                ? `${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}`
+                : t("transport.medley.badge", { name: region.medley })
+            }
           >
-            {t("transport.medley.badge", { name: region.medley })}
-            {region.flowsIntoNext ? " →" : ""}
+            <span className="material-symbols-outlined" aria-hidden="true">link</span>
           </div>
         ) : null}
       </div>

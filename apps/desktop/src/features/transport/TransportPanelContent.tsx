@@ -6617,7 +6617,7 @@ export function TransportPanelContent() {
         />
         <GuideTrackMissingPrompt settings={appSettings} />
         <SongInfoPrompt />
-        <MedleyDialogHost />
+        <MedleyDialogHost onStatus={setStatus} />
 
         <PadsPopover
           open={isPadsPopoverOpen}

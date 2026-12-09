@@ -2367,6 +2367,7 @@
       "tempoCustom": "All at a tempo…",
       "tempoHint": "Each song starts at that tempo: the audio changes speed, not pitch. It needs the recording's tempo.",
       "closeGaps": "Join the songs (remove the silence between them)",
+      "created": "Medley “{{name}}”: {{count}} songs now play back to back.",
       "needTwo": "A medley needs at least two songs.",
       "cancel": "Cancel",
       "create": "Create medley"

@@ -2367,6 +2367,7 @@
       "tempoCustom": "Todas em um andamento…",
       "tempoHint": "Cada música começa nesse andamento: o áudio muda de velocidade, não de tom. Precisa do andamento da gravação.",
       "closeGaps": "Juntar as músicas (remover o silêncio entre elas)",
+      "created": "Medley “{{name}}”: {{count}} músicas agora tocam emendadas.",
       "needTwo": "Um medley precisa de pelo menos duas músicas.",
       "cancel": "Cancelar",
       "create": "Criar medley"

@@ -370,6 +370,47 @@
   color: var(--lt-setlist-accent);
 }
 
+/* Enlace de medley entre dos tarjetas: van de corrido, sin pausa ni vamp. */
+.lt-setlist-transition.is-medley {
+  color: var(--lt-setlist-accent);
+}
+
+.lt-setlist-transition.is-medley .material-symbols-outlined {
+  transform: rotate(-45deg);
+}
+
+/* Nombre del medley sobre la carátula, abajo a la derecha (el número va a
+   la izquierda y los botones arriba). */
+.lt-setlist-medley-chip {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: calc(100% - 3rem);
+  padding: 0.05rem 0.35rem 0.05rem 0.25rem;
+  border: 1px solid var(--lt-setlist-accent);
+  border-radius: 999px;
+  background: rgb(var(--lt-c-090b0a, 9 11 10) / 0.85);
+  color: var(--lt-setlist-accent);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.lt-setlist-medley-chip .material-symbols-outlined {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  transform: rotate(-45deg);
+}
+
+.lt-setlist-medley-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lt-setlist-transition-menu {
   position: absolute;
   top: 0.4rem;

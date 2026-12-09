@@ -224,21 +224,29 @@ function SetlistSongRowComponent({
           : undefined
       }
     >
-      {regions.map((region, index) => (
+      {regions.map((region, index) => {
+        // Dentro de un medley no hay pausa ni vamp: el enlace lo dice en vez
+        // de la flecha de transición.
+        const previous = index > 0 ? regions[index - 1] : undefined;
+        const medleyLink = previous?.flowsIntoNext ? previous.medley : null;
+        const transitionTitle = medleyLink
+          ? `${t("transport.medley.badge", { name: medleyLink })} · ${t("transport.medley.flowsAria")}`
+          : t("setlistView.songs.transitionTitle", { mode: transitionLabel });
+        return (
         <Fragment key={region.id}>
           {index > 0 && !isVertical ? (
             <button
               type="button"
-              className={`lt-setlist-transition${vampBetweenSongs ? " has-vamp" : ""}`}
+              className={`lt-setlist-transition${medleyLink ? " is-medley" : vampBetweenSongs ? " has-vamp" : ""}`}
               disabled={!canControl}
-              aria-label={t("setlistView.songs.transitionTitle", { mode: transitionLabel })}
-              title={t("setlistView.songs.transitionTitle", { mode: transitionLabel })}
+              aria-label={transitionTitle}
+              title={transitionTitle}
               onClick={() => setTransitionMenuOpen((open) => !open)}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
-                {transitionIcon}
+                {medleyLink ? "link" : transitionIcon}
               </span>
-              {vampBetweenSongs ? (
+              {vampBetweenSongs && !medleyLink ? (
                 <span className="material-symbols-outlined" aria-hidden="true">
                   all_inclusive
                 </span>
@@ -262,7 +270,8 @@ function SetlistSongRowComponent({
             />
           </div>
         </Fragment>
-      ))}
+        );
+      })}
       {canUseFiles ? <div role="listitem" className="lt-setlist-song-item is-add">
         <div className={`lt-setlist-add-song is-${layout}`}>
           <button

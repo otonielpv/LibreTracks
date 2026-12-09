@@ -599,6 +599,13 @@ export function drawRulerRegion(
   if (arrangementName) {
     badges.push(`\u21c4 ${arrangementName}`);
   }
+  // El medley al que pertenece (la uni\u00f3n con la siguiente la pinta
+  // drawRulerMedleyLinks, por encima de todos los bloques).
+  // El nombre por defecto ya es «Medley»: sin el prefijo no sale
+  // «Medley: Medley».
+  if (region.medley) {
+    badges.push(/medley/i.test(region.medley) ? region.medley : `Medley: ${region.medley}`);
+  }
 
   for (const badgeText of badges) {
     context.font = '700 9px "Space Grotesk", sans-serif';
@@ -630,6 +637,56 @@ export function drawRulerRegion(
     blockTop,
     blockHeight,
   );
+  context.restore();
+}
+
+/**
+ * Une en la regla las canciones de un medley: una línea de acento por debajo
+ * de los bloques que va de corrido de la primera a la última, y un eslabón en
+ * cada costura. Se pinta después de todos los bloques porque la costura cae en
+ * el borde entre dos y el bloque siguiente la taparía.
+ */
+export function drawRulerMedleyLinks(
+  context: CanvasRenderingContext2D,
+  regions: readonly SongRegionSummary[],
+  width: number,
+  cameraX: number,
+  pixelsPerSecond: number,
+) {
+  const blockTop = LANE_REGIONS.top + 3;
+  const blockHeight = LANE_REGIONS.height - 6;
+  const lineY = blockTop + blockHeight - 1.5;
+  const linkY = blockTop + blockHeight / 2;
+  const ordered = [...regions].sort((a, b) => a.startSeconds - b.startSeconds);
+  context.save();
+  for (let index = 0; index < ordered.length - 1; index += 1) {
+    const region = ordered[index];
+    if (!region.flowsIntoNext) continue;
+    const next = ordered[index + 1];
+    const left = secondsToScreenX(region.startSeconds, cameraX, pixelsPerSecond) + 6;
+    const right = secondsToScreenX(next.endSeconds, cameraX, pixelsPerSecond) - 6;
+    if (right < 0 || left > width) continue;
+
+    context.strokeStyle = accentHex();
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(Math.max(-2, left), lineY);
+    context.lineTo(Math.min(width + 2, right), lineY);
+    context.stroke();
+
+    // Eslabón en la costura: dos anillos solapados sobre el borde.
+    const seamX = secondsToScreenX(region.endSeconds, cameraX, pixelsPerSecond);
+    if (seamX < -10 || seamX > width + 10) continue;
+    context.fillStyle = themedRgba(16, 16, 22);
+    context.beginPath();
+    context.roundRect(seamX - 8, linkY - 5, 16, 10, 5);
+    context.fill();
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.roundRect(seamX - 7, linkY - 3.5, 8, 7, 3.5);
+    context.roundRect(seamX - 1, linkY - 3.5, 8, 7, 3.5);
+    context.stroke();
+  }
   context.restore();
 }
 
@@ -956,6 +1013,8 @@ export function drawRulerBackgroundLayer(
       args.stickyOffsetX,
     );
   }
+
+  drawRulerMedleyLinks(context, args.regions, args.width, args.cameraX, args.pixelsPerSecond);
 
   // Last, so the live vamp range still tints the region blocks it spans — now
   // that those are opaque, painting it underneath would hide it.

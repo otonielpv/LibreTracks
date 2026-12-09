@@ -51,12 +51,18 @@ function signed(value: number): string {
 }
 
 /** Monta el asistente de medley cuando se abre desde un menú. */
-export function MedleyDialogHost() {
+export function MedleyDialogHost({ onStatus }: { onStatus?: (message: string) => void }) {
   const song = useSongStore((state) => state.song);
   const regionIds = useMedleyStore((state) => state.regionIds);
   const name = useMedleyStore((state) => state.name);
   if (!song || !regionIds) return null;
-  return <MedleyDialog key={regionIds.join("|")} song={song} initialIds={regionIds} initialName={name} />;
+  return <MedleyDialog
+      key={regionIds.join("|")}
+      song={song}
+      initialIds={regionIds}
+      initialName={name}
+      onStatus={onStatus}
+    />;
 }
 
 /**
@@ -68,10 +74,12 @@ function MedleyDialog({
   song,
   initialIds,
   initialName,
+  onStatus,
 }: {
   song: SongView;
   initialIds: string[];
   initialName: string | null;
+  onStatus?: (message: string) => void;
 }) {
   const { t } = useTranslation();
   // Teléfono: en vertical, como los menús de revisar (plan portrait-text-modals):
@@ -170,6 +178,8 @@ function MedleyDialog({
         closeGaps,
       });
       useSongStore.getState().setSong(await getSongView());
+      // Sin esto, creado desde la DAW parecía que no había pasado nada.
+      onStatus?.(t("transport.medley.created", { name: name.trim(), count: entries.length }));
       close();
     } catch (cause) {
       setError(String(cause));

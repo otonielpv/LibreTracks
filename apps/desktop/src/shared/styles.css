@@ -15952,16 +15952,27 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   }
 }
 
-.lt-medley-badge {
+/* Eslabón del medley en la cabecera de Compacta: solo icono, la fila no da
+   para el nombre. Relleno cuando sigue de corrido en la siguiente. */
+.lt-compact-song-medley {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  border-radius: 999px;
-  padding: 1px 7px;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
   border: 1px solid var(--lt-accent, currentColor);
-  opacity: 0.9;
-  white-space: nowrap;
+  border-radius: 999px;
+  color: var(--lt-accent, currentColor);
+}
+
+.lt-compact-song-medley.flows-into-next {
+  background: rgb(var(--lt-accent-rgb) / 0.18);
+}
+
+.lt-compact-song-medley .material-symbols-outlined {
+  font-size: 0.8rem;
+  transform: rotate(-45deg);
 }
 
 .lt-cleanup-list {

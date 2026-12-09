@@ -2426,6 +2426,7 @@
       "tempoCustom": "Todas a un tempo…",
       "tempoHint": "Cada canción arranca a ese tempo: el audio cambia de velocidad, no de tono. Necesita conocer el tempo de la grabación.",
       "closeGaps": "Pegar las canciones (quitar el silencio entre ellas)",
+      "created": "Medley «{{name}}»: {{count}} canciones suenan ahora de corrido.",
       "needTwo": "Un medley necesita al menos dos canciones.",
       "cancel": "Cancelar",
       "create": "Crear medley"
