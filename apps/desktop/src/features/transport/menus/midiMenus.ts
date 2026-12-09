@@ -7,6 +7,7 @@ import { menuSection } from "./menuSections";
 import type { TimelineMenuDeps, ColorPickerPopoverState } from "./timelineMenus";
 import { timelineItemHandlersFrom } from "../timelineItems/fromMenuDeps";
 import { itemsForMenu } from "../timelineItems/timelineItemSelection";
+import { saveItemsToCueLibrary } from "../cues/saveToCueLibrary";
 
 /**
  * Context menus and dialog openers for the MIDI feature.
@@ -60,6 +61,10 @@ function midiClipContextMenu(clip: MidiClipSummary): ContextMenuAction[] {
         onSelect: () => timelineItemHandlersFrom(getDeps).duplicate(targets),
       },
       {
+        label: t("cues.saveAsPack"),
+        onSelect: () => saveItemsToCueLibrary(targets),
+      },
+      {
         label: t("transport.timelineItems.deleteCount", { count: targets.length }),
         onSelect: () => timelineItemHandlersFrom(getDeps).deleteItems(targets),
       },
@@ -74,6 +79,10 @@ function midiClipContextMenu(clip: MidiClipSummary): ContextMenuAction[] {
       label: t("transport.timelineItems.duplicate"),
       shortcut: d.shortcutHint("edit.duplicate"),
       onSelect: () => timelineItemHandlersFrom(getDeps).duplicate([{ kind: "midi", id: clip.id }]),
+    },
+    {
+      label: t("cues.saveToLibrary"),
+      onSelect: () => saveItemsToCueLibrary([{ kind: "midi", id: clip.id }]),
     },
     {
       label: t("transport.midi.deleteClip"),

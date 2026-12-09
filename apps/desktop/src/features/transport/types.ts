@@ -232,7 +232,7 @@ export type LiveTrackMixRequestState = {
   lastSentAt: number;
 };
 
-export type SidebarTab = "library";
+export type SidebarTab = "library" | "cues";
 
 export type MidiLearnCommand = {
   key: string;

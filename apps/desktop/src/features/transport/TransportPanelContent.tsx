@@ -209,6 +209,9 @@ import { MidiModals } from "./midi/MidiModals";
 import { useMidiDrafts } from "./midi/useMidiDrafts";
 import { buildMidiOutputSettings } from "./midi/midiOutputSettings";
 import { createMidiClipHandlers } from "./midi/midiClipHandlers";
+import { CueAssignDialog } from "./cues/CueAssignDialog";
+import { CueLibraryPanel } from "./cues/CueLibraryPanel";
+import { useCueLibraryHandlers } from "./cues/useCueLibraryHandlers";
 import { useVideoFeature } from "./video/useVideoFeature";
 import { VideoSetupLayer } from "./video/VideoSetupLayer";
 import { MixSceneModal } from "./panels/MixSceneModal";
@@ -2107,6 +2110,16 @@ export function TransportPanelContent() {
     [runAction, applyPlaybackSnapshot, setStatus, t, refreshSongView],
   );
 
+
+  const cueLibraryHandlers = useCueLibraryHandlers({
+    runAction,
+    applyPlaybackSnapshot,
+    setStatus,
+    translate: t as (key: string, options?: Record<string, unknown>) => string,
+    refreshSongView,
+    getSong: () => songRef.current,
+    promptText: promptDialog,
+  });
 
   const missingFilePaths = useMemo(() => {
     const paths = new Set<string>();
@@ -6637,6 +6650,7 @@ export function TransportPanelContent() {
             isRemoteModalOpen={isRemoteModalOpen}
             isSettingsModalOpen={isSettingsModalOpen}
             onLibraryToggle={() => handleSidebarTabToggle("library")}
+            onCuesToggle={() => handleSidebarTabToggle("cues")}
             onRemoteClick={handleRemoteButtonClick}
             onSettingsClick={handleSettingsButtonClick}
             onSessionsClick={() => setIsMobileSessionsModalOpen(true)}
@@ -6723,6 +6737,19 @@ export function TransportPanelContent() {
 
           <div className="lt-workspace">
             <div className="lt-workspace-body">
+              {activeSidebarTab === "cues" ? (
+                <CueLibraryPanel
+                  resolveDrop={libraryDragDrop.resolveTimelineDropFromClientPoint}
+                  isMidiTrack={(trackId) =>
+                    songRef.current?.tracks.find((track) => track.id === trackId)?.kind === "midi"
+                  }
+                />
+              ) : null}
+              <CueAssignDialog
+                tracks={song?.tracks ?? []}
+                onConfirm={(assignments) => void cueLibraryHandlers.confirmAssignment(assignments)}
+                onCancel={cueLibraryHandlers.cancelAssignment}
+              />
               <LibraryPanel
                 activeSidebarTab={activeSidebarTab}
                 assets={visibleLibraryAssets}

@@ -4728,5 +4728,47 @@
     "filterAbleton": "Proyecto Ableton Live",
     "filterAudioAndVideo": "Audio y vídeo",
     "filterVideo": "Vídeo"
+  },
+  "cues": {
+    "nav": "Cues",
+    "eyebrow": "Biblioteca",
+    "title": "Cues",
+    "search": "Buscar cues",
+    "loading": "Cargando…",
+    "emptyTitle": "Tu biblioteca de cues está vacía.",
+    "emptyHelp": "Haz clic derecho en un clip MIDI o en un cue de automatización del timeline y elige «Guardar en la biblioteca de cues»; luego arrástralo desde aquí a cualquier canción.",
+    "packs": "Packs",
+    "noGroup": "Sin grupo",
+    "rename": "Renombrar",
+    "group": "Cambiar grupo",
+    "duplicate": "Duplicar",
+    "delete": "Borrar",
+    "dragAria": "Arrastrar «{{name}}» al timeline",
+    "saveToLibrary": "Guardar en la biblioteca de cues",
+    "saveAsPack": "Guardar como pack de cues",
+    "packNamePrompt": "Nombre del pack",
+    "renamePrompt": "Nombre nuevo",
+    "groupPrompt": "Grupo (vacío para ninguno)",
+    "status": {
+      "itemSaved": "«{{name}}» guardado en la biblioteca de cues.",
+      "packSaved": "Pack «{{name}}» guardado en la biblioteca de cues.",
+      "placed_one": "{{count}} cue colocado.",
+      "placed_other": "{{count}} cues colocados.",
+      "placed_many": "{{count}} cues colocados."
+    },
+    "assign": {
+      "title": "Asignar lo que falta",
+      "help": "Algunos elementos se refieren a cosas que esta canción no tiene. Elige una pista u omite esa acción.",
+      "omit": "Omitir esta acción",
+      "cancel": "Cancelar",
+      "confirm": "Colocar",
+      "kind": {
+        "track": "Pista «{{name}}»",
+        "marker": "Sección «{{name}}»",
+        "song": "Canción «{{name}}»",
+        "scene": "Escena «{{name}}»",
+        "pad": "Pad «{{name}}»"
+      }
+    }
   }
 }

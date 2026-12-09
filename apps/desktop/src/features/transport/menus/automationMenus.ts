@@ -5,6 +5,7 @@ import type {
   SongView,
 } from "@libretracks/shared/models";
 import { confirmDialog, promptDialog } from "../../../shared/dialog/dialogService";
+import { saveItemsToCueLibrary } from "../cues/saveToCueLibrary";
 import {
   addAutomationTrack,
   deleteAutomationCue,
@@ -116,6 +117,10 @@ export function createAutomationMenus(getDeps: () => TimelineMenuDeps) {
           onSelect: () => timelineItemHandlersFrom(getDeps).duplicate(targets),
         },
         {
+          label: t("cues.saveAsPack"),
+          onSelect: () => saveItemsToCueLibrary(targets),
+        },
+        {
           label: t("transport.timelineItems.deleteCount", { count: targets.length }),
           onSelect: () => timelineItemHandlersFrom(getDeps).deleteItems(targets),
         },
@@ -180,6 +185,10 @@ export function createAutomationMenus(getDeps: () => TimelineMenuDeps) {
             );
           });
         },
+      },
+      {
+        label: t("cues.saveToLibrary"),
+        onSelect: () => saveItemsToCueLibrary([{ kind: "cue", id: cue.id }]),
       },
       {
         label: t("transport.automation.deleteCue"),

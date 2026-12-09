@@ -48,6 +48,7 @@ import {
 } from "../features/redundancy/redundancyStore";
 import { INITIAL_LYRICS_STATE, useLyricsStore } from "../features/lyrics/lyricsStore";
 import { useLevelSongsStore } from "../features/transport/levelSongs/levelSongsStore";
+import { resetCueLibraryStore } from "../features/transport/cues/cueLibraryStore";
 import { useCollectFilesStore } from "../features/transport/collectFiles/collectFilesStore";
 import { useMixSceneEditorStore } from "../features/transport/panels/mixScenes/mixSceneEditorStore";
 import { useTrackEqStore } from "../features/transport/eq/trackEqStore";
@@ -484,6 +485,7 @@ beforeEach(async () => {
   // que lo abra lo dejaria abierto encima de la siguiente.
   useRenderStore.setState({ target: null });
   useLevelSongsStore.setState({ open: false });
+  resetCueLibraryStore();
   useCollectFilesStore.setState({ open: false });
   useMixSceneEditorStore.setState({ open: false });
   useTrackEqStore.setState({ openTrackId: null });

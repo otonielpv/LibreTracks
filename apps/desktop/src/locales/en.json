@@ -4657,5 +4657,46 @@
     "filterAbleton": "Ableton Live project",
     "filterAudioAndVideo": "Audio and video",
     "filterVideo": "Video"
+  },
+  "cues": {
+    "nav": "Cues",
+    "eyebrow": "Library",
+    "title": "Cues",
+    "search": "Search cues",
+    "loading": "Loading…",
+    "emptyTitle": "Your cue library is empty.",
+    "emptyHelp": "Right-click a MIDI clip or an automation cue on the timeline and choose “Save to cue library”, then drag it from here onto any song.",
+    "packs": "Packs",
+    "noGroup": "No group",
+    "rename": "Rename",
+    "group": "Set group",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "dragAria": "Drag “{{name}}” onto the timeline",
+    "saveToLibrary": "Save to cue library",
+    "saveAsPack": "Save as cue pack",
+    "packNamePrompt": "Name of the pack",
+    "renamePrompt": "New name",
+    "groupPrompt": "Group (leave empty for none)",
+    "status": {
+      "itemSaved": "“{{name}}” saved to the cue library.",
+      "packSaved": "Pack “{{name}}” saved to the cue library.",
+      "placed_one": "{{count}} cue placed.",
+      "placed_other": "{{count}} cues placed."
+    },
+    "assign": {
+      "title": "Assign what is missing",
+      "help": "Some items refer to things this song does not have. Pick a track, or skip that action.",
+      "omit": "Skip this action",
+      "cancel": "Cancel",
+      "confirm": "Place",
+      "kind": {
+        "track": "Track “{{name}}”",
+        "marker": "Section “{{name}}”",
+        "song": "Song “{{name}}”",
+        "scene": "Scene “{{name}}”",
+        "pad": "Pad “{{name}}”"
+      }
+    }
   }
 }

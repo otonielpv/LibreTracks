@@ -14,6 +14,7 @@ type SideNavProps = {
   isRemoteModalOpen: boolean;
   isSettingsModalOpen: boolean;
   onLibraryToggle: () => void;
+  onCuesToggle?: () => void;
   onRemoteClick: () => void;
   onSettingsClick: () => void;
   /** Android: the FILE menu's two mobile entries live here instead of the
@@ -31,6 +32,7 @@ export function SideNav({
   isRemoteModalOpen,
   isSettingsModalOpen,
   onLibraryToggle,
+  onCuesToggle,
   onRemoteClick,
   onSettingsClick,
   onSessionsClick,
@@ -107,6 +109,18 @@ export function SideNav({
         <span className="material-symbols-outlined">library_music</span>
         {t("transport.shell.library")}
       </button>
+      {onCuesToggle ? (
+        <button
+          type="button"
+          className={activeSidebarTab === "cues" ? "is-active" : ""}
+          aria-label={t("cues.nav")}
+          disabled={!canUseFiles}
+          onClick={onCuesToggle}
+        >
+          <span className="material-symbols-outlined">bolt</span>
+          {t("cues.nav")}
+        </button>
+      ) : null}
       {canUseFiles && !isMobileApp && (
         <button
           type="button"
