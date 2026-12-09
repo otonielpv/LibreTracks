@@ -631,6 +631,23 @@ html[data-lt-light="1"] .lt-live-cue-row.is-active {
   flex: 0 0 auto;
 }
 
+/* Eslabón entre dos fichas del mismo medley. Se come el hueco de la fila
+   (margen negativo) para que las dos fichas queden visiblemente unidas. */
+.lt-live-medley-link {
+  flex: 0 0 auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 -0.2rem;
+  color: var(--lt-accent, rgb(var(--lt-c-48da88, 72 218 136)));
+}
+
+.lt-live-medley-link .material-symbols-outlined {
+  font-size: 0.95rem;
+  transform: rotate(-45deg);
+}
+
 .lt-live-header-tools .lt-live-chart-toggle {
   display: inline-flex;
   align-items: center;

@@ -2,6 +2,7 @@ import { RhythmDock } from "../rhythm/RhythmDock";
 import { useRhythmStore } from "../rhythm/rhythmStore";
 import { SongCover } from "../songs/SongCoverImage";
 import {
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -419,9 +420,9 @@ function LivePerformanceViewComponent({
           ref={(node) => { setlistRef.current = node; }}
         >
           {sortedRegions.map((region, index) => (
+            <Fragment key={region.id}>
             <div
               className={`lt-live-region-row${region.id === selectedRegion?.id ? " is-selected" : ""}${region.id === currentRegion?.id ? " is-playing" : ""}${region.id === pendingMarkerId ? " is-queued" : ""}${songReorder.enabled ? " has-reorder" : ""}`}
-              key={region.id}
               ref={(node) => { songChipRefs.current[region.id] = node; }}
               {...{ [SONG_REORDER_ID_ATTRIBUTE]: region.id }}
             >
@@ -461,6 +462,19 @@ function LivePerformanceViewComponent({
               </MidiMappable>
               ) : null}
             </div>
+            {/* Medley: esta y la siguiente van de corrido (sin pausa ni
+                vamp). Un eslabón en el hueco entre las dos fichas. */}
+            {region.flowsIntoNext && region.medley && index < sortedRegions.length - 1 ? (
+              <span
+                className="lt-live-medley-link"
+                role="img"
+                aria-label={`${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}`}
+                title={`${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}`}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">link</span>
+              </span>
+            ) : null}
+            </Fragment>
           ))}
         </nav>
         {FEATURE_FLAGS.lyrics ? (

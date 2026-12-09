@@ -392,4 +392,44 @@ describe("LivePerformanceView", () => {
     rerender(renderSetlist(false));
     expect(screen.queryByRole("button", { name: "Reorder Primera" })).toBeNull();
   });
+
+  it("une con un eslabón las canciones del mismo medley", () => {
+    const view = (regions: SongRegionSummary[]) => (
+      <LivePerformanceView
+        song={{ ...song, regions }}
+        positionSecondsRef={{ current: 10 }}
+        settings={DEFAULT_APP_SETTINGS}
+        pendingMarkerId={null}
+        pendingMarkerName={null}
+        activeVamp={null}
+        onViewModeChange={vi.fn()}
+        onMarkerAction={vi.fn()}
+        onSongAction={vi.fn()}
+        onChartChange={vi.fn()}
+        onToggleVamp={vi.fn()}
+        onCancelPendingJump={vi.fn()}
+        onGlobalJumpModeChange={vi.fn()}
+        onGlobalJumpBarsChange={vi.fn()}
+        onSongJumpTriggerChange={vi.fn()}
+        onSongJumpBarsChange={vi.fn()}
+        onSongTransitionModeChange={vi.fn()}
+        onVampModeChange={vi.fn()}
+        onVampBarsChange={vi.fn()}
+      />
+    );
+    const { container, rerender } = render(view(song.regions));
+    expect(container.querySelector(".lt-live-medley-link")).toBeNull();
+
+    rerender(
+      view([
+        { ...song.regions[0], medley: "M", flowsIntoNext: true },
+        { ...song.regions[1], medley: "M", flowsIntoNext: false },
+      ]),
+    );
+    const links = container.querySelectorAll(".lt-live-medley-link");
+    expect(links).toHaveLength(1);
+    // Entre las dos fichas, no dentro de ninguna.
+    expect(links[0].previousElementSibling?.textContent).toContain("Primera");
+    expect(links[0].nextElementSibling?.textContent).toContain("Segunda");
+  });
 });
