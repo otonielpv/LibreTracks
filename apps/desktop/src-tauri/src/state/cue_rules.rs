@@ -23,7 +23,7 @@ use crate::infra::error::DesktopError;
 use crate::models::TransportSnapshot;
 
 use super::cue_place::{
-    AssignmentKind, CueAssignment, Job, PlaceCueOutcome, Removals,
+    AssignmentKind, Assigned, CueAssignment, Job, PlaceCueOutcome, Removals,
 };
 use super::DesktopSession;
 
@@ -241,7 +241,7 @@ impl DesktopSession {
         let plans = self.plan_pack(song, pack, region_ids);
         let mut working = song.clone();
         let jobs: Vec<Job> = plans.iter().flat_map(|plan| plan.jobs.iter().cloned()).collect();
-        let batch = self.resolve_batch(&mut working, &jobs, None, &HashSet::new(), installed_pads)?;
+        let batch = self.resolve_batch(&mut working, &jobs, None, &Assigned::default(), installed_pads)?;
         let mut unresolved: Vec<UnresolvedGroup> = Vec::new();
         let mut regions_seen: Vec<(AssignmentKind, String, HashSet<String>)> = Vec::new();
         for (report, region_id) in &batch.pending {

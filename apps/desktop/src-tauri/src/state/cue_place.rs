@@ -25,6 +25,7 @@ use crate::audio::engine::AudioController;
 use crate::infra::error::DesktopError;
 use crate::models::TransportSnapshot;
 
+use super::history::CueDelta;
 use super::{validate_automation_cue, AudioChangeImpact, DesktopSession, UpdatePhase};
 
 /// Un elemento a colocar y dónde (tiempo de vista, lo que el usuario ve).
@@ -125,6 +126,18 @@ pub(super) struct Job {
     pub region_id: Option<String>,
 }
 
+/// Lo que las asignaciones del usuario aportan a la resolución. Nada de esto se
+/// persiste: solo ayuda a casar referencias por una elección.
+#[derive(Debug, Default)]
+pub(super) struct Assigned {
+    /// Referencias que se omiten.
+    pub omitted: HashSet<(AssignmentKind, String)>,
+    /// Escenas elegidas, con el nombre de la referencia, solo para resolver.
+    pub scenes: Vec<MixScene>,
+    /// Pads elegidos con el nombre de la referencia.
+    pub pads: Vec<(String, String)>,
+}
+
 /// Lo que un reaplicado quita antes de colocar lo nuevo.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Removals {
@@ -194,10 +207,10 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
-        let omitted = self.apply_assignments(&mut song, assignments)?;
+        let assigned = self.apply_assignments(&mut song, assignments, installed_pads)?;
         let aliases_saved = alias_count(&song, self.engine.song());
         let mut batch =
-            self.resolve_batch(&mut song, jobs, target_track_id, &omitted, installed_pads)?;
+            self.resolve_batch(&mut song, jobs, target_track_id, &assigned, installed_pads)?;
         batch.outcome.aliases_saved = aliases_saved;
 
         if !batch.pending.is_empty() {
@@ -264,7 +277,13 @@ impl DesktopSession {
 
         // El mismo paso recuerda las cues de antes: deshacer quita clips y cues
         // a la vez (no hay una segunda pila).
-        self.push_history_entry_with_cues();
+        let delta = CueDelta::between(
+            &self.automation.cues,
+            &automation.cues,
+            &self.automation.mix_scenes,
+            &automation.mix_scenes,
+        );
+        self.push_history_entry_with_cues(delta);
         self.redo_stack.clear();
         self.persist_song_and_automation(
             song,
@@ -284,12 +303,33 @@ impl DesktopSession {
         &self,
         song: &mut Song,
         assignments: &[CueAssignment],
-    ) -> Result<HashSet<(AssignmentKind, String)>, DesktopError> {
-        let mut omitted = HashSet::new();
+        installed_pads: Option<&[(String, String)]>,
+    ) -> Result<Assigned, DesktopError> {
+        let mut assigned = Assigned::default();
         for assignment in assignments {
             match (&assignment.choice, assignment.kind) {
                 (None, kind) => {
-                    omitted.insert(key(kind, &assignment.name));
+                    assigned.omitted.insert(key(kind, &assignment.name));
+                }
+                (Some(scene_id), AssignmentKind::Scene) => {
+                    let exists = self.automation.mix_scenes.iter().any(|scene| &scene.id == scene_id);
+                    if !exists {
+                        return Err(DesktopError::AudioCommand(format!("scene `{scene_id}` does not exist")));
+                    }
+                    assigned.scenes.push(MixScene {
+                        id: scene_id.clone(),
+                        name: assignment.name.clone(),
+                        ramp_seconds: 0.0,
+                        rules: Vec::new(),
+                    });
+                }
+                (Some(pad_id), AssignmentKind::Pad) => {
+                    let known = installed_pads
+                        .is_some_and(|pads| pads.iter().any(|(id, _)| id == pad_id));
+                    if !known {
+                        return Err(DesktopError::AudioCommand(format!("pad `{pad_id}` is not installed")));
+                    }
+                    assigned.pads.push((pad_id.clone(), assignment.name.clone()));
                 }
                 (Some(track_id), AssignmentKind::Track) => {
                     let track = song
@@ -301,12 +341,12 @@ impl DesktopSession {
                 }
                 (Some(_), kind) => {
                     return Err(DesktopError::AudioCommand(format!(
-                        "only tracks can be assigned; {kind:?} references can only be omitted"
+                        "{kind:?} references can only be omitted"
                     )))
                 }
             }
         }
-        Ok(omitted)
+        Ok(assigned)
     }
 
     /// Resuelve cada elemento contra la canción (copia) sin tocar la sesión.
@@ -315,9 +355,13 @@ impl DesktopSession {
         song: &mut Song,
         jobs: &[Job],
         target_track_id: Option<&str>,
-        omitted: &HashSet<(AssignmentKind, String)>,
+        assigned: &Assigned,
         installed_pads: Option<&[(String, String)]>,
     ) -> Result<Batch, DesktopError> {
+        let omitted = &assigned.omitted;
+        let pads_lookup: Option<Vec<(String, String)>> = installed_pads.map(|installed| {
+            assigned.pads.iter().chain(installed.iter()).cloned().collect()
+        });
         let mut batch = Batch::default();
         let mut scenes: Vec<MixScene> = self.automation.mix_scenes.clone();
         let new_id = |kind: &str| new_entry_id(kind);
@@ -329,12 +373,13 @@ impl DesktopSession {
                     .map(|region| region.id.clone())
                     .unwrap_or_default()
             });
-            let scenes_now = scenes.clone();
+            let scenes_now: Vec<MixScene> =
+                assigned.scenes.iter().chain(scenes.iter()).cloned().collect();
             let mut context = ResolveContext::new(&scenes_now);
             context.target_track_id = target_track_id;
             context.pack_id = job.pack_id.as_deref();
             context.rule_id = job.rule_id.as_deref();
-            context.pads = installed_pads;
+            context.pads = pads_lookup.as_deref();
 
             let mut resolution = resolve_item(item, song, &region_id, job.at_source, &context, &new_id);
             let is_midi = matches!(item.body, CueBody::Midi { .. });

@@ -11,6 +11,7 @@ use crate::audio::engine::AudioController;
 use crate::infra::error::DesktopError;
 use crate::models::TransportSnapshot;
 
+use libretracks_core::mix_scene::MixScene;
 use libretracks_core::{AutomationCue, Song};
 
 use super::{
@@ -18,15 +19,80 @@ use super::{
     MAX_TRACK_GAIN,
 };
 
+/// Lo que un paso cambió en la automatización: las cues y escenas que añadió y
+/// las cues que quitó. Es un delta (por id) y no una foto de la lista, para que
+/// deshacer solo quite lo del paso y no se lleve por delante lo que la persona
+/// haya hecho a mano después (esas ediciones no apilan historial).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CueDelta {
+    pub(super) added: Vec<AutomationCue>,
+    pub(super) removed: Vec<AutomationCue>,
+    pub(super) scenes_added: Vec<MixScene>,
+}
+
+impl CueDelta {
+    /// Lo que cambia entre dos listas de cues (por id) y las escenas nuevas.
+    pub(super) fn between(
+        old_cues: &[AutomationCue],
+        new_cues: &[AutomationCue],
+        old_scenes: &[MixScene],
+        new_scenes: &[MixScene],
+    ) -> Self {
+        Self {
+            added: new_cues
+                .iter()
+                .filter(|cue| old_cues.iter().all(|old| old.id != cue.id))
+                .cloned()
+                .collect(),
+            removed: old_cues
+                .iter()
+                .filter(|cue| new_cues.iter().all(|new| new.id != cue.id))
+                .cloned()
+                .collect(),
+            scenes_added: new_scenes
+                .iter()
+                .filter(|scene| old_scenes.iter().all(|old| old.id != scene.id))
+                .cloned()
+                .collect(),
+        }
+    }
+
+    /// Aplica el delta hacia delante (`reverse = false`: rehacer) o al revés
+    /// (`reverse = true`: deshacer) sobre `cues` y `scenes`.
+    fn apply(&self, cues: &mut Vec<AutomationCue>, scenes: &mut Vec<MixScene>, reverse: bool) {
+        let (to_remove, to_add) = if reverse {
+            (&self.added, &self.removed)
+        } else {
+            (&self.removed, &self.added)
+        };
+        cues.retain(|cue| to_remove.iter().all(|gone| gone.id != cue.id));
+        for cue in to_add {
+            if cues.iter().all(|present| present.id != cue.id) {
+                cues.push(cue.clone());
+            }
+        }
+        cues.sort_by(|left, right| left.at_seconds.total_cmp(&right.at_seconds));
+        if reverse {
+            scenes.retain(|scene| self.scenes_added.iter().all(|gone| gone.id != scene.id));
+        } else {
+            for scene in &self.scenes_added {
+                if scenes.iter().all(|present| present.id != scene.id) {
+                    scenes.push(scene.clone());
+                }
+            }
+        }
+    }
+}
+
 /// Una entrada de deshacer/rehacer: la canción y, solo cuando el paso también
-/// cambió las cues de automatización (colocar desde la biblioteca de cues),
-/// las cues de antes. Sin ellas (`None`) deshacer no toca las cues, como
-/// siempre: las ediciones de cues a mano no se deshacen. Una sola pila (plan
-/// `cue-library`, paso 05).
+/// cambió la automatización (colocar desde la biblioteca de cues), el delta de
+/// cues. Sin él (`None`) deshacer no toca las cues, como siempre: las
+/// ediciones de cues a mano no se deshacen. Una sola pila (plan `cue-library`,
+/// paso 05).
 #[derive(Debug, Clone)]
 pub(crate) struct HistoryEntry {
     pub(super) song: Song,
-    pub(super) cues: Option<Vec<AutomationCue>>,
+    pub(super) cues: Option<CueDelta>,
 }
 
 impl From<Song> for HistoryEntry {
@@ -56,13 +122,12 @@ impl DesktopSession {
         }
     }
 
-    /// Como [`Self::push_history_entry`], pero la entrada recuerda también las
-    /// cues actuales para que deshacer las devuelva (colocar cues, paso 05).
-    pub(super) fn push_history_entry_with_cues(&mut self) {
+    /// Como [`Self::push_history_entry`], pero la entrada recuerda también el
+    /// delta de cues del paso para que deshacer lo revierta (colocar cues, paso 05).
+    pub(super) fn push_history_entry_with_cues(&mut self, delta: CueDelta) {
         self.push_history_entry();
-        let cues = self.automation.cues.clone();
         if let Some(entry) = self.undo_stack.last_mut() {
-            entry.cues = Some(cues);
+            entry.cues = Some(delta);
         }
     }
 
@@ -159,10 +224,10 @@ impl DesktopSession {
             .ok_or(DesktopError::NoSongLoaded)?;
         self.redo_stack.push(HistoryEntry {
             song: current_song,
-            cues: previous.cues.as_ref().map(|_| self.automation.cues.clone()),
+            cues: previous.cues.clone(),
         });
 
-        self.restore_history_entry(previous, audio)?;
+        self.restore_history_entry(previous, true, audio)?;
         Ok(self.snapshot())
     }
 
@@ -183,29 +248,30 @@ impl DesktopSession {
             .ok_or(DesktopError::NoSongLoaded)?;
         self.undo_stack.push(HistoryEntry {
             song: current_song,
-            cues: next.cues.as_ref().map(|_| self.automation.cues.clone()),
+            cues: next.cues.clone(),
         });
         if self.undo_stack.len() > 50 {
             self.undo_stack.remove(0);
         }
 
-        self.restore_history_entry(next, audio)?;
+        self.restore_history_entry(next, false, audio)?;
         Ok(self.snapshot())
     }
 
-    /// Devuelve la sesión al estado de la entrada. Con cues guardadas se
-    /// restauran junto a la canción (todo o nada); sin ellas las cues de
-    /// automatización de las canciones que el deshacer devuelve a su sitio se
-    /// arrastran, porque el historial sólo apilaba `Song`.
+    /// Devuelve la sesión al estado de la entrada. Con delta de cues se aplica
+    /// (al revés al deshacer) junto a la canción (todo o nada); sin él las cues
+    /// de automatización de las canciones que el deshacer devuelve a su sitio
+    /// se arrastran, porque el historial sólo apilaba `Song`.
     fn restore_history_entry(
         &mut self,
         entry: HistoryEntry,
+        reverse: bool,
         audio: &AudioController,
     ) -> Result<(), DesktopError> {
         match entry.cues {
-            Some(cues) => {
+            Some(delta) => {
                 let mut automation = self.automation.clone();
-                automation.cues = cues;
+                delta.apply(&mut automation.cues, &mut automation.mix_scenes, reverse);
                 self.persist_song_and_automation(
                     entry.song,
                     Some(automation),

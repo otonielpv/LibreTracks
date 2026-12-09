@@ -327,7 +327,8 @@ fn an_entry_with_cues_restores_them_and_one_without_leaves_them_alone() {
     assert!(!original.is_empty(), "el fixture trae cues");
 
     // Paso con cues: las quitamos a la vez que el historial las recuerda.
-    session.push_history_entry_with_cues();
+    let delta = super::history::CueDelta::between(&original, &[], &[], &[]);
+    session.push_history_entry_with_cues(delta);
     session.redo_stack.clear();
     let song = song_of(&session);
     let mut automation = session.automation.clone();
@@ -717,4 +718,84 @@ fn editing_a_placed_cue_clears_its_origin() {
     cue.name = "Retocado".into();
     session.upsert_automation_cue(cue, &audio).expect("editar");
     assert_eq!(session.automation.cues[0].origin, None);
+}
+
+/// Deshacer una colocación solo quita lo suyo: un cue hecho a mano después (sin
+/// entrada de historial) y las escenas ajenas se quedan; las escenas que creó
+/// el lote se van con él.
+#[test]
+fn undoing_a_placement_keeps_cues_made_by_hand_afterwards() {
+    let (mut session, audio) = automation_session();
+    session
+        .place_cue_items(
+            &[request(
+                automation_item("e", vec![apply_scene("Coro", Some(scene("x", "Coro", 0.5)))]),
+                10.0,
+            )],
+            None, &[], None, &audio,
+        )
+        .expect("colocar con escena");
+    assert_eq!(session.automation.mix_scenes.len(), 1);
+    let placed_id = session.automation.cues[0].id.clone();
+
+    // A mano, después: no apila historial.
+    let mut manual = session.automation.cues[0].clone();
+    manual.id = "a-mano".into();
+    manual.at_seconds = 20.0;
+    manual.origin = None;
+    session.upsert_automation_cue(manual, &audio).expect("a mano");
+    assert_eq!(session.automation.cues.len(), 2);
+
+    session.undo_action(&audio).expect("deshacer");
+    let ids: Vec<_> = session.automation.cues.iter().map(|c| c.id.clone()).collect();
+    assert_eq!(ids, vec!["a-mano".to_string()], "el de a mano se queda y el colocado se va");
+    assert!(ids.iter().all(|id| id != &placed_id));
+    assert!(session.automation.mix_scenes.is_empty(), "la escena creada por el lote también");
+
+    session.redo_action(&audio).expect("rehacer");
+    assert_eq!(session.automation.cues.len(), 2);
+    assert_eq!(session.automation.mix_scenes.len(), 1);
+}
+
+/// Elegir una escena o un pad para una referencia sin casar la resuelve a esa
+/// elección (sin guardar nada más); un id que no existe se rechaza.
+#[test]
+fn scenes_and_pads_can_be_assigned_to_an_existing_choice() {
+    use libretracks_core::AutomationAction;
+    let (mut session, audio) = automation_session();
+    session.automation.mix_scenes = vec![scene("real", "Estribillo real", 0.5)];
+    let requests = [request(automation_item("e", vec![apply_scene("Coro", None)]), 10.0)];
+
+    let (_, outcome) = session.place_cue_items(&requests, None, &[], None, &audio).expect("pedir");
+    assert_eq!(outcome.needs_assignment.len(), 1);
+    assert_eq!(outcome.needs_assignment[0].kind, AssignmentKind::Scene);
+
+    let bad = [CueAssignment { kind: AssignmentKind::Scene, name: "Coro".into(), choice: Some("no-existe".into()) }];
+    assert!(session.place_cue_items(&requests, None, &bad, None, &audio).is_err());
+
+    let good = [CueAssignment { kind: AssignmentKind::Scene, name: "Coro".into(), choice: Some("real".into()) }];
+    session.place_cue_items(&requests, None, &good, None, &audio).expect("asignar escena");
+    match &session.automation.cues[0].actions[0] {
+        AutomationAction::ApplyScene { scene_id, .. } => assert_eq!(scene_id, "real"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(session.automation.mix_scenes.len(), 1, "no se crea ninguna escena");
+
+    // Pads: la elección debe estar instalada.
+    let pad_item = automation_item("p", vec![PortableAction::SetPad {
+        enabled: true,
+        pad: PadRef { pad_id: "ausente".into(), name: "Cálido".into() },
+        pad_key: 0, volume: 0.7, output: "master".into(), fade_in_seconds: None, fade_out_seconds: None,
+    }]);
+    let installed = vec![("organic".to_string(), "Organic".to_string())];
+    let ask = session
+        .place_cue_items(&[request(pad_item.clone(), 20.0)], None, &[], Some(&installed), &audio)
+        .expect("pedir pad");
+    assert_eq!(ask.1.needs_assignment[0].kind, AssignmentKind::Pad);
+    let choose = [CueAssignment { kind: AssignmentKind::Pad, name: "Cálido".into(), choice: Some("organic".into()) }];
+    session
+        .place_cue_items(&[request(pad_item, 20.0)], None, &choose, Some(&installed), &audio)
+        .expect("asignar pad");
+    let last = session.automation.cues.last().unwrap();
+    assert!(matches!(&last.actions[0], AutomationAction::SetPad { pad_id, .. } if pad_id == "organic"));
 }

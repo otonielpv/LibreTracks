@@ -3573,8 +3573,9 @@ export type CueAssignmentKind = "track" | "marker" | "song" | "scene" | "pad";
 
 /**
  * La decisión para una referencia sin casar. `choice` = id de la pista elegida
- * (se guarda el nombre como alias); `null` = omitir esa acción. Vale para todo
- * el lote. Solo las pistas admiten elegir.
+ * (se guarda el nombre como alias), de la escena o del pad ya existentes;
+ * `null` = omitir esa acción. Vale para todo el lote. Marcas y canciones solo
+ * se pueden omitir.
  */
 export type CueAssignment = {
   kind: CueAssignmentKind;
