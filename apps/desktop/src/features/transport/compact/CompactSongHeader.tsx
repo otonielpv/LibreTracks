@@ -17,7 +17,7 @@ import { useDismissOnBack } from "../mobile/backNavigation";
 import { openRenderSong } from "../render/renderStore";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
 import { openApplyCues } from "../cues/applyCuesStore";
-import { saveSongCuesAsPack } from "../cues/applyCuesActions";
+import { exportSongCues, saveSongCuesAsPack } from "../cues/applyCuesActions";
 import { ArrangementBadge } from "../structure/ArrangementBadge";
 import { KeySequenceLabel } from "../keyChanges/SoundingKeyLabel";
 import { openStructureEditor } from "../structure/structureEditor";
@@ -417,6 +417,16 @@ export function CompactSongHeaderComponent({
                 }}
               >
                 {t("cues.apply.saveSongPack")}
+              </button>
+              <button
+                type="button"
+                className="lt-compact-clip-menu-item"
+                onClick={() => {
+                  setContextMenu(null);
+                  void exportSongCues(region.id);
+                }}
+              >
+                {t("cues.export.song")}
               </button>
               <div className="lt-compact-clip-menu-divider" aria-hidden="true" />
               <button

@@ -4727,7 +4727,8 @@
     "filterReaper": "Proyecto Reaper",
     "filterAbleton": "Proyecto Ableton Live",
     "filterAudioAndVideo": "Audio y vídeo",
-    "filterVideo": "Vídeo"
+    "filterVideo": "Vídeo",
+    "exportCues": "Exportar pack de cues"
   },
   "cues": {
     "nav": "Cues",
@@ -4755,7 +4756,9 @@
       "placed_one": "{{count}} cue colocado.",
       "placed_other": "{{count}} cues colocados.",
       "placed_many": "{{count}} cues colocados.",
-      "applied": "Pack aplicado: {{placed}} colocados, {{kept}} mantenidos."
+      "applied": "Pack aplicado: {{placed}} colocados, {{kept}} mantenidos.",
+      "imported": "{{count}} cues añadidos a la biblioteca.",
+      "exported": "«{{name}}» exportado."
     },
     "assign": {
       "title": "Asignar lo que falta",
@@ -4809,6 +4812,26 @@
       "remove": "Quitar regla",
       "add": "Añadir regla",
       "save": "Guardar"
-    }
+    },
+    "import": {
+      "title": "Importar cues",
+      "button": "Importar…",
+      "summary": "Se han encontrado {{items}} cues y {{rules}} reglas.",
+      "addToLibrary": "Añadir a la biblioteca",
+      "applyHere": "Aplicar a esta canción",
+      "warn": {
+        "sysexSkipped": "{{file}}: se omitieron {{count}} mensajes SysEx.",
+        "unsupportedMessages": "{{file}}: se omitieron {{count}} mensajes MIDI no admitidos.",
+        "sessionClipsSkipped": "{{file}}: se omitieron {{count}} clips de la vista Session (solo se lee el Arrangement).",
+        "fileError": "No se pudo leer {{file}}: {{detail}}",
+        "newerVersion": "{{file}} viene de un LibreTracks más nuevo (formato {{count}}). Lo que esta versión no entiende se ha dejado fuera.",
+        "unknownActionsSkipped": "{{file}}: se dejaron fuera {{count}} acciones que esta versión no conoce.",
+        "unknownItemsSkipped": "{{file}}: se dejaron fuera {{count}} elementos o reglas que esta versión no conoce."
+      }
+    },
+    "export": {
+      "song": "Exportar cues de esta canción…"
+    },
+    "exportAction": "Exportar como .ltcues"
   }
 }

@@ -24,6 +24,7 @@ const SOLID: Record<Rgb, string> = {
 const GUIDE: Record<ExternalDropKind, Rgb> = {
   audio: GREEN,
   video: GREEN,
+  cues: GREEN,
   package: ORANGE,
   external: RED,
   unknown: BLUE,
@@ -36,6 +37,7 @@ const BADGE: Record<ExternalDropKind, Rgb> = { ...GUIDE, external: ORANGE };
 export const EXTERNAL_DROP_LABELS: Record<ExternalDropKind, string> = {
   audio: "Audio",
   video: "Video",
+  cues: "Cues",
   package: "Package",
   external: "Reaper/Ableton",
   unknown: "Drop",

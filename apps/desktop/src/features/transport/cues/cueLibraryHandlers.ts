@@ -9,6 +9,8 @@ import {
   saveCuePack,
   updateCueItemMeta,
   applyCuePack,
+  exportCuePack,
+  type CueImportPreview,
   previewCuePack,
   type CueAssignment,
   type CueEntryKind,
@@ -200,6 +202,58 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
     return pack;
   }
 
+  /**
+   * Guarda lo leído de unos ficheros: sin reglas, cada elemento suelto
+   * (`save_cue_item`); con reglas, un pack con sus elementos dentro. Devuelve el
+   * pack guardado si lo hay.
+   */
+  async function saveImported(preview: CueImportPreview, name: string): Promise<CuePack | null> {
+    let saved: CuePack | null = null;
+    await runAction(async () => {
+      if (preview.rules.length === 0) {
+        for (const item of preview.items) store().setData(await saveCueItem(item));
+        setStatus(translate("cues.status.imported", { count: preview.items.length }));
+        return;
+      }
+      const draft: CuePack = {
+        format: "libretracks-cues",
+        version: 1,
+        id: "",
+        name,
+        items: preview.items,
+        rules: preview.rules,
+        scenes: preview.scenes ?? [],
+      };
+      const data = await saveCuePack(draft);
+      store().setData(data);
+      saved = data.packs.find((pack) => pack.name === name) ?? data.packs[data.packs.length - 1] ?? null;
+      setStatus(translate("cues.status.imported", { count: preview.items.length }));
+    });
+    return saved;
+  }
+
+  /** Exporta un pack (o un item suelto como pack sin reglas) a `.ltcues`. */
+  async function exportEntry(kind: CueEntryKind, id: string) {
+    const data = store().data;
+    const pack =
+      kind === "pack"
+        ? data.packs.find((p) => p.id === id)
+        : (() => {
+            const item = data.items.find((i) => i.id === id);
+            return item
+              ? ({ format: "libretracks-cues", version: 1, id: "", name: item.name, items: [item], rules: [], scenes: [] } as CuePack)
+              : undefined;
+          })();
+    if (!pack) return;
+    await exportPackFile(pack);
+  }
+
+  async function exportPackFile(pack: CuePack) {
+    await runAction(async () => {
+      if (await exportCuePack(pack)) setStatus(translate("cues.status.exported", { name: pack.name }));
+    });
+  }
+
   function cancelAssignment() {
     store().setPending(null);
   }
@@ -218,6 +272,9 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
     previewPack,
     applyPack,
     capturePackForSong,
+    saveImported,
+    exportEntry,
+    exportPackFile,
   };
 }
 

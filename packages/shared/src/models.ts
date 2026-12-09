@@ -3548,7 +3548,14 @@ export type CueEntryKind = "item" | "pack";
 
 /** Algo que el import de cues omitió o no pudo leer; la interfaz lo traduce por `code`. */
 export type CueImportWarning = {
-  code: "sysexSkipped" | "unsupportedMessages" | "sessionClipsSkipped" | "fileError";
+  code:
+    | "sysexSkipped"
+    | "unsupportedMessages"
+    | "sessionClipsSkipped"
+    | "fileError"
+    | "newerVersion"
+    | "unknownActionsSkipped"
+    | "unknownItemsSkipped";
   file: string;
   count: number;
   detail: string;
@@ -3559,6 +3566,9 @@ export type CueImportPreview = {
   items: CueItem[];
   rules: CuePlacementRule[];
   warnings: CueImportWarning[];
+  /** Solo de un `.ltcues`. */
+  scenes?: MixSceneSummary[];
+  packName?: string | null;
 };
 
 /** Un elemento de la biblioteca y dónde colocarlo (tiempo de vista). */

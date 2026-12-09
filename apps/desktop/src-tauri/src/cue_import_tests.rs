@@ -429,3 +429,54 @@ fn item_helper_types_are_what_the_panel_expects() {
     assert_eq!(json["warnings"][0]["count"], 2);
     assert!(json["items"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn ltcues_round_trip_keeps_items_and_rules_with_fresh_ids() {
+    let mut pack = libretracks_core::cue_library::CuePack::new("p1", "Mi pack");
+    let item = import_midi_file(
+        &smf(0, 480, &[track(None, &[(0, note_on(0, 60, 100)), (480, note_off(0, 60))])]),
+        "n",
+        "n.mid",
+    )
+    .unwrap()
+    .items
+    .remove(0);
+    let old_id = item.id.clone();
+    pack.rules.push(PlacementRule {
+        id: "r1".into(),
+        item_ids: vec![old_id.clone()],
+        anchor: Anchor::SongStart,
+        offset: MusicalTime::Quarters { count: 2.0 },
+    });
+    pack.items.push(item);
+    let bytes = serde_json::to_vec(&pack).unwrap();
+    let preview = import_ltcues(&bytes, "p.ltcues").unwrap();
+    assert_eq!(preview.items.len(), 1);
+    assert_eq!(preview.pack_name.as_deref(), Some("Mi pack"));
+    assert_ne!(preview.items[0].id, old_id, "los ids se renuevan");
+    assert_eq!(preview.rules[0].item_ids, vec![preview.items[0].id.clone()]);
+    assert!(preview.warnings.is_empty());
+}
+
+#[test]
+fn ltcues_unknown_action_is_skipped_with_a_warning_and_newer_version_still_reads() {
+    let json = serde_json::json!({
+        "format": "libretracks-cues",
+        "version": 99,
+        "name": "Futuro",
+        "items": [{
+            "id": "a", "name": "X", "group": "",
+            "body": { "type": "automation", "actions": [
+                { "type": "setTrackMute", "track": { "name": "Bajo", "kind": "audio" }, "muted": true },
+                { "type": "teleport", "where": "moon" }
+            ]}
+        }],
+        "rules": []
+    });
+    let preview = import_ltcues(json.to_string().as_bytes(), "f.ltcues").unwrap();
+    let CueBody::Automation { actions, .. } = &preview.items[0].body else { panic!("automation") };
+    assert_eq!(actions.len(), 1);
+    assert!(preview.warnings.iter().any(|w| w.code == "newerVersion" && w.count == 99));
+    assert!(preview.warnings.iter().any(|w| w.code == "unknownActionsSkipped" && w.count == 1));
+    assert!(import_ltcues(b"{\"format\":\"otro\"}", "z.ltcues").is_err());
+}

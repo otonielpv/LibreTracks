@@ -101,7 +101,7 @@ import { openRenderSong } from "../render/renderStore";
 import { isGuestMirrorMode } from "../desktopApi";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
 import { openApplyCues } from "../cues/applyCuesStore";
-import { saveSongCuesAsPack } from "../cues/applyCuesActions";
+import { exportSongCues, saveSongCuesAsPack } from "../cues/applyCuesActions";
 import { openSongInfo } from "../songInfo/songInfoStore";
 import { openStructureEditor } from "../structure/structureEditor";
 import { tempoRampAction } from "../tempo/tempoRampAction";
@@ -663,6 +663,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         { label: t("transport.songInfo.menu"), onSelect: () => openSongInfo(region.id) },
         { label: t("cues.apply.menu"), onSelect: () => openApplyCues({ regionIds: [region.id] }) },
         { label: t("cues.apply.saveSongPack"), onSelect: () => void saveSongCuesAsPack(region.id) },
+        { label: t("cues.export.song"), onSelect: () => void exportSongCues(region.id) },
       ]),
       {
         label: t("transport.menu.deleteSong"),

@@ -40,6 +40,8 @@ import {
   type TimelineTrackSummary,
 } from "./pendingAudioImports";
 import { pickFilesViaWebView, stageFileForImport } from "./mobileFilePicker";
+import { previewCueFiles, routeCueDrop } from "../cues/cueFiles";
+import { AUTOMATION_TRACK_ID } from "./pendingAudioImports";
 import {
   runNativeLibraryImport,
 } from "./mobileLibraryImport";
@@ -1843,6 +1845,11 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
       return;
     }
 
+    if (classification.kind === "cues") {
+      void previewCueFiles(classification.cuePaths);
+      return;
+    }
+
     if (classification.kind === "package") {
       // Non-blocking (no `busy: true`) — see handleExternalTimelineDrop. The
       // import runs off the session lock and must not raise the shell overlay.
@@ -2087,6 +2094,25 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
       if (NATIVE_DND_DEBUG_ENABLED) {
         deps().setNativeDropDebugCandidates([]);
       }
+      return;
+    }
+
+    // Cue files (.mid, .alc, .ltcues; .als over the cues panel or a lane) go
+    // to the cue library, never to the audio importer.
+    if (
+      routeCueDrop({
+        paths: args.paths,
+        position: args.position,
+        resolveDrop: resolveTimelineDropFromClientPoint,
+        isMidiTrack: (trackId) =>
+          deps().song?.tracks.find((track) => track.id === trackId)?.kind === "midi",
+        isAutomationTrack: (trackId) => trackId === AUTOMATION_TRACK_ID,
+        regionAt: (x, y) => {
+          const hit = resolveCompactRegionAtPoint(x, y);
+          return hit.hit ? hit.regionId : null;
+        },
+      })
+    ) {
       return;
     }
 

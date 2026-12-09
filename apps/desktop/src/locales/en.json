@@ -4656,7 +4656,8 @@
     "filterReaper": "Reaper project",
     "filterAbleton": "Ableton Live project",
     "filterAudioAndVideo": "Audio and video",
-    "filterVideo": "Video"
+    "filterVideo": "Video",
+    "exportCues": "Export cue pack"
   },
   "cues": {
     "nav": "Cues",
@@ -4683,7 +4684,9 @@
       "packSaved": "Pack “{{name}}” saved to the cue library.",
       "placed_one": "{{count}} cue placed.",
       "placed_other": "{{count}} cues placed.",
-      "applied": "Pack applied: {{placed}} placed, {{kept}} kept."
+      "applied": "Pack applied: {{placed}} placed, {{kept}} kept.",
+      "imported": "{{count}} cues added to the library.",
+      "exported": "“{{name}}” exported."
     },
     "assign": {
       "title": "Assign what is missing",
@@ -4737,6 +4740,26 @@
       "remove": "Remove rule",
       "add": "Add rule",
       "save": "Save"
-    }
+    },
+    "import": {
+      "title": "Import cues",
+      "button": "Import…",
+      "summary": "{{items}} cues and {{rules}} rules found.",
+      "addToLibrary": "Add to library",
+      "applyHere": "Apply to this song",
+      "warn": {
+        "sysexSkipped": "{{file}}: {{count}} SysEx messages were skipped.",
+        "unsupportedMessages": "{{file}}: {{count}} unsupported MIDI messages were skipped.",
+        "sessionClipsSkipped": "{{file}}: {{count}} Session View clips were skipped (only the Arrangement is read).",
+        "fileError": "{{file}} could not be read: {{detail}}",
+        "newerVersion": "{{file}} comes from a newer LibreTracks (format {{count}}). Anything this version does not understand was left out.",
+        "unknownActionsSkipped": "{{file}}: {{count}} actions this version does not know were left out.",
+        "unknownItemsSkipped": "{{file}}: {{count}} items or rules this version does not know were left out."
+      }
+    },
+    "export": {
+      "song": "Export this song's cues…"
+    },
+    "exportAction": "Export as .ltcues"
   }
 }

@@ -1,0 +1,110 @@
+import { open } from "@tauri-apps/plugin-dialog";
+
+import { isMobileApp, readCueFiles } from "../desktopApi";
+import { isCueFilePath } from "../library/dragDrop";
+import { pickFilesViaWebView, stageFileForImport } from "../library/mobileFilePicker";
+import { useCueImportStore } from "./cueImportStore";
+import { useCueLibraryStore } from "./cueLibraryStore";
+import type { TimelineDrop } from "./cueDropTarget";
+
+export const CUE_FILE_FILTER = ["ltcues", "mid", "midi", "alc", "als"];
+
+/** Fichero → nombre sin extensión, para nombrar el pack. */
+export function cueFileStem(path: string): string {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
+/**
+ * «Importar…» del panel. Escritorio: diálogo nativo. Móvil: el selector de
+ * documentos del WebView (`.ltcues` no tiene tipo MIME conocido, así que no se
+ * filtra por `accept` y se valida por extensión).
+ */
+export async function pickCueFiles(): Promise<string[]> {
+  if (isMobileApp) {
+    const files = await pickFilesViaWebView(undefined, true);
+    const accepted = files.filter((file) =>
+      CUE_FILE_FILTER.includes(file.name.split(".").pop()?.toLowerCase() ?? ""),
+    );
+    const paths: string[] = [];
+    for (const [index, file] of accepted.entries()) {
+      paths.push(await stageFileForImport(file, index === 0));
+    }
+    return paths;
+  }
+  const picked = await open({
+    multiple: true,
+    directory: false,
+    filters: [{ name: "Cues", extensions: CUE_FILE_FILTER }],
+  });
+  if (!picked) return [];
+  return Array.isArray(picked) ? picked : [picked];
+}
+
+/** Lee los ficheros y abre el diálogo de importación (nada se guarda aún). */
+export async function previewCueFiles(paths: string[], regionId?: string | null) {
+  if (paths.length === 0) return;
+  const preview = await readCueFiles(paths);
+  useCueImportStore.getState().show({
+    preview,
+    defaultName: preview.packName?.trim() || cueFileStem(paths[0]),
+    regionId,
+  });
+}
+
+/**
+ * Soltar ficheros de cues sobre un carril MIDI o de automatización: se leen y
+ * se colocan ahí, en el instante del drop (las reglas se ignoran).
+ */
+export async function placeCueFilesAt(paths: string[], drop: TimelineDrop, targetTrackId: string | null) {
+  const handlers = useCueLibraryStore.getState().handlers;
+  if (!handlers) return;
+  const preview = await readCueFiles(paths);
+  await handlers.place(
+    preview.items.map((item) => ({ item, atSeconds: Math.max(0, drop.dropSeconds) })),
+    targetTrackId,
+  );
+}
+
+export type CueDropContext = {
+  paths: string[];
+  position: { x: number; y: number };
+  resolveDrop: (clientX: number, clientY: number) => TimelineDrop;
+  isMidiTrack: (trackId: string) => boolean;
+  isAutomationTrack: (trackId: string) => boolean;
+  /** Canción bajo el punto (regla, Setlist o Compacta), si la hay. */
+  regionAt: (clientX: number, clientY: number) => string | null;
+};
+
+/**
+ * Despacha un drop nativo de ficheros de cues. `true` = lo ha tomado. Un drop
+ * mezclado con audio u otras cosas no pasa por aquí: lo rechaza la
+ * clasificación («mixed»), como con los paquetes.
+ */
+export function routeCueDrop(context: CueDropContext): boolean {
+  const { paths, position } = context;
+  const element = document.elementFromPoint(position.x, position.y);
+  const overPanel = !!element?.closest(".lt-cue-library");
+  const destination = overPanel || element?.closest(".lt-track-lane") ? "cues" : undefined;
+  if (!paths.length || !paths.every((path) => isCueFilePath(path, destination))) return false;
+
+  if (overPanel) {
+    void previewCueFiles(paths);
+    return true;
+  }
+  const regionId = context.regionAt(position.x, position.y);
+  if (regionId) {
+    void previewCueFiles(paths, regionId);
+    return true;
+  }
+  const drop = context.resolveDrop(position.x, position.y);
+  const track = drop.targetTrackId;
+  if (drop.isOverTimeline && track && (context.isMidiTrack(track) || context.isAutomationTrack(track))) {
+    void placeCueFilesAt(paths, drop, context.isMidiTrack(track) ? track : null);
+    return true;
+  }
+  // En cualquier otro punto del timeline: a la biblioteca, para decidir allí.
+  void previewCueFiles(paths);
+  return true;
+}

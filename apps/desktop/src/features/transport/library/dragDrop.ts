@@ -32,6 +32,15 @@ export function isVideoFilePath(path: string): boolean {
 // .ltpkg. Single-file only (mixing with audio/other files is rejected).
 const EXTERNAL_PROJECT_EXTENSIONS = new Set(["rpp", "als"]);
 
+/** Cue files (plan cue-library): MIDI, Ableton clips and `.ltcues`. `.als` is
+ * a cue file only when dropped where cues are wanted (D12). */
+const CUE_FILE_EXTENSIONS = new Set(["mid", "midi", "alc", "ltcues"]);
+
+export function isCueFilePath(path: string, destination?: "cues"): boolean {
+  const extension = fileExtension(pathFileName(path));
+  return CUE_FILE_EXTENSIONS.has(extension) || (destination === "cues" && extension === "als");
+}
+
 /** True for file names the compact + DAW drop pipelines actually
  * accept (any supported audio extension, a LibreTracks package, or a
  * Reaper/Ableton project). Used to reject unsupported drops at the entry
@@ -45,7 +54,8 @@ export function isAcceptedDroppedFileName(name: string): boolean {
     ext === "ltpkg" ||
     SUPPORTED_AUDIO_EXTENSIONS.has(ext) ||
     SUPPORTED_VIDEO_EXTENSIONS.has(ext) ||
-    EXTERNAL_PROJECT_EXTENSIONS.has(ext)
+    EXTERNAL_PROJECT_EXTENSIONS.has(ext) ||
+    CUE_FILE_EXTENSIONS.has(ext)
   );
 }
 
@@ -105,6 +115,7 @@ export type ExternalDropKind =
   | "external"
   | "audio"
   | "video"
+  | "cues"
   | "mixed"
   | "unsupported"
   | "unknown";
@@ -237,6 +248,10 @@ export type NativeDroppedPathClassification =
   | {
       kind: "video";
       videoPaths: string[];
+    }
+  | {
+      kind: "cues";
+      cuePaths: string[];
     }
   | {
       kind: "mixed";
@@ -409,7 +424,17 @@ export function droppedFilePaths(files: File[]): string[] | null {
   return paths.every(Boolean) ? paths : null;
 }
 
-export function classifyDroppedPaths(paths: string[]): NativeDroppedPathClassification {
+export function classifyDroppedPaths(
+  paths: string[],
+  /** Where the drop landed, when it is somewhere cues are wanted (D12). */
+  destination?: "cues",
+): NativeDroppedPathClassification {
+  const cuePaths = paths.filter((path) => isCueFilePath(path, destination));
+  if (cuePaths.length > 0) {
+    return cuePaths.length === paths.length
+      ? { kind: "cues", cuePaths }
+      : { kind: "mixed", paths };
+  }
   const packagePaths: string[] = [];
   const externalPaths: string[] = [];
   const audioPaths: string[] = [];

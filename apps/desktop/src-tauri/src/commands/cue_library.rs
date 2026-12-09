@@ -201,3 +201,31 @@ pub fn capture_cue_pack(
 pub fn read_cue_files(paths: Vec<String>) -> Result<crate::cue_import::CueImportPreview, String> {
     crate::cue_import::read_cue_files(&paths)
 }
+
+/// Exporta un pack como `.ltcues` (D14) con el diálogo de guardar de la
+/// plataforma. `false` si el usuario cancela. Escribe en esta máquina, así que
+/// en sesiones de red es `local`.
+#[tauri::command]
+pub async fn export_cue_pack(app: AppHandle, pack: CuePack) -> Result<bool, String> {
+    let suggested = format!("{}.ltcues", crate::state::slugify(&pack.name));
+    let Some(target) = crate::commands::project::pick_export_target_async(
+        &app,
+        &crate::infra::ui_text::ui_text("nativeDialogs.exportCues"),
+        "LibreTracks Cues",
+        &["ltcues"],
+        &suggested,
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
+    let bytes = serde_json::to_vec_pretty(&pack).map_err(|error| error.to_string())?;
+    let write_path = target.write_path().to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::write(&write_path, &bytes).map_err(|error| error.to_string())?;
+        target.finish(&app)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    Ok(true)
+}

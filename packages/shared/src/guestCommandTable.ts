@@ -130,6 +130,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   duplicate_cue_entry: "local",
   delete_cue_entry: "local",
   read_cue_files: "local",
+  export_cue_pack: "local",
   list_custom_voice_cues: "view",
   get_song_sections_preview: "view",
   get_missing_media: "view",
@@ -499,4 +500,5 @@ export const GUEST_LOCAL_COMMANDS: ReadonlySet<string> = new Set([
   "duplicate_cue_entry",
   "delete_cue_entry",
   "read_cue_files",
+  "export_cue_pack",
 ]);

@@ -11,8 +11,10 @@ use std::path::Path;
 
 use libretracks_core::cue_library::{
     Anchor, CueBody, CueItem, MidiDestination, MusicalTime, Occurrence, PlacementRule,
-    PortableMidiEvent, PortableMidiKind, PortableSection,
+    PortableAction, PortableMidiEvent, PortableMidiKind, PortableSection, CUE_PACK_FORMAT,
+    CUE_PACK_VERSION,
 };
+use libretracks_core::mix_scene::MixScene;
 use libretracks_core::section_vocab::canonical_section;
 use libretracks_core::MidiEventKind;
 use libretracks_project::cue_library::new_entry_id;
@@ -41,6 +43,10 @@ pub struct CueImportPreview {
     pub items: Vec<CueItem>,
     pub rules: Vec<PlacementRule>,
     pub warnings: Vec<CueImportWarning>,
+    /// Escenas embebidas de un `.ltcues` (los demás formatos no las traen).
+    pub scenes: Vec<MixScene>,
+    /// Nombre del pack de un `.ltcues`.
+    pub pack_name: Option<String>,
 }
 
 fn warning(code: &str, file: &str, count: usize, detail: &str) -> CueImportWarning {
@@ -64,6 +70,10 @@ pub fn read_cue_files(paths: &[String]) -> Result<CueImportPreview, String> {
                 read_any = true;
                 preview.items.extend(one.items);
                 preview.rules.extend(one.rules);
+                preview.scenes.extend(one.scenes);
+                if preview.pack_name.is_none() {
+                    preview.pack_name = one.pack_name;
+                }
                 preview.warnings.extend(one.warnings);
             }
             Err(error) => {
@@ -97,6 +107,11 @@ pub fn read_cue_file(path: &Path) -> Result<CueImportPreview, String> {
         }
         "alc" => ableton_preview(&scan_ableton_midi(path, true)?, &file_stem(path), &name),
         "als" => ableton_preview(&scan_ableton_midi(path, false)?, &file_stem(path), &name),
+        "ltcues" => {
+            let bytes =
+                std::fs::read(path).map_err(|error| format!("no se pudo leer {name}: {error}"))?;
+            import_ltcues(&bytes, &name)
+        }
         "alp" => Err(
             "Los Live Packs (.alp) son un formato cerrado de Ableton y no se pueden leer: \
              abre el pack en Ableton y arrastra aquí los clips (.alc) o la sesión (.als)."
@@ -104,6 +119,94 @@ pub fn read_cue_file(path: &Path) -> Result<CueImportPreview, String> {
         ),
         other => Err(format!("formato no reconocido: .{other}")),
     }
+}
+
+/// `.ltcues` (D14): lectura tolerante. Una acción, un item o una regla que esta
+/// versión no entiende se omite con un aviso en lugar de hundir el pack; un
+/// `version` mayor se lee igual y avisa. Los ids de los items se renuevan para
+/// que importar no pise lo que ya hay en la biblioteca.
+pub fn import_ltcues(bytes: &[u8], file: &str) -> Result<CueImportPreview, String> {
+    let mut value: serde_json::Value = serde_json::from_slice(bytes)
+        .map_err(|error| format!("{file} no es un pack de cues válido: {error}"))?;
+    if value.get("format").and_then(serde_json::Value::as_str) != Some(CUE_PACK_FORMAT) {
+        return Err(format!("{file} no es un pack de cues de LibreTracks"));
+    }
+    let mut preview = CueImportPreview::default();
+    let version = value
+        .get("version")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(1) as u32;
+    if version > CUE_PACK_VERSION {
+        preview
+            .warnings
+            .push(warning("newerVersion", file, version as usize, ""));
+    }
+
+    let mut skipped_actions = 0usize;
+    let mut skipped_items = 0usize;
+    let mut id_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let raw_items = value
+        .get_mut("items")
+        .and_then(serde_json::Value::as_array_mut)
+        .map(std::mem::take)
+        .unwrap_or_default();
+    for mut raw in raw_items {
+        if let Some(actions) = raw
+            .pointer_mut("/body/actions")
+            .and_then(serde_json::Value::as_array_mut)
+        {
+            let before = actions.len();
+            actions.retain(|action| serde_json::from_value::<PortableAction>(action.clone()).is_ok());
+            skipped_actions += before - actions.len();
+        }
+        match serde_json::from_value::<CueItem>(raw) {
+            Ok(mut item) => {
+                let fresh = new_entry_id("item");
+                id_map.insert(std::mem::replace(&mut item.id, fresh.clone()), fresh);
+                preview.items.push(item);
+            }
+            Err(_) => skipped_items += 1,
+        }
+    }
+    let raw_rules = value
+        .get_mut("rules")
+        .and_then(serde_json::Value::as_array_mut)
+        .map(std::mem::take)
+        .unwrap_or_default();
+    for raw in raw_rules {
+        match serde_json::from_value::<PlacementRule>(raw) {
+            Ok(mut rule) => {
+                rule.item_ids = rule
+                    .item_ids
+                    .iter()
+                    .filter_map(|id| id_map.get(id).cloned())
+                    .collect();
+                if !rule.item_ids.is_empty() {
+                    preview.rules.push(rule);
+                }
+            }
+            Err(_) => skipped_items += 1,
+        }
+    }
+    if let Some(scenes) = value.get("scenes") {
+        preview.scenes = serde_json::from_value(scenes.clone()).unwrap_or_default();
+    }
+    preview.pack_name = value
+        .get("name")
+        .and_then(serde_json::Value::as_str)
+        .filter(|name| !name.trim().is_empty())
+        .map(str::to_string);
+    if skipped_actions > 0 {
+        preview
+            .warnings
+            .push(warning("unknownActionsSkipped", file, skipped_actions, ""));
+    }
+    if skipped_items > 0 {
+        preview
+            .warnings
+            .push(warning("unknownItemsSkipped", file, skipped_items, ""));
+    }
+    Ok(preview)
 }
 
 fn file_name(path: &Path) -> String {

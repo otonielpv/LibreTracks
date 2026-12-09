@@ -3553,6 +3553,11 @@ export async function readCueFiles(paths: string[]): Promise<CueImportPreview> {
   return invokeCommand<CueImportPreview>("read_cue_files", { paths });
 }
 
+/** Exporta un pack como `.ltcues` con el diálogo de guardar. `false` si se cancela. */
+export async function exportCuePack(pack: CuePack): Promise<boolean> {
+  return invokeCommand<boolean>("export_cue_pack", { pack });
+}
+
 /** Clips MIDI y cues de la sesión abierta como elementos portables, sin guardarlos. */
 export async function captureCueItems(args: {
   clipIds: string[];

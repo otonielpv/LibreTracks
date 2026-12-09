@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CueEntryKind, CueItem, CuePack } from "../desktopApi";
 import { editPackRules, openApplyCuesToAll } from "./applyCuesActions";
 import { startCuePointerDrag } from "./cueDrop";
+import { pickCueFiles, previewCueFiles } from "./cueFiles";
 import { resolveCueDropTarget, type TimelineDrop } from "./cueDropTarget";
 import { useCueLibraryStore } from "./cueLibraryStore";
 import "./cueLibrary.css";
@@ -67,6 +68,9 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
       </button>
       <button type="button" aria-label={t("cues.group")} title={t("cues.group")} onClick={() => void handlers?.setGroup(kind, id, group)}>
         <span className="material-symbols-outlined">folder</span>
+      </button>
+      <button type="button" aria-label={t("cues.exportAction")} title={t("cues.exportAction")} onClick={() => void handlers?.exportEntry(kind, id)}>
+        <span className="material-symbols-outlined">ios_share</span>
       </button>
       <button type="button" aria-label={t("cues.duplicate")} title={t("cues.duplicate")} onClick={() => void handlers?.duplicate(kind, id)}>
         <span className="material-symbols-outlined">content_copy</span>
@@ -144,6 +148,13 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
           aria-label={t("cues.search")}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <button
+          type="button"
+          className="lt-folder-library-add"
+          onClick={() => void pickCueFiles().then((paths) => previewCueFiles(paths))}
+        >
+          {t("cues.import.button")}
+        </button>
       </div>
       <div className="lt-cue-body">
         {isLoading && isEmpty ? <p className="lt-cue-empty">{t("cues.loading")}</p> : null}

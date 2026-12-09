@@ -16,6 +16,13 @@ export async function saveSongCuesAsPack(regionId: string) {
   useApplyCuesStore.getState().edit(pack, quartersPerBar(song?.timeSignature));
 }
 
+/** «Exportar cues de esta canción…»: `capture_cue_pack` y guardar como `.ltcues`. */
+export async function exportSongCues(regionId: string) {
+  const handlers = useCueLibraryStore.getState().handlers;
+  const pack = await handlers?.capturePackForSong(regionId);
+  if (pack) await handlers?.exportPackFile(pack);
+}
+
 /** «Editar reglas» de un pack de la biblioteca. */
 export function editPackRules(packId: string) {
   const pack = useCueLibraryStore.getState().data.packs.find((p) => p.id === packId);

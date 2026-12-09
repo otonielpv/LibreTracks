@@ -125,7 +125,8 @@
     "update_cue_item_meta",
     "duplicate_cue_entry",
     "delete_cue_entry",
-    "read_cue_files"
+    "read_cue_files",
+    "export_cue_pack"
   ],
   "view": [
     "list_custom_voice_cues",

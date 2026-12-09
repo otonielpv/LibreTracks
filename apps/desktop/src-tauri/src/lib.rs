@@ -791,6 +791,7 @@ pub fn run() {
             commands::cue_library::apply_cue_pack,
             commands::cue_library::capture_cue_pack,
             commands::cue_library::read_cue_files,
+            commands::cue_library::export_cue_pack,
             commands::eq_presets::list_eq_presets,
             commands::eq_presets::save_eq_preset,
             commands::eq_presets::delete_eq_preset,

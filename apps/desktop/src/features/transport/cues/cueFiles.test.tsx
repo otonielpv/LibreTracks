@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import "../../../shared/i18n";
+
+const api = vi.hoisted(() => ({
+  readCueFiles: vi.fn(),
+  saveCueItem: vi.fn(),
+  saveCuePack: vi.fn(),
+  placeCueItems: vi.fn(),
+  listCueLibrary: vi.fn(),
+}));
+const picker = vi.hoisted(() => ({
+  pickFilesViaWebView: vi.fn(),
+  stageFileForImport: vi.fn(),
+}));
+const mobile = vi.hoisted(() => ({ value: false }));
+
+vi.mock("../desktopApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../desktopApi")>()),
+  ...api,
+  get isMobileApp() {
+    return mobile.value;
+  },
+}));
+vi.mock("../library/mobileFilePicker", () => picker);
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
+
+import type { CueItem } from "../desktopApi";
+import { classifyDroppedPaths } from "../library/dragDrop";
+import { useApplyCuesStore } from "./applyCuesStore";
+import { CueImportDialog } from "./CueImportDialog";
+import { pickCueFiles, routeCueDrop, type CueDropContext } from "./cueFiles";
+import { useCueImportStore, resetCueImportStore } from "./cueImportStore";
+import { createCueLibraryHandlers } from "./cueLibraryHandlers";
+import { resetCueLibraryStore, useCueLibraryStore } from "./cueLibraryStore";
+
+const item = (id: string): CueItem => ({ id, name: id, group: "", body: { type: "midi", events: [] } }) as never;
+
+function setup() {
+  const handlers = createCueLibraryHandlers({
+    runAction: async (work) => work(),
+    applyPlaybackSnapshot: vi.fn(),
+    setStatus: vi.fn(),
+    translate: (key) => key,
+    refreshSongView: vi.fn(async () => undefined),
+    getSong: () => null,
+    promptText: async () => null,
+  });
+  useCueLibraryStore.getState().setHandlers(handlers);
+}
+
+function context(over: Partial<CueDropContext> & { at?: Element | null }): CueDropContext {
+  const { at, ...rest } = over;
+  document.elementFromPoint = () => (at ?? null) as Element | null;
+  return {
+    paths: ["C:/x/a.mid"],
+    position: { x: 10, y: 10 },
+    resolveDrop: () => ({ isOverTimeline: true, dropSeconds: 7.25, targetTrackId: "t1" }),
+    isMidiTrack: (id) => id === "t1",
+    isAutomationTrack: () => false,
+    regionAt: () => null,
+    ...rest,
+  };
+}
+
+describe("cue files: drop, import and picker", () => {
+  beforeEach(() => {
+    Object.values(api).forEach((fn) => fn.mockReset());
+    Object.values(picker).forEach((fn) => fn.mockReset());
+    mobile.value = false;
+    resetCueLibraryStore();
+    resetCueImportStore();
+    useApplyCuesStore.setState({ target: null, editing: null });
+    setup();
+  });
+  afterEach(() => cleanup());
+
+  it("C1: .mid/.alc/.ltcues are cues; .als only where cues are wanted; with audio it is mixed", () => {
+    for (const file of ["a.mid", "a.midi", "a.alc", "a.ltcues"]) {
+      expect(classifyDroppedPaths([`C:/x/${file}`]).kind).toBe("cues");
+    }
+    expect(classifyDroppedPaths(["C:/x/p.als"]).kind).toBe("external");
+    expect(classifyDroppedPaths(["C:/x/p.als"], "cues").kind).toBe("cues");
+    expect(classifyDroppedPaths(["C:/x/a.mid", "C:/x/b.wav"]).kind).toBe("mixed");
+    expect(classifyDroppedPaths(["C:/x/b.wav"]).kind).toBe("audio");
+  });
+
+  it("C2: a .mid over the panel shows the preview; saving calls save_cue_item per item", async () => {
+    const panel = document.createElement("div");
+    panel.className = "lt-cue-library";
+    document.body.appendChild(panel);
+    api.readCueFiles.mockResolvedValue({ items: [item("a"), item("b")], rules: [], warnings: [{ code: "sysexSkipped", file: "a.mid", count: 2, detail: "" }] });
+    api.saveCueItem.mockResolvedValue({ items: [], packs: [] });
+    expect(routeCueDrop(context({ at: panel }))).toBe(true);
+    await vi.waitFor(() => expect(useCueImportStore.getState().request).not.toBeNull());
+    render(<CueImportDialog />);
+    expect(screen.getByRole("note")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText(/Add to library|Añadir a la biblioteca/));
+    });
+    expect(api.saveCueItem).toHaveBeenCalledTimes(2);
+    panel.remove();
+  });
+
+  it("C3: an .alc over a MIDI lane places on that lane at the drop instant", async () => {
+    const lane = document.createElement("div");
+    lane.className = "lt-track-lane";
+    api.readCueFiles.mockResolvedValue({ items: [item("a")], rules: [], warnings: [] });
+    api.placeCueItems.mockResolvedValue({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 1, cuesPlaced: 0, tracksCreated: [], scenesCreated: [], aliasesSaved: 0, needsAssignment: [] },
+    });
+    expect(routeCueDrop(context({ paths: ["C:/x/a.alc"], at: lane }))).toBe(true);
+    await vi.waitFor(() => expect(api.placeCueItems).toHaveBeenCalled());
+    const arg = api.placeCueItems.mock.calls[0][0];
+    expect(arg.targetTrackId).toBe("t1");
+    expect(arg.requests[0].atSeconds).toBe(7.25);
+  });
+
+  it("C4: a .ltcues with rules on a song offers both options; Apply opens the apply dialog", async () => {
+    const pack = { format: "libretracks-cues", version: 1, id: "p9", name: "Pack", items: [item("a")], rules: [{ id: "r", itemIds: ["a"], anchor: { type: "songStart" }, offset: { unit: "quarters", count: 0 } }], scenes: [] };
+    api.readCueFiles.mockResolvedValue({ items: pack.items, rules: pack.rules, warnings: [], packName: "Pack", scenes: [] });
+    api.saveCuePack.mockResolvedValue({ items: [], packs: [pack] });
+    expect(routeCueDrop(context({ paths: ["C:/x/p.ltcues"], regionAt: () => "r1" }))).toBe(true);
+    await vi.waitFor(() => expect(useCueImportStore.getState().request?.regionId).toBe("r1"));
+    render(<CueImportDialog />);
+    expect(screen.getByText(/Add to library|Añadir a la biblioteca/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText(/Apply to this song|Aplicar a esta canción/));
+    });
+    expect(api.saveCuePack).toHaveBeenCalled();
+    expect(useApplyCuesStore.getState().target?.regionIds).toEqual(["r1"]);
+  });
+
+  it("does not take audio drops", () => {
+    expect(routeCueDrop(context({ paths: ["C:/x/a.wav"] }))).toBe(false);
+    expect(routeCueDrop(context({ paths: ["C:/x/a.mid", "C:/x/a.wav"] }))).toBe(false);
+  });
+
+  it("C6: the mobile picker stages only cue files and returns their paths", async () => {
+    mobile.value = true;
+    const mid = new File(["x"], "a.mid");
+    const txt = new File(["x"], "notes.txt");
+    const ltcues = new File(["x"], "p.ltcues");
+    picker.pickFilesViaWebView.mockResolvedValue([mid, txt, ltcues]);
+    picker.stageFileForImport.mockImplementation(async (file: File) => `staged/${file.name}`);
+    expect(await pickCueFiles()).toEqual(["staged/a.mid", "staged/p.ltcues"]);
+    expect(picker.pickFilesViaWebView).toHaveBeenCalledWith(undefined, true);
+  });
+});
