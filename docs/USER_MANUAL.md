@@ -375,6 +375,20 @@ Song, folder and name rules work in **any song** of the session. Below the rules
 
 Scenes travel with the session (`.ltset`) and with session templates. In a template, folder rules are especially handy: "Folder Instruments, −12 dB" works in every session created from it. Rules naming a specific track do not travel with a template, because the template does not keep those tracks.
 
+### Cue library
+
+The cue library keeps MIDI clips and automation cues on your computer so you can reuse them in any song. Open it with the `Cues` button in the side bar. A cue carries no session ids: it refers to tracks by name and to sections by type ("the second Chorus"), so it works across different songs.
+
+**Coming from Ableton.** Drag the `.als` session or loose `.alc` clips onto the `Cues` panel. LibreTracks reads the MIDI tracks of the Arrangement and infers rules from the locators: a clip next to a "Chorus" locator will be placed at every Chorus. Review the summary, press `Add to library`, then use `Apply to the whole setlist` on the pack. Standard `.mid` files work too. Live Packs (`.alp`) are a closed Ableton format and cannot be read: open them in Ableton and drag their clips or the session.
+
+**My own cues.** Right-click a MIDI clip or a cue on the timeline and choose `Save to cue library`. With several selected they are saved as one pack. From the song menu, `Save this song's cues as a pack...` infers the rules per section and opens them in the editor for review: anchor (section, start or end), occurrence (every one, the nth or the last) and offset in beats or bars. `Export as .ltcues` creates a file you can move to another computer or a tablet and drag or import there with `Import...`.
+
+**Placing and applying.** Drag an item from the panel onto a MIDI lane (it goes to that track) or the automation lane; anywhere else it lands at the instant you drop it. `Apply cues...` (song menu, File menu, or the pack button) shows a preview per song: how many cues will be placed, which are replaced and which are kept because you edited them by hand. A song with no section markers is flagged separately: analyze it or add markers by hand. Everything a pack places undoes in one step, and applying again does not overwrite what you changed by hand.
+
+**Automations.** A pack can carry mutes, mix scenes and jumps. If a track in the pack is named differently in your song, the `Assign` step lets you pick one (its name is remembered) or skip that action. Sections and songs that do not exist can only be skipped; nothing is touched until you decide.
+
+Lyrics in ProPresenter, FreeShow, Holyrics and OpenLP also travel over the network without MIDI; the MIDI cues in the library are for those who prefer those programs' MIDI module, lighting or any other equipment.
+
 ## Setlist View
 
 The Setlist view is the view for playing live if you come from Playback or Prime: your songs in a row on top, the chosen song with its sections over the waveform in the middle and the mixer below. It is the same session you see in the DAW, looked at differently: what you change here shows in the other views and the other way round.

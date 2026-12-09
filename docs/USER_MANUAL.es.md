@@ -377,6 +377,20 @@ Las reglas por canción, carpeta y nombre valen para **cualquier canción** de l
 
 Las escenas viajan con la sesión (`.ltset`) y con las plantillas de sesión. En una plantilla, las reglas por carpeta son especialmente útiles: «Carpeta Instrumentos, −12 dB» funciona en todas las sesiones que crees a partir de ella. Las reglas de una pista concreta no viajan con la plantilla, porque la plantilla no guarda esas pistas.
 
+### Biblioteca de cues
+
+La biblioteca de cues guarda, en tu ordenador, clips MIDI y cues de automatización para reutilizarlos en cualquier canción. Se abre con el botón `Cues` de la barra lateral. Un cue no lleva ids de la sesión: se refiere a las pistas por su nombre y a las secciones por su tipo ("el segundo Coro"), así que funciona en canciones distintas.
+
+**Vengo de Ableton.** Arrastra el `.als` de tu sesión o los clips `.alc` sueltos al panel `Cues`. LibreTracks lee las pistas MIDI del Arrangement y deduce reglas a partir de los locators: un clip pegado a un locator "Coro" se colocará en cada Coro. Revisa el resumen, pulsa `Añadir a la biblioteca` y, en el panel, usa `Aplicar a todo el setlist` en el pack. También puedes arrastrar `.mid` estándar. Los Live Packs (`.alp`) son un formato cerrado de Ableton y no se pueden leer: ábrelos en Ableton y arrastra sus clips o la sesión.
+
+**Mis propios cues.** Haz clic derecho en un clip MIDI o en un cue del timeline y elige `Guardar en la biblioteca de cues`. Con varios seleccionados se guardan como un pack. Desde el menú de la canción, `Guardar cues de esta canción como pack...` deduce las reglas por sección y las abre en el editor para que las revises: ancla (sección, inicio o final), aparición (todas, la n-ésima o la última) y desplazamiento en pulsos o compases. `Exportar como .ltcues` crea un fichero que puedes pasar a otro equipo o a una tablet y arrastrar o importar allí con `Importar...`.
+
+**Colocar y aplicar.** Arrastra un elemento del panel a un carril MIDI (va a esa pista) o al carril de automatización; en cualquier otro punto cae en el instante soltado. `Aplicar cues...` (menú de la canción, menú Archivo, o el botón del pack) muestra una vista previa por canción: cuántos cues se colocan, cuáles se sustituyen y cuáles se mantienen porque los editaste a mano. Una canción sin marcas de sección se avisa aparte: analízala o pon las marcas a mano. Todo lo que coloca un pack se deshace de una vez, y volver a aplicar no pisa lo que cambiaste a mano.
+
+**Automatizaciones.** Un pack puede traer mutes, escenas de mezcla y saltos. Si una pista del pack se llama distinto en tu canción, el paso `Asignar` te deja elegirla (se recuerda su nombre) u omitir esa acción. Las secciones y canciones que no existen solo se pueden omitir; hasta que lo decidas no se toca nada.
+
+La letra en ProPresenter, FreeShow, Holyrics y OpenLP también viaja por red sin pasar por MIDI; los cues MIDI de la biblioteca son para quien prefiere el módulo MIDI de esos programas, luces o cualquier otro equipo.
+
 ## Vista Setlist
 
 La Vista Setlist es la vista para tocar en directo si vienes de Playback o de Prime: tus canciones en una fila arriba, la canción elegida con sus secciones sobre la onda en medio y el mezclador abajo. Es la misma sesión que ves en la DAW, mirada de otra manera: lo que cambias aquí se ve en las demás vistas y al revés.
