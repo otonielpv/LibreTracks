@@ -3545,3 +3545,18 @@ export type CuePack = {
 
 export type CueLibraryData = { items: CueItem[]; packs: CuePack[] };
 export type CueEntryKind = "item" | "pack";
+
+/** Algo que el import de cues omitió o no pudo leer; la interfaz lo traduce por `code`. */
+export type CueImportWarning = {
+  code: "sysexSkipped" | "unsupportedMessages" | "sessionClipsSkipped" | "fileError";
+  file: string;
+  count: number;
+  detail: string;
+};
+
+/** Lo que hay en los ficheros, sin guardar nada. */
+export type CueImportPreview = {
+  items: CueItem[];
+  rules: CuePlacementRule[];
+  warnings: CueImportWarning[];
+};

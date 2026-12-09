@@ -2792,6 +2792,173 @@ fn resolve_source_path(root: &Path, value: &str) -> PathBuf {
     root.join(path)
 }
 
+/// Un clip MIDI del Arrangement de Ableton tal como está en el fichero: tiempos
+/// en pulsos (negras de Live), sin pasar por el mapa de tempo. Es lo que
+/// necesita la biblioteca de cues (plan `cue-library`, D3): un cue de 4 pulsos
+/// dura 4 pulsos a cualquier tempo.
+#[derive(Debug, Clone)]
+pub struct AbletonCueClip {
+    pub track_name: Option<String>,
+    pub port: Option<String>,
+    pub channel: Option<u8>,
+    /// `position_seconds` y `length_seconds` son pulsos, y `at_seconds` y las
+    /// duraciones de los eventos también (ver [`ExternalMidiItem`]).
+    pub item: ExternalMidiItem,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AbletonCueScan {
+    pub clips: Vec<AbletonCueClip>,
+    /// Locators (nombre, pulso).
+    pub locators: Vec<(String, f64)>,
+    /// Clips de Session View: no están en la línea de tiempo y se omiten.
+    pub session_clips_skipped: usize,
+}
+
+/// Lee los clips MIDI de un `.als` (pistas MIDI del Arrangement, con sus
+/// locators) o de un `.alc` (un clip suelto, `clip_file`). Reutiliza el
+/// recorrido de clip del import de proyectos (`handle_ableton_midi_clip_node` y
+/// `build_ableton_midi_item`) y no toca su resultado.
+pub fn scan_ableton_midi(path: &Path, clip_file: bool) -> Result<AbletonCueScan, String> {
+    let xml = read_ableton_xml(path)?;
+    let mut reader = Reader::from_str(&xml);
+    reader.config_mut().trim_text(true);
+    let mut buffer = Vec::<u8>::new();
+    let mut stack = Vec::<String>::new();
+    let mut scan = AbletonCueScan::default();
+    let mut current_track: Option<AbletonTrackBuilder> = None;
+    let mut current_midi_clip: Option<AbletonMidiClipBuilder> = None;
+    let mut current_locator: Option<AbletonLocatorBuilder> = None;
+    // Estado que el recorrido de proyectos también lleva y aquí no se usa.
+    let mut unused_title = None;
+    let mut unused_bpm = None;
+    let mut unused_numerator = None;
+    let mut unused_denominator = None;
+    let mut unused_audio_clip = None;
+    let mut unused_sections = Vec::new();
+    let mut unused_tempos = Vec::new();
+    let mut unused_signatures = Vec::new();
+
+    loop {
+        let event = reader.read_event_into(&mut buffer);
+        let (tag, attributes, is_start, is_empty) = match &event {
+            Ok(Event::Start(start)) => (
+                decode_tag_name(start.name().as_ref()),
+                collect_attributes(start),
+                true,
+                false,
+            ),
+            Ok(Event::Empty(empty)) => (
+                decode_tag_name(empty.name().as_ref()),
+                collect_attributes(empty),
+                false,
+                true,
+            ),
+            Ok(Event::End(end)) => {
+                let tag = decode_tag_name(end.name().as_ref());
+                if tag.eq_ignore_ascii_case("MidiClip") {
+                    if let Some(clip) = current_midi_clip.take() {
+                        if let Some(item) = build_ableton_midi_item(clip) {
+                            let track = current_track.as_ref();
+                            scan.clips.push(AbletonCueClip {
+                                track_name: track.and_then(|track| track.name.clone()),
+                                port: track.and_then(|track| track.midi_routing.port()),
+                                channel: track.and_then(|track| track.midi_routing.channel()),
+                                item,
+                            });
+                        }
+                    }
+                } else if tag.eq_ignore_ascii_case("MidiTrack")
+                    || tag.eq_ignore_ascii_case("AudioTrack")
+                {
+                    current_track = None;
+                } else if tag.eq_ignore_ascii_case("Locator") {
+                    if let Some(locator) = current_locator.take() {
+                        if let Some(marker) = build_ableton_locator(locator) {
+                            scan.locators.push((marker.name, marker.start_seconds));
+                        }
+                    }
+                }
+                if let Some(last) = stack.pop() {
+                    if !last.eq_ignore_ascii_case(&tag) {
+                        while let Some(next) = stack.pop() {
+                            if next.eq_ignore_ascii_case(&tag) {
+                                break;
+                            }
+                        }
+                    }
+                }
+                buffer.clear();
+                continue;
+            }
+            Ok(Event::Eof) => break,
+            Ok(_) => {
+                buffer.clear();
+                continue;
+            }
+            Err(error) => return Err(format!("no se pudo parsear el XML de Ableton: {error}")),
+        };
+
+        if tag.eq_ignore_ascii_case("MidiClip") && current_midi_clip.is_none() {
+            let in_arrangement = current_track.is_some() && stack_contains(&stack, "ArrangerAutomation");
+            if clip_file {
+                current_midi_clip = Some(AbletonMidiClipBuilder::default());
+            } else if !in_arrangement {
+                scan.session_clips_skipped += 1;
+            }
+        }
+        // Un MidiClip de un .alc ya tiene su constructor: handle_ableton_node
+        // solo lo arma dentro de una pista del Arrangement.
+        if !(clip_file && tag.eq_ignore_ascii_case("MidiClip")) {
+            handle_ableton_node(
+                &stack,
+                &tag,
+                &attributes,
+                is_empty,
+                &mut unused_title,
+                &mut unused_bpm,
+                &mut unused_numerator,
+                &mut unused_denominator,
+                &mut current_track,
+                &mut unused_audio_clip,
+                &mut current_midi_clip,
+                &mut current_locator,
+                &mut unused_sections,
+                &mut unused_tempos,
+                &mut unused_signatures,
+            );
+        }
+        if is_empty && tag.eq_ignore_ascii_case("Locator") {
+            // handle_ableton_node ya cerró el locator vacío en `unused_sections`.
+            if let Some((name, beat)) = unused_sections
+                .drain(..)
+                .map(|marker: ReaperSectionMarker| (marker.name, marker.start_seconds))
+                .next()
+            {
+                scan.locators.push((name, beat));
+            }
+        }
+        if is_start {
+            stack.push(tag);
+        }
+        buffer.clear();
+    }
+    if let Some(clip) = current_midi_clip.take() {
+        if let Some(item) = build_ableton_midi_item(clip) {
+            scan.clips.push(AbletonCueClip {
+                track_name: None,
+                port: None,
+                channel: None,
+                item,
+            });
+        }
+    }
+    scan.clips
+        .sort_by(|a, b| a.item.position_seconds.total_cmp(&b.item.position_seconds));
+    scan.locators.sort_by(|a, b| a.1.total_cmp(&b.1));
+    Ok(scan)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

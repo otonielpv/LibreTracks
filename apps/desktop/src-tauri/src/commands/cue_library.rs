@@ -106,3 +106,11 @@ pub fn capture_cue_items(
         .capture_cue_items(&clip_ids, &cue_ids)
         .map_err(|error| error.to_string())
 }
+
+/// Lee `.mid`, `.alc` y `.als` (los `.alp` dan un error claro) y devuelve la vista
+/// previa de items y reglas **sin guardar nada**. Lee ficheros de esta máquina,
+/// así que en sesiones de red es `local`.
+#[tauri::command(async)]
+pub fn read_cue_files(paths: Vec<String>) -> Result<crate::cue_import::CueImportPreview, String> {
+    crate::cue_import::read_cue_files(&paths)
+}

@@ -85,6 +85,7 @@ import type {
   TrackEq,
   EqPreset,
   CueEntryKind,
+  CueImportPreview,
   CueItem,
   CueLibraryData,
   CuePack,
@@ -3537,6 +3538,14 @@ export async function deleteCueEntry(
   entryId: string,
 ): Promise<CueLibraryData> {
   return invokeCommand<CueLibraryData>("delete_cue_entry", { entryKind, entryId });
+}
+
+/**
+ * Lee `.mid`, `.alc` y `.als` (los `.alp` dan un error claro) y devuelve items y
+ * reglas deducidas de los locators, sin guardar nada.
+ */
+export async function readCueFiles(paths: string[]): Promise<CueImportPreview> {
+  return invokeCommand<CueImportPreview>("read_cue_files", { paths });
 }
 
 /** Clips MIDI y cues de la sesión abierta como elementos portables, sin guardarlos. */

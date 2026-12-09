@@ -8,6 +8,7 @@
 mod audio;
 mod commands;
 mod ableton_tempo;
+mod cue_import;
 mod external_project;
 mod infra;
 mod link;
@@ -785,6 +786,7 @@ pub fn run() {
             commands::cue_library::duplicate_cue_entry,
             commands::cue_library::delete_cue_entry,
             commands::cue_library::capture_cue_items,
+            commands::cue_library::read_cue_files,
             commands::eq_presets::list_eq_presets,
             commands::eq_presets::save_eq_preset,
             commands::eq_presets::delete_eq_preset,
