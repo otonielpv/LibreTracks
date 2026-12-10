@@ -397,6 +397,10 @@ pub struct AppSettings {
     /// Let editing tools run while the transport is playing (off by default).
     #[serde(default)]
     pub mcp_allow_edit_while_playing: bool,
+    /// Tool sets the assistant does not see. Transport is off by default:
+    /// it can start the music of a live set.
+    #[serde(default = "default_mcp_disabled_sets")]
+    pub mcp_disabled_sets: Vec<String>,
     /// Folders, besides the library places and the session, that the
     /// assistant may read from or write to.
     #[serde(default)]
@@ -539,6 +543,10 @@ pub enum VideoAudioOnImport {
     Skip,
 }
 
+fn default_mcp_disabled_sets() -> Vec<String> {
+    vec!["transport".to_string()]
+}
+
 fn default_mcp_role() -> String {
     "editor".to_string()
 }
@@ -619,6 +627,7 @@ impl Default for AppSettings {
             mcp_enabled: false,
             mcp_role: default_mcp_role(),
             mcp_allow_edit_while_playing: false,
+            mcp_disabled_sets: default_mcp_disabled_sets(),
             mcp_extra_roots: Vec::new(),
             vamp_mode: default_vamp_mode(),
             vamp_bars: default_vamp_bars(),

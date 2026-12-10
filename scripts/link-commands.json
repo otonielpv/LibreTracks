@@ -134,7 +134,8 @@
     "mcp_regenerate_token",
     "mcp_pause",
     "mcp_activity_log",
-    "mcp_chart_reply"
+    "mcp_chart_reply",
+    "mcp_set_tool_sets"
   ],
   "view": [
     "list_custom_voice_cues",

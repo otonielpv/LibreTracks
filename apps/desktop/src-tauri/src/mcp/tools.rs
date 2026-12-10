@@ -165,6 +165,9 @@ async fn dispatch(
             if let Some(result) = cue_tool(app, runtime, role, other, &args).await {
                 return result;
             }
+            if let Some(result) = transport_tool(app, role, other, &args).await {
+                return result;
+            }
             match edit_tool(app, runtime, other, &args, role).await {
                 Some(result) => result,
                 None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
@@ -930,6 +933,47 @@ async fn cue_tool_inner(
             }
         }
     }
+}
+
+/// Transport tools (Controller). `None` = not one of them.
+async fn transport_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> Option<ToolResult> {
+    use super::transport as tr;
+    const NAMES: &[&str] = &[
+        "get_transport", "play", "pause", "stop", "cancel_jump", "seek", "jump_to_section", "jump_to_song",
+        "toggle_vamp",
+    ];
+    if !NAMES.contains(&name) {
+        return None;
+    }
+    if name == "get_transport" {
+        let (song, _) = match load_song(app) {
+            Ok(v) => v,
+            Err(e) => return Some(ToolResult::error(e)),
+        };
+        return Some(match run_command(app, role, "get_transport_snapshot", json!({})).await {
+            Ok(snapshot) => ToolResult::ok(tr::describe(&song, &snapshot)),
+            Err(e) => ToolResult::error(e),
+        });
+    }
+    let planned = match tr::simple(name) {
+        Some(plan) => Ok(plan),
+        None if name == "toggle_vamp" => tr::toggle_vamp(args),
+        None => {
+            let (song, _) = match load_song(app) {
+                Ok(v) => v,
+                Err(e) => return Some(ToolResult::error(e)),
+            };
+            match name {
+                "seek" => tr::seek(&song, args),
+                "jump_to_section" => tr::jump_to_section(&song, args),
+                _ => tr::jump_to_song(&song, args),
+            }
+        }
+    };
+    Some(match planned {
+        Ok(plan) => run_plan(app, role, plan, None).await,
+        Err(result) => result,
+    })
 }
 
 /// Run the steps of a plan, in order, through `exec::run_command`, and leave

@@ -140,6 +140,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   mcp_pause: "local",
   mcp_activity_log: "local",
   mcp_chart_reply: "local",
+  mcp_set_tool_sets: "local",
   list_custom_voice_cues: "view",
   get_song_sections_preview: "view",
   get_missing_media: "view",
@@ -523,4 +524,5 @@ export const GUEST_LOCAL_COMMANDS: ReadonlySet<string> = new Set([
   "mcp_pause",
   "mcp_activity_log",
   "mcp_chart_reply",
+  "mcp_set_tool_sets",
 ]);

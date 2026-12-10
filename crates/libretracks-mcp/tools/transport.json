@@ -1,0 +1,238 @@
+{
+  "tools": [
+    {
+      "name": "get_transport",
+      "title": "Get transport",
+      "description": "State (playing, paused, stopped), where it is (song, bar, beat), the section, a pending jump and the vamp.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "transport",
+      "commands": [
+        "get_transport_snapshot"
+      ]
+    },
+    {
+      "name": "play",
+      "title": "Play",
+      "description": "Start playback from where the playhead is. It acts on the live transport: only do it when the user asked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "play_transport"
+      ]
+    },
+    {
+      "name": "pause",
+      "title": "Pause",
+      "description": "Pause playback. It acts on the live transport: only do it when the user asked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "pause_transport"
+      ]
+    },
+    {
+      "name": "stop",
+      "title": "Stop",
+      "description": "Stop playback and return to the start of the song. It acts on the live transport: only do it when the user asked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "stop_transport"
+      ]
+    },
+    {
+      "name": "seek",
+      "title": "Seek",
+      "description": "Move the playhead to a bar, a section or a time of a song. One call, one effect.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "to": {
+            "type": "object",
+            "description": "{bar, beat?}, {section, offsetBeats?} or {seconds} from the song start."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "to"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "seek_transport"
+      ]
+    },
+    {
+      "name": "jump_to_section",
+      "title": "Jump to section",
+      "description": "Jump to a section of a song by name (\"Coro 2\"). When it happens (now, next bar...) follows the user's jump setting. An ambiguous name returns the candidates and does not jump. It acts on the live transport: only do it when the user asked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "section": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "section"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "schedule_marker_jump"
+      ]
+    },
+    {
+      "name": "jump_to_song",
+      "title": "Jump to song",
+      "description": "Jump to the start of another song of the set. It acts on the live transport: only do it when the user asked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "schedule_region_jump"
+      ]
+    },
+    {
+      "name": "cancel_jump",
+      "title": "Cancel jump",
+      "description": "Cancel the pending jump.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "cancel_marker_jump"
+      ]
+    },
+    {
+      "name": "toggle_vamp",
+      "title": "Toggle vamp",
+      "description": "Hold a section, or a number of bars, until released (called again it releases). It acts on the live transport: only do it when the user asked.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "section",
+              "section_marker",
+              "cue",
+              "bars"
+            ]
+          },
+          "bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "controller",
+      "set": "transport",
+      "commands": [
+        "toggle_vamp"
+      ]
+    }
+  ]
+}

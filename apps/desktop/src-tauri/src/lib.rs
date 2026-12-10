@@ -397,6 +397,7 @@ pub fn run() {
             mcp::mcp_set_enabled,
             mcp::mcp_set_role,
             mcp::mcp_set_allow_edit_playing,
+            mcp::mcp_set_tool_sets,
             mcp::mcp_regenerate_token,
             mcp::mcp_pause,
             mcp::mcp_activity_log,

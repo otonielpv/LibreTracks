@@ -13,14 +13,16 @@ pub mod structure;
 pub mod tracks;
 pub mod summary;
 pub mod tools;
+pub mod transport;
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use libretracks_audio::PlaybackState;
 use libretracks_mcp::{
     builtin_tools, router, GuardedHandler, spawn, ActivityEntry, HttpGuard, McpRuntime, McpServer, PathGuard, Role,
-    RunningServer, ServerConfig, ToolRegistry, TokenStore,
+    RunningServer, ServerConfig, ToolRegistry, TokenStore, TOOL_SETS,
 };
 use serde::Serialize;
 use tauri::{App, AppHandle, Manager};
@@ -51,7 +53,19 @@ pub struct McpStatus {
     pub role: String,
     pub paused: bool,
     pub allow_edit_while_playing: bool,
+    /// Every tool set, and the ones the user turned off.
+    pub tool_sets: Vec<String>,
+    pub disabled_sets: Vec<String>,
     pub url: Option<String>,
+}
+
+/// The sets the assistant sees: all but the ones turned off.
+pub fn enabled_sets(disabled: &[String]) -> HashSet<String> {
+    TOOL_SETS
+        .iter()
+        .filter(|set| !disabled.iter().any(|d| d == *set))
+        .map(|set| set.to_string())
+        .collect()
 }
 
 pub fn parse_role(value: &str) -> Role {
@@ -167,6 +181,9 @@ pub fn apply_settings(app: &AppHandle) {
         .unwrap_or_default();
     service.server.set_role(parse_role(&settings.mcp_role));
     service
+        .server
+        .set_enabled_sets(Some(enabled_sets(&settings.mcp_disabled_sets)));
+    service
         .runtime
         .set_allow_edit_while_playing(settings.mcp_allow_edit_while_playing);
 
@@ -217,6 +234,8 @@ fn status(app: &AppHandle) -> Result<McpStatus, String> {
         role: role_name(parse_role(&settings.mcp_role)).to_string(),
         paused: service.runtime.is_paused(),
         allow_edit_while_playing: settings.mcp_allow_edit_while_playing,
+        tool_sets: TOOL_SETS.iter().map(|s| s.to_string()).collect(),
+        disabled_sets: settings.mcp_disabled_sets.clone(),
         url: port.map(|port| format!("http://127.0.0.1:{port}/mcp")),
     })
 }
@@ -255,6 +274,18 @@ pub fn mcp_set_role(app: AppHandle, role: String) -> Result<McpStatus, String> {
 #[tauri::command(async)]
 pub fn mcp_set_allow_edit_playing(app: AppHandle, allow: bool) -> Result<McpStatus, String> {
     update_settings(&app, |s| s.mcp_allow_edit_while_playing = allow)?;
+    status(&app)
+}
+
+#[tauri::command(async)]
+pub fn mcp_set_tool_sets(app: AppHandle, disabled: Vec<String>) -> Result<McpStatus, String> {
+    if let Some(unknown) = disabled.iter().find(|d| !TOOL_SETS.contains(&d.as_str())) {
+        return Err(format!("unknown tool set '{unknown}'"));
+    }
+    let mut disabled = disabled;
+    disabled.sort();
+    disabled.dedup();
+    update_settings(&app, |s| s.mcp_disabled_sets = disabled)?;
     status(&app)
 }
 
@@ -304,6 +335,8 @@ mod tests {
             role: "editor".into(),
             paused: false,
             allow_edit_while_playing: false,
+            tool_sets: vec![],
+            disabled_sets: vec![],
             url: Some("http://127.0.0.1:3040/mcp".into()),
         };
         assert!(!serde_json::to_string(&status).unwrap().to_lowercase().contains("token"));
@@ -315,8 +348,39 @@ mod tests {
         assert!(!defaults.mcp_enabled);
         assert!(!defaults.mcp_allow_edit_while_playing);
         assert_eq!(defaults.mcp_role, "editor");
+        // Transport can start the music of a live set: off until asked for.
+        assert_eq!(defaults.mcp_disabled_sets, vec!["transport"]);
+        let seen = enabled_sets(&defaults.mcp_disabled_sets);
+        assert!(!seen.contains("transport") && seen.contains("read") && seen.contains("cues"));
+        assert!(enabled_sets(&[]).contains("transport"));
         let old: AppSettings = serde_json::from_str("{}").unwrap();
         assert!(!old.mcp_enabled);
+        assert_eq!(old.mcp_disabled_sets, vec!["transport"]);
+    }
+
+    // Plan mcp-server step 09, C1 and C4: transport tools need Controller and
+    // their set switched on, and the set is off out of the box.
+    #[test]
+    fn transport_tools_need_controller_and_their_set_on() {
+        let tools = builtin_tools().expect("catalogue");
+        let seen = |role: Role, disabled: &[String]| -> Vec<String> {
+            let sets = enabled_sets(disabled);
+            tools
+                .iter()
+                .filter(|t| t.role <= role && sets.contains(&t.set))
+                .map(|t| t.name.clone())
+                .collect()
+        };
+        let moving = ["play", "pause", "stop", "seek", "jump_to_section", "jump_to_song", "cancel_jump", "toggle_vamp"];
+        let default_off = seen(Role::Editor, &AppSettings::default().mcp_disabled_sets);
+        assert!(moving.iter().all(|n| !default_off.contains(&n.to_string())), "{default_off:?}");
+        let viewer = seen(Role::Viewer, &[]);
+        assert!(moving.iter().all(|n| !viewer.contains(&n.to_string())));
+        assert!(viewer.contains(&"get_transport".to_string()));
+        let controller = seen(Role::Controller, &[]);
+        assert!(moving.iter().all(|n| controller.contains(&n.to_string())));
+        // None of them is an editing tool.
+        assert!(tools.iter().filter(|t| t.set == "transport").all(|t| t.role <= Role::Controller));
     }
 
     /// Every tool names the commands it runs; each one must exist in the
