@@ -13,6 +13,7 @@ import i18n from "../shared/i18n";
 import { LOCALES } from "../shared/i18n/resources";
 
 const enMessages = LOCALES.en;
+import { INITIAL_MCP_STATE, useMcpStore } from "../features/mcp/mcpStore";
 import { useTransportStore as transportStore } from "../features/transport/store";
 import { useSongStore } from "../features/transport/songStore";
 import { useChartEditorStore } from "../features/transport/charts/chartEditorStore";
@@ -497,6 +498,7 @@ beforeEach(async () => {
   useBatchSongAnalysisStore.setState({ open: false });
   useNetworkSessionStore.setState(INITIAL_NETWORK_SESSION_STATE);
   useRedundancyStore.setState(INITIAL_REDUNDANCY_STATE);
+  useMcpStore.setState(INITIAL_MCP_STATE);
   useLyricsStore.setState(INITIAL_LYRICS_STATE);
   resetPendingPitchStore();
   // Video selection and library, and the canvas thumbnail/preview registry.

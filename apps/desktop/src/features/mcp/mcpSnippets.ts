@@ -1,0 +1,24 @@
+/**
+ * Ready-to-paste configuration for the AI clients. Pure: the token is given
+ * in only when the user copies; on screen it is always the placeholder.
+ */
+
+export const TOKEN_PLACEHOLDER = "<token>";
+
+export type McpSnippetKind = "claudeCode" | "json";
+
+export function claudeCodeCommand(url: string, token: string): string {
+  return `claude mcp add --transport http libretracks ${url} --header "Authorization: Bearer ${token}"`;
+}
+
+export function jsonConfig(url: string, token: string): string {
+  return JSON.stringify(
+    { mcpServers: { libretracks: { url, headers: { Authorization: `Bearer ${token}` } } } },
+    null,
+    2,
+  );
+}
+
+export function buildSnippet(kind: McpSnippetKind, url: string, token: string): string {
+  return kind === "claudeCode" ? claudeCodeCommand(url, token) : jsonConfig(url, token);
+}

@@ -4868,5 +4868,76 @@
       "automationName": "Automatizaciones"
     },
     "exportAction": "Exportar como .ltcues"
+  },
+  "mcp": {
+    "settings": {
+      "tab": "Asistente IA",
+      "intro": "Deja que un asistente de IA (Claude y otros) te ayude a montar repertorios: canciones, secciones, pistas, mezcla, letra y cues. Usa los mismos comandos que esta app y todo lo que hace se puede deshacer.",
+      "enable": "Activar el asistente IA",
+      "enableHelp": "Abre un servidor local en este ordenador. Quien tenga el token puede leer y cambiar tu sesión, así que mantenlo en privado.",
+      "running": "Funcionando en el puerto {{port}}",
+      "notRunning": "Parado",
+      "paused": "En pausa",
+      "role": "Qué puede hacer",
+      "roleHelp": {
+        "viewer": "Solo lectura: puede mirar la sesión pero no cambia nada.",
+        "controller": "Lee y controla la reproducción, pero no edita.",
+        "editor": "Lee, controla la reproducción y edita la sesión."
+      },
+      "sets": "Conjuntos de tools que ve",
+      "setsHelp": "Menos tools hacen al asistente más rápido y cuidadoso. El transporte puede arrancar la música, así que empieza apagado.",
+      "allowEdit": "Permitir editar reproduciendo",
+      "allowEditHelp": "Apagado por defecto: en un directo el asistente no cambia nada hasta que pares la música.",
+      "connect": "Conecta tu IA",
+      "url": "Dirección",
+      "token": "Token de acceso",
+      "copyUrl": "Copiar dirección",
+      "copyToken": "Copiar token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "regenerate": "Regenerar token",
+      "regenerateAsk": "Esto desconecta a la IA que esté conectada ahora.",
+      "regenerateYes": "Regenerar",
+      "cancel": "Cancelar",
+      "noUrl": "El servidor se está iniciando. Prueba en un momento.",
+      "snippet": {
+        "claudeCode": "Claude Code (comando)",
+        "json": "Cursor y otros clientes (JSON)"
+      },
+      "folders": "Carpetas permitidas",
+      "foldersHelp": "Además de las carpetas de tu biblioteca y la sesión, el asistente puede leer audio, packs y proyectos de estas carpetas.",
+      "folderPath": "Ruta de la carpeta",
+      "addFolder": "Añadir carpeta",
+      "remove": "Quitar",
+      "removeFolder": "Quitar {{folder}}",
+      "activity": "Actividad",
+      "filter": "Filtrar",
+      "clear": "Limpiar",
+      "noActivity": "Todavía nada.",
+      "ok": "Hecho",
+      "failed": "Falló"
+    },
+    "roles": {
+      "viewer": "Lectura",
+      "controller": "Control",
+      "editor": "Edición"
+    },
+    "sets": {
+      "read": "Lectura",
+      "repertoire": "Repertorio",
+      "structure": "Estructura",
+      "mix": "Mezcla",
+      "lyrics": "Letra y acordes",
+      "cues": "Cues",
+      "transport": "Transporte"
+    },
+    "pill": {
+      "pause": "Pausar IA",
+      "resume": "Reanudar IA"
+    },
+    "toast": {
+      "changed": "La IA cambió la sesión ({{tool}})",
+      "undo": "Deshacer"
+    }
   }
 }

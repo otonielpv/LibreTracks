@@ -23,6 +23,7 @@ export function allSettingsTabs(
     { id: "midiLearn", group: "midi", label: t("transport.settingsModal.tabMidiLearn", { defaultValue: "MIDI Learn" }) },
     { id: "video", label: t("transport.video.settings.tab") },
     { id: "lyrics", label: t("lyrics.settings.tab") },
+    { id: "mcp", label: t("mcp.settings.tab") },
     ...(FEATURE_FLAGS.redundancy
       ? [{ id: "redundancy" as const, label: t("redundancy.settings.tab") }]
       : []),
@@ -37,7 +38,7 @@ export function allSettingsTabs(
  * is shown since plan video-mobile: a phone drives a projector by cable or
  * AirPlay.)
  */
-export const MOBILE_HIDDEN_SETTINGS_TABS: readonly SettingsTab[] = ["shortcuts", "redundancy"];
+export const MOBILE_HIDDEN_SETTINGS_TABS: readonly SettingsTab[] = ["shortcuts", "redundancy", "mcp"];
 
 /** Tabs that only make sense when the platform has MIDI. */
 export const MIDI_SETTINGS_TABS: readonly SettingsTab[] = ["midi", "midiLearn"];

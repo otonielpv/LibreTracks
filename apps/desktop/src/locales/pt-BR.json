@@ -4657,5 +4657,76 @@
     "filterAbleton": "Projeto do Ableton Live",
     "filterAudioAndVideo": "Áudio e vídeo",
     "filterVideo": "Vídeo"
+  },
+  "mcp": {
+    "settings": {
+      "tab": "Assistente IA",
+      "intro": "Deixe um assistente de IA (Claude e outros) ajudar a montar repertórios: músicas, seções, faixas, mixagem, letra e cues. Usa os mesmos comandos deste app e tudo o que ele faz pode ser desfeito.",
+      "enable": "Ativar o assistente IA",
+      "enableHelp": "Abre um servidor local neste computador. Quem tiver o token pode ler e alterar sua sessão, então mantenha-o privado.",
+      "running": "Rodando na porta {{port}}",
+      "notRunning": "Parado",
+      "paused": "Em pausa",
+      "role": "O que pode fazer",
+      "roleHelp": {
+        "viewer": "Somente leitura: pode ver a sessão, mas não altera nada.",
+        "controller": "Lê e controla a reprodução, mas não edita.",
+        "editor": "Lê, controla a reprodução e edita a sessão."
+      },
+      "sets": "Conjuntos de tools que vê",
+      "setsHelp": "Menos tools deixam o assistente mais rápido e cuidadoso. O transporte pode iniciar a música, por isso começa desligado.",
+      "allowEdit": "Permitir editar durante a reprodução",
+      "allowEditHelp": "Desligado por padrão: num show ao vivo o assistente não altera nada até você parar a música.",
+      "connect": "Conecte sua IA",
+      "url": "Endereço",
+      "token": "Token de acesso",
+      "copyUrl": "Copiar endereço",
+      "copyToken": "Copiar token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "regenerate": "Regenerar token",
+      "regenerateAsk": "Isso desconecta a IA que está conectada agora.",
+      "regenerateYes": "Regenerar",
+      "cancel": "Cancelar",
+      "noUrl": "O servidor está iniciando. Tente em instantes.",
+      "snippet": {
+        "claudeCode": "Claude Code (comando)",
+        "json": "Cursor e outros clientes (JSON)"
+      },
+      "folders": "Pastas permitidas",
+      "foldersHelp": "Além das pastas da sua biblioteca e da sessão, o assistente pode ler áudio, packs e projetos destas pastas.",
+      "folderPath": "Caminho da pasta",
+      "addFolder": "Adicionar pasta",
+      "remove": "Remover",
+      "removeFolder": "Remover {{folder}}",
+      "activity": "Atividade",
+      "filter": "Filtrar",
+      "clear": "Limpar",
+      "noActivity": "Nada ainda.",
+      "ok": "Feito",
+      "failed": "Falhou"
+    },
+    "roles": {
+      "viewer": "Leitura",
+      "controller": "Controle",
+      "editor": "Edição"
+    },
+    "sets": {
+      "read": "Leitura",
+      "repertoire": "Repertório",
+      "structure": "Estrutura",
+      "mix": "Mixagem",
+      "lyrics": "Letra e acordes",
+      "cues": "Cues",
+      "transport": "Transporte"
+    },
+    "pill": {
+      "pause": "Pausar IA",
+      "resume": "Retomar IA"
+    },
+    "toast": {
+      "changed": "A IA alterou a sessão ({{tool}})",
+      "undo": "Desfazer"
+    }
   }
 }

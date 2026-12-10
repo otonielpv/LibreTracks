@@ -24,6 +24,7 @@ import { ShortcutsSettingsTab } from "./ShortcutsSettingsTab";
 import { VideoSettingsTab } from "./VideoSettingsTab";
 import { RedundancySettingsTab } from "../../redundancy/RedundancySettingsTab";
 import { LyricsSettingsTab } from "../../lyrics/LyricsSettingsTab";
+import { McpSettingsTab } from "../../mcp/McpSettingsTab";
 import {
   MidiSettingsTab,
   type MidiOutputSettings,
@@ -38,7 +39,7 @@ type AudioRoutingOption = { value: string; label: string };
  * A network guest drives the host's session, not its own hardware or the
  * session's editing defaults: those tabs would show nothing they may change.
  */
-const GUEST_HIDDEN_SETTINGS_TABS: readonly SettingsTab[] = ["midi", "midiLearn", "video", "editing"];
+export const GUEST_HIDDEN_SETTINGS_TABS: readonly SettingsTab[] = ["midi", "midiLearn", "video", "editing", "mcp"];
 
 type SettingsPanelProps = {
   isOpen: boolean;
@@ -688,6 +689,7 @@ export function SettingsPanel({
               {activeTab === "video" ? <VideoSettingsTab /> : null}
               {activeTab === "redundancy" ? <RedundancySettingsTab /> : null}
               {activeTab === "lyrics" ? <LyricsSettingsTab /> : null}
+              {activeTab === "mcp" ? <McpSettingsTab /> : null}
 
               {activeTab === "diagnostics" ? (
                 <section

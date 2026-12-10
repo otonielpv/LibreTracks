@@ -4796,5 +4796,76 @@
       "automationName": "Automations"
     },
     "exportAction": "Export as .ltcues"
+  },
+  "mcp": {
+    "settings": {
+      "tab": "AI Assistant",
+      "intro": "Let an AI assistant (Claude and others) help you build setlists: songs, sections, tracks, mix, lyrics, cues. It uses the same commands as this app and everything it does can be undone.",
+      "enable": "Enable the AI assistant",
+      "enableHelp": "Opens a local server on this computer. Anyone with the token can read and change your session, so keep it private.",
+      "running": "Running on port {{port}}",
+      "notRunning": "Not running",
+      "paused": "Paused",
+      "role": "What it may do",
+      "roleHelp": {
+        "viewer": "Read only: it can look at the session but not change anything.",
+        "controller": "Read and control playback, but not edit.",
+        "editor": "Read, control playback and edit the session."
+      },
+      "sets": "Tool sets it sees",
+      "setsHelp": "Fewer tools make the assistant faster and more careful. Transport can start the music, so it is off at first.",
+      "allowEdit": "Allow editing while playing",
+      "allowEditHelp": "Off by default: during a live set the assistant cannot change anything until you stop the music.",
+      "connect": "Connect your AI",
+      "url": "Address",
+      "token": "Access token",
+      "copyUrl": "Copy address",
+      "copyToken": "Copy token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "regenerate": "Regenerate token",
+      "regenerateAsk": "This disconnects the AI that is connected now.",
+      "regenerateYes": "Regenerate",
+      "cancel": "Cancel",
+      "noUrl": "The server is starting. Try again in a moment.",
+      "snippet": {
+        "claudeCode": "Claude Code (command)",
+        "json": "Cursor and other clients (JSON)"
+      },
+      "folders": "Allowed folders",
+      "foldersHelp": "Besides your library folders and the session, the assistant can read audio, packs and projects from these folders.",
+      "folderPath": "Folder path",
+      "addFolder": "Add folder",
+      "remove": "Remove",
+      "removeFolder": "Remove {{folder}}",
+      "activity": "Activity",
+      "filter": "Filter",
+      "clear": "Clear",
+      "noActivity": "Nothing yet.",
+      "ok": "Done",
+      "failed": "Failed"
+    },
+    "roles": {
+      "viewer": "Read",
+      "controller": "Control",
+      "editor": "Edit"
+    },
+    "sets": {
+      "read": "Read",
+      "repertoire": "Setlist",
+      "structure": "Structure",
+      "mix": "Mix",
+      "lyrics": "Lyrics and chords",
+      "cues": "Cues",
+      "transport": "Transport"
+    },
+    "pill": {
+      "pause": "Pause AI",
+      "resume": "Resume AI"
+    },
+    "toast": {
+      "changed": "AI changed the session ({{tool}})",
+      "undo": "Undo"
+    }
   }
 }

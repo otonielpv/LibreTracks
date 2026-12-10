@@ -179,7 +179,8 @@ export type SettingsTab =
   | "diagnostics"
   | "video"
   | "redundancy"
-  | "lyrics";
+  | "lyrics"
+  | "mcp";
 
 export type TrackDropState = {
   targetTrackId: string;

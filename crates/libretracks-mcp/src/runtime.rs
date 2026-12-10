@@ -84,6 +84,7 @@ impl ToolHandler for GuardedHandler {
         let runtime = self.runtime.clone();
         let summary = summarize_args(&args, &runtime.paths, &[runtime.token.get()]);
         let tool = name.to_string();
+        let edit = ctx.tool_role == Role::Editor;
         let blocked = runtime.check_call(ctx.tool_role);
         let future = blocked.is_ok().then(|| self.inner.call(name, args, ctx));
         Box::pin(async move {
@@ -102,6 +103,7 @@ impl ToolHandler for GuardedHandler {
                     .is_error
                     .then(|| result.value.as_str().unwrap_or("error").chars().take(200).collect()),
                 duration_ms: started.elapsed().as_millis() as u64,
+                edit,
             });
             result
         })

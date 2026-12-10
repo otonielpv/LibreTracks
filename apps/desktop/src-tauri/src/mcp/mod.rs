@@ -25,7 +25,7 @@ use libretracks_mcp::{
     RunningServer, ServerConfig, ToolRegistry, TokenStore, TOOL_SETS,
 };
 use serde::Serialize;
-use tauri::{App, AppHandle, Manager};
+use tauri::{App, AppHandle, Emitter, Manager};
 
 use crate::infra::settings::{AppSettings, AppSettingsStore};
 use crate::state::DesktopState;
@@ -56,6 +56,9 @@ pub struct McpStatus {
     /// Every tool set, and the ones the user turned off.
     pub tool_sets: Vec<String>,
     pub disabled_sets: Vec<String>,
+    /// Folders the assistant may read, besides the library, the session and
+    /// the default session folders.
+    pub extra_roots: Vec<String>,
     pub url: Option<String>,
 }
 
@@ -133,6 +136,10 @@ pub fn initialize(app: &App) -> Result<(), String> {
         PathGuard::new(move || allowed_roots(&roots_app)),
         move || transport_is_playing(&playing_app),
     );
+    let events_app = handle.clone();
+    runtime.activity.set_observer(move |entry| {
+        let _ = events_app.emit("mcp:activity", entry);
+    });
     let handler = Arc::new(GuardedHandler::new(
         Arc::new(tools::McpTools {
             app: handle.clone(),
@@ -236,6 +243,7 @@ fn status(app: &AppHandle) -> Result<McpStatus, String> {
         allow_edit_while_playing: settings.mcp_allow_edit_while_playing,
         tool_sets: TOOL_SETS.iter().map(|s| s.to_string()).collect(),
         disabled_sets: settings.mcp_disabled_sets.clone(),
+        extra_roots: settings.mcp_extra_roots.clone(),
         url: port.map(|port| format!("http://127.0.0.1:{port}/mcp")),
     })
 }
@@ -303,6 +311,56 @@ pub fn mcp_regenerate_token(app: AppHandle) -> Result<String, String> {
         .map_err(|error| error.to_string())
 }
 
+/// The current token, for the user's own window to copy. Never part of the
+/// status or the settings; local, so a network guest cannot ask for it.
+#[tauri::command]
+pub fn mcp_token(app: AppHandle) -> Result<String, String> {
+    let service = app
+        .try_state::<McpService>()
+        .ok_or_else(|| "assistant server unavailable".to_string())?;
+    Ok(service.runtime.token.get())
+}
+
+const MAX_EXTRA_ROOTS: usize = 20;
+
+/// Folders as the user typed them: each must be an existing directory,
+/// stored in its canonical form, without repeats.
+pub fn clean_roots(roots: Vec<String>) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for root in roots {
+        let root = root.trim();
+        if root.is_empty() {
+            continue;
+        }
+        let path = std::fs::canonicalize(root).map_err(|_| format!("'{root}' is not a folder"))?;
+        if !path.is_dir() {
+            return Err(format!("'{root}' is not a folder"));
+        }
+        let text = path.to_string_lossy().to_string();
+        if !out.contains(&text) {
+            out.push(text);
+        }
+    }
+    if out.len() > MAX_EXTRA_ROOTS {
+        return Err(format!("At most {MAX_EXTRA_ROOTS} folders"));
+    }
+    Ok(out)
+}
+
+#[tauri::command(async)]
+pub fn mcp_set_extra_roots(app: AppHandle, roots: Vec<String>) -> Result<McpStatus, String> {
+    let roots = clean_roots(roots)?;
+    update_settings(&app, |s| s.mcp_extra_roots = roots)?;
+    status(&app)
+}
+
+#[tauri::command]
+pub fn mcp_clear_activity(app: AppHandle) {
+    if let Some(service) = app.try_state::<McpService>() {
+        service.runtime.activity.clear();
+    }
+}
+
 #[tauri::command]
 pub fn mcp_pause(app: AppHandle, paused: bool) -> Result<McpStatus, String> {
     let service = app
@@ -337,9 +395,24 @@ mod tests {
             allow_edit_while_playing: false,
             tool_sets: vec![],
             disabled_sets: vec![],
+            extra_roots: vec![],
             url: Some("http://127.0.0.1:3040/mcp".into()),
         };
         assert!(!serde_json::to_string(&status).unwrap().to_lowercase().contains("token"));
+    }
+
+    #[test]
+    fn extra_folders_must_exist_and_are_stored_once() {
+        let base = std::env::temp_dir().join(format!("lt-roots-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let file = base.join("a.txt");
+        std::fs::write(&file, b"x").unwrap();
+        let dir = base.to_string_lossy().to_string();
+        let cleaned = clean_roots(vec![dir.clone(), format!("{dir}/"), " ".into()]).unwrap();
+        assert_eq!(cleaned.len(), 1);
+        assert!(clean_roots(vec![file.to_string_lossy().to_string()]).is_err());
+        assert!(clean_roots(vec![format!("{dir}/nope")]).is_err());
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

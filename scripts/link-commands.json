@@ -135,7 +135,10 @@
     "mcp_pause",
     "mcp_activity_log",
     "mcp_chart_reply",
-    "mcp_set_tool_sets"
+    "mcp_set_tool_sets",
+    "mcp_token",
+    "mcp_set_extra_roots",
+    "mcp_clear_activity"
   ],
   "view": [
     "list_custom_voice_cues",

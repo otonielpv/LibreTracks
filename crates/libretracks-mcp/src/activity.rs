@@ -23,20 +23,37 @@ pub struct ActivityEntry {
     pub ok: bool,
     pub message: Option<String>,
     pub duration_ms: u64,
+    /// An editing tool (Editor role): the app warns about these changes.
+    pub edit: bool,
 }
+
+type Observer = Arc<dyn Fn(&ActivityEntry) + Send + Sync>;
 
 #[derive(Clone, Default)]
 pub struct ActivityLog {
     entries: Arc<Mutex<VecDeque<ActivityEntry>>>,
+    observer: Arc<Mutex<Option<Observer>>>,
 }
 
 impl ActivityLog {
+    /// Called with every new entry (the app turns it into a live event).
+    pub fn set_observer(&self, observer: impl Fn(&ActivityEntry) + Send + Sync + 'static) {
+        if let Ok(mut slot) = self.observer.lock() {
+            *slot = Some(Arc::new(observer));
+        }
+    }
+
     pub fn push(&self, entry: ActivityEntry) {
         if let Ok(mut entries) = self.entries.lock() {
             if entries.len() == CAPACITY {
                 entries.pop_front();
             }
-            entries.push_back(entry);
+            entries.push_back(entry.clone());
+        }
+        // Outside the entries lock: the observer may take its time.
+        let observer = self.observer.lock().ok().and_then(|slot| slot.clone());
+        if let Some(observer) = observer {
+            observer(&entry);
         }
     }
 
@@ -102,5 +119,43 @@ fn scrub(value: &Value, guard: &PathGuard) -> Value {
             Value::String("<path outside allowed folders>".into())
         }
         other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod observer_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn entry(tool: &str) -> ActivityEntry {
+        ActivityEntry {
+            at_ms: 1,
+            tool: tool.into(),
+            summary: String::new(),
+            ok: true,
+            message: None,
+            duration_ms: 0,
+            edit: true,
+        }
+    }
+
+    // Plan mcp-server step 10, C4: the log tells the app about each new row,
+    // keeps the cap and can be cleared.
+    #[test]
+    fn the_observer_sees_each_row_and_clear_empties_the_log() {
+        let log = ActivityLog::default();
+        let seen = Arc::new(AtomicUsize::new(0));
+        let counter = seen.clone();
+        log.set_observer(move |_| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+        for i in 0..(CAPACITY + 5) {
+            log.push(entry(&format!("t{i}")));
+        }
+        assert_eq!(seen.load(Ordering::SeqCst), CAPACITY + 5);
+        assert_eq!(log.recent(1000).len(), CAPACITY);
+        assert_eq!(log.recent(1)[0].tool, format!("t{}", CAPACITY + 4));
+        log.clear();
+        assert!(log.recent(10).is_empty());
     }
 }

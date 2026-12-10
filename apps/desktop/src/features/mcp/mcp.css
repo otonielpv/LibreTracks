@@ -1,0 +1,111 @@
+/* Settings → Assistant, the pause pill and the change toast (plan mcp-server). */
+.lt-mcp {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lt-mcp h3 {
+  margin: 8px 0 0;
+}
+.lt-mcp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lt-mcp-row code,
+.lt-mcp-folders code {
+  overflow-wrap: anywhere;
+}
+.lt-mcp-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.lt-mcp-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  border: 0;
+  padding: 0;
+}
+.lt-mcp-sets small {
+  flex-basis: 100%;
+}
+.lt-mcp-snippet pre {
+  margin: 6px 0;
+  padding: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lt-mcp-folders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lt-mcp-folders li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lt-mcp-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85em;
+}
+.lt-mcp-log li {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 8px;
+  padding: 2px 0;
+}
+.lt-mcp-log li[data-ok="false"] {
+  color: rgb(var(--lt-c-f6ad55, 246 173 85));
+}
+.lt-mcp-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-mcp-error {
+  color: rgb(var(--lt-c-f6ad55, 246 173 85));
+}
+/* Short windows (a phone in landscape): everything tighter. */
+.lt-mcp--short {
+  gap: 6px;
+}
+.lt-mcp--short .lt-mcp-log li {
+  grid-template-columns: auto 1fr auto;
+}
+.lt-mcp--short .lt-mcp-log time {
+  display: none;
+}
+
+.lt-mcp-pill {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 9000;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8em;
+  cursor: pointer;
+}
+.lt-mcp-pill--paused {
+  font-weight: 700;
+  outline: 2px solid rgb(var(--lt-c-f6ad55, 246 173 85));
+}
+.lt-mcp-toast {
+  position: fixed;
+  left: 12px;
+  bottom: 52px;
+  z-index: 9000;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 6px;
+  max-width: min(420px, calc(100vw - 24px));
+}
