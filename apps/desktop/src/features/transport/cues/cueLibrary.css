@@ -59,7 +59,11 @@
   font: 500 12px/1.2 "Space Grotesk", sans-serif;
   text-align: left;
   cursor: grab;
-  touch-action: none;
+  /* El scroll vertical de la lista sigue vivo; el arrastre con dedo es pulsación larga. */
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .lt-cue-row-name {
@@ -87,6 +91,33 @@
 @media (pointer: coarse) {
   .lt-cue-row-actions {
     opacity: 1;
+  }
+
+  .lt-cue-row-grip {
+    min-height: 44px;
+  }
+
+  .lt-cue-row-actions button {
+    min-width: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lt-cue-assign select,
+  .lt-cue-assign input,
+  .lt-cue-search {
+    min-height: 44px;
+    font-size: 16px; /* evita el zoom automático de iOS al enfocar */
+  }
+
+  .lt-cue-assign-actions button {
+    min-height: 44px;
+    padding: 0.4rem 1rem;
+  }
+
+  .lt-cue-assign {
+    max-height: calc(100dvh - 1.5rem);
   }
 }
 

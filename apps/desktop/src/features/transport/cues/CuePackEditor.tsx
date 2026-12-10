@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDismissOnBack } from "../mobile/backNavigation";
 import { useTranslation } from "react-i18next";
 
 import type { CueAnchor, CueOccurrence, CuePack, CuePlacementRule, MarkerKind } from "../desktopApi";
@@ -50,6 +51,7 @@ export function CuePackEditor() {
       editing.pack.rules.map((rule) => ({ rule, ...offsetToDisplay(rule, editing.beatsPerBar) })),
     );
   }, [editing]);
+  useDismissOnBack(close, Boolean(editing));
   if (!editing) return null;
   const { pack, beatsPerBar } = editing;
 

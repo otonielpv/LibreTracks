@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDismissOnBack } from "../mobile/backNavigation";
 import { useTranslation } from "react-i18next";
 
 import { destinationNames, openApplyCues } from "./applyCuesStore";
@@ -18,6 +19,7 @@ export function CueImportDialog({ tracks = [] }: { tracks?: TrackSummary[] }) {
     setName(request?.defaultName ?? "");
     setTargetTrack("");
   }, [request]);
+  useDismissOnBack(close, Boolean(request));
   if (!request) return null;
   const { preview, regionId, dropSeconds } = request;
   const hasRules = preview.rules.length > 0;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDismissOnBack } from "../mobile/backNavigation";
 import { useTranslation } from "react-i18next";
 
 import type { CueAssignment, CuePackPreview, TrackSummary } from "../desktopApi";
@@ -39,6 +40,7 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
     };
   }, [target, packId, handlers]);
 
+  useDismissOnBack(close, Boolean(target));
   if (!target) return null;
 
   const apply = async (assignments?: CueAssignment[]) => {

@@ -19,29 +19,50 @@ export type CueDragStart = {
   onEnd?: () => void;
 };
 
+/** Pulsación larga que arma el arrastre con el dedo, y lo que se puede mover mientras. */
+const TOUCH_HOLD_MS = 280;
+const TOUCH_HOLD_SLOP_PX = 10;
+
 export function startCuePointerDrag({ event, label, onDrop, onHover, onEnd }: CueDragStart) {
   // jsdom no lleva `button` en los eventos de puntero (undefined = principal).
   if (event.button != null && event.button !== 0) return;
   const origin = { x: event.clientX, y: event.clientY };
+  // Con el dedo la lista tiene que poder hacer scroll: el arrastre solo empieza
+  // tras una pulsación larga sin moverse; si el dedo se mueve antes, es scroll.
+  const isTouch = event.pointerType === "touch";
+  let armed = !isTouch;
+  let holdTimer: number | null = null;
   let latest = { x: origin.x, y: origin.y };
   let ghost: HTMLDivElement | null = null;
   let frame: number | null = null;
 
+  // Con el dedo el fantasma va encima: debajo lo taparía la mano.
+  const ghostTransform = () =>
+    isTouch ? `translate(${latest.x - 20}px, ${latest.y - 56}px)` : `translate(${latest.x + 14}px, ${latest.y + 14}px)`;
+
   const place = () => {
     frame = null;
-    if (ghost) ghost.style.transform = `translate(${latest.x + 14}px, ${latest.y + 14}px)`;
+    if (ghost) ghost.style.transform = ghostTransform();
     onHover?.(latest.x, latest.y);
+  };
+
+  const preventScroll = (touchEvent: TouchEvent) => {
+    if (touchEvent.cancelable) touchEvent.preventDefault();
   };
 
   const move = (moveEvent: PointerEvent) => {
     latest = { x: moveEvent.clientX, y: moveEvent.clientY };
+    if (!armed) {
+      if (Math.hypot(latest.x - origin.x, latest.y - origin.y) > TOUCH_HOLD_SLOP_PX) finish(false, 0, 0);
+      return;
+    }
     if (!ghost) {
-      if (Math.hypot(latest.x - origin.x, latest.y - origin.y) < DRAG_THRESHOLD_PX) return;
+      if (!isTouch && Math.hypot(latest.x - origin.x, latest.y - origin.y) < DRAG_THRESHOLD_PX) return;
       ghost = document.createElement("div");
       ghost.className = "lt-cue-drag-ghost";
       ghost.setAttribute("aria-hidden", "true");
       ghost.textContent = label;
-      ghost.style.transform = `translate(${latest.x + 14}px, ${latest.y + 14}px)`;
+      ghost.style.transform = ghostTransform();
       document.body.appendChild(ghost);
       document.body.classList.add("lt-cue-dragging");
     }
@@ -55,6 +76,8 @@ export function startCuePointerDrag({ event, label, onDrop, onHover, onEnd }: Cu
     window.removeEventListener("keydown", key);
     window.removeEventListener("blur", cancel);
     if (frame !== null) window.cancelAnimationFrame(frame);
+    if (holdTimer !== null) window.clearTimeout(holdTimer);
+    window.removeEventListener("touchmove", preventScroll);
     const dragged = ghost !== null;
     ghost?.remove();
     ghost = null;
@@ -73,4 +96,13 @@ export function startCuePointerDrag({ event, label, onDrop, onHover, onEnd }: Cu
   window.addEventListener("pointercancel", cancel);
   window.addEventListener("keydown", key);
   window.addEventListener("blur", cancel);
+  if (isTouch) {
+    holdTimer = window.setTimeout(() => {
+      holdTimer = null;
+      armed = true;
+      window.addEventListener("touchmove", preventScroll, { passive: false });
+      navigator.vibrate?.(15);
+      move({ clientX: latest.x, clientY: latest.y } as PointerEvent);
+    }, TOUCH_HOLD_MS);
+  }
 }

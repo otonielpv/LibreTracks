@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDismissOnBack } from "../mobile/backNavigation";
 import { useTranslation } from "react-i18next";
 
 import { getPadsCatalog, type CueAssignment, type CueUnresolvedReport, type TrackSummary } from "../desktopApi";
@@ -52,6 +53,7 @@ export function CueAssignDialog({ tracks, scenes = [], unresolved, onConfirm, on
       live = false;
     };
   }, [needsPads]);
+  useDismissOnBack(onCancel, Boolean(reports));
   if (!reports) return null;
 
   const questions = distinct(reports);
