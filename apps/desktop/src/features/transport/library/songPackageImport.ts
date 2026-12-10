@@ -4,6 +4,7 @@ import {
   createSongNamed,
   importExternalProjectFromPathWithProgress,
   importSongPackageFromPathWithProgress,
+  isAndroidApp,
   pickAndImportSong,
   pickExternalProjectPath,
   pickSessionFolder,
@@ -174,8 +175,8 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
   // same import as the timeline drop. Lands after the last song of the setlist.
   //
   // `asNewSession` (the landing, with nothing open): the project becomes its own
-  // session, named after the file and saved where the user chooses, as with
-  // "Create session". Otherwise it is appended to the open one.
+  // session, named after the file and saved where the user chooses (iOS) or in
+  // the default folder (Android), as with "Create session". Otherwise it is appended to the open one.
   async function pickAndImportExternalProject(asNewSession = false) {
     try {
       const projectPath = await pickExternalProjectPath();
@@ -187,9 +188,16 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
         return;
       }
       const name = externalProjectName(projectPath);
-      const parentDir = await pickSessionFolder(name);
-      if (!parentDir) {
-        return;
+      // Android has no "where to save" step (Play does not grant the all-files
+      // permission): sessions live in the app's own folder, as in "Create".
+      // iOS asks, and cancelling the folder cancels the import.
+      let parentDir: string | undefined;
+      if (!isAndroidApp) {
+        const picked = await pickSessionFolder(name);
+        if (!picked) {
+          return;
+        }
+        parentDir = picked;
       }
       const created = await createSongNamed(name, parentDir);
       if (!created) {
