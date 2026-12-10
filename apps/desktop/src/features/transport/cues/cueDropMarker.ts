@@ -8,8 +8,15 @@ import type { TimelineDrop } from "./cueDropTarget";
 let line: HTMLDivElement | null = null;
 let lane: HTMLElement | null = null;
 
+/** Quita toda línea de caída del documento, aunque la variable del módulo ya no
+ * la conozca (recarga en caliente, dos instancias del panel...). */
+function removeStrayLines() {
+  document.querySelectorAll(".lt-cue-drop-line").forEach((node) => node.remove());
+}
+
 function ensureLine() {
-  if (!line) {
+  if (!line || !line.isConnected) {
+    removeStrayLines();
     line = document.createElement("div");
     line.className = "lt-cue-drop-line";
     line.setAttribute("aria-hidden", "true");
@@ -19,7 +26,7 @@ function ensureLine() {
 }
 
 export function clearCueDropMarker() {
-  line?.remove();
+  removeStrayLines();
   line = null;
   lane?.classList.remove("is-cue-drop-target", "is-cue-drop-invalid");
   lane = null;

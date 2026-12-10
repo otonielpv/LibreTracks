@@ -4787,7 +4787,7 @@
       "counts": "{{toPlace}} por colocar, {{toReplace}} por sustituir, {{keptCount}} se mantienen (editados a mano).",
       "confirm": "Aplicar",
       "targetTrack": "Pista MIDI de destino",
-      "targetAuto": "Automática (por el nombre de pista de cada cue)"
+      "targetAuto": "Automática: pista «{{names}}» (se crea si no existe)"
     },
     "editor": {
       "title": "Reglas del pack",
@@ -4858,7 +4858,7 @@
         "unknownActionsSkipped": "{{file}}: se dejaron fuera {{count}} acciones que esta versión no conoce.",
         "unknownItemsSkipped": "{{file}}: se dejaron fuera {{count}} elementos o reglas que esta versión no conoce."
       },
-      "targetNew": "Pista MIDI nueva (con el nombre de su destino)",
+      "targetNew": "Pista «{{names}}» (se crea si no existe)",
       "placeHere": "Colocar aquí"
     },
     "export": {

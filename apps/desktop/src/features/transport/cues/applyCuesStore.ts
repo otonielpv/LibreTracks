@@ -3,7 +3,12 @@ import { create } from "zustand";
 import type { CuePack } from "../desktopApi";
 
 /** Qué canciones y qué pack mira el diálogo «Aplicar cues…». */
-export type ApplyCuesTarget = { regionIds: string[]; packId?: string | null };
+export type ApplyCuesTarget = {
+  regionIds: string[];
+  packId?: string | null;
+  /** Pista MIDI ya elegida (p. ej. en el diálogo de importar). */
+  targetTrackId?: string | null;
+};
 
 type ApplyCuesState = {
   target: ApplyCuesTarget | null;
@@ -37,6 +42,16 @@ export function quartersPerBar(timeSignature: string | undefined): number {
   const [num, den] = (timeSignature ?? "4/4").split("/").map(Number);
   if (!num || !den) return 4;
   return (num * 4) / den;
+}
+
+/** Nombres de pista MIDI a los que apuntan los items (sin repetir). */
+export function destinationNames(items: { destination?: { trackName: string } | null }[]): string[] {
+  const names = new Set<string>();
+  for (const item of items) {
+    const name = item.destination?.trackName?.trim();
+    if (name) names.add(name);
+  }
+  return [...names];
 }
 
 export function resetApplyCuesStore() {

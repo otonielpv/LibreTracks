@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CueAssignment, CuePackPreview, TrackSummary } from "../desktopApi";
-import { useApplyCuesStore } from "./applyCuesStore";
+import { destinationNames, useApplyCuesStore } from "./applyCuesStore";
 import { CueAssignDialog } from "./CueAssignDialog";
 import { useCueLibraryStore } from "./cueLibraryStore";
 
@@ -27,7 +27,7 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
     setPackId(target.packId ?? "");
     setPreview(null);
     setAssigning(false);
-    setTargetTrack("");
+    setTargetTrack(target.targetTrackId ?? "");
   }, [target, handlers]);
 
   useEffect(() => {
@@ -78,7 +78,11 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
         <label className="lt-cue-field">
           <span>{t("cues.apply.targetTrack")}</span>
           <select value={targetTrack} onChange={(event) => setTargetTrack(event.target.value)}>
-            <option value="">{t("cues.apply.targetAuto")}</option>
+            <option value="">
+              {t("cues.apply.targetAuto", {
+                names: destinationNames(packs.find((pack) => pack.id === packId)?.items ?? []).join(", ") || "MIDI",
+              })}
+            </option>
             {tracks
               .filter((track) => track.kind === "midi")
               .map((track) => (

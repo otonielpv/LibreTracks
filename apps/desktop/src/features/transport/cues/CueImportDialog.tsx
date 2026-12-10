@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { openApplyCues } from "./applyCuesStore";
+import { destinationNames, openApplyCues } from "./applyCuesStore";
 import { useCueImportStore } from "./cueImportStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
 import type { TrackSummary } from "../desktopApi";
@@ -46,7 +46,9 @@ export function CueImportDialog({ tracks = [] }: { tracks?: TrackSummary[] }) {
           <label className="lt-cue-field">
             <span>{t("cues.apply.targetTrack")}</span>
             <select value={targetTrack} onChange={(event) => setTargetTrack(event.target.value)}>
-              <option value="">{t("cues.import.targetNew")}</option>
+              <option value="">
+                {t("cues.import.targetNew", { names: destinationNames(preview.items).join(", ") || "MIDI" })}
+              </option>
               {tracks
                 .filter((track) => track.kind === "midi")
                 .map((track) => (
@@ -96,7 +98,7 @@ export function CueImportDialog({ tracks = [] }: { tracks?: TrackSummary[] }) {
               className="is-primary"
               onClick={async () => {
                 const pack = await save();
-                if (pack) openApplyCues({ regionIds: [regionId], packId: pack.id });
+                if (pack) openApplyCues({ regionIds: [regionId], packId: pack.id, targetTrackId: targetTrack || null });
               }}
             >
               {t("cues.import.applyHere")}

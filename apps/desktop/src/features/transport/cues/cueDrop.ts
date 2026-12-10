@@ -53,6 +53,7 @@ export function startCuePointerDrag({ event, label, onDrop, onHover, onEnd }: Cu
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", cancel);
     window.removeEventListener("keydown", key);
+    window.removeEventListener("blur", cancel);
     if (frame !== null) window.cancelAnimationFrame(frame);
     const dragged = ghost !== null;
     ghost?.remove();
@@ -71,4 +72,5 @@ export function startCuePointerDrag({ event, label, onDrop, onHover, onEnd }: Cu
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", cancel);
   window.addEventListener("keydown", key);
+  window.addEventListener("blur", cancel);
 }

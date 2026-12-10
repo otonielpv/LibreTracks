@@ -175,7 +175,24 @@ describe("cue library", () => {
     expect(api.placeCueItems.mock.calls[1][0].assignments).toEqual([{ kind: "scene", name: "Coro suave", choice: "s7" }]);
   });
 
-  it("C5: pointermove does not re-render the panel", async () => {
+  it("the drop line never outlives the drag, even a stray one", async () => {
+    makeHandlers();
+    const stray = document.createElement("div");
+    stray.className = "lt-cue-drop-line";
+    document.body.appendChild(stray);
+    await act(async () => {
+      render(<CueLibraryPanel resolveDrop={() => ({ isOverTimeline: true, dropSeconds: 1, targetTrackId: null })} isMidiTrack={() => false} />);
+    });
+    fireEvent.pointerDown(screen.getByLabelText(/Entrada/), { button: 0, clientX: 0, clientY: 0 });
+    act(() => {
+      pointer("pointermove", 60, 60);
+      pointer("pointerup", 60, 60);
+    });
+    expect(document.querySelector(".lt-cue-drop-line")).toBeNull();
+    expect(document.querySelector(".lt-cue-drag-ghost")).toBeNull();
+  });
+
+    it("C5: pointermove does not re-render the panel", async () => {
     makeHandlers();
     let renders = 0;
     const Probe = () => {

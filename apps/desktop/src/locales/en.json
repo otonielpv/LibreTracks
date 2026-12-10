@@ -4715,7 +4715,7 @@
       "counts": "{{toPlace}} to place, {{toReplace}} to replace, {{keptCount}} kept (edited by hand).",
       "confirm": "Apply",
       "targetTrack": "MIDI track for the cues",
-      "targetAuto": "Automatic (by the cue's own track name)"
+      "targetAuto": "Automatic: track “{{names}}” (created if missing)"
     },
     "editor": {
       "title": "Pack rules",
@@ -4786,7 +4786,7 @@
         "unknownActionsSkipped": "{{file}}: {{count}} actions this version does not know were left out.",
         "unknownItemsSkipped": "{{file}}: {{count}} items or rules this version does not know were left out."
       },
-      "targetNew": "New MIDI track (named after its destination)",
+      "targetNew": "Track “{{names}}” (created if missing)",
       "placeHere": "Place here"
     },
     "export": {
