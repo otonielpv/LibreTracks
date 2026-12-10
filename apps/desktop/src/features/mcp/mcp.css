@@ -18,19 +18,70 @@
   overflow-wrap: anywhere;
 }
 .lt-mcp-roles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgb(var(--lt-c-0e0e0e, 14 14 14));
+  align-self: flex-start;
 }
 .lt-mcp-sets {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
+  flex-direction: column;
+  gap: 8px;
   border: 0;
   padding: 0;
+  margin: 0;
 }
-.lt-mcp-sets small {
-  flex-basis: 100%;
+.lt-mcp-sets legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.lt-mcp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Radios and checkboxes stay real inputs (keyboard, screen readers); the
+   label is what you see: a segment for the role, a chip for each tool set. */
+.lt-mcp-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: none;
+  font: 700 11px/1 "Space Grotesk", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225) / 0.65);
+  transition: background 0.12s, color 0.12s;
+}
+.lt-mcp-option input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.lt-mcp-option:hover {
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+}
+.lt-mcp-option[data-checked="true"] {
+  background: rgb(var(--lt-c-4fdbc8, 79 219 200) / 0.18);
+  color: rgb(var(--lt-c-4fdbc8, 79 219 200));
+}
+.lt-mcp-option:focus-within {
+  outline: 2px solid rgb(var(--lt-c-4fdbc8, 79 219 200));
+  outline-offset: 1px;
+}
+.lt-mcp-sets .lt-mcp-option {
+  border: 1px solid rgb(var(--lt-c-e5e2e1, 229 226 225) / 0.18);
+}
+.lt-mcp-sets .lt-mcp-option[data-checked="true"] {
+  border-color: rgb(var(--lt-c-4fdbc8, 79 219 200) / 0.55);
 }
 .lt-mcp-snippet pre {
   margin: 6px 0;
@@ -54,12 +105,38 @@
   padding: 0;
   list-style: none;
   font-size: 0.85em;
+  border-radius: 4px;
+  background: rgb(var(--lt-c-0e0e0e, 14 14 14));
+  max-height: 280px;
+  overflow-y: auto;
 }
 .lt-mcp-log li {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  gap: 8px;
-  padding: 2px 0;
+  grid-template-columns: 8px auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgb(var(--lt-c-e5e2e1, 229 226 225) / 0.06);
+}
+.lt-mcp-log li:last-child {
+  border-bottom: 0;
+}
+.lt-mcp-log time {
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+.lt-mcp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--lt-c-4fdbc8, 79 219 200));
+}
+.lt-mcp-log li[data-ok="false"] .lt-mcp-dot {
+  background: rgb(var(--lt-c-f6ad55, 246 173 85));
+}
+.lt-mcp-result {
+  opacity: 0.6;
+  font-size: 0.9em;
 }
 .lt-mcp-log li[data-ok="false"] {
   color: rgb(var(--lt-c-f6ad55, 246 173 85));
@@ -68,6 +145,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  opacity: 0.75;
+}
+.lt-mcp-empty {
+  opacity: 0.55;
 }
 .lt-mcp-error {
   color: rgb(var(--lt-c-f6ad55, 246 173 85));
@@ -77,30 +158,16 @@
   gap: 6px;
 }
 .lt-mcp--short .lt-mcp-log li {
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
 }
 .lt-mcp--short .lt-mcp-log time {
   display: none;
 }
 
-.lt-mcp-pill {
-  position: fixed;
-  left: 12px;
-  bottom: 12px;
-  z-index: 9000;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 0.8em;
-  cursor: pointer;
-}
-.lt-mcp-pill--paused {
-  font-weight: 700;
-  outline: 2px solid rgb(var(--lt-c-f6ad55, 246 173 85));
-}
 .lt-mcp-toast {
   position: fixed;
   left: 12px;
-  bottom: 52px;
+  bottom: 12px;
   z-index: 9000;
   display: flex;
   gap: 10px;

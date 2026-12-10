@@ -124,7 +124,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
             <span>{t("mcp.settings.role")}</span>
             <div className="lt-mcp-roles">
               {ROLES.map((role) => (
-                <label key={role}>
+                <label key={role} className="lt-mcp-option" data-checked={status.role === role}>
                   <input
                     type="radio"
                     name="lt-mcp-role"
@@ -141,8 +141,9 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
 
           <fieldset className="lt-mcp-sets">
             <legend>{t("mcp.settings.sets")}</legend>
+            <div className="lt-mcp-chips">
             {MCP_TOOL_SETS.map((name) => (
-              <label key={name} className="lt-mcp-set">
+              <label key={name} className="lt-mcp-set lt-mcp-option" data-checked={!status.disabledSets.includes(name)}>
                 <input
                   type="checkbox"
                   checked={!status.disabledSets.includes(name)}
@@ -151,6 +152,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
                 {t(`mcp.sets.${name}`)}
               </label>
             ))}
+            </div>
             {!short ? <small>{t("mcp.settings.setsHelp")}</small> : null}
           </fieldset>
 
@@ -258,6 +260,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
             <ul className="lt-mcp-log" aria-label={t("mcp.settings.activity")}>
               {rows.map((row) => (
                 <li key={`${row.atMs}-${row.tool}-${row.durationMs}-${row.summary}`} data-ok={row.ok}>
+                  <span className="lt-mcp-dot" aria-hidden="true" />
                   <time>{timeOf(row.atMs)}</time>
                   <strong>{row.tool}</strong>
                   <span className="lt-mcp-summary">{row.summary}</span>

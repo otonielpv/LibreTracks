@@ -177,21 +177,17 @@ describe("activity log", () => {
 });
 
 describe("pause AI", () => {
-  it("shows the pill whenever the server is on and pauses and resumes", async () => {
+  it("has no floating pill: pausing lives in the settings tab", async () => {
     useMcpStore.setState({ status: status() });
-    render(<McpRoot />);
-    const pill = await screen.findByText("Pause AI");
-    fireEvent.click(pill);
+    const root = render(<McpRoot />);
+    await waitFor(() => expect(api.status).toHaveBeenCalled());
+    expect(root.container.querySelector(".lt-mcp-pill")).toBeNull();
+    expect(screen.queryByText("Pause AI")).toBeNull();
+    root.unmount();
+    render(<McpSettingsTab layoutClass="wide" />);
+    fireEvent.click(await screen.findByText("Pause AI"));
     await waitFor(() => expect(api.pause).toHaveBeenCalledWith(true));
     expect(await screen.findByText("Resume AI")).toBeTruthy();
-    expect(useMcpStore.getState().status?.paused).toBe(true);
-  });
-
-  it("is not there with the server off", async () => {
-    useMcpStore.setState({ status: status({ enabled: false, running: false }) });
-    render(<McpRoot />);
-    await waitFor(() => expect(api.status).toHaveBeenCalled());
-    expect(screen.queryByText("Pause AI")).toBeNull();
   });
 
   it("warns about a change with a one-click undo", async () => {

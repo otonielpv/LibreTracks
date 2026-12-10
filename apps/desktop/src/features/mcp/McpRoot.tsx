@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isMobileApp, isTauriApp } from "@libretracks/shared/desktopApi";
 
 import { listenToMcpActivity, mcpApi } from "./mcpApi";
-import { selectAssistantOn, selectPaused, useMcpStore } from "./mcpStore";
+import { useMcpStore } from "./mcpStore";
 import "./mcp.css";
 
 const TOAST_MS = 8000;
@@ -42,23 +42,15 @@ function useMcpEvents() {
 }
 
 /**
- * Mounted once at the app root. While the server is on it shows the «Pause
- * AI» pill, always, and a toast when the assistant changes the session.
+ * Mounted once at the app root: a toast when the assistant changes the
+ * session, with a one-click undo. Pausing the AI lives in Settings → Assistant.
  */
 export function McpRoot() {
   const { t } = useTranslation();
   useMcpEvents();
-  const on = useMcpStore(selectAssistantOn);
-  const paused = useMcpStore(selectPaused);
   const toast = useMcpStore((state) => state.toast);
 
   if (!isTauriApp || isMobileApp) return null;
-  const togglePause = () => {
-    void mcpApi
-      .pause(!paused)
-      .then((status) => useMcpStore.getState().setStatus(status))
-      .catch(() => {});
-  };
   const undo = () => {
     useMcpStore.getState().clearToast();
     void mcpApi.undo().catch(() => {});
@@ -66,16 +58,6 @@ export function McpRoot() {
 
   return (
     <>
-      {on ? (
-        <button
-          type="button"
-          className={`lt-mcp-pill${paused ? " lt-mcp-pill--paused" : ""}`}
-          aria-pressed={paused}
-          onClick={togglePause}
-        >
-          {paused ? t("mcp.pill.resume") : t("mcp.pill.pause")}
-        </button>
-      ) : null}
       {toast ? (
         <div className="lt-mcp-toast" role="status">
           <span>{t("mcp.toast.changed", { tool: toast.tool })}</span>
