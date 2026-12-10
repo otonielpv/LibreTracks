@@ -334,3 +334,28 @@ body.lt-cue-dragging * {
   width: auto !important;
   margin: 0;
 }
+
+/* Diálogos de cues: campos a todo el ancho y botones que no se desbordan */
+.lt-cue-assign > .lt-cue-field input,
+.lt-cue-assign > .lt-cue-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.45rem 0.55rem;
+  background: rgb(var(--lt-c-201f1f, 32 31 31));
+  color: inherit;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.2);
+  font: inherit;
+}
+
+.lt-cue-assign h2 {
+  margin: 0 0 0.5rem;
+}
+
+.lt-cue-assign > p {
+  margin: 0 0 0.8rem;
+}
+
+.lt-cue-assign-actions {
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+}

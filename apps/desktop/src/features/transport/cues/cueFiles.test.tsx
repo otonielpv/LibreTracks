@@ -169,6 +169,24 @@ describe("cue files: drop, import and picker", () => {
     expect(first?.id).toBe(api.saveCuePack.mock.calls[0][0].id);
   });
 
+  it("a .ltcues dropped on the timeline asks where: place here on a chosen MIDI track", async () => {
+    api.readCueFiles.mockResolvedValue({ items: [item("a")], rules: [], warnings: [] });
+    api.placeCueItems.mockResolvedValue({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 1, cuesPlaced: 0, tracksCreated: [], scenesCreated: [], aliasesSaved: 0, needsAssignment: [] },
+    });
+    expect(routeCueDrop(context({ paths: ["C:/x/p.ltcues"], resolveDrop: () => ({ isOverTimeline: true, dropSeconds: 12, targetTrackId: null }) }))).toBe(true);
+    await vi.waitFor(() => expect(useCueImportStore.getState().request?.dropSeconds).toBe(12));
+    render(<CueImportDialog tracks={[{ id: "m1", name: "Keys", kind: "midi" } as never]} />);
+    fireEvent.change(screen.getByLabelText(/MIDI track|Pista MIDI/), { target: { value: "m1" } });
+    await act(async () => {
+      fireEvent.click(screen.getByText(/Place here|Colocar aquí/));
+    });
+    const arg = api.placeCueItems.mock.calls[0][0];
+    expect(arg.targetTrackId).toBe("m1");
+    expect(arg.requests[0].atSeconds).toBe(12);
+  });
+
   it("does not take audio drops", () => {
     expect(routeCueDrop(context({ paths: ["C:/x/a.wav"] }))).toBe(false);
     expect(routeCueDrop(context({ paths: ["C:/x/a.mid", "C:/x/a.wav"] }))).toBe(false);

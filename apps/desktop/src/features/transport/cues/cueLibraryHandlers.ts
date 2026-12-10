@@ -194,15 +194,15 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
   }
 
   /** Exporta a `.ltcues` los clips y cues de una pista (o del carril de automatización). */
-  async function exportTrack(selection: CueSelection) {
+  async function exportTrack(selection: CueSelection, name: string) {
     const regionId = regionIdOf(selection);
     if (!regionId || selection.clipIds.length + selection.cueIds.length === 0) {
       setStatus(translate("cues.status.nothingToExport"));
       return;
     }
     await runAction(async () => {
-      const pack = await captureCuePack({ regionId, ...selection });
-      if (await exportCuePack(pack)) setStatus(translate("cues.status.exported", { name: pack.name }));
+      const pack = { ...(await captureCuePack({ regionId, ...selection })), name };
+      if (await exportCuePack(pack)) setStatus(translate("cues.status.exported", { name }));
     });
   }
 

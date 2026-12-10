@@ -4785,12 +4785,15 @@
         "newerVersion": "{{file}} comes from a newer LibreTracks (format {{count}}). Anything this version does not understand was left out.",
         "unknownActionsSkipped": "{{file}}: {{count}} actions this version does not know were left out.",
         "unknownItemsSkipped": "{{file}}: {{count}} items or rules this version does not know were left out."
-      }
+      },
+      "targetNew": "New MIDI track (named after its destination)",
+      "placeHere": "Place here"
     },
     "export": {
       "song": "Export this song's cues…",
       "track": "Export this MIDI track…",
-      "automation": "Export automations…"
+      "automation": "Export automations…",
+      "automationName": "Automations"
     },
     "exportAction": "Export as .ltcues"
   }

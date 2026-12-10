@@ -43,13 +43,18 @@ export async function pickCueFiles(): Promise<string[]> {
 }
 
 /** Lee los ficheros y abre el diálogo de importación (nada se guarda aún). */
-export async function previewCueFiles(paths: string[], regionId?: string | null) {
+export async function previewCueFiles(
+  paths: string[],
+  regionId?: string | null,
+  dropSeconds?: number | null,
+) {
   if (paths.length === 0) return;
   const preview = await readCueFiles(paths);
   useCueImportStore.getState().show({
     preview,
     defaultName: preview.packName?.trim() || cueFileStem(paths[0]),
     regionId,
+    dropSeconds,
   });
 }
 
@@ -75,6 +80,8 @@ export type CueDropContext = {
   isAutomationTrack: (trackId: string) => boolean;
   /** Canción bajo el punto (regla, Setlist o Compacta), si la hay. */
   regionAt: (clientX: number, clientY: number) => string | null;
+  /** Canción que contiene un instante de vista (para soltar sobre el timeline). */
+  regionAtSeconds?: (seconds: number) => string | null;
 };
 
 /**
@@ -109,7 +116,12 @@ export function routeCueDrop(context: CueDropContext): boolean {
     void placeCueFilesAt(paths, drop, context.isMidiTrack(track) ? track : null);
     return true;
   }
-  // En cualquier otro punto del timeline: a la biblioteca, para decidir allí.
-  void previewCueFiles(paths);
+  // Otro punto del timeline: el diálogo deja elegir entre guardar y colocar
+  // aquí (con pista), y aplicar a la canción de ese instante si trae reglas.
+  if (drop.isOverTimeline) {
+    void previewCueFiles(paths, context.regionAtSeconds?.(drop.dropSeconds) ?? null, drop.dropSeconds);
+  } else {
+    void previewCueFiles(paths);
+  }
   return true;
 }

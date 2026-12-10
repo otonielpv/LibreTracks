@@ -24,6 +24,8 @@ export type OpenWithDeps = {
   createFromTemplate: (path: string) => void;
   /** `.ltpkg`: importar la canción en la sesión abierta. */
   importSongPackage: (path: string) => void;
+  /** `.ltcues`: leerlo y ofrecer añadirlo a la biblioteca de cues. */
+  importCues?: (path: string) => void;
   /** `.ltpkg` sin sesión donde meterlo: avisar y no tocar nada. */
   warnSongPackageNeedsSession: (fileName: string) => void;
 };
@@ -58,6 +60,9 @@ export function dispatchOpenWithFile(file: OpenWithFile, deps: OpenWithDeps) {
       return;
     case "template":
       deps.createFromTemplate(file.path);
+      return;
+    case "cues":
+      deps.importCues?.(file.path);
       return;
     case "songPackage":
       if (deps.hasOpenSession()) {

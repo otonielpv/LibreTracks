@@ -45,7 +45,8 @@
       "icons/file-types/ltsession.ico": "file-types/ltsession.ico",
       "icons/file-types/ltpkg.ico": "file-types/ltpkg.ico",
       "icons/file-types/ltset.ico": "file-types/ltset.ico",
-      "icons/file-types/lttemplate.ico": "file-types/lttemplate.ico"
+      "icons/file-types/lttemplate.ico": "file-types/lttemplate.ico",
+      "icons/file-types/ltcues.ico": "file-types/ltcues.ico"
     },
     "fileAssociations": [
       {
@@ -110,6 +111,23 @@
         "rank": "Owner",
         "exportedType": {
           "identifier": "com.libretracks.template",
+          "conformsTo": [
+            "public.data",
+            "public.content"
+          ]
+        }
+      },
+      {
+        "ext": [
+          "ltcues"
+        ],
+        "name": "LibreTracks.Cues",
+        "description": "Pack de cues de LibreTracks",
+        "mimeType": "application/x-libretracks-cues",
+        "role": "Editor",
+        "rank": "Owner",
+        "exportedType": {
+          "identifier": "com.libretracks.cues",
           "conformsTo": [
             "public.data",
             "public.content"

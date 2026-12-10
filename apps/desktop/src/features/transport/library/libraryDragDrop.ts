@@ -2117,6 +2117,8 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
         isMidiTrack: (trackId) =>
           deps().song?.tracks.find((track) => track.id === trackId)?.kind === "midi",
         isAutomationTrack: (trackId) => trackId === AUTOMATION_TRACK_ID,
+        regionAtSeconds: (seconds) =>
+          deps().song?.regions.find((r) => seconds >= r.startSeconds && seconds < r.endSeconds)?.id ?? null,
         regionAt: (x, y) => {
           const hit = resolveCompactRegionAtPoint(x, y);
           return hit.hit ? hit.regionId : null;

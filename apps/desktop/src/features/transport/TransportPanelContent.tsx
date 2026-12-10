@@ -6756,7 +6756,7 @@ export function TransportPanelContent() {
               />
               <ApplyCuesDialog tracks={song?.tracks ?? []} scenes={song?.mixScenes ?? []} />
               <CuePackEditor />
-              <CueImportDialog />
+              <CueImportDialog tracks={song?.tracks ?? []} />
               <LibraryPanel
                 activeSidebarTab={activeSidebarTab}
                 assets={visibleLibraryAssets}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <!-- LibreTracks .ltcues cue pack icon: rose, a MIDI note over a lightning cue. -->
+  <defs>
+    <linearGradient id="bg" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C0519" />
+      <stop offset="1" stop-color="#E11D48" />
+    </linearGradient>
+    <linearGradient id="accent" x1="140" y1="122" x2="368" y2="356" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF1F2" />
+      <stop offset="1" stop-color="#FECDD3" />
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="448" height="448" rx="104" fill="url(#bg)" />
+  <path d="M290 120L178 270H250L222 380L342 224H268L290 120Z" fill="url(#accent)" />
+  <circle cx="132" cy="330" r="30" fill="#FFE4E6" fill-opacity="0.9" />
+  <rect x="150" y="196" width="14" height="134" rx="7" fill="#FFE4E6" fill-opacity="0.9" />
+  <rect x="380" y="150" width="36" height="150" rx="18" fill="#FFE4E6" fill-opacity="0.8" />
+  <g>
+    <rect x="286" y="372" width="170" height="74" rx="20" fill="#9F1239" />
+    <rect x="286" y="372" width="170" height="74" rx="20" fill="#000000" fill-opacity="0.12" />
+    <text x="371" y="423" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#FFF1F2" text-anchor="middle" letter-spacing="2">CUE</text>
+  </g>
+</svg>

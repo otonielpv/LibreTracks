@@ -1,3 +1,4 @@
+import i18n from "../../../shared/i18n";
 import { useSongStore } from "../songStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
 
@@ -30,5 +31,9 @@ export function exportTrackCues(target: { trackId: string } | { automation: true
       ? (song.midiClips ?? []).filter((clip) => clip.trackId === target.trackId).map((clip) => clip.id)
       : [];
   const cueIds = "automation" in target ? (song.automationCues ?? []).map((cue) => cue.id) : [];
-  void handlers.exportTrack({ clipIds, cueIds });
+  const name =
+    "trackId" in target
+      ? (song.tracks.find((track) => track.id === target.trackId)?.name ?? "MIDI")
+      : i18n.t("cues.export.automationName");
+  void handlers.exportTrack({ clipIds, cueIds }, name);
 }

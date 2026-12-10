@@ -4,17 +4,23 @@ import { useTranslation } from "react-i18next";
 import { openApplyCues } from "./applyCuesStore";
 import { useCueImportStore } from "./cueImportStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
+import type { TrackSummary } from "../desktopApi";
 
 /** Lo leído de los ficheros: qué trae, qué se omitió, y dónde guardarlo. */
-export function CueImportDialog() {
+export function CueImportDialog({ tracks = [] }: { tracks?: TrackSummary[] }) {
   const { t } = useTranslation();
   const request = useCueImportStore((state) => state.request);
   const close = useCueImportStore((state) => state.close);
   const handlers = useCueLibraryStore((state) => state.handlers);
   const [name, setName] = useState("");
-  useEffect(() => setName(request?.defaultName ?? ""), [request]);
+  const [targetTrack, setTargetTrack] = useState("");
+  useEffect(() => {
+    setName(request?.defaultName ?? "");
+    setTargetTrack("");
+  }, [request]);
   if (!request) return null;
-  const { preview, regionId } = request;
+  const { preview, regionId, dropSeconds } = request;
+  const canPlaceHere = dropSeconds != null;
   const hasRules = preview.rules.length > 0;
 
   const save = async () => {
@@ -31,7 +37,25 @@ export function CueImportDialog() {
           {t("cues.import.summary", { items: preview.items.length, rules: preview.rules.length })}
         </p>
         {hasRules ? (
-          <input aria-label={t("cues.editor.name")} value={name} onChange={(event) => setName(event.target.value)} />
+          <label className="lt-cue-field">
+            <span>{t("cues.editor.name")}</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+        ) : null}
+        {canPlaceHere ? (
+          <label className="lt-cue-field">
+            <span>{t("cues.apply.targetTrack")}</span>
+            <select value={targetTrack} onChange={(event) => setTargetTrack(event.target.value)}>
+              <option value="">{t("cues.import.targetNew")}</option>
+              {tracks
+                .filter((track) => track.kind === "midi")
+                .map((track) => (
+                  <option key={track.id} value={track.id}>
+                    {track.name}
+                  </option>
+                ))}
+            </select>
+          </label>
         ) : null}
         {preview.warnings.length > 0 ? (
           <ul className="lt-cue-import-warnings">
@@ -51,6 +75,21 @@ export function CueImportDialog() {
           <button type="button" disabled={preview.items.length === 0} onClick={() => void save()}>
             {t("cues.import.addToLibrary")}
           </button>
+          {canPlaceHere ? (
+            <button
+              type="button"
+              onClick={() => {
+                const at = Math.max(0, dropSeconds ?? 0);
+                void handlers?.place(
+                  preview.items.map((item) => ({ item, atSeconds: at })),
+                  targetTrack || null,
+                );
+                close();
+              }}
+            >
+              {t("cues.import.placeHere")}
+            </button>
+          ) : null}
           {regionId && hasRules ? (
             <button
               type="button"

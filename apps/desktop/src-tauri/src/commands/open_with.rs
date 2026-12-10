@@ -45,6 +45,8 @@ pub enum OpenWithKind {
     SongPackage,
     /// `.lttemplate` — crea una sesion nueva con esa estructura.
     Template,
+    /// `.ltcues` — un pack de cues; se importa a la biblioteca de cues.
+    Cues,
 }
 
 impl OpenWithKind {
@@ -60,6 +62,8 @@ impl OpenWithKind {
             Some(Self::SongPackage)
         } else if extension.eq_ignore_ascii_case("lttemplate") {
             Some(Self::Template)
+        } else if extension.eq_ignore_ascii_case("ltcues") {
+            Some(Self::Cues)
         } else {
             None
         }
@@ -252,6 +256,7 @@ mod tests {
             ("C:/musica/Directo.ltset", OpenWithKind::Set),
             ("C:/musica/Cancion.ltpkg", OpenWithKind::SongPackage),
             ("C:/musica/Banda.lttemplate", OpenWithKind::Template),
+            ("C:/musica/Pack.ltcues", OpenWithKind::Cues),
         ];
         for (path, expected) in cases {
             assert_eq!(

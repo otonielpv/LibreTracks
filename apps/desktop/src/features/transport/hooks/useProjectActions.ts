@@ -44,6 +44,7 @@ import { getSong } from "../songStore";
 import { readStoredDefaultViewMode } from "../defaultViewMode";
 import { DEFAULT_VIEW_MODE, useTimelineUIStore } from "../uiStore";
 import type { PackageUnpackUiState } from "../library/packageUnpackProgress";
+import { previewCueFiles } from "../cues/cueFiles";
 
 type UseProjectActionsProps = {
   runAction: (
@@ -711,6 +712,7 @@ export function useProjectActions({
     importSet: handleImportSessionClick,
     createFromTemplate: handleCreateSongFromTemplate,
     importSongPackage: handleImportSongClick,
+    importCues: (path) => void previewCueFiles([path]),
     warnSongPackageNeedsSession: (name) =>
       setStatus(
         t("transport.status.openWithNeedsSession", {

@@ -1496,7 +1496,7 @@ export type RemoteFirewallStatus = {
  * Lo resuelve Rust a partir de la extensión — ver `commands/open_with.rs` — para
  * que la lista de extensiones asociadas exista en un solo sitio.
  */
-export type OpenWithKind = "session" | "set" | "songPackage" | "template";
+export type OpenWithKind = "session" | "set" | "songPackage" | "template" | "cues";
 
 export type OpenWithFile = {
   path: string;
