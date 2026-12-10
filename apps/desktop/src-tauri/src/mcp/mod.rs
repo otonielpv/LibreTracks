@@ -192,6 +192,22 @@ fn write_port_file(app: &AppHandle, port: Option<u16>) {
     }
 }
 
+/// Tauri commands run on the async runtime, where `block_on` panics ("Cannot
+/// start a runtime from within a runtime"). A scratch thread has no runtime
+/// context, so it can drive the future and hand the result back.
+fn block_off_runtime<F>(future: F) -> F::Output
+where
+    F: std::future::Future + Send,
+    F::Output: Send,
+{
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| tauri::async_runtime::block_on(future))
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
 /// Bring the running server in line with the settings.
 pub fn apply_settings(app: &AppHandle) {
     let Some(service) = app.try_state::<McpService>() else {
@@ -210,16 +226,14 @@ pub fn apply_settings(app: &AppHandle) {
         .set_allow_edit_while_playing(settings.mcp_allow_edit_while_playing);
 
     let want = settings.mcp_enabled && may_run(app);
-    let mut running = match service.running.lock() {
-        Ok(guard) => guard,
-        Err(_) => return,
-    };
+    // A panic elsewhere must not leave the assistant unusable until restart.
+    let mut running = service.running.lock().unwrap_or_else(|e| e.into_inner());
     match (want, running.is_some()) {
         (true, false) => {
             let token = service.runtime.token.clone();
             let guard = HttpGuard::new(move || token.get());
             let routes = router(service.server.clone(), guard);
-            match tauri::async_runtime::block_on(spawn(routes, port_candidates())) {
+            match block_off_runtime(spawn(routes, port_candidates())) {
                 Ok(server) => {
                     write_port_file(app, Some(server.port()));
                     *running = Some(server);
@@ -232,7 +246,7 @@ pub fn apply_settings(app: &AppHandle) {
         (false, true) => {
             if let Some(server) = running.take() {
                 write_port_file(app, None);
-                tauri::async_runtime::block_on(server.stop());
+                block_off_runtime(server.stop());
             }
         }
         _ => {}
@@ -250,7 +264,7 @@ fn status(app: &AppHandle) -> Result<McpStatus, String> {
     let port = service
         .running
         .lock()
-        .map_err(|_| "poisoned".to_string())?
+        .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .map(|server| server.port());
     Ok(McpStatus {
@@ -506,5 +520,19 @@ mod tests {
         assert_eq!(parse_role("controller"), Role::Controller);
         assert_eq!(parse_role("editor"), Role::Editor);
         assert_eq!(parse_role("nonsense"), Role::Editor);
+    }
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    use super::block_off_runtime;
+
+    // Regression: switching the assistant on from a command (already inside a
+    // runtime) panicked with "Cannot start a runtime from within a runtime".
+    #[test]
+    fn blocking_works_from_inside_a_runtime() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let value = rt.block_on(async { block_off_runtime(async { 7 }) });
+        assert_eq!(value, 7);
     }
 }
