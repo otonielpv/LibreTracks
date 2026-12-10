@@ -2125,6 +2125,11 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
         },
       })
     ) {
+      // La guía y la etiqueta del arrastre externo no deben quedarse en pantalla.
+      deps().domExternalDropPreviewUntilRef.current = 0;
+      deps().lastNativeTimelineDropRef.current = null;
+      deps().nativeDropCoordinateModeRef.current = null;
+      deps().setExternalDropPreview(null);
       return;
     }
 
