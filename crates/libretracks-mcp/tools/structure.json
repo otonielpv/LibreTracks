@@ -1,0 +1,1047 @@
+{
+  "tools": [
+    {
+      "name": "set_tempo",
+      "title": "Set tempo",
+      "description": "Set the BPM of a song from its start, or from a point on (a tempo change there).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 300
+          },
+          "at": {
+            "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "bar": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "beat": {
+                    "type": "number",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "bar"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string"
+                  },
+                  "offsetBeats": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "section"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "seconds"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "bpm"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "upsert_song_tempo_marker"
+      ]
+    },
+    {
+      "name": "set_tempo_ramp",
+      "title": "Tempo ramp",
+      "description": "Make the tempo change at a point glide to the next tempo marker (or stop doing so). The marker must exist: create it with set_tempo first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "at": {
+            "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "bar": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "beat": {
+                    "type": "number",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "bar"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string"
+                  },
+                  "offsetBeats": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "section"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "seconds"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "ramp": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "at"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "set_song_tempo_marker_ramp"
+      ]
+    },
+    {
+      "name": "set_time_signature",
+      "title": "Set time signature",
+      "description": "Set the meter (4/4, 3/4, 6/8...) from the start of the song or from a point on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^[0-9]{1,2}/(1|2|4|8|16|32)$"
+          },
+          "at": {
+            "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "bar": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "beat": {
+                    "type": "number",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "bar"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string"
+                  },
+                  "offsetBeats": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "section"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "seconds"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "signature"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "upsert_song_time_signature_marker"
+      ]
+    },
+    {
+      "name": "set_song_key",
+      "title": "Set key",
+      "description": "Set the key of the song as C, F#, Bbm, Dm... (m = minor). null clears it. Pure metadata: it does not change the audio; use transpose_song for that.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "key"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "update_song_region_key"
+      ]
+    },
+    {
+      "name": "transpose_song",
+      "title": "Transpose song",
+      "description": "Transpose the whole song by whole semitones (-12 to 12). 0 removes it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "semitones": {
+            "type": "integer",
+            "minimum": -12,
+            "maximum": 12
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "semitones"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "update_song_region_transpose"
+      ]
+    },
+    {
+      "name": "set_key_changes",
+      "title": "Set key changes",
+      "description": "Replace the modulations of a song: a list of {at, key}. They are kept relative to the song, so they follow it if it moves. An empty list removes them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "bar": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "beat": {
+                          "type": "number",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "bar"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "section": {
+                          "type": "string"
+                        },
+                        "offsetBeats": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "section"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "seconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "key"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "changes"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "set_song_region_key_changes"
+      ]
+    },
+    {
+      "name": "set_song_warp",
+      "title": "Set warp",
+      "description": "Turn warp on or off for the song. With warp the audio is stretched to the session tempo; sourceBpm is the tempo of the original audio.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sourceBpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "enabled"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "update_song_region_warp"
+      ]
+    },
+    {
+      "name": "create_section_marker",
+      "title": "Create section mark",
+      "description": "Put a section mark (Intro, Verso 1, Coro 2, Puente...) at a position. The name is understood in es/en/pt and gets its canonical type; any other text becomes a plain mark with that text. Repeating the same section at the same spot does nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "bar": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "beat": {
+                    "type": "number",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "bar"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string"
+                  },
+                  "offsetBeats": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "section"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "seconds"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "section",
+          "at"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "create_section_marker"
+      ]
+    },
+    {
+      "name": "update_section_marker",
+      "title": "Edit section mark",
+      "description": "Rename a section mark and/or move it. Find it by name (\"Coro 2\", \"último Puente\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "section": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "at": {
+            "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "bar": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "beat": {
+                    "type": "number",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "bar"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string"
+                  },
+                  "offsetBeats": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "section"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "seconds"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "section"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "update_section_marker"
+      ]
+    },
+    {
+      "name": "delete_section_marker",
+      "title": "Delete section mark",
+      "description": "Delete one section mark. Undo brings it back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "section": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "section"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "delete_section_marker"
+      ]
+    },
+    {
+      "name": "move_markers",
+      "title": "Move marks",
+      "description": "Move several section marks at once, as one undo step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "moves": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "to": {
+                  "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "bar": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "beat": {
+                          "type": "number",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "bar"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "section": {
+                          "type": "string"
+                        },
+                        "offsetBeats": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "section"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "seconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "section",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "moves"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "move_ruler_markers"
+      ]
+    },
+    {
+      "name": "set_song_loop",
+      "title": "Song loop",
+      "description": "Give the song a drum loop pattern (as the loop editor saves it) or remove it with clear: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "pattern": {
+            "type": "object"
+          },
+          "autostart": {
+            "type": "boolean",
+            "default": true
+          },
+          "clear": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "assign_loop_to_song",
+        "clear_song_loop"
+      ]
+    },
+    {
+      "name": "set_song_master_gain",
+      "title": "Song master gain",
+      "description": "Set the song's master gain in dB (-60 to +6). It lowers or raises the song only, not the click or the guide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "db": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 6
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "db"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "update_song_region_master_gain"
+      ]
+    },
+    {
+      "name": "analyze_song",
+      "title": "Analyse song",
+      "description": "Estimate tempo, key and sections from the audio. A long job (jobId, then get_job). It only PROPOSES: nothing changes until apply_song_analysis. Without track names it looks for the click and the guide by name and uses the other audio tracks as music.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "clickTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "musicTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keyTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "guideTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "analyze_song"
+      ]
+    },
+    {
+      "name": "apply_song_analysis",
+      "title": "Apply analysis",
+      "description": "Apply what you accept of an analysis, as one undo step: tempo (as analyze_song returned it), key, keyChanges [{at, key}] and sections [{section, at}]. Apply the tempo before placing sections by bar.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "tempo": {
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "keyChanges": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "bar": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "beat": {
+                          "type": "number",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "bar"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "section": {
+                          "type": "string"
+                        },
+                        "offsetBeats": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "section"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "seconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "key"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sections": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "at": {
+                  "description": "A point in the song: {bar, beat} (bar 1 = start of the song), {section: \"Coro 2\", offsetBeats: -1} (beats from a mark, negative = before) or {seconds} from the song start. Bars follow tempo and meter changes.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "bar": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "beat": {
+                          "type": "number",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "bar"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "section": {
+                          "type": "string"
+                        },
+                        "offsetBeats": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "section"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "seconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "section",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "structure",
+      "commands": [
+        "apply_song_analysis"
+      ]
+    }
+  ]
+}

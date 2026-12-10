@@ -152,10 +152,15 @@ async fn dispatch(
         "get_activity_log" => ToolResult::ok(json!({
             "entries": runtime.activity.recent(arg_usize(&args, "limit", 50).min(200)),
         })),
-        other => match edit_tool(app, runtime, other, &args, role).await {
-            Some(result) => result,
-            None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
-        },
+        other => {
+            if let Some(result) = structure_tool(app, role, other, &args).await {
+                return result;
+            }
+            match edit_tool(app, runtime, other, &args, role).await {
+                Some(result) => result,
+                None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
+            }
+        }
     }
 }
 
@@ -280,6 +285,67 @@ async fn edit_tool(
     };
     Some(match planned {
         Ok(plan) => run_plan(app, role, plan, report_for.map(|id| (song, id))).await,
+        Err(result) => result,
+    })
+}
+
+/// Song-structure tools (tempo, meter, key, marks, analysis). `None` = not
+/// one of them.
+async fn structure_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> Option<ToolResult> {
+    use super::structure as st;
+    if !matches!(
+        name,
+        "set_tempo"
+            | "set_tempo_ramp"
+            | "set_time_signature"
+            | "set_song_key"
+            | "transpose_song"
+            | "set_key_changes"
+            | "set_song_warp"
+            | "create_section_marker"
+            | "update_section_marker"
+            | "delete_section_marker"
+            | "move_markers"
+            | "set_song_loop"
+            | "set_song_master_gain"
+            | "analyze_song"
+            | "apply_song_analysis"
+    ) {
+        return None;
+    }
+    let (song, _) = match load_song(app) {
+        Ok(v) => v,
+        Err(e) => return Some(ToolResult::error(e)),
+    };
+    if name == "analyze_song" {
+        let (request, info) = match st::analyze_song_request(&song, args) {
+            Ok(v) => v,
+            Err(result) => return Some(result),
+        };
+        return Some(match run_command(app, role, "analyze_song", json!({"request": request})).await {
+            Ok(result) if result["cancelled"] == true => ToolResult::error("The analysis was cancelled"),
+            Ok(result) => ToolResult::ok(st::analysis_proposal(&result, info["song"].as_str().unwrap_or_default())),
+            Err(error) => ToolResult::error(error),
+        });
+    }
+    let planned = match name {
+        "set_tempo" => st::set_tempo(&song, args),
+        "set_tempo_ramp" => st::set_tempo_ramp(&song, args),
+        "set_time_signature" => st::set_time_signature(&song, args),
+        "set_song_key" => st::set_song_key(&song, args),
+        "transpose_song" => st::transpose_song(&song, args),
+        "set_key_changes" => st::set_key_changes(&song, args),
+        "set_song_warp" => st::set_song_warp(&song, args),
+        "create_section_marker" => st::create_section_marker(&song, args),
+        "update_section_marker" => st::update_section_marker(&song, args),
+        "delete_section_marker" => st::delete_section_marker(&song, args),
+        "move_markers" => st::move_markers(&song, args),
+        "set_song_loop" => st::set_song_loop(&song, args),
+        "set_song_master_gain" => st::set_song_master_gain(&song, args),
+        _ => st::apply_song_analysis(&song, args),
+    };
+    Some(match planned {
+        Ok(plan) => run_plan(app, role, plan, None).await,
         Err(result) => result,
     })
 }

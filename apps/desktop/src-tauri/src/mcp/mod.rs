@@ -3,8 +3,10 @@
 //! through `exec::run_command`.
 
 pub mod exec;
+pub mod musical;
 pub mod plans;
 pub mod resolve;
+pub mod structure;
 pub mod summary;
 pub mod tools;
 

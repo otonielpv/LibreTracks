@@ -6,6 +6,7 @@ use crate::registry::{parse_tool_file, RegistryError, ToolDef};
 pub const TOOL_FILES: &[(&str, &str)] = &[
     ("read", include_str!("../tools/read.json")),
     ("session", include_str!("../tools/session.json")),
+    ("structure", include_str!("../tools/structure.json")),
 ];
 
 /// All tools of the catalogue, validated.

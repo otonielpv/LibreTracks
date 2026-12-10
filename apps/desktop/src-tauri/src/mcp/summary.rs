@@ -5,6 +5,7 @@
 use libretracks_core::lead_time::{LeadGrid, LeadUnit};
 use libretracks_core::model::{Marker, Song, SongRegion, Track, TrackKind};
 use libretracks_core::section_vocab::marker_section_id;
+use libretracks_core::warp::warp_timeline_seconds_at;
 use serde_json::{json, Value};
 
 use super::resolve::{markers_of, songs_in_order, tracks_of};
@@ -112,7 +113,16 @@ pub fn session_overview(song: &Song, extra: Value) -> Value {
     })
 }
 
-fn marker_json(grid: &LeadGrid, region: &SongRegion, marker: &Marker) -> Value {
+/// Seconds from the start of the song as the timeline shows them (after
+/// warp): the base the tools take positions in.
+fn view_offset(song: &Song, region: &SongRegion, source: f64) -> f64 {
+    round(
+        warp_timeline_seconds_at(song, source) - warp_timeline_seconds_at(song, region.start_seconds),
+        3,
+    )
+}
+
+fn marker_json(song: &Song, grid: &LeadGrid, region: &SongRegion, marker: &Marker) -> Value {
     let section = marker_section_id(marker).map(|s| {
         json!({
             "kind": serde_json::to_value(s.kind).unwrap_or(Value::Null),
@@ -122,7 +132,7 @@ fn marker_json(grid: &LeadGrid, region: &SongRegion, marker: &Marker) -> Value {
     json!({
         "id": marker.id,
         "name": marker.name,
-        "seconds": round(marker.start_seconds - region.start_seconds, 3),
+        "seconds": view_offset(song, region, marker.start_seconds),
         "bar": bar_at(grid, region, marker.start_seconds),
         "kind": serde_json::to_value(marker.kind).unwrap_or(Value::Null),
         "section": section,
@@ -185,7 +195,7 @@ pub fn song_detail(
         .map(|m| {
             json!({
                 "id": m.id,
-                "seconds": round(m.start_seconds - region.start_seconds, 3),
+                "seconds": view_offset(song, region, m.start_seconds),
                 "bar": bar_at(&grid, region, m.start_seconds),
                 "bpm": round(m.bpm, 2),
                 "ramp": m.ramp,
@@ -196,14 +206,14 @@ pub fn song_detail(
         .time_signature_markers
         .iter()
         .filter(|m| in_region(region, m.start_seconds))
-        .map(|m| json!({"id": m.id, "seconds": round(m.start_seconds - region.start_seconds, 3), "signature": m.signature}))
+        .map(|m| json!({"id": m.id, "seconds": view_offset(song, region, m.start_seconds), "signature": m.signature}))
         .collect();
     let mut out = json!({
         "song": song_row(song, region, position),
         "tempoMap": tempo_map,
         "timeSignatures": signatures,
         "keyChanges": region.key_changes.iter().map(|k| json!({"id": k.id, "offsetSeconds": round(k.offset_seconds, 3), "key": k.key})).collect::<Vec<_>>(),
-        "markers": markers_of(song, region).iter().map(|m| marker_json(&grid, region, m)).collect::<Vec<_>>(),
+        "markers": markers_of(song, region).iter().map(|m| marker_json(song, &grid, region, m)).collect::<Vec<_>>(),
         "tracks": tracks.iter().map(|t| track_json(song, t)).collect::<Vec<_>>(),
         "master": {"gainDb": db(region.master.gain)},
         "chart": region.chart.as_ref().map(|c| json!({
