@@ -156,6 +156,9 @@ async fn dispatch(
             if let Some(result) = structure_tool(app, role, other, &args).await {
                 return result;
             }
+            if let Some(result) = mix_tool(app, role, other, &args).await {
+                return result;
+            }
             match edit_tool(app, runtime, other, &args, role).await {
                 Some(result) => result,
                 None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
@@ -343,6 +346,96 @@ async fn structure_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -
         "set_song_loop" => st::set_song_loop(&song, args),
         "set_song_master_gain" => st::set_song_master_gain(&song, args),
         _ => st::apply_song_analysis(&song, args),
+    };
+    Some(match planned {
+        Ok(plan) => run_plan(app, role, plan, None).await,
+        Err(result) => result,
+    })
+}
+
+/// Track and mix tools. `None` = not one of them.
+async fn mix_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> Option<ToolResult> {
+    use super::tracks as tk;
+    const NAMES: &[&str] = &[
+        "create_track", "update_track", "delete_tracks", "move_track", "set_track_mix", "set_track_eq",
+        "apply_eq_preset", "list_eq_presets", "set_track_aliases", "color_tracks_by_group",
+        "sort_tracks_by_group", "upsert_mix_scene", "delete_mix_scene", "trigger_mix_scene",
+        "set_voice_guide", "set_metronome", "set_pad",
+    ];
+    if !NAMES.contains(&name) {
+        return None;
+    }
+    // Planned from the arguments alone.
+    let alone = match name {
+        "sort_tracks_by_group" => Some(Ok(tk::sort_tracks_by_group())),
+        "set_voice_guide" => Some(tk::set_voice_guide(args)),
+        "set_pad" => Some(tk::set_pad(args)),
+        "set_metronome" => Some(tk::set_metronome(args)),
+        _ => None,
+    };
+    if let Some(planned) = alone {
+        return Some(match planned {
+            Ok(plan) => run_plan(app, role, plan, None).await,
+            Err(result) => result,
+        });
+    }
+    if name == "list_eq_presets" {
+        return Some(match crate::commands::eq_presets::presets(app) {
+            Ok(list) => ToolResult::ok(json!({
+                "presets": list.iter().map(|p| json!({
+                    "name": p.name, "factory": p.factory, "bands": p.eq.bands.len(),
+                })).collect::<Vec<_>>(),
+            })),
+            Err(error) => ToolResult::error(error),
+        });
+    }
+    // Scenes live in the session's automation state, not in the song.
+    let scenes = || async {
+        snapshot(app, role).await.map(|s| {
+            s["mixScenes"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|x| (x["id"].as_str().unwrap_or_default().to_string(), x["name"].as_str().unwrap_or_default().to_string()))
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        })
+    };
+    let planned = match name {
+        "upsert_mix_scene" => {
+            let song = load_song(app).ok().map(|(s, _)| s);
+            let existing = scenes().await.unwrap_or_default();
+            tk::upsert_mix_scene(song.as_ref(), args, &existing)
+        }
+        "delete_mix_scene" => tk::delete_mix_scene(args, &scenes().await.unwrap_or_default()),
+        "trigger_mix_scene" => tk::trigger_mix_scene(args, &scenes().await.unwrap_or_default()),
+        _ => {
+            let (song, _) = match load_song(app) {
+                Ok(v) => v,
+                Err(e) => return Some(ToolResult::error(e)),
+            };
+            match name {
+                "create_track" => tk::create_track(&song, args),
+                "update_track" => tk::update_track(&song, args),
+                "delete_tracks" => tk::delete_tracks(&song, args),
+                "move_track" => tk::move_track(&song, args),
+                "set_track_mix" => tk::set_track_mix(&song, args),
+                "set_track_eq" => tk::set_track_eq(&song, args),
+                "set_track_aliases" => tk::set_track_aliases(&song, args),
+                "color_tracks_by_group" => tk::color_tracks_by_group(&song, args),
+                _ => match crate::commands::eq_presets::presets(app) {
+                    Ok(list) => {
+                        let values: Vec<Value> = list
+                            .iter()
+                            .map(|p| json!({"id": p.id, "name": p.name, "eq": p.eq}))
+                            .collect();
+                        tk::apply_eq_preset(&song, args, &values)
+                    }
+                    Err(error) => return Some(ToolResult::error(error)),
+                },
+            }
+        }
     };
     Some(match planned {
         Ok(plan) => run_plan(app, role, plan, None).await,

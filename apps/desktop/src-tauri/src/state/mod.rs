@@ -157,7 +157,7 @@ const MIDI_RUNTIME_TICK_INTERVAL: Duration = Duration::from_millis(10);
 /// linear gain of 10^(10/20) ≈ 3.1623. Track gain must clamp to this headroom,
 /// not to unity — clamping to 1.0 here snaps every above-0-dB fader back down.
 /// Keep in sync with `TRACK_FADER_SCALE` in packages/shared/src/faderScale.ts.
-pub(super) const MAX_TRACK_GAIN: f64 = 3.162_277_66;
+pub(crate) const MAX_TRACK_GAIN: f64 = 3.162_277_66;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

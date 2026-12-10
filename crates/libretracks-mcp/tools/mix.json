@@ -1,0 +1,766 @@
+{
+  "tools": [
+    {
+      "name": "create_track",
+      "title": "Create track",
+      "description": "Add an empty audio track (or a folder) to a song, after another track or at the end, optionally inside a folder.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "folder"
+            ]
+          },
+          "after": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "create_track"
+      ]
+    },
+    {
+      "name": "update_track",
+      "title": "Edit track",
+      "description": "Rename a track and/or set its colour (#rrggbb, null removes it).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "track": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "track"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "update_track",
+        "update_track_color"
+      ]
+    },
+    {
+      "name": "delete_tracks",
+      "title": "Delete tracks",
+      "description": "Delete tracks (a folder takes its children). The answer says how many clips are lost; undo restores everything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "tracks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "tracks"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "delete_tracks"
+      ]
+    },
+    {
+      "name": "move_track",
+      "title": "Move track",
+      "description": "Move a track after or before another, or into a folder.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "track": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "track"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "move_track"
+      ]
+    },
+    {
+      "name": "set_track_mix",
+      "title": "Set mix",
+      "description": "Volume in dB (db absolute, deltaDb relative to now; up to +10, -90 or less = silent), pan -1..1, mute and solo for one or many tracks at once, as ONE undo step. Output routing is not available.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "properties": {
+                "track": {
+                  "type": "string"
+                },
+                "db": {
+                  "type": "number"
+                },
+                "deltaDb": {
+                  "type": "number"
+                },
+                "pan": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "mute": {
+                  "type": "boolean"
+                },
+                "solo": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "track"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "changes"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "commit_track_mix_change"
+      ]
+    },
+    {
+      "name": "set_track_eq",
+      "title": "Set EQ",
+      "description": "Set a track's parametric EQ: up to 6 bands (kind, frequencyHz 20-20000, gainDb ±18, q 0.1-18, slope 12|24). Out-of-range values are errors. Only 'enabled' turns the current curve on or off.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "track": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "bands": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "lowCut",
+                    "lowShelf",
+                    "peak",
+                    "highShelf",
+                    "highCut",
+                    "notch"
+                  ]
+                },
+                "frequencyHz": {
+                  "type": "number",
+                  "minimum": 20,
+                  "maximum": 20000
+                },
+                "gainDb": {
+                  "type": "number",
+                  "minimum": -18,
+                  "maximum": 18
+                },
+                "q": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 18
+                },
+                "slope": {
+                  "type": "integer",
+                  "enum": [
+                    12,
+                    24
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "frequencyHz"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "track"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "commit_track_eq_change"
+      ]
+    },
+    {
+      "name": "apply_eq_preset",
+      "title": "Apply EQ preset",
+      "description": "Load an EQ preset by name (see list_eq_presets) onto one or many tracks, as one undo step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "preset": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "preset",
+          "tracks"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "commit_track_eqs_change"
+      ]
+    },
+    {
+      "name": "list_eq_presets",
+      "title": "List EQ presets",
+      "description": "The EQ presets of this machine, factory ones included.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "mix",
+      "commands": []
+    },
+    {
+      "name": "set_track_aliases",
+      "title": "Track aliases",
+      "description": "Other names a track answers to when stems are matched to it (EG, Guitarra...). Replaces the list.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "track": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "track",
+          "aliases"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "update_track_match_aliases"
+      ]
+    },
+    {
+      "name": "color_tracks_by_group",
+      "title": "Colour by group",
+      "description": "Colour the song's tracks (or the listed ones) by instrument group.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "tracks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "color_tracks_by_group"
+      ]
+    },
+    {
+      "name": "sort_tracks_by_group",
+      "title": "Sort by group",
+      "description": "Sort the tracks of the whole session by instrument group.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "sort_tracks_by_group"
+      ]
+    },
+    {
+      "name": "upsert_mix_scene",
+      "title": "Create or update mix scene",
+      "description": "A scene is a set of rules that pick tracks by folder, name words or the active song, not by id, so tracks added later are included. The same name updates the scene.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "song": {
+            "type": "string"
+          },
+          "rampSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "properties": {
+                "select": {
+                  "description": "Which tracks of the active song: {activeSong:true}, {folder:\"Batería\"}, {nameContains:[\"guitar\",\"gtr\"]} or {track:\"Bajo\"} (the last needs 'song' on the scene).",
+                  "type": "object",
+                  "properties": {
+                    "activeSong": {
+                      "type": "boolean"
+                    },
+                    "folder": {
+                      "type": "string"
+                    },
+                    "nameContains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 16
+                    },
+                    "track": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "except": {
+                  "type": "array",
+                  "items": {
+                    "description": "Which tracks of the active song: {activeSong:true}, {folder:\"Batería\"}, {nameContains:[\"guitar\",\"gtr\"]} or {track:\"Bajo\"} (the last needs 'song' on the scene).",
+                    "type": "object",
+                    "properties": {
+                      "activeSong": {
+                        "type": "boolean"
+                      },
+                      "folder": {
+                        "type": "string"
+                      },
+                      "nameContains": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 16
+                      },
+                      "track": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "maxItems": 16
+                },
+                "change": {
+                  "type": "object",
+                  "description": "What the rule does: db (absolute) or relativeDb, pan or relativePan, mute, solo, eqEnabled.",
+                  "properties": {
+                    "db": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 10
+                    },
+                    "relativeDb": {
+                      "type": "number",
+                      "minimum": -60,
+                      "maximum": 24
+                    },
+                    "pan": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "relativePan": {
+                      "type": "number",
+                      "minimum": -2,
+                      "maximum": 2
+                    },
+                    "mute": {
+                      "type": "boolean"
+                    },
+                    "solo": {
+                      "type": "boolean"
+                    },
+                    "eqEnabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "select",
+                "change"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "rules"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "get_transport_snapshot",
+        "upsert_mix_scene"
+      ]
+    },
+    {
+      "name": "delete_mix_scene",
+      "title": "Delete mix scene",
+      "description": "Delete a mix scene by name. Undo brings it back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "scene"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "get_transport_snapshot",
+        "delete_mix_scene"
+      ]
+    },
+    {
+      "name": "trigger_mix_scene",
+      "title": "Trigger mix scene",
+      "description": "Engage a mix scene now: apply, toggle or restore.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "apply",
+              "toggle",
+              "restore"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "scene"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "get_transport_snapshot",
+        "trigger_mix_scene"
+      ]
+    },
+    {
+      "name": "set_voice_guide",
+      "title": "Voice guide level",
+      "description": "Live level of the voice guide in dB (up to +20). Acts now; it is not part of the song and has no undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "db": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 20
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "db"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "set_voice_guide_volume_realtime"
+      ]
+    },
+    {
+      "name": "set_metronome",
+      "title": "Metronome",
+      "description": "Turn the click on or off and/or set its level in dB (up to +20). Acts now; no undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "db": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 20
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "set_metronome_enabled_realtime",
+        "set_metronome_volume_realtime"
+      ]
+    },
+    {
+      "name": "set_pad",
+      "title": "Pad level",
+      "description": "Live level of the ambient pads in dB (up to +20). Acts now; no undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "db": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 20
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "db"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "mix",
+      "commands": [
+        "set_pad_volume_realtime"
+      ]
+    }
+  ]
+}

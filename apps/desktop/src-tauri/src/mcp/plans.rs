@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use super::resolve::{resolve_song, songs_in_order, tracks_of};
 
+#[derive(Debug)]
 pub enum Step {
     /// A command that finishes before it returns.
     Command { command: &'static str, args: Value },
@@ -19,6 +20,7 @@ pub enum Step {
     ImportAndPlace { files: Vec<Value>, start_seconds: f64 },
 }
 
+#[derive(Debug)]
 pub struct Plan {
     pub steps: Vec<Step>,
     /// Facts about what the plan touches, returned to the model.

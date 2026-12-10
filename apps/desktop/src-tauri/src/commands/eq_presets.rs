@@ -20,7 +20,13 @@ fn library(app: &AppHandle) -> Result<EqPresetLibrary, String> {
 /// Fábrica primero, después los del usuario por nombre.
 #[tauri::command(async)]
 pub fn list_eq_presets(app: AppHandle) -> Result<Vec<EqPreset>, String> {
-    library(&app)?.list().map_err(|e| e.to_string())
+    presets(&app)
+}
+
+/// The presets of this machine; also what the assistant reads (it is a
+/// `local` command, so it never goes through the guest table).
+pub(crate) fn presets(app: &AppHandle) -> Result<Vec<EqPreset>, String> {
+    library(app)?.list().map_err(|e| e.to_string())
 }
 
 /// Sin `preset_id` crea uno nuevo; con él lo sustituye (renombrar). Devuelve

@@ -7,6 +7,7 @@ pub const TOOL_FILES: &[(&str, &str)] = &[
     ("read", include_str!("../tools/read.json")),
     ("session", include_str!("../tools/session.json")),
     ("structure", include_str!("../tools/structure.json")),
+    ("mix", include_str!("../tools/mix.json")),
 ];
 
 /// All tools of the catalogue, validated.

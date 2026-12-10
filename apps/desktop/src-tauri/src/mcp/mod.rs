@@ -7,6 +7,7 @@ pub mod musical;
 pub mod plans;
 pub mod resolve;
 pub mod structure;
+pub mod tracks;
 pub mod summary;
 pub mod tools;
 
