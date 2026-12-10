@@ -632,6 +632,62 @@ pub fn pick_and_import_external_project_into_session_from_dialog(
     Ok(Some(response))
 }
 
+/// Mobile: let the user pick a Reaper/Ableton project and return the path of
+/// its `.als`/`.rpp`, for [`start_import_external_project_from_path`] (the same
+/// worker flow the desktop timeline drop uses, so the parser and the importer
+/// are shared with the desktop).
+///
+/// The audio lives NEXT to the project file and the sandbox only opens what
+/// the picker handed over, so on iOS the user picks the project FOLDER: the
+/// plugin keeps a security-scoped bookmark on the whole tree and the parser's
+/// search for stems relative to the project works as it does on a PC. Android
+/// has no folder chooser, so it picks the project file and maps it to its real
+/// path; the siblings are readable only where the storage permission allows.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command(async)]
+pub async fn pick_external_project_path(app: AppHandle) -> Result<Option<String>, String> {
+    #[cfg(target_os = "ios")]
+    {
+        let Some(folder) = libretracks_ios_folder_picker::pick_folder(app).await? else {
+            return Ok(None);
+        };
+        let project = crate::external_project_folder::find_external_project_in_folder(
+            std::path::Path::new(&folder),
+        )?;
+        Ok(Some(project.to_string_lossy().into_owned()))
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        let Some(picked) = crate::platform::mobile_files::pick_file(
+            &app,
+            &crate::infra::ui_text::ui_text("nativeDialogs.selectExternalProject"),
+        ) else {
+            return Ok(None);
+        };
+        let Some(path) = crate::platform::mobile_files::resolve_picked_file_to_path(&picked)
+        else {
+            return Err(
+                "No se puede leer el proyecto desde esa ubicación, porque el audio queda \
+                 junto al archivo. Elígelo desde el almacenamiento del dispositivo (por \
+                 ejemplo Música o Documentos) y no desde un acceso directo como 'Descargas' \
+                 o una unidad en la nube."
+                    .to_string(),
+            );
+        };
+        let is_project = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("als") || extension.eq_ignore_ascii_case("rpp")
+            });
+        if !is_project {
+            return Err("El archivo elegido no es un proyecto de Ableton (.als) ni de Reaper (.rpp).".to_string());
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    }
+}
+
 /// Spawn the heavy half of a dialog-driven project operation on a worker
 /// thread, emitting `project:load-complete` when it finishes. The native rfd
 /// dialog must run on the calling (main) thread on macOS, but the lock + engine

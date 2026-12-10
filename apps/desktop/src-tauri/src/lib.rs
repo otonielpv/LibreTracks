@@ -10,6 +10,7 @@ mod commands;
 mod ableton_tempo;
 mod cue_import;
 mod external_project;
+mod external_project_folder;
 mod infra;
 mod link;
 mod lyrics;
@@ -551,6 +552,8 @@ pub fn run() {
             commands::project::import_session_template_from,
             commands::project::pick_and_import_session_template,
             commands::project::start_import_library_assets_from_dialog,
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            commands::project::pick_external_project_path,
             #[cfg(any(target_os = "android", target_os = "ios"))]
             commands::project::pick_library_audio_documents,
             #[cfg(any(target_os = "android", target_os = "ios"))]

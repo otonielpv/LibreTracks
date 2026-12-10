@@ -1561,6 +1561,16 @@ export async function pickAndImportExternalProject(): Promise<SongPackageImportR
   );
 }
 
+/**
+ * Mobile only: the native picker for a Reaper/Ableton project. iOS asks for the
+ * project FOLDER (so the audio next to it stays readable) and answers with the
+ * `.als`/`.rpp` found inside; Android asks for the file. Null when cancelled.
+ * The import itself is `importExternalProjectFromPathWithProgress`.
+ */
+export async function pickExternalProjectPath(): Promise<string | null> {
+  return invokeCommand<string | null>("pick_external_project_path");
+}
+
 export async function pickAndImportExternalProjectIntoSession(): Promise<SongPackageImportResponse | null> {
   return invokeCommand<SongPackageImportResponse | null>(
     "pick_and_import_external_project_into_session_from_dialog",

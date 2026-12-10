@@ -1501,6 +1501,7 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
     handleDroppedSongPackagePath,
     pickAndImportSongPackageAt,
     handleDroppedExternalProjectPath,
+    pickAndImportExternalProject,
   } = createSongPackageImport(getDeps);
 
   /** Tell the user which files were left out of an import that otherwise
@@ -2247,6 +2248,7 @@ export function createLibraryDragDrop(getDeps: () => LibraryDragDropDeps) {
     handleDroppedSongPackagePath,
     pickAndImportSongPackageAt,
     handleDroppedExternalProjectPath,
+    pickAndImportExternalProject,
     handleDroppedAudioFiles,
     handleDroppedAudioPaths,
     handleImportLibraryFromPaths,

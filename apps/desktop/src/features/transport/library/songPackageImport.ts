@@ -4,6 +4,7 @@ import {
   importExternalProjectFromPathWithProgress,
   importSongPackageFromPathWithProgress,
   pickAndImportSong,
+  pickExternalProjectPath,
 } from "../desktopApi";
 import { formatClock } from "../helpers";
 import { getSong } from "../songStore";
@@ -158,9 +159,27 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
     }
   }
 
+  // Mobile: the system picker (a project FOLDER on iOS, the project file on
+  // Android) hands back the path of the `.als`/`.rpp`, and from there it is the
+  // same import as the timeline drop. Lands after the last song of the setlist.
+  async function pickAndImportExternalProject() {
+    let projectPath: string | null;
+    try {
+      projectPath = await pickExternalProjectPath();
+    } catch (error) {
+      deps().setStatus(deps().formatErrorStatus(error));
+      return;
+    }
+    if (!projectPath) {
+      return;
+    }
+    await handleDroppedExternalProjectPath(projectPath, getSong()?.durationSeconds ?? 0);
+  }
+
   return {
     handleDroppedSongPackagePath,
     pickAndImportSongPackageAt,
     handleDroppedExternalProjectPath,
+    pickAndImportExternalProject,
   };
 }

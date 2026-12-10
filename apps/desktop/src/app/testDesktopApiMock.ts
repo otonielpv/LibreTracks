@@ -1535,6 +1535,7 @@ export const testDesktopApiMock = {
       snapshot: buildSnapshot(),
       libraryAssets: state.libraryAssets,
     } satisfies SongPackageImportResponse),
+  pickExternalProjectPath: async () => null,
   pickAndImportExternalProjectIntoSession: async () =>
     clone({
       snapshot: buildSnapshot(),

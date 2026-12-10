@@ -6100,6 +6100,7 @@ export function TransportPanelContent() {
     dropLibraryFolder,
     handleDroppedSongPackagePath,
     pickAndImportSongPackageAt,
+    pickAndImportExternalProject,
     handleImportLibraryFromPaths,
     handleImportLibraryFromDialog,
     handleExternalTimelineDrop,
@@ -6690,6 +6691,17 @@ export function TransportPanelContent() {
                   <span className="material-symbols-outlined">library_add</span>
                   {t("timelineTopbar.importSong")}
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMobileFileActionsOpen(false);
+                    void runAction(pickAndImportExternalProject);
+                  }}
+                >
+                  <span className="material-symbols-outlined">upload_file</span>
+                  {t("timelineTopbar.importExternalProject")}
+                </button>
                 <CloudMenuItem onSelected={() => setIsMobileFileActionsOpen(false)} />
                 <button type="button" role="menuitem" disabled={!song} onClick={() => {
                   setIsMobileFileActionsOpen(false);
@@ -6806,6 +6818,7 @@ export function TransportPanelContent() {
                     onOpenSessionFromPicker={handleOpenProjectClick}
                     onOpenSessionFromPath={handleOpenProjectFromPath}
                     onImportSession={() => void importSessionWithChoice(handleImportSessionClick)}
+                    onImportExternalProject={() => void runAction(pickAndImportExternalProject)}
                   />
                 ) : (
                 <div className="lt-empty-state">
