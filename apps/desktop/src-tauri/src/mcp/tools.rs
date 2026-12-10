@@ -162,6 +162,9 @@ async fn dispatch(
             if let Some(result) = chart_tool(app, role, other, &args).await {
                 return result;
             }
+            if let Some(result) = cue_tool(app, runtime, role, other, &args).await {
+                return result;
+            }
             match edit_tool(app, runtime, other, &args, role).await {
                 Some(result) => result,
                 None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
@@ -663,6 +666,269 @@ async fn pco_ready(app: &AppHandle) -> Result<(), ToolResult> {
     match crate::commands::pco::pco_status(app.clone()).await {
         Ok(status) => super::charts::pco_gate(status.configured, status.state),
         Err(error) => Err(ToolResult::error(error.to_string())),
+    }
+}
+
+/// Cue tools: MIDI cues, automation cues and the cue library. Everything is
+/// placed through the cue-library engine (`place_cue_items`, `apply_cue_pack`),
+/// each one undo step. `None` = not one of them.
+async fn cue_tool(
+    app: &AppHandle,
+    runtime: &Arc<McpRuntime>,
+    role: Role,
+    name: &str,
+    args: &Value,
+) -> Option<ToolResult> {
+    const NAMES: &[&str] = &[
+        "list_cues", "place_midi_cue", "place_automation_cue", "delete_cues", "move_midi_clip",
+        "create_midi_track", "set_midi_track_routing", "set_automation_track", "list_cue_library",
+        "apply_cue_pack", "save_cue_pack_from_song", "import_cue_files",
+    ];
+    if !NAMES.contains(&name) {
+        return None;
+    }
+    Some(cue_tool_inner(app, runtime, role, name, args).await)
+}
+
+/// The cue library and its files are the user's own (not reachable from the
+/// network), so the assistant calls them directly, like the rest of its tools.
+async fn library_value(app: &AppHandle) -> Result<Value, String> {
+    let data = crate::commands::cue_library::list_cue_library(app.clone())?;
+    serde_json::to_value(data).map_err(|e| e.to_string())
+}
+
+async fn read_files(paths: Vec<String>) -> Result<Value, String> {
+    let preview = crate::commands::cue_library::read_cue_files(paths)?;
+    serde_json::to_value(preview).map_err(|e| e.to_string())
+}
+
+async fn save_pack(app: &AppHandle, pack: Value) -> Result<(), String> {
+    let pack: libretracks_core::cue_library::CuePack = serde_json::from_value(pack).map_err(|e| e.to_string())?;
+    crate::commands::cue_library::save_cue_pack(pack, app.clone()).map(|_| ())
+}
+
+fn automation_cues(app: &AppHandle) -> Vec<libretracks_core::automation::AutomationCue> {
+    app.state::<DesktopState>()
+        .session
+        .lock()
+        .map(|s| s.automation_cue_list().to_vec())
+        .unwrap_or_default()
+}
+
+async fn cue_tool_inner(
+    app: &AppHandle,
+    runtime: &Arc<McpRuntime>,
+    role: Role,
+    name: &str,
+    args: &Value,
+) -> ToolResult {
+    use super::cues as cu;
+    // No song needed: the library and the files.
+    match name {
+        "list_cue_library" => {
+            return match library_value(app).await {
+                Err(e) => ToolResult::error(e),
+                Ok(data) => ToolResult::ok(json!({
+                    "packs": data["packs"].as_array().map(|p| p.iter().map(cu::pack_summary).collect::<Vec<_>>()),
+                    "items": data["items"].as_array().map(|i| i.iter().map(|x| {
+                        json!({"id": x["id"], "name": x["name"], "group": x["group"], "type": x["body"]["type"]})
+                    }).collect::<Vec<_>>()),
+                })),
+            };
+        }
+        "import_cue_files" => {
+            let paths = match cu::import_paths(args, &runtime.paths) {
+                Ok(p) => p,
+                Err(result) => return result,
+            };
+            let preview = match read_files(paths).await {
+                Ok(p) => p,
+                Err(e) => return ToolResult::error(e),
+            };
+            let summary = json!({
+                "items": preview["items"].as_array().map(|i| i.iter().map(|x| {
+                    json!({"id": x["id"], "name": x["name"], "type": x["body"]["type"]})
+                }).collect::<Vec<_>>()),
+                "rules": preview["rules"].as_array().map_or(0, Vec::len),
+                "scenes": preview["scenes"].as_array().map_or(0, Vec::len),
+                "warnings": preview["warnings"],
+            });
+            let Some(pack_name) = arg_str(args, "saveAs").map(str::trim).filter(|n| !n.is_empty()) else {
+                return ToolResult::ok(json!({"saved": false, "found": summary,
+                    "next": "Call again with saveAs to keep it as a pack in the library."}));
+            };
+            let pack = json!({
+                "format": "libretracks-cues", "version": 1,
+                "id": format!("mcp-{}", pack_name.to_lowercase().replace(' ', "-")), "name": pack_name,
+                "items": preview["items"], "rules": preview["rules"], "scenes": preview["scenes"],
+            });
+            return match save_pack(app, pack.clone()).await {
+                Ok(_) => ToolResult::ok(json!({"saved": true, "pack": pack_name, "found": summary})),
+                Err(e) => ToolResult::error(e),
+            };
+        }
+        "set_automation_track" => {
+            return match cu::set_automation_track(args) {
+                Ok(plan) => run_plan(app, role, plan, None).await,
+                Err(result) => result,
+            };
+        }
+        _ => {}
+    }
+    let (song, _) = match load_song(app) {
+        Ok(v) => v,
+        Err(e) => return ToolResult::error(e),
+    };
+    let planned = match name {
+        "create_midi_track" => Some(cu::create_midi_track(&song, args)),
+        "set_midi_track_routing" => Some(cu::set_midi_track_routing(&song, args)),
+        "move_midi_clip" => Some(cu::move_midi_clip(&song, args)),
+        "delete_cues" => {
+            let ids: Vec<String> = automation_cues(app).iter().map(|c| c.id.clone()).collect();
+            Some(cu::delete_cues(&song, &ids, args))
+        }
+        _ => None,
+    };
+    if let Some(planned) = planned {
+        return match planned {
+            Ok(plan) => run_plan(app, role, plan, None).await,
+            Err(result) => result,
+        };
+    }
+    match name {
+        "list_cues" => {
+            let region = match cu::song_of(&song, args) {
+                Ok(r) => r,
+                Err(result) => return result,
+            };
+            let tracks = super::resolve::tracks_of(&song, region);
+            let midi: Vec<Value> = song
+                .midi_clips
+                .iter()
+                .filter(|c| tracks.iter().any(|t| t.id == c.track_id))
+                .map(|c| {
+                    let at = super::musical::At::from_source(&song, c.timeline_start_seconds);
+                    json!({"id": c.id, "name": c.name,
+                        "track": tracks.iter().find(|t| t.id == c.track_id).map(|t| t.name.clone()),
+                        "at": cu::spot_json(&song, region, &cu::Spot { at }), "events": c.events.len()})
+                })
+                .collect();
+            let automation: Vec<Value> = automation_cues(app)
+                .iter()
+                .filter(|c| c.at_seconds >= region.start_seconds && c.at_seconds < region.end_seconds)
+                .map(|c| {
+                    let at = super::musical::At::from_source(&song, c.at_seconds);
+                    json!({"id": c.id, "name": c.name, "enabled": c.enabled, "actions": c.actions.len(),
+                        "at": cu::spot_json(&song, region, &cu::Spot { at })})
+                })
+                .collect();
+            ToolResult::ok(json!({"song": region.name, "midiClips": midi, "automationCues": automation}))
+        }
+        "place_midi_cue" | "place_automation_cue" => {
+            let region = match cu::song_of(&song, args) {
+                Ok(r) => r,
+                Err(result) => return result,
+            };
+            let item = if name == "place_midi_cue" {
+                cu::midi_item(args)
+            } else {
+                cu::automation_item(&song, region, args)
+            };
+            let item = match item {
+                Ok(i) => i,
+                Err(result) => return result,
+            };
+            let spots = match cu::positions(&song, region, args) {
+                Ok(s) => s,
+                Err(result) => return result,
+            };
+            let places: Vec<Value> = spots.iter().map(|s| cu::spot_json(&song, region, s)).collect();
+            if args.get("dryRun").and_then(Value::as_bool).unwrap_or(false) {
+                return ToolResult::ok(json!({"dryRun": true, "cue": item.name, "places": places,
+                    "note": "Nothing was placed. References (tracks, scenes, sections) are checked when placing."}));
+            }
+            match run_command(app, role, "place_cue_items", cu::placement_args(&item, &spots, args.get("assignments"))).await {
+                Err(e) => ToolResult::error(e),
+                Ok(result) => {
+                    let outcome = &result["outcome"];
+                    if outcome["needsAssignment"].as_array().is_some_and(|n| !n.is_empty()) {
+                        return ToolResult::ok(json!({
+                            "placed": false, "cue": item.name,
+                            "needsAssignment": outcome["needsAssignment"],
+                            "next": "Nothing was placed. Create the missing track or scene, fix the name, or pass 'assignments' ({kind, name, choice: an id, or null to leave it out}).",
+                        }));
+                    }
+                    ToolResult::ok(json!({
+                        "placed": true, "cue": item.name, "places": places,
+                        "midiClipsPlaced": outcome["midiClipsPlaced"], "cuesPlaced": outcome["cuesPlaced"],
+                        "tracksCreated": outcome["tracksCreated"], "scenesCreated": outcome["scenesCreated"],
+                    }))
+                }
+            }
+        }
+        "apply_cue_pack" => {
+            let ids = match cu::region_ids(&song, args) {
+                Ok(i) => i,
+                Err(result) => return result,
+            };
+            let Some(query) = arg_str(args, "pack") else {
+                return ToolResult::error("Missing 'pack': a pack name or id (see list_cue_library)");
+            };
+            let library = match library_value(app).await {
+                Ok(l) => l,
+                Err(e) => return ToolResult::error(e),
+            };
+            let pack = match cu::find_pack(&library, query) {
+                Ok(p) => p,
+                Err(result) => return result,
+            };
+            if args.get("dryRun").and_then(Value::as_bool).unwrap_or(false) {
+                return match run_command(app, role, "preview_cue_pack", json!({"pack": pack, "regionIds": ids})).await {
+                    Ok(preview) => ToolResult::ok(json!({"dryRun": true, "pack": pack["name"], "preview": preview})),
+                    Err(e) => ToolResult::error(e),
+                };
+            }
+            let mut call = json!({"pack": pack, "regionIds": ids, "targetTrackId": null});
+            if let Some(a) = args.get("assignments").filter(|a| a.is_array()) {
+                call["assignments"] = a.clone();
+            }
+            match run_command(app, role, "apply_cue_pack", call).await {
+                Err(e) => ToolResult::error(e),
+                Ok(result) => {
+                    let pending = result["outcome"]["needsAssignment"].as_array().is_some_and(|n| !n.is_empty());
+                    ToolResult::ok(json!({
+                        "applied": !pending, "pack": pack["name"], "outcome": result["outcome"],
+                        "songsWithoutMatch": result["songsWithoutMatch"],
+                        "kept": result["kept"], "replaced": result["replaced"],
+                    }))
+                }
+            }
+        }
+        _ => {
+            // save_cue_pack_from_song
+            let region = match cu::song_of(&song, args) {
+                Ok(r) => r,
+                Err(result) => return result,
+            };
+            let capture = json!({"regionId": region.id, "clipIds": args.get("clipIds"), "cueIds": args.get("cueIds")});
+            let mut pack = match run_command(app, role, "capture_cue_pack", capture).await {
+                Ok(p) => p,
+                Err(e) => return ToolResult::error(e),
+            };
+            if args.get("preview").and_then(Value::as_bool).unwrap_or(false) {
+                return ToolResult::ok(json!({"saved": false, "pack": cu::pack_summary(&pack), "rules": pack["rules"],
+                    "note": "These are the rules inferred from what the song already has."}));
+            }
+            let Some(pack_name) = arg_str(args, "name").map(str::trim).filter(|n| !n.is_empty()) else {
+                return ToolResult::error("Missing 'name' for the new pack (or use preview: true)");
+            };
+            pack["name"] = json!(pack_name);
+            pack["id"] = json!(format!("mcp-{}", pack_name.to_lowercase().replace(' ', "-")));
+            match save_pack(app, pack.clone()).await {
+                Ok(_) => ToolResult::ok(json!({"saved": true, "pack": cu::pack_summary(&pack)})),
+                Err(e) => ToolResult::error(e),
+            }
+        }
     }
 }
 

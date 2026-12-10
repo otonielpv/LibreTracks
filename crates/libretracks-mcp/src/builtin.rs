@@ -9,6 +9,7 @@ pub const TOOL_FILES: &[(&str, &str)] = &[
     ("structure", include_str!("../tools/structure.json")),
     ("mix", include_str!("../tools/mix.json")),
     ("charts", include_str!("../tools/charts.json")),
+    ("cues", include_str!("../tools/cues.json")),
 ];
 
 /// All tools of the catalogue, validated.

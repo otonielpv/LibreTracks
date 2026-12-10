@@ -100,6 +100,11 @@ pub(super) fn scheduled_jump_fade_out_due(
 }
 
 impl DesktopSession {
+    /// The automation cues of the open session (read only, for the assistant).
+    pub fn automation_cue_list(&self) -> &[AutomationCue] {
+        &self.automation.cues
+    }
+
     pub fn upsert_automation_cue(
         &mut self,
         mut cue: AutomationCue,
