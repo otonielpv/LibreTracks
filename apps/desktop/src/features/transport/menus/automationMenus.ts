@@ -6,6 +6,7 @@ import type {
 } from "@libretracks/shared/models";
 import { confirmDialog, promptDialog } from "../../../shared/dialog/dialogService";
 import { saveItemsToCueLibrary } from "../cues/saveToCueLibrary";
+import { exportTrackCues } from "../cues/saveToCueLibrary";
 import {
   addAutomationTrack,
   deleteAutomationCue,
@@ -222,6 +223,10 @@ export function createAutomationMenus(getDeps: () => TimelineMenuDeps) {
       {
         label: t("transport.automation.manageScenes"),
         onSelect: () => d.setIsMixSceneModalOpen(true),
+      },
+      {
+        label: t("cues.export.automation"),
+        onSelect: () => exportTrackCues({ automation: true }),
       },
       {
         label: t("transport.automation.removeTrack"),

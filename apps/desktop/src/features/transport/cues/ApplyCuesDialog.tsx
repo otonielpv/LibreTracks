@@ -19,6 +19,7 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
   const [packId, setPackId] = useState<string>("");
   const [preview, setPreview] = useState<CuePackPreview | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [targetTrack, setTargetTrack] = useState("");
 
   useEffect(() => {
     if (!target) return;
@@ -26,6 +27,7 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
     setPackId(target.packId ?? "");
     setPreview(null);
     setAssigning(false);
+    setTargetTrack("");
   }, [target, handlers]);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
   if (!target) return null;
 
   const apply = async (assignments?: CueAssignment[]) => {
-    await handlers?.applyPack(packId, target.regionIds, assignments);
+    await handlers?.applyPack(packId, target.regionIds, assignments, targetTrack || null);
     close();
   };
 
@@ -73,6 +75,19 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
             </option>
           ))}
         </select>
+        <label className="lt-cue-field">
+          <span>{t("cues.apply.targetTrack")}</span>
+          <select value={targetTrack} onChange={(event) => setTargetTrack(event.target.value)}>
+            <option value="">{t("cues.apply.targetAuto")}</option>
+            {tracks
+              .filter((track) => track.kind === "midi")
+              .map((track) => (
+                <option key={track.id} value={track.id}>
+                  {track.name}
+                </option>
+              ))}
+          </select>
+        </label>
         {preview ? (
           <ul className="lt-cue-apply-songs">
             {preview.songs.map((song) => (

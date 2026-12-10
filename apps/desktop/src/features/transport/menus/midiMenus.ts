@@ -8,6 +8,7 @@ import type { TimelineMenuDeps, ColorPickerPopoverState } from "./timelineMenus"
 import { timelineItemHandlersFrom } from "../timelineItems/fromMenuDeps";
 import { itemsForMenu } from "../timelineItems/timelineItemSelection";
 import { saveItemsToCueLibrary } from "../cues/saveToCueLibrary";
+import { exportTrackCues } from "../cues/saveToCueLibrary";
 
 /**
  * Context menus and dialog openers for the MIDI feature.
@@ -125,6 +126,10 @@ function midiTrackContextMenu(track: TrackSummary): ContextMenuAction[] {
       {
         label: t("transport.midi.routeModalTitle"),
         onSelect: () => d.openMidiRouteEditor(track.id),
+      },
+      {
+        label: t("cues.export.track"),
+        onSelect: () => exportTrackCues({ trackId: track.id }),
       },
       {
         label: track.midiEnabled === false

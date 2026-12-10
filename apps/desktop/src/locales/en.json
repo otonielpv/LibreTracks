@@ -4686,7 +4686,8 @@
       "placed_other": "{{count}} cues placed.",
       "applied": "Pack applied: {{placed}} placed, {{kept}} kept.",
       "imported": "{{count}} cues added to the library.",
-      "exported": "“{{name}}” exported."
+      "exported": "“{{name}}” exported.",
+      "nothingToExport": "Nothing to export."
     },
     "assign": {
       "title": "Assign what is missing",
@@ -4712,7 +4713,9 @@
       "choosePack": "Choose a pack…",
       "noMarkers": "This song has no section markers the rules match. Analyze the song or add markers by hand.",
       "counts": "{{toPlace}} to place, {{toReplace}} to replace, {{keptCount}} kept (edited by hand).",
-      "confirm": "Apply"
+      "confirm": "Apply",
+      "targetTrack": "MIDI track for the cues",
+      "targetAuto": "Automatic (by the cue's own track name)"
     },
     "editor": {
       "title": "Pack rules",
@@ -4785,7 +4788,9 @@
       }
     },
     "export": {
-      "song": "Export this song's cues…"
+      "song": "Export this song's cues…",
+      "track": "Export this MIDI track…",
+      "automation": "Export automations…"
     },
     "exportAction": "Export as .ltcues"
   }

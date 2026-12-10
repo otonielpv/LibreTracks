@@ -172,11 +172,16 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
   }
 
   /** La acción única de «Aplicar cues…» (D13): una canción, varias o el setlist. */
-  async function applyPack(packId: string, regionIds: string[], assignments?: CueAssignment[]) {
+  async function applyPack(
+    packId: string,
+    regionIds: string[],
+    assignments?: CueAssignment[],
+    targetTrackId?: string | null,
+  ) {
     const pack = findPack(packId);
     if (!pack) return;
     await runAction(async () => {
-      const result = await applyCuePack({ pack, regionIds, assignments });
+      const result = await applyCuePack({ pack, regionIds, assignments, targetTrackId: targetTrackId ?? null });
       applyPlaybackSnapshot(result.snapshot);
       await refreshSongView({ sync: true });
       setStatus(
@@ -185,6 +190,19 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
           kept: result.kept,
         }),
       );
+    });
+  }
+
+  /** Exporta a `.ltcues` los clips y cues de una pista (o del carril de automatización). */
+  async function exportTrack(selection: CueSelection) {
+    const regionId = regionIdOf(selection);
+    if (!regionId || selection.clipIds.length + selection.cueIds.length === 0) {
+      setStatus(translate("cues.status.nothingToExport"));
+      return;
+    }
+    await runAction(async () => {
+      const pack = await captureCuePack({ regionId, ...selection });
+      if (await exportCuePack(pack)) setStatus(translate("cues.status.exported", { name: pack.name }));
     });
   }
 
@@ -278,6 +296,7 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
     applyPack,
     capturePackForSong,
     saveImported,
+    exportTrack,
     exportEntry,
     exportPackFile,
   };

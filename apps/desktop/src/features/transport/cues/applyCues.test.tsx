@@ -114,10 +114,30 @@ describe("apply cues and pack editor", () => {
     await act(async () => {
       fireEvent.click(screen.getByText(/^(Apply|Aplicar)$/));
     });
-    expect(api.applyCuePack).toHaveBeenCalledWith({ pack, regionIds: ["a", "b"], assignments: undefined });
+    expect(api.applyCuePack).toHaveBeenCalledWith({ pack, regionIds: ["a", "b"], assignments: undefined, targetTrackId: null });
   });
 
-  it("C4: saving a song's cues as a pack opens the editor with the deduced rules", async () => {
+  it("the chosen MIDI track is sent when applying", async () => {
+    setup();
+    api.previewCuePack.mockResolvedValue({ songs: [{ regionId: "a", regionName: "Uno", toPlace: [{}], toReplace: [], kept: [], noMatch: false }], unresolved: [] });
+    api.applyCuePack.mockResolvedValue({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 1, cuesPlaced: 0, tracksCreated: [], scenesCreated: [], aliasesSaved: 0, needsAssignment: [] },
+      songsWithoutMatch: [], kept: 0, replaced: 0,
+    });
+    act(() => useApplyCuesStore.getState().show({ regionIds: ["a"], packId: "p1" }));
+    await act(async () => {
+      render(<ApplyCuesDialog tracks={[{ id: "m1", name: "Luces", kind: "midi" } as never, { id: "a1", name: "Bajo", kind: "audio" } as never]} />);
+    });
+    expect(screen.queryByText("Bajo")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/MIDI track|Pista MIDI/), { target: { value: "m1" } });
+    await act(async () => {
+      fireEvent.click(screen.getByText(/^(Apply|Aplicar)$/));
+    });
+    expect(api.applyCuePack.mock.calls[0][0].targetTrackId).toBe("m1");
+  });
+
+    it("C4: saving a song's cues as a pack opens the editor with the deduced rules", async () => {
     setup();
     useSongStore.setState({ song: { timeSignature: "3/4", regions: [{ id: "a", startSeconds: 0, endSeconds: 60 }], midiClips: [], automationCues: [] } as never });
     api.captureCuePack.mockResolvedValue(pack);

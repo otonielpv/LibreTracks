@@ -3598,6 +3598,8 @@ export async function applyCuePack(args: {
   pack: CuePack;
   regionIds: string[];
   assignments?: CueAssignment[];
+  /** Pista MIDI donde van todos los clips; sin ella, cada uno a la de su destino. */
+  targetTrackId?: string | null;
 }): Promise<CueApplyPackResult> {
   return invokeCommand<CueApplyPackResult>("apply_cue_pack", args);
 }

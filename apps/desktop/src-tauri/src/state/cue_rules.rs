@@ -294,6 +294,7 @@ impl DesktopSession {
         region_ids: &[String],
         assignments: &[CueAssignment],
         installed_pads: Option<&[(String, String)]>,
+        target_track_id: Option<&str>,
         audio: &AudioController,
     ) -> Result<ApplyPackResult, DesktopError> {
         self.sync_position(audio)?;
@@ -322,7 +323,7 @@ impl DesktopSession {
             jobs.extend(plan.jobs.iter().cloned());
         }
         let (snapshot, outcome) =
-            self.run_batch(&jobs, None, assignments, installed_pads, &removals, audio)?;
+            self.run_batch(&jobs, target_track_id, assignments, installed_pads, &removals, audio)?;
         if !outcome.needs_assignment.is_empty() {
             // Nada cambió: tampoco se sustituyó nada.
             return Ok(ApplyPackResult {

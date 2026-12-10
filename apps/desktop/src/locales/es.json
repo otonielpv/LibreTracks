@@ -4758,7 +4758,8 @@
       "placed_many": "{{count}} cues colocados.",
       "applied": "Pack aplicado: {{placed}} colocados, {{kept}} mantenidos.",
       "imported": "{{count}} cues añadidos a la biblioteca.",
-      "exported": "«{{name}}» exportado."
+      "exported": "«{{name}}» exportado.",
+      "nothingToExport": "No hay nada que exportar."
     },
     "assign": {
       "title": "Asignar lo que falta",
@@ -4784,7 +4785,9 @@
       "choosePack": "Elige un pack…",
       "noMarkers": "Esta canción no tiene marcas de sección que casen con las reglas. Analiza la canción o pon las marcas a mano.",
       "counts": "{{toPlace}} por colocar, {{toReplace}} por sustituir, {{keptCount}} se mantienen (editados a mano).",
-      "confirm": "Aplicar"
+      "confirm": "Aplicar",
+      "targetTrack": "Pista MIDI de destino",
+      "targetAuto": "Automática (por el nombre de pista de cada cue)"
     },
     "editor": {
       "title": "Reglas del pack",
@@ -4857,7 +4860,9 @@
       }
     },
     "export": {
-      "song": "Exportar cues de esta canción…"
+      "song": "Exportar cues de esta canción…",
+      "track": "Exportar esta pista MIDI…",
+      "automation": "Exportar automatizaciones…"
     },
     "exportAction": "Exportar como .ltcues"
   }

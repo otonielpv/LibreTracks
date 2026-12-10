@@ -1,3 +1,4 @@
+import { useSongStore } from "../songStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
 
 /** Lo que el timeline entiende por un elemento seleccionado. */
@@ -14,4 +15,20 @@ export function saveItemsToCueLibrary(items: TimelineItemRef[]) {
     clipIds: items.filter((item) => item.kind === "midi").map((item) => item.id),
     cueIds: items.filter((item) => item.kind === "cue").map((item) => item.id),
   });
+}
+
+/**
+ * «Exportar pista MIDI…» / «Exportar automatizaciones…»: todos los clips de una
+ * pista MIDI, o todos los cues del carril de automatización, a un `.ltcues`.
+ */
+export function exportTrackCues(target: { trackId: string } | { automation: true }) {
+  const handlers = useCueLibraryStore.getState().handlers;
+  const song = useSongStore.getState().song;
+  if (!handlers || !song) return;
+  const clipIds =
+    "trackId" in target
+      ? (song.midiClips ?? []).filter((clip) => clip.trackId === target.trackId).map((clip) => clip.id)
+      : [];
+  const cueIds = "automation" in target ? (song.automationCues ?? []).map((cue) => cue.id) : [];
+  void handlers.exportTrack({ clipIds, cueIds });
 }

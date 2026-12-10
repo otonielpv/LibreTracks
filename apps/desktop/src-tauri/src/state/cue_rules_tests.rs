@@ -130,7 +130,7 @@ fn applying_a_chorus_pack_to_three_songs_places_five_and_reports_the_empty_one()
     let (mut session, audio) = session();
     let pack = pack_with(vec![midi_item("i", "Siguiente", 1)], vec![chorus_rule("r", &["i"])]);
     let result = session
-        .apply_cue_pack(&pack, &regions(&["r1", "r2", "r3"]), &[], None, &audio)
+        .apply_cue_pack(&pack, &regions(&["r1", "r2", "r3"]), &[], None, None, &audio)
         .expect("aplicar");
     assert_eq!(result.outcome.midi_clips_placed, 5);
     assert_eq!(clips(&session).len(), 5);
@@ -145,9 +145,9 @@ fn applying_a_chorus_pack_to_three_songs_places_five_and_reports_the_empty_one()
 fn applying_twice_does_not_duplicate() {
     let (mut session, audio) = session();
     let pack = pack_with(vec![midi_item("i", "Siguiente", 1)], vec![chorus_rule("r", &["i"])]);
-    session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, &audio).expect("1");
+    session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, None, &audio).expect("1");
     let first: Vec<_> = clips(&session).iter().map(|c| c.id.clone()).collect();
-    let result = session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, &audio).expect("2");
+    let result = session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, None, &audio).expect("2");
     assert_eq!(clips(&session).len(), 5, "mismo número");
     assert_eq!(result.replaced, 5);
     let second: Vec<_> = clips(&session).iter().map(|c| c.id.clone()).collect();
@@ -159,7 +159,7 @@ fn applying_twice_does_not_duplicate() {
 fn a_hand_edited_clip_survives_a_reapply() {
     let (mut session, audio) = session();
     let pack = pack_with(vec![midi_item("i", "Siguiente", 1)], vec![chorus_rule("r", &["i"])]);
-    session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, &audio).expect("1");
+    session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, None, &audio).expect("1");
     let mut edited = clips(&session).into_iter().find(|c| c.timeline_start_seconds == 30.0).unwrap();
     let edited_id = edited.id.clone();
     edited.events[0].kind = MidiEventKind::ProgramChange { program: 99 };
@@ -171,7 +171,7 @@ fn a_hand_edited_clip_survives_a_reapply() {
         .filter(|c| c.id != edited_id)
         .map(|c| c.id.clone())
         .collect();
-    let result = session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, &audio).expect("2");
+    let result = session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, None, &audio).expect("2");
     let after = clips(&session);
     assert_eq!(after.len(), 5, "el hueco editado no se rellena otra vez");
     assert_eq!(result.kept, 1);
@@ -224,7 +224,7 @@ fn applying_to_three_songs_is_one_undo_step() {
     );
     let undo_before = session.undo_stack.len();
     let result = session
-        .apply_cue_pack(&pack, &regions(&["r1", "r2", "r3"]), &[], None, &audio)
+        .apply_cue_pack(&pack, &regions(&["r1", "r2", "r3"]), &[], None, None, &audio)
         .expect("aplicar");
     assert_eq!(result.outcome.midi_clips_placed, 5);
     assert_eq!(result.outcome.cues_placed, 5);
@@ -242,7 +242,7 @@ fn an_unresolved_reference_blocks_the_whole_apply() {
         vec![midi_item("i", "Siguiente", 1), mute_item("m", "Metrónomo")],
         vec![chorus_rule("r", &["i", "m"])],
     );
-    let result = session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, &audio).expect("pedir");
+    let result = session.apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, None, &audio).expect("pedir");
     assert!(!result.outcome.needs_assignment.is_empty());
     assert!(clips(&session).is_empty());
     assert!(session.automation.cues.is_empty());
@@ -282,7 +282,7 @@ fn capturing_a_song_and_applying_it_to_another_tempo_keeps_marks_and_quarters() 
     ));
 
     let (mut b, audio_b) = (session_with(three_songs(60.0), Vec::new()), AudioController::default());
-    b.apply_cue_pack(&pack, &regions(&["r1"]), &[], None, &audio_b).expect("aplicar en B");
+    b.apply_cue_pack(&pack, &regions(&["r1"]), &[], None, None, &audio_b).expect("aplicar en B");
     let placed = clips(&b);
     let starts: Vec<f64> = placed.iter().map(|c| c.timeline_start_seconds).collect();
     assert_eq!(starts, vec![10.0, 30.0, 50.0], "en las mismas marcas");
@@ -291,4 +291,21 @@ fn capturing_a_song_and_applying_it_to_another_tempo_keeps_marks_and_quarters() 
         // A 60 BPM una negra dura 1 s: 2 negras = 2 s.
         assert!((duration_seconds - 2.0).abs() < 1e-9, "{duration_seconds}");
     }
+}
+
+/// Elegir la pista MIDI al aplicar: todos los clips van a ella y no se crea
+/// la pista "Luces" del destino.
+#[test]
+fn applying_with_a_chosen_midi_track_sends_every_clip_there() {
+    let mut song = three_songs(120.0);
+    song.tracks.push(track("mi_pista", "Mi pista", TrackKind::Midi));
+    let mut session = session_with(song, Vec::new());
+    let audio = AudioController::default();
+    let pack = pack_with(vec![midi_item("i", "Siguiente", 1)], vec![chorus_rule("r", &["i"])]);
+    let result = session
+        .apply_cue_pack(&pack, &regions(&["r1", "r2"]), &[], None, Some("mi_pista"), &audio)
+        .expect("aplicar");
+    assert_eq!(result.outcome.midi_clips_placed, 5);
+    assert!(result.outcome.tracks_created.is_empty(), "no crea la pista del destino");
+    assert!(clips(&session).iter().all(|c| c.track_id == "mi_pista"));
 }

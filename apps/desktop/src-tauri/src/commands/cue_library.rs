@@ -160,6 +160,7 @@ pub fn apply_cue_pack(
     pack: libretracks_core::cue_library::CuePack,
     region_ids: Vec<String>,
     assignments: Option<Vec<crate::state::CueAssignment>>,
+    target_track_id: Option<String>,
     app: AppHandle,
     state: State<'_, DesktopState>,
 ) -> Result<crate::state::ApplyPackResult, String> {
@@ -169,7 +170,7 @@ pub fn apply_cue_pack(
         .lock()
         .map_err(|_| DesktopError::StatePoisoned.to_string())?;
     let result = session
-        .apply_cue_pack(&pack, &region_ids, &assignments.unwrap_or_default(), Some(&pads), &state.audio)
+        .apply_cue_pack(&pack, &region_ids, &assignments.unwrap_or_default(), Some(&pads), target_track_id.as_deref(), &state.audio)
         .map_err(|error| error.to_string())?;
     drop(session);
     state.notify_midi_runtime();
