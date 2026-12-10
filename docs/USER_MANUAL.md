@@ -645,6 +645,38 @@ Importing, exporting, analysis/rendering, saving the project, managing files or
 installing pads must be done on the host. Its audio devices, MIDI ports, folders,
 auxiliary routes and display setup cannot be reconfigured from the guest.
 
+## AI Assistant
+
+LibreTracks can let an AI (Claude Code, Claude Desktop, Cursor) prepare your sets for you: create songs, mark sections, set tempo and key, write lyrics and chords, and place MIDI cues. It uses the same actions you have in the app, so everything it does shows up on screen and every change is one step you can undo.
+
+### Turn it on
+
+1. Open **Settings > AI assistant** and turn it on. It is off by default and only listens on your own computer.
+2. Choose what the AI may do: **Read only**, **Control** (play, jump) or **Edit**. Tool sets such as Cues or Transport can be switched off one by one. Transport is off until you turn it on.
+3. Copy the connection for your client from the same panel:
+   - **Claude Code**: paste the command in a terminal.
+   - **Cursor and others**: paste the JSON in the client settings.
+   - **Claude Desktop**: use the stdio bridge. Put the path of `libretracks-mcp-bridge` (installed next to LibreTracks) in the `command` field of the JSON shown. LibreTracks must be open.
+
+### What it can and cannot do
+
+- It can: read the session, create and order songs, import stems from the library folders, mark sections, set tempo and key, edit track volume, pan and EQ, write lyrics and chords, and place MIDI and automation cues.
+- It cannot: delete your files, read folders you did not allow, see your passwords or sign in to other services for you. While the music is playing it cannot edit (unless you allow it), so a live set is safe.
+- The access token is like a password to your session. LibreTracks never shows it on screen and only copies it when you ask. **Regenerate** disconnects everyone.
+
+### If something goes wrong
+
+- **Pause AI** (the pill at the bottom of the screen) stops every call at once.
+- **Undo** reverts the AI's last change. The activity log in the same panel lists everything it did.
+
+### Examples
+
+- "Open the Sunday session and list the songs."
+- "Create a session with these five songs from my stems folder and order them like this."
+- "Mark sections, tempo and key of each song."
+- "Put the lyrics and chords of this text on the second song."
+- "Place a ProPresenter next-slide cue at the start of every section."
+
 ## 8. Troubleshooting
 
 ### Linux: blank white screen on launch

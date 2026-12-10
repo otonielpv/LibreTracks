@@ -649,6 +649,38 @@ o instalar pads requiere hacerlo en el anfitrion. Sus dispositivos de audio,
 puertos MIDI, carpetas, rutas auxiliares y configuracion de pantallas tampoco
 se reconfiguran desde el invitado.
 
+## Asistente IA
+
+LibreTracks puede dejar que una IA (Claude Code, Claude Desktop, Cursor) te prepare los repertorios: crear canciones, marcar secciones, poner tempo y tonalidad, escribir letra y acordes y colocar cues MIDI. Usa las mismas acciones que tienes en la app, así que todo lo que hace se ve en pantalla y cada cambio es un paso que puedes deshacer.
+
+### Encenderlo
+
+1. Abre **Ajustes > Asistente IA** y enciéndelo. Viene apagado y solo escucha en tu propio ordenador.
+2. Elige qué puede hacer la IA: **Solo lectura**, **Control** (reproducir, saltar) o **Edición**. Los conjuntos de tools, como Cues o Transporte, se apagan uno a uno. Transporte está apagado hasta que lo enciendas.
+3. Copia la conexión de tu cliente desde el mismo panel:
+   - **Claude Code**: pega el comando en una terminal.
+   - **Cursor y otros**: pega el JSON en los ajustes del cliente.
+   - **Claude Desktop**: usa el puente stdio. Pon la ruta de `libretracks-mcp-bridge` (se instala junto a LibreTracks) en el campo `command` del JSON que se muestra. LibreTracks debe estar abierto.
+
+### Qué puede y qué no
+
+- Puede: leer la sesión, crear y ordenar canciones, importar stems de las carpetas de la biblioteca, marcar secciones, poner tempo y tonalidad, ajustar volumen, pan y EQ de las pistas, escribir letra y acordes y colocar cues MIDI y de automatización.
+- No puede: borrar tus ficheros, leer carpetas que no hayas permitido, ver tus contraseñas ni iniciar sesión en otros servicios por ti. Mientras suena la música no puede editar (salvo que lo permitas), así que un directo está a salvo.
+- El token de acceso es como la contraseña de tu sesión. LibreTracks nunca lo muestra en pantalla y solo lo copia cuando lo pides. **Regenerar** desconecta a todos.
+
+### Si algo sale mal
+
+- **Pausar IA** (la píldora abajo en la pantalla) detiene todas las llamadas al instante.
+- **Deshacer** revierte el último cambio de la IA. El registro de actividad del mismo panel lista todo lo que hizo.
+
+### Ejemplos
+
+- «Abre la sesión del domingo y dime qué canciones tiene.»
+- «Crea una sesión con estas cinco canciones desde mi carpeta de stems y ordénalas así.»
+- «Marca las secciones, el tempo y la tonalidad de cada canción.»
+- «Pon la letra y los acordes de este texto en la segunda canción.»
+- «Pon un cue de ProPresenter de siguiente diapositiva al inicio de cada sección.»
+
 ## 7. Solucion de problemas
 
 ### Linux: pantalla blanca al abrir

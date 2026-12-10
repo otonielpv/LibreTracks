@@ -539,7 +539,7 @@
     {
       "name": "update_section_marker",
       "title": "Edit section mark",
-      "description": "Rename a section mark and/or move it. Find it by name (\"Coro 2\", \"último Puente\").",
+      "description": "Rename a section mark and/or move it. Find it by name (\"Coro 2\", \"last Bridge\").",
       "inputSchema": {
         "type": "object",
         "properties": {

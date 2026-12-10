@@ -232,7 +232,7 @@
     {
       "name": "set_track_eq",
       "title": "Set EQ",
-      "description": "Set a track's parametric EQ: up to 6 bands (kind, frequencyHz 20-20000, gainDb ±18, q 0.1-18, slope 12|24). Out-of-range values are errors. Only 'enabled' turns the current curve on or off.",
+      "description": "Set a track's parametric EQ: up to 6 bands (kind, frequencyHz 20-20000, gainDb -18 to 18, q 0.1-18, slope 12|24). Out-of-range values are errors. Only 'enabled' turns the current curve on or off.",
       "inputSchema": {
         "type": "object",
         "properties": {
