@@ -12112,8 +12112,8 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
 }
 
 .lt-telemetry-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 0.55rem;
   margin-top: 1.2rem;
 }
@@ -12125,7 +12125,8 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   border: 1px solid rgb(var(--lt-accent-rgb) / 0.22);
   border-radius: 2px;
   padding: 0.65rem 0.85rem;
-  font: 700 0.72rem/1 "Space Grotesk", sans-serif;
+  font: 700 0.72rem/1.25 "Space Grotesk", sans-serif;
+  text-align: center;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -12141,8 +12142,11 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   color: rgb(var(--lt-c-e5e2e1, 229 226 225));
 }
 
-.lt-telemetry-policy-link {
-  margin-left: auto;
+.lt-telemetry-actions .lt-telemetry-policy-link {
+  grid-column: 1 / -1;
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
 }
 
 /* --------------------------------------------------------------------------
@@ -12917,6 +12921,7 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
 
 .lt-tour-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
@@ -12925,7 +12930,9 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
 
 .lt-tour-actions-main {
   display: flex;
+  align-items: stretch;
   gap: 0.5rem;
+  margin-left: auto;
 }
 
 .lt-tour-actions button {
@@ -12937,8 +12944,10 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   background: rgb(var(--lt-c-ffffff, 255 255 255) / 0.05);
   color: rgb(var(--lt-c-f3f0ef, 243 240 239));
   padding: 0.55rem 0.9rem;
-  font: 700 0.8rem/1 "Space Grotesk", sans-serif;
+  min-height: 2.25rem;
+  font: 700 0.8rem/1.2 "Space Grotesk", sans-serif;
   text-align: center;
+  white-space: nowrap;
 }
 
 .lt-tour-actions button:hover {
