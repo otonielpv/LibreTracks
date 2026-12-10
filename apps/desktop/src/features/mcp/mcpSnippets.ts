@@ -5,7 +5,7 @@
 
 export const TOKEN_PLACEHOLDER = "<token>";
 
-export type McpSnippetKind = "claudeCode" | "json";
+export type McpSnippetKind = "claudeCode" | "json" | "claudeDesktop";
 
 export function claudeCodeCommand(url: string, token: string): string {
   return `claude mcp add --transport http libretracks ${url} --header "Authorization: Bearer ${token}"`;
@@ -19,6 +19,14 @@ export function jsonConfig(url: string, token: string): string {
   );
 }
 
+/** The stdio bridge installed next to the app reads port and token itself. */
+export const BRIDGE_PATH_PLACEHOLDER = "<LibreTracks folder>/libretracks-mcp-bridge";
+
+export function claudeDesktopConfig(): string {
+  return JSON.stringify({ mcpServers: { libretracks: { command: BRIDGE_PATH_PLACEHOLDER } } }, null, 2);
+}
+
 export function buildSnippet(kind: McpSnippetKind, url: string, token: string): string {
+  if (kind === "claudeDesktop") return claudeDesktopConfig();
   return kind === "claudeCode" ? claudeCodeCommand(url, token) : jsonConfig(url, token);
 }

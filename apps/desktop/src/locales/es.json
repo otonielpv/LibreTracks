@@ -4902,7 +4902,8 @@
       "noUrl": "El servidor se está iniciando. Prueba en un momento.",
       "snippet": {
         "claudeCode": "Claude Code (comando)",
-        "json": "Cursor y otros clientes (JSON)"
+        "json": "Cursor y otros clientes (JSON)",
+        "claudeDesktop": "Claude Desktop (puente stdio)"
       },
       "folders": "Carpetas permitidas",
       "foldersHelp": "Además de las carpetas de tu biblioteca y la sesión, el asistente puede leer audio, packs y proyectos de estas carpetas.",

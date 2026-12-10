@@ -2800,6 +2800,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "libretracks-mcp-bridge"
+version = "0.0.1"
+dependencies = [
+ "dirs",
+ "futures",
+ "libretracks-mcp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "libretracks-pco"
 version = "0.0.1"
 dependencies = [

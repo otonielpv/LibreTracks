@@ -20,7 +20,7 @@ use super::summary;
 use crate::infra::settings::AppSettingsStore;
 use crate::state::DesktopState;
 
-const MANUAL: &str = include_str!("manual.md");
+use libretracks_mcp::MANUAL;
 
 pub struct McpTools {
     pub app: AppHandle,

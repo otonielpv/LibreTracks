@@ -1,0 +1,21 @@
+[package]
+name = "libretracks-mcp-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "stdio to HTTP bridge for the LibreTracks MCP server (for clients that only speak stdio)"
+
+[[bin]]
+name = "libretracks-mcp-bridge"
+path = "src/main.rs"
+
+[dependencies]
+dirs = "6"
+serde_json = { workspace = true }
+
+[dev-dependencies]
+libretracks-mcp = { path = "../libretracks-mcp" }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+futures = "0.3"
+serde = { workspace = true }

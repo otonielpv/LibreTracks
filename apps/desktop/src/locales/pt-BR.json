@@ -4691,7 +4691,8 @@
       "noUrl": "O servidor está iniciando. Tente em instantes.",
       "snippet": {
         "claudeCode": "Claude Code (comando)",
-        "json": "Cursor e outros clientes (JSON)"
+        "json": "Cursor e outros clientes (JSON)",
+        "claudeDesktop": "Claude Desktop (ponte stdio)"
       },
       "folders": "Pastas permitidas",
       "foldersHelp": "Além das pastas da sua biblioteca e da sessão, o assistente pode ler áudio, packs e projetos destas pastas.",

@@ -4830,7 +4830,8 @@
       "noUrl": "The server is starting. Try again in a moment.",
       "snippet": {
         "claudeCode": "Claude Code (command)",
-        "json": "Cursor and other clients (JSON)"
+        "json": "Cursor and other clients (JSON)",
+        "claudeDesktop": "Claude Desktop (stdio bridge)"
       },
       "folders": "Allowed folders",
       "foldersHelp": "Besides your library folders and the session, the assistant can read audio, packs and projects from these folders.",

@@ -385,3 +385,44 @@ async fn http_requires_token_and_local_origin_and_host() {
         .unwrap();
     assert_eq!(n.status(), StatusCode::ACCEPTED);
 }
+
+// Plan mcp-server step 11, C4: resources and prompts over the protocol.
+#[tokio::test]
+async fn resources_and_prompts_are_served_and_unknown_ones_fail_standardly() {
+    let (s, _) = server(Role::Viewer);
+    let list = s.handle_message(req("resources/list", json!({}))).await.unwrap();
+    let uris: Vec<&str> = list["result"]["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| r["uri"].as_str())
+        .collect();
+    assert!(uris.contains(&"libretracks://manual"));
+
+    let read = s
+        .handle_message(req("resources/read", json!({"uri": "libretracks://manual"})))
+        .await
+        .unwrap();
+    assert!(read["result"]["contents"][0]["text"].as_str().unwrap().contains("section"));
+
+    let missing = s
+        .handle_message(req("resources/read", json!({"uri": "libretracks://nope"})))
+        .await
+        .unwrap();
+    assert_eq!(missing["error"]["code"], -32002);
+    let no_uri = s.handle_message(req("resources/read", json!({}))).await.unwrap();
+    assert_eq!(no_uri["error"]["code"], -32602);
+
+    let prompts = s.handle_message(req("prompts/list", json!({}))).await.unwrap();
+    assert!(prompts["result"]["prompts"].as_array().unwrap().len() >= 6);
+    let got = s
+        .handle_message(req(
+            "prompts/get",
+            json!({"name": "build_sunday_set", "arguments": {"songs": "Gracia sublime"}}),
+        ))
+        .await
+        .unwrap();
+    assert!(got["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("Gracia sublime"));
+    let unknown = s.handle_message(req("prompts/get", json!({"name": "nope"}))).await.unwrap();
+    assert_eq!(unknown["error"]["code"], -32602);
+}

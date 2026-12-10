@@ -177,6 +177,21 @@ fn may_run(app: &AppHandle) -> bool {
         != crate::redundancy::role::RedundancyRole::Backup
 }
 
+/// The stdio bridge finds the app through this file (next to the token):
+/// present only while the server runs.
+fn write_port_file(app: &AppHandle, port: Option<u16>) {
+    let Ok(token) = token_path(app) else { return };
+    let path = token.with_file_name("mcp-port");
+    match port {
+        Some(port) => {
+            let _ = std::fs::write(&path, port.to_string());
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
 /// Bring the running server in line with the settings.
 pub fn apply_settings(app: &AppHandle) {
     let Some(service) = app.try_state::<McpService>() else {
@@ -205,7 +220,10 @@ pub fn apply_settings(app: &AppHandle) {
             let guard = HttpGuard::new(move || token.get());
             let routes = router(service.server.clone(), guard);
             match tauri::async_runtime::block_on(spawn(routes, port_candidates())) {
-                Ok(server) => *running = Some(server),
+                Ok(server) => {
+                    write_port_file(app, Some(server.port()));
+                    *running = Some(server);
+                }
                 Err(error) => crate::infra::error_log::write_error(&format!(
                     "mcp: could not start the server: {error}"
                 )),
@@ -213,6 +231,7 @@ pub fn apply_settings(app: &AppHandle) {
         }
         (false, true) => {
             if let Some(server) = running.take() {
+                write_port_file(app, None);
                 tauri::async_runtime::block_on(server.stop());
             }
         }

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { MCP_TOOL_SETS, mcpApi, type McpRole } from "./mcpApi";
 import { createMcpSettingsHandlers } from "./mcpSettingsHandlers";
-import { claudeCodeCommand, jsonConfig, TOKEN_PLACEHOLDER, type McpSnippetKind } from "./mcpSnippets";
+import { claudeCodeCommand, claudeDesktopConfig, jsonConfig, TOKEN_PLACEHOLDER, type McpSnippetKind } from "./mcpSnippets";
 import { useMcpStore } from "./mcpStore";
 import { useSetlistLayout, type SetlistLayoutClass } from "../transport/setlist/useSetlistLayout";
 import "./mcp.css";
@@ -205,6 +205,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
               </div>
               {snippet("claudeCode", claudeCodeCommand(url, TOKEN_PLACEHOLDER))}
               {snippet("json", jsonConfig(url, TOKEN_PLACEHOLDER))}
+              {snippet("claudeDesktop", claudeDesktopConfig())}
             </>
           ) : (
             <p>{t("mcp.settings.noUrl")}</p>

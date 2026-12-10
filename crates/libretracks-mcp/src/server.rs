@@ -204,14 +204,15 @@ impl McpServer {
             "ping" => Ok(json!({})),
             "tools/list" => Ok(self.tools_list()),
             "tools/call" => self.tools_call(&params).await,
-            "resources/list" => Ok(json!({"resources": []})),
+            "resources/list" => Ok(crate::resources::list()),
             "resources/templates/list" => Ok(json!({"resourceTemplates": []})),
-            "resources/read" => Err((
-                RESOURCE_NOT_FOUND,
-                "Resource not found".to_string(),
-            )),
-            "prompts/list" => Ok(json!({"prompts": []})),
-            "prompts/get" => Err((INVALID_PARAMS, "Unknown prompt".to_string())),
+            "resources/read" => match params.get("uri").and_then(Value::as_str) {
+                None => Err((INVALID_PARAMS, "resources/read needs params.uri".to_string())),
+                Some(uri) => crate::resources::read(uri)
+                    .ok_or((RESOURCE_NOT_FOUND, format!("Resource not found: {uri}"))),
+            },
+            "prompts/list" => Ok(crate::prompts::list()),
+            "prompts/get" => crate::prompts::get(&params).map_err(|message| (INVALID_PARAMS, message)),
             other => Err((METHOD_NOT_FOUND, format!("Method not found: {other}"))),
         };
         Some(match outcome {

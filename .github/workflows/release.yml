@@ -779,6 +779,12 @@ jobs:
       # (tauri.speech-workers.conf.json). macOS: the x86 slice of the
       # universal app falls back to the voice clips on the one pre-AVX2 Mac
       # Monterey supports (Mac Pro 2013).
+      # stdio bridge for AI clients that only speak stdio (Claude Desktop):
+      # goes to vendor/bin/native, which the bundle copies next to the app.
+      - name: Build MCP stdio bridge
+        shell: bash
+        run: node scripts/build-mcp-bridge.mjs
+
       - name: Build compatible speech workers
         if: matrix.platform != 'macos'
         shell: bash

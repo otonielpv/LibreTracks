@@ -7,6 +7,8 @@ pub mod activity;
 pub mod builtin;
 pub mod http;
 pub mod jobs;
+pub mod prompts;
+pub mod resources;
 pub mod registry;
 pub mod runtime;
 pub mod schema;
@@ -18,6 +20,7 @@ pub use activity::{summarize_args, ActivityEntry, ActivityLog};
 pub use builtin::builtin_tools;
 pub use http::{router, HttpGuard};
 pub use jobs::{JobTable, ProgressReporter};
+pub use resources::MANUAL;
 pub use registry::{
     parse_tool_file, Annotations, CallContext, RegistryError, Role, ToolDef, ToolHandler,
     ToolRegistry, ToolResult, TOOL_SETS,
