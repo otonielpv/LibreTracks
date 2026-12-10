@@ -2785,6 +2785,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "libretracks-mcp"
+version = "0.0.1"
+dependencies = [
+ "axum",
+ "futures",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "libretracks-pco"
 version = "0.0.1"
 dependencies = [
