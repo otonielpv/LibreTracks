@@ -1,0 +1,492 @@
+{
+  "tools": [
+    {
+      "name": "open_session",
+      "title": "Open session",
+      "description": "Open an existing session by the path of its .ltsession file (inside the allowed folders). Replaces the open session: save first if needed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "start_open_project_from_path"
+      ]
+    },
+    {
+      "name": "create_session",
+      "title": "Create session",
+      "description": "Create and open a new empty session with this name, optionally inside parentFolder (an allowed folder) and from a song-template name or .lttemplate path.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parentFolder": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "start_create_song_named_at",
+        "start_create_song_from_template_named_at"
+      ]
+    },
+    {
+      "name": "save_session",
+      "title": "Save session",
+      "description": "Save the open session to disk.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "save_project"
+      ]
+    },
+    {
+      "name": "create_song",
+      "title": "Create song",
+      "description": "Add an empty song at the end of the set. template: a song-template name from list_song_templates, \"none\" for no template, or omit for the user's default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "template": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "create_empty_song"
+      ]
+    },
+    {
+      "name": "import_audio",
+      "title": "Import audio to library",
+      "description": "Import audio files (by path, inside the allowed folders) into the session library without placing them. Use import_stems_to_song to build a song from stems.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "files"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "import_audio_files_from_paths"
+      ]
+    },
+    {
+      "name": "import_stems_to_song",
+      "title": "Import stems to song",
+      "description": "Put stems into a song: pass a folder (its audio files are used) or a list of files. The song's template names, groups and colours the new tracks; the result lists which track came from which file. Audio is referenced, not copied.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "folder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "import_audio_files_from_paths",
+        "create_clips_with_auto_tracks"
+      ]
+    },
+    {
+      "name": "import_external_project",
+      "title": "Import Ableton/Reaper project",
+      "description": "Import an Ableton .als or Reaper .rpp project (inside the allowed folders) as new songs after the last one, or at insertAtSeconds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "insertAtSeconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "start_import_external_project_from_path"
+      ]
+    },
+    {
+      "name": "import_song_package",
+      "title": "Import song package",
+      "description": "Import a .ltpkg song package (inside the allowed folders) as a new song.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "insertAtSeconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "import_song_package"
+      ]
+    },
+    {
+      "name": "export_song_package",
+      "title": "Export song package",
+      "description": "Write one song as a .ltpkg package to a path inside the allowed folders.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "path": {
+            "type": "string"
+          },
+          "includeAudio": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "export_region_as_package_at"
+      ]
+    },
+    {
+      "name": "rename_song",
+      "title": "Rename song",
+      "description": "Change a song's name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "update_song_region"
+      ]
+    },
+    {
+      "name": "delete_song",
+      "title": "Delete song",
+      "description": "Delete a song with its tracks, clips and markers. Returns what was deleted; undo restores it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "delete_song_region"
+      ]
+    },
+    {
+      "name": "reorder_songs",
+      "title": "Reorder songs",
+      "description": "Put the named songs first, in the order given; the rest follow in their current order. Fails without changes if a name is ambiguous.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "order"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "reorder_song_region"
+      ]
+    },
+    {
+      "name": "create_medley",
+      "title": "Create medley",
+      "description": "Join songs into a medley (a continuous run with closed gaps). Optionally bring them to targetBpm.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2
+          },
+          "closeGaps": {
+            "type": "boolean"
+          },
+          "targetBpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "songs"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "create_medley"
+      ]
+    },
+    {
+      "name": "apply_song_arrangement",
+      "title": "Apply arrangement",
+      "description": "Switch a song to one of its saved arrangements by name, or back to the original with \"original\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "arrangement": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "apply_song_arrangement"
+      ]
+    },
+    {
+      "name": "undo",
+      "title": "Undo",
+      "description": "Undo the last change (one tool call is one undo step).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "undo_action"
+      ]
+    },
+    {
+      "name": "redo",
+      "title": "Redo",
+      "description": "Redo the last undone change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "redo_action"
+      ]
+    }
+  ]
+}

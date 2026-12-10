@@ -204,7 +204,13 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "create_empty_song"
         | "import_audio_files_from_paths"
         | "import_song_package"
-        | "save_project" => Some(ProxyAccess::HostOnly),
+        | "save_project"
+        | "start_open_project_from_path"
+        | "start_create_song_named_at"
+        | "start_create_song_from_template_named_at"
+        | "start_import_external_project_from_path"
+        | "create_clips_with_auto_tracks"
+        | "export_region_as_package_at" => Some(ProxyAccess::HostOnly),
         _ => None,
     }
 }
@@ -407,6 +413,12 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "import_audio_files_from_paths",
     "import_song_package",
     "save_project",
+    "start_open_project_from_path",
+    "start_create_song_named_at",
+    "start_create_song_from_template_named_at",
+    "start_import_external_project_from_path",
+    "create_clips_with_auto_tracks",
+    "export_region_as_package_at",
 ];
 
 /// Run a proxied command with the guest's arguments, exactly as the host's
@@ -1820,6 +1832,47 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             .await
             .map_err(|error| error.to_string())?
         }
+        "start_open_project_from_path" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::start_open_project_from_path(app.clone(), arg(&args, "songFile")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "start_create_song_named_at" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::start_create_song_named_at(app.clone(), arg(&args, "name")?, arg(&args, "parentDir")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "start_create_song_from_template_named_at" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::start_create_song_from_template_named_at(app.clone(), arg(&args, "templatePath")?, arg(&args, "name")?, arg(&args, "parentDir")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "start_import_external_project_from_path" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::start_import_external_project_from_path(app.clone(), arg(&args, "projectPath")?, arg(&args, "insertAtSeconds")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "create_clips_with_auto_tracks" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::create_clips_with_auto_tracks(app.clone(), arg(&args, "requests")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "export_region_as_package_at" => into_value_result(crate::commands::project::export_region_as_package_at(app.clone(), arg(&args, "regionId")?, arg(&args, "writePath")?, arg(&args, "includeAudio")?, arg(&args, "includeVideo")?, app.state()).await),
         _ => Err(format!("notProxied:{command}")),
     }
 }

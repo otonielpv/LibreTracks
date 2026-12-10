@@ -26,7 +26,8 @@ fn path_guard_accepts_inside_and_rejects_evasions() {
     assert!(guard.check(root.join("sub").join("new.wav").to_str().unwrap()).is_ok());
 
     // Fuera de raíz, `..`, relativa, vacía.
-    assert!(guard.check(outside.join("secret.txt").to_str().unwrap()).is_err());
+    let denied = guard.check(outside.join("secret.txt").to_str().unwrap()).unwrap_err();
+    assert!(denied.contains(root.to_str().unwrap()), "message must name the allowed roots: {denied}");
     let dotdot = format!("{}/sub/../../outside/secret.txt", root.display());
     assert!(guard.check(&dotdot).is_err());
     assert!(guard.check("a.wav").is_err());

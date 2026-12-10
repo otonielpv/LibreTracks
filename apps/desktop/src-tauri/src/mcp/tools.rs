@@ -11,9 +11,10 @@ use libretracks_core::model::Song;
 use libretracks_core::track_matching::fold_text;
 use libretracks_mcp::{CallContext, McpRuntime, Role, ToolHandler, ToolResult};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Listener, Manager};
 
 use super::exec::run_command;
+use super::plans::{self, Plan, Step};
 use super::resolve::{resolve_song, ResolveError};
 use super::summary;
 use crate::infra::settings::AppSettingsStore;
@@ -151,7 +152,237 @@ async fn dispatch(
         "get_activity_log" => ToolResult::ok(json!({
             "entries": runtime.activity.recent(arg_usize(&args, "limit", 50).min(200)),
         })),
-        other => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
+        other => match edit_tool(app, runtime, other, &args, role).await {
+            Some(result) => result,
+            None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
+        },
+    }
+}
+
+const AUDIO_EXTENSIONS: &[&str] = &["wav", "mp3", "flac", "ogg", "aiff", "aif", "m4a"];
+
+fn templates(app: &AppHandle) -> Vec<(String, String)> {
+    crate::state::list_default_templates(app)
+        .into_iter()
+        .map(|t| (t.name, t.path))
+        .collect()
+}
+
+/// The audio files directly inside `folder` (an already-checked path).
+fn audio_in_folder(folder: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.is_file()
+                        && p.extension()
+                            .and_then(|e| e.to_str())
+                            .is_some_and(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files.truncate(200);
+    files
+}
+
+/// Session and set-building tools. `None` = not one of them.
+async fn edit_tool(
+    app: &AppHandle,
+    runtime: &Arc<McpRuntime>,
+    name: &str,
+    args: &Value,
+    role: Role,
+) -> Option<ToolResult> {
+    let guard = &runtime.paths;
+    // Tools that need no song: planned from the arguments alone.
+    let song_free = match name {
+        "open_session" => Some(plans::open_session(args, guard)),
+        "create_session" => Some(plans::create_session(args, &templates(app), guard)),
+        "save_session" => Some(Ok(plans::save_session())),
+        "undo" => Some(Ok(plans::undo())),
+        "redo" => Some(Ok(plans::redo())),
+        "create_song" => Some(plans::create_song(args, &templates(app), guard)),
+        "import_audio" => Some(plans::import_audio(args, guard)),
+        "import_song_package" => {
+            let song = load_song(app).ok().map(|(s, _)| s);
+            Some(plans::import_song_package(song.as_ref(), args, guard))
+        }
+        "import_external_project" => {
+            let song = load_song(app).ok().map(|(s, _)| s);
+            Some(plans::import_external_project(song.as_ref(), args, guard))
+        }
+        _ => None,
+    };
+    if let Some(planned) = song_free {
+        return Some(match planned {
+            Ok(plan) => run_plan(app, role, plan, None).await,
+            Err(result) => result,
+        });
+    }
+
+    let wants_song = matches!(
+        name,
+        "rename_song"
+            | "delete_song"
+            | "reorder_songs"
+            | "create_medley"
+            | "apply_song_arrangement"
+            | "export_song_package"
+            | "import_stems_to_song"
+    );
+    if !wants_song {
+        return None;
+    }
+    let (song, _) = match load_song(app) {
+        Ok(v) => v,
+        Err(e) => return Some(ToolResult::error(e)),
+    };
+    let mut report_for: Option<String> = None;
+    let planned = match name {
+        "rename_song" => plans::rename_song(&song, args),
+        "delete_song" => plans::delete_song(&song, args),
+        "reorder_songs" => plans::reorder_songs(&song, args),
+        "create_medley" => plans::create_medley(&song, args),
+        "apply_song_arrangement" => plans::apply_arrangement(&song, args),
+        "export_song_package" => plans::export_song_package(&song, args, guard),
+        _ => {
+            // import_stems_to_song: a folder or a list of files, both checked.
+            let files: Result<Vec<PathBuf>, ToolResult> = if let Some(folder) = arg_str(args, "folder") {
+                guard
+                    .check(folder)
+                    .map(|p| audio_in_folder(&p))
+                    .map_err(ToolResult::error)
+            } else {
+                args.get("files")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(|p| guard.check(p).map_err(ToolResult::error))
+                            .collect()
+                    })
+                    .unwrap_or_else(|| Err(ToolResult::error("Give either 'folder' or 'files'")))
+            };
+            match files {
+                Ok(files) => {
+                    report_for = resolve_song(&song, arg_str(args, "song").unwrap_or_default())
+                        .ok()
+                        .map(|r| r.id.clone());
+                    plans::import_stems(&song, args, files)
+                }
+                Err(result) => Err(result),
+            }
+        }
+    };
+    Some(match planned {
+        Ok(plan) => run_plan(app, role, plan, report_for.map(|id| (song, id))).await,
+        Err(result) => result,
+    })
+}
+
+/// Run the steps of a plan, in order, through `exec::run_command`, and leave
+/// one undo step behind however many commands it took (D11).
+async fn run_plan(
+    app: &AppHandle,
+    role: Role,
+    plan: Plan,
+    report: Option<(Song, String)>,
+) -> ToolResult {
+    let depth = undo_depth(app);
+    let mut applied: Vec<&str> = Vec::new();
+    let mut extra = json!({});
+    for step in plan.steps {
+        let outcome = match step {
+            Step::Command { command, args } => {
+                applied.push(command);
+                run_command(app, role, command, args).await.map(|_| ())
+            }
+            Step::ProjectWork { command, args } => {
+                applied.push(command);
+                project_work(app, role, command, args).await
+            }
+            Step::ImportAndPlace { files, start_seconds } => {
+                applied.push("import_audio_files_from_paths");
+                match run_command(app, role, "import_audio_files_from_paths", json!({"files": files})).await {
+                    Err(e) => Err(e),
+                    Ok(imported) => {
+                        let paths: Vec<Value> = imported["assets"]
+                            .as_array()
+                            .map(|a| {
+                                a.iter()
+                                    .filter_map(|asset| asset["filePath"].as_str())
+                                    .map(|p| json!({"filePath": p, "timelineStartSeconds": start_seconds}))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        extra["skipped"] = imported["skipped"].clone();
+                        if paths.is_empty() {
+                            Err("None of the files could be imported".to_string())
+                        } else {
+                            applied.push("create_clips_with_auto_tracks");
+                            run_command(app, role, "create_clips_with_auto_tracks", json!({"requests": paths}))
+                                .await
+                                .map(|_| ())
+                        }
+                    }
+                }
+            }
+        };
+        if let Err(error) = outcome {
+            collapse_undo(app, depth);
+            return ToolResult::error(format!("{error} (applied before failing: {applied:?})"));
+        }
+    }
+    collapse_undo(app, depth);
+    let mut out = json!({"ok": true, "applied": applied, "result": plan.info, "extra": extra});
+    if let Some((before, region_id)) = report {
+        if let Ok((after, _)) = load_song(app) {
+            if let Some(region) = after.regions.iter().find(|r| r.id == region_id) {
+                out["report"] = plans::new_tracks_report(&before, &after, region);
+            }
+        }
+    }
+    ToolResult::ok(out)
+}
+
+fn undo_depth(app: &AppHandle) -> Option<usize> {
+    app.state::<DesktopState>().session.lock().ok().map(|s| s.undo_depth())
+}
+
+fn collapse_undo(app: &AppHandle, depth: Option<usize>) {
+    if let (Some(depth), Ok(mut session)) = (depth, app.state::<DesktopState>().session.lock()) {
+        session.collapse_undo_since(depth);
+    }
+}
+
+/// Start a background project command and wait for `project:load-complete`.
+async fn project_work(app: &AppHandle, role: Role, command: &str, args: Value) -> Result<(), String> {
+    let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+    let slot = Arc::new(std::sync::Mutex::new(Some(tx)));
+    let listener = {
+        let slot = slot.clone();
+        app.listen("project:load-complete", move |event| {
+            if let Some(tx) = slot.lock().ok().and_then(|mut s| s.take()) {
+                let _ = tx.send(event.payload().to_string());
+            }
+        })
+    };
+    if let Err(error) = run_command(app, role, command, args).await {
+        app.unlisten(listener);
+        return Err(error);
+    }
+    let waited = tokio::time::timeout(std::time::Duration::from_secs(600), rx).await;
+    app.unlisten(listener);
+    match waited {
+        Ok(Ok(payload)) => match serde_json::from_str::<Value>(&payload) {
+            Ok(v) if !v["error"].is_null() => Err(v["error"].as_str().unwrap_or("the operation failed").to_string()),
+            _ => Ok(()),
+        },
+        _ => Err("Timed out waiting for the operation to finish".to_string()),
     }
 }
 

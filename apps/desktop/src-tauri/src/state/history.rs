@@ -102,6 +102,22 @@ impl From<Song> for HistoryEntry {
 }
 
 impl DesktopSession {
+    /// How many undo steps exist now. The assistant's compound tools read it
+    /// before and call [`Self::collapse_undo_since`] after, so one tool is
+    /// one undo step however many commands it ran (plan mcp-server, D11).
+    pub fn undo_depth(&self) -> usize {
+        self.undo_stack.len()
+    }
+
+    /// Merge every undo step pushed after `depth` into one: the oldest of
+    /// them holds the state BEFORE the tool started, which is what undo must
+    /// restore. A no-op when at most one step was added.
+    pub fn collapse_undo_since(&mut self, depth: usize) {
+        if self.undo_stack.len() > depth + 1 {
+            self.undo_stack.truncate(depth + 1);
+        }
+    }
+
     pub(super) fn capture_live_history_anchor(&mut self) {
         if self.live_history_anchor.is_none() {
             self.live_history_anchor = self.engine.song().cloned();
@@ -291,5 +307,46 @@ impl DesktopSession {
                 UpdatePhase::Commit,
             ),
         }
+    }
+}
+
+#[cfg(test)]
+mod collapse_tests {
+    use super::*;
+    use libretracks_core::Song;
+
+    fn titled(title: &str) -> Song {
+        serde_json::from_value(serde_json::json!({
+            "id": "s", "title": title, "artist": null, "key": null, "bpm": 120.0,
+            "durationSeconds": 10.0, "tracks": [], "clips": [], "sectionMarkers": []
+        }))
+        .unwrap()
+    }
+
+    fn session_with(titles: &[&str]) -> DesktopSession {
+        let mut session = DesktopSession::default();
+        for title in titles {
+            session.undo_stack.push(titled(title).into());
+        }
+        session
+    }
+
+    #[test]
+    fn a_compound_tool_leaves_one_undo_step_holding_the_state_before_it() {
+        let mut session = session_with(&["older", "before-tool", "mid-1", "mid-2", "mid-3"]);
+        // The tool started when two steps existed.
+        session.collapse_undo_since(2);
+        assert_eq!(session.undo_depth(), 3);
+        assert_eq!(session.undo_stack[2].song.title, "mid-1");
+        assert_eq!(session.undo_stack[1].song.title, "before-tool");
+    }
+
+    #[test]
+    fn one_or_no_new_steps_are_left_alone() {
+        let mut session = session_with(&["a", "b", "c"]);
+        session.collapse_undo_since(2);
+        assert_eq!(session.undo_depth(), 3);
+        session.collapse_undo_since(3);
+        assert_eq!(session.undo_depth(), 3);
     }
 }

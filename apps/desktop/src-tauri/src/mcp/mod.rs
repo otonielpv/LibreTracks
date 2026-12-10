@@ -3,6 +3,7 @@
 //! through `exec::run_command`.
 
 pub mod exec;
+pub mod plans;
 pub mod resolve;
 pub mod summary;
 pub mod tools;
@@ -71,6 +72,9 @@ fn allowed_roots(app: &AppHandle) -> Vec<PathBuf> {
         roots.extend(settings.library_places.iter().map(PathBuf::from));
         roots.extend(settings.mcp_extra_roots.iter().map(PathBuf::from));
     }
+    // Where new sessions and templates live by default.
+    roots.push(crate::state::create_song_default_directory(app));
+    roots.push(crate::state::templates_default_directory(app));
     if let Ok(session) = app.state::<DesktopState>().session.lock() {
         if let Some(dir) = session.song_dir.clone() {
             roots.push(dir);

@@ -324,7 +324,13 @@
     "create_empty_song",
     "import_audio_files_from_paths",
     "import_song_package",
-    "save_project"
+    "save_project",
+    "start_open_project_from_path",
+    "start_create_song_named_at",
+    "start_create_song_from_template_named_at",
+    "start_import_external_project_from_path",
+    "create_clips_with_auto_tracks",
+    "export_region_as_package_at"
   ],
   "blocked": [
     "answer_video_import_question",
@@ -332,11 +338,9 @@
     "cancel_render_song_audio",
     "create_audio_tracks_with_clips",
     "create_clips_batch",
-    "create_clips_with_auto_tracks",
     "create_video_clip",
     "delete_session_at",
     "export_region_as_package",
-    "export_region_as_package_at",
     "export_session_package",
     "export_session_package_at",
     "extract_video_audio",

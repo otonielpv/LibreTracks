@@ -3,7 +3,10 @@
 use crate::registry::{parse_tool_file, RegistryError, ToolDef};
 
 /// Every tool file, in catalogue order. Add new groups here.
-pub const TOOL_FILES: &[(&str, &str)] = &[("read", include_str!("../tools/read.json"))];
+pub const TOOL_FILES: &[(&str, &str)] = &[
+    ("read", include_str!("../tools/read.json")),
+    ("session", include_str!("../tools/session.json")),
+];
 
 /// All tools of the catalogue, validated.
 pub fn builtin_tools() -> Result<Vec<ToolDef>, RegistryError> {

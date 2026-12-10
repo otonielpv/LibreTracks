@@ -95,7 +95,18 @@ impl PathGuard {
 
     /// Devuelve la ruta canónica si cae dentro de alguna raíz.
     pub fn check(&self, raw: &str) -> Result<PathBuf, String> {
-        let denied = || format!("Path not allowed: it is outside the folders the user opened to the assistant ({raw})");
+        let denied = || {
+            let roots: Vec<String> = self
+                .roots()
+                .iter()
+                .map(|r| r.display().to_string())
+                .collect();
+            format!(
+                "Path not allowed: {raw}. The assistant may only use these folders: [{}]. \
+Ask the user to add the folder in the AI assistant settings or to put the files in one of them.",
+                roots.join("; ")
+            )
+        };
         if raw.trim().is_empty() {
             return Err("Empty path".into());
         }
