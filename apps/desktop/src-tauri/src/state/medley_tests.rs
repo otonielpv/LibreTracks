@@ -127,6 +127,30 @@ fn removing_the_name_breaks_the_medley() {
 }
 
 #[test]
+fn dissolving_a_medley_restores_the_original_tempos() {
+    let mut session = session_with(base_song(), vec![]);
+    let audio = AudioController::default();
+    session
+        .create_medley(
+            plan(vec![entry("r1", None, None), entry("r2", None, None)], Some(100.0)),
+            &audio,
+        )
+        .expect("medley");
+    session
+        .set_songs_medley(&["r1".to_string(), "r2".to_string()], None, &audio)
+        .expect("quitar");
+    let song = song_of(&session);
+    for id in ["r1", "r2"] {
+        let start = span(&song, id).0;
+        close(
+            libretracks_core::effective_bpm_at(&song, start + 1e-3),
+            120.0,
+            "tempo original",
+        );
+    }
+}
+
+#[test]
 fn a_medley_needs_two_songs_and_a_name() {
     let mut session = session_with(base_song(), vec![]);
     let audio = AudioController::default();

@@ -152,6 +152,24 @@ impl DesktopSession {
                 .ok_or_else(|| DesktopError::RegionNotFound(id.clone()))?;
             region.medley = name.clone();
         }
+        if name.is_none() {
+            // Deshacer el medley también devuelve cada canción a su tempo
+            // grabado: el tempo común del medley era parte de él.
+            for id in region_ids {
+                let start = song
+                    .regions
+                    .iter()
+                    .find(|region| &region.id == id)
+                    .map(|region| region.start_seconds)
+                    .ok_or_else(|| DesktopError::RegionNotFound(id.clone()))?;
+                let (sounding, recorded) = tempo_automation::tempos_at(&song, start);
+                if (sounding - recorded).abs() > 1e-6 {
+                    tempo_automation::set_speed_bpm(&mut song, start, recorded, &new_marker_id)
+                        .map_err(speed_error)?;
+                }
+            }
+            realign_regions_after_warp_tempo_change(&previous, &mut song);
+        }
         if song == previous {
             return Ok(self.snapshot());
         }
