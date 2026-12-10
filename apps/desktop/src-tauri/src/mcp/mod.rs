@@ -3,13 +3,16 @@
 //! through `exec::run_command`.
 
 pub mod exec;
+pub mod resolve;
+pub mod summary;
+pub mod tools;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use libretracks_audio::PlaybackState;
 use libretracks_mcp::{
-    router, spawn, ActivityEntry, HttpGuard, McpRuntime, McpServer, PathGuard, Role,
+    builtin_tools, router, GuardedHandler, spawn, ActivityEntry, HttpGuard, McpRuntime, McpServer, PathGuard, Role,
     RunningServer, ServerConfig, ToolRegistry, TokenStore,
 };
 use serde::Serialize;
@@ -106,8 +109,18 @@ pub fn initialize(app: &App) -> Result<(), String> {
         PathGuard::new(move || allowed_roots(&roots_app)),
         move || transport_is_playing(&playing_app),
     );
-    // Tools arrive with step 03; the registry starts empty.
-    let server = McpServer::new(ToolRegistry::new(), ServerConfig::default(), Role::Editor);
+    let handler = Arc::new(GuardedHandler::new(
+        Arc::new(tools::McpTools {
+            app: handle.clone(),
+            runtime: runtime.clone(),
+        }),
+        runtime.clone(),
+    ));
+    let mut registry = ToolRegistry::new();
+    registry
+        .add(builtin_tools().map_err(|e| e.to_string())?, handler)
+        .map_err(|e| e.to_string())?;
+    let server = McpServer::new(registry, ServerConfig::default(), Role::Editor);
     app.manage(McpService {
         runtime,
         server,
@@ -293,6 +306,31 @@ mod tests {
         assert_eq!(defaults.mcp_role, "editor");
         let old: AppSettings = serde_json::from_str("{}").unwrap();
         assert!(!old.mcp_enabled);
+    }
+
+    /// Every tool names the commands it runs; each one must exist in the
+    /// guest table and be allowed for the tool's own role, so a tool can never
+    /// promise more than the role it is listed under.
+    #[test]
+    fn every_tool_points_at_commands_its_role_may_run() {
+        let tools = builtin_tools().expect("catalogue");
+        assert!(!tools.is_empty());
+        for tool in &tools {
+            for command in &tool.commands {
+                exec::authorize(tool.role, command)
+                    .unwrap_or_else(|e| panic!("tool {}: {e}", tool.name));
+            }
+            if tool.role == Role::Viewer {
+                assert!(
+                    tool.annotations.read_only_hint,
+                    "{} is a viewer tool but not read-only",
+                    tool.name
+                );
+            }
+            if !tool.annotations.read_only_hint {
+                assert!(tool.role >= Role::Controller, "{} mutates as viewer", tool.name);
+            }
+        }
     }
 
     #[test]

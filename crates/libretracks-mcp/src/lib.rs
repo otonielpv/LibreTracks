@@ -4,6 +4,7 @@
 //! y un [`ToolHandler`] que las ejecuta.
 
 pub mod activity;
+pub mod builtin;
 pub mod http;
 pub mod jobs;
 pub mod registry;
@@ -14,6 +15,7 @@ pub mod serve;
 pub mod server;
 
 pub use activity::{summarize_args, ActivityEntry, ActivityLog};
+pub use builtin::builtin_tools;
 pub use http::{router, HttpGuard};
 pub use jobs::{JobTable, ProgressReporter};
 pub use registry::{

@@ -104,6 +104,7 @@ mod song_edit;
 mod song_loops;
 mod song_templates;
 mod template_catalog;
+pub(crate) use song_templates::{BUILTIN_BAND_TEMPLATE, NO_TEMPLATE};
 pub(crate) use template_catalog::import_template_into_catalog;
 mod song_reorder;
 mod song_structure;

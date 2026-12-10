@@ -1,0 +1,255 @@
+{
+  "tools": [
+    {
+      "name": "get_app_state",
+      "title": "App state",
+      "description": "Where things stand: app version, whether a session is open, transport state and position, the assistant's role and whether playing blocks edits. Call this first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": [
+        "get_transport_snapshot"
+      ]
+    },
+    {
+      "name": "get_session_overview",
+      "title": "Session overview",
+      "description": "The whole set at a glance: every song in order with id, name, length, tempo, key, number of markers and tracks, whether it has lyrics or chords, MIDI clips and arrangement. Also counts automation cues and mix scenes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": [
+        "get_transport_snapshot"
+      ]
+    },
+    {
+      "name": "get_song",
+      "title": "Get song",
+      "description": "One song in detail: tempo and time signature maps, section markers with their canonical section, tracks (kind, folder, dB, pan, mute, solo, clip counts), key changes and the state of its chords/lyrics. Bulky parts are opt-in through include and paginated.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name (accents and case ignored, unique prefix ok), by position (\"3\", \"the third\", \"last\") or by id."
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "clips",
+                "midiClips",
+                "chartText"
+              ]
+            },
+            "description": "Extra parts to add. Each is paginated with offset and limit."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "get_energy_profile",
+      "title": "Energy profile",
+      "description": "How full the arrangement is, bar by bar, from clip placement and gain (no audio is decoded), plus the section bars. Use it to find where a song builds or drops. Values go from 0 to 1.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name (accents and case ignored, unique prefix ok), by position (\"3\", \"the third\", \"last\") or by id."
+          },
+          "barsPerValue": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "Bars summarised in each value (default 1)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "search_library",
+      "title": "Search library",
+      "description": "Find audio, video and package files by name inside the library places the user opened. Returns paths the import tools accept.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "list_library_places",
+      "title": "List library places",
+      "description": "The folders the user added to the library, and whether each one exists. Files can only be imported from these, the session folder and extra folders the user allowed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "list_session_templates",
+      "title": "List session templates",
+      "description": "Reusable .lttemplate files available to start a session from.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "list_song_templates",
+      "title": "List song templates",
+      "description": "Track layouts a new song can start from: the built-in band layout, the user's .lttemplate files, and which one is the default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "get_manual",
+      "title": "Get manual",
+      "description": "LibreTracks concepts the assistant needs: how songs and sections are named, the section vocabulary, ChordPro for chords and lyrics, MIDI cues and automations. Without a topic it lists them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "A topic name from the list; case ignored."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    },
+    {
+      "name": "get_activity_log",
+      "title": "Get activity log",
+      "description": "What the assistant did recently in this session (tool, summarised arguments, result), newest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "read",
+      "commands": []
+    }
+  ]
+}
