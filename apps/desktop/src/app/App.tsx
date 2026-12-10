@@ -8,6 +8,7 @@ import { installAltMenuGuard } from "../features/transport/keyboard/altMenuGuard
 import { PerfHud } from "../features/transport/perf/PerfHud";
 import { UpdateModal } from "../features/updates/UpdateModal";
 import { useUpdateCheck } from "../features/updates/useUpdateCheck";
+import { McpChartBridge } from "../features/mcp/McpChartBridge";
 import { TelemetryController } from "../features/telemetry/TelemetryController";
 import { TourOverlay } from "../features/tutorial/TourOverlay";
 import { DialogHost } from "../shared/dialog/DialogHost";
@@ -169,6 +170,7 @@ export function App() {
       <AppCloseGuard />
       <TourOverlay />
       <TelemetryController version={currentVersion} />
+      <McpChartBridge />
     </main>
   );
 }

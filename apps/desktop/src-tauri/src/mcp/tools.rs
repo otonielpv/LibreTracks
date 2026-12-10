@@ -159,6 +159,9 @@ async fn dispatch(
             if let Some(result) = mix_tool(app, role, other, &args).await {
                 return result;
             }
+            if let Some(result) = chart_tool(app, role, other, &args).await {
+                return result;
+            }
             match edit_tool(app, runtime, other, &args, role).await {
                 Some(result) => result,
                 None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
@@ -441,6 +444,226 @@ async fn mix_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> Opti
         Ok(plan) => run_plan(app, role, plan, None).await,
         Err(result) => result,
     })
+}
+
+/// Lyrics and chords tools. The chart logic runs in the app window
+/// (`bridge.rs`); here only names are resolved and the result is saved with
+/// `set_song_region_chart`. `None` = not one of them.
+async fn chart_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> Option<ToolResult> {
+    use super::bridge::UiBridge;
+    use super::charts as ch;
+    const NAMES: &[&str] = &[
+        "get_song_chart", "set_song_chart", "set_section_lyrics", "transpose_chart", "fit_chart_to_markers",
+        "search_planning_center", "import_chart_from_planning_center", "link_lyrics_presentation",
+    ];
+    if !NAMES.contains(&name) {
+        return None;
+    }
+    Some(chart_tool_inner(app, role, name, args, app.state::<UiBridge>().inner(), &ch::TEXT_PREVIEW_CHARS).await)
+}
+
+async fn chart_tool_inner(
+    app: &AppHandle,
+    role: Role,
+    name: &str,
+    args: &Value,
+    bridge: &super::bridge::UiBridge,
+    preview_chars: &usize,
+) -> ToolResult {
+    use super::charts as ch;
+    if name == "search_planning_center" {
+        return match pco_ready(app).await {
+            Err(result) => result,
+            Ok(()) => {
+                let query = arg_str(args, "query").unwrap_or_default().trim().to_string();
+                if query.is_empty() {
+                    return ToolResult::error("Missing required text argument 'query'");
+                }
+                match crate::commands::pco::pco_search_songs(app.clone(), query, arg_usize(args, "page", 0) as u32).await {
+                    Ok(page) => ToolResult::ok(json!({
+                        "songs": page.items.iter().map(|s| json!({"id": s.id, "title": s.title, "author": s.author})).collect::<Vec<_>>(),
+                        "hasMore": page.has_more,
+                        "page": page.page,
+                    })),
+                    Err(error) => ToolResult::error(error.to_string()),
+                }
+            }
+        };
+    }
+    let (song, _) = match load_song(app) {
+        Ok(v) => v,
+        Err(e) => return ToolResult::error(e),
+    };
+    if name == "link_lyrics_presentation" {
+        return match ch::link_lyrics_presentation(&song, args) {
+            Ok(plan) => run_plan(app, role, plan, None).await,
+            Err(result) => result,
+        };
+    }
+    let region = match ch::song_of(&song, args) {
+        Ok(r) => r,
+        Err(result) => return result,
+    };
+    let ask = |op: &'static str, extra: Value| {
+        let input = ch::chart_input(&song, region, extra);
+        async move { bridge.call(app, op, input).await }
+    };
+    let save = |chart: Value, info: Value| async move {
+        run_plan(app, role, ch::save_chart(region, Some(chart), info), None).await
+    };
+    match name {
+        "get_song_chart" => match ask("parts", json!({})).await {
+            Err(e) => ToolResult::error(e),
+            Ok(parts) => {
+                let chart = region.chart.as_ref();
+                let full = chart.map(|c| c.text.clone()).unwrap_or_default();
+                let cut = full.chars().count() > *preview_chars;
+                ToolResult::ok(json!({
+                    "song": region.name,
+                    "hasChart": chart.is_some(),
+                    "text": if cut { full.chars().take(*preview_chars).collect::<String>() } else { full },
+                    "textCut": cut,
+                    "sections": parts["sections"],
+                    "parts": parts["parts"],
+                    "linkedMarks": chart.map(|c| c.links.len()).unwrap_or(0),
+                    "source": chart.and_then(|c| c.source.as_ref()).map(|s| json!({"provider": s.provider, "updatedAt": s.updated_at})),
+                }))
+            }
+        },
+        "set_song_chart" => {
+            let text = match ch::plain_arg(args, "text") {
+                Ok(t) => t,
+                Err(r) => return r,
+            };
+            let checked = match bridge.call(app, "validate", json!({"text": text})).await {
+                Ok(v) => v,
+                Err(e) => return ToolResult::error(e),
+            };
+            if checked["problems"].as_array().is_some_and(|p| !p.is_empty()) {
+                return ch::validation_failure(&checked["problems"]);
+            }
+            save(
+                ch::new_chart(region, &text),
+                json!({"song": region.name, "bytes": text.len(), "linked": false,
+                       "next": "Call fit_chart_to_markers to link its sections to the song's marks."}),
+            )
+            .await
+        }
+        "set_section_lyrics" => {
+            let section = match ch::text(args, "section") {
+                Ok(s) => s,
+                Err(r) => return r,
+            };
+            let target = match ch::part_target(&song, region, section) {
+                Ok(t) => t,
+                Err(r) => return r,
+            };
+            let plain = match ch::plain_arg(args, "lines") {
+                Ok(p) => p,
+                Err(r) => return r,
+            };
+            let mut extra = target;
+            extra["plain"] = json!(plain);
+            match ask("set_part", extra).await {
+                Err(e) => ToolResult::error(e),
+                Ok(answer) if answer["problems"].as_array().is_some_and(|p| !p.is_empty()) => {
+                    ch::validation_failure(&answer["problems"])
+                }
+                Ok(answer) if answer["changed"] == false => {
+                    ToolResult::ok(json!({"song": region.name, "section": section, "unchanged": true}))
+                }
+                Ok(answer) => {
+                    save(
+                        answer["chart"].clone(),
+                        json!({"song": region.name, "section": section, "lineTimesCleared": answer["clearedTimes"]}),
+                    )
+                    .await
+                }
+            }
+        }
+        "transpose_chart" => {
+            let mut extra = json!({"semitones": args.get("semitones")});
+            if let Some(flats) = args.get("flats").and_then(Value::as_bool) {
+                extra["flats"] = json!(flats);
+            }
+            match ask("transpose", extra).await {
+                Err(e) => ToolResult::error(e),
+                Ok(answer) => {
+                    save(
+                        answer["chart"].clone(),
+                        json!({"song": region.name, "semitones": answer["semitones"], "flats": answer["flats"]}),
+                    )
+                    .await
+                }
+            }
+        }
+        "fit_chart_to_markers" => match ask("fit", json!({})).await {
+            Err(e) => ToolResult::error(e),
+            Ok(answer) if args.get("apply").and_then(Value::as_bool).unwrap_or(false) => {
+                save(
+                    answer["chart"].clone(),
+                    json!({"song": region.name, "applied": true, "report": answer["report"]}),
+                )
+                .await
+            }
+            Ok(answer) => ToolResult::ok(json!({
+                "song": region.name, "applied": false, "report": answer["report"],
+                "next": "Call again with apply: true to link the sections, or fix the chart first.",
+            })),
+        },
+        _ => {
+            // import_chart_from_planning_center
+            if let Err(result) = pco_ready(app).await {
+                return result;
+            }
+            let Some(song_id) = arg_str(args, "pcoSongId").map(str::to_string) else {
+                return ToolResult::error("Missing 'pcoSongId': find it with search_planning_center");
+            };
+            let list = match crate::commands::pco::pco_arrangements(app.clone(), song_id.clone()).await {
+                Ok(l) => l,
+                Err(e) => return ToolResult::error(e.to_string()),
+            };
+            let wanted = arg_str(args, "arrangement").map(|a| a.trim().to_lowercase());
+            let pick = match &wanted {
+                Some(w) => list.iter().find(|a| a.id == *w || a.name.trim().to_lowercase() == *w),
+                None if list.len() == 1 => list.first(),
+                None => None,
+            };
+            let Some(pick) = pick else {
+                return ToolResult::ok(json!({
+                    "needsChoice": true,
+                    "arrangements": list.iter().map(|a| json!({"id": a.id, "name": a.name, "key": a.chord_chart_key, "bpm": a.bpm})).collect::<Vec<_>>(),
+                    "next": "Call again with the 'arrangement' you want.",
+                }));
+            };
+            let arrangement = match crate::commands::pco::pco_arrangement(app.clone(), song_id, pick.id.clone()).await {
+                Ok(a) => serde_json::to_value(a).unwrap_or(Value::Null),
+                Err(e) => return ToolResult::error(e.to_string()),
+            };
+            let extra = json!({"arrangement": arrangement, "transpose": args.get("transpose").and_then(Value::as_bool).unwrap_or(false)});
+            match ask("import_planning_center", extra).await {
+                Err(e) => ToolResult::error(e),
+                Ok(answer) if args.get("preview").and_then(Value::as_bool).unwrap_or(false) => ToolResult::ok(json!({
+                    "song": region.name, "applied": false, "report": answer["report"],
+                })),
+                Ok(answer) => {
+                    save(
+                        answer["chart"].clone(),
+                        json!({"song": region.name, "imported": pick.name, "report": answer["report"]}),
+                    )
+                    .await
+                }
+            }
+        }
+    }
+}
+
+/// Signed in to Planning Center (the user does that, in the app).
+async fn pco_ready(app: &AppHandle) -> Result<(), ToolResult> {
+    match crate::commands::pco::pco_status(app.clone()).await {
+        Ok(status) => super::charts::pco_gate(status.configured, status.state),
+        Err(error) => Err(ToolResult::error(error.to_string())),
+    }
 }
 
 /// Run the steps of a plan, in order, through `exec::run_command`, and leave

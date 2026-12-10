@@ -199,6 +199,7 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "upsert_song_time_signature_marker" => Some(ProxyAccess::Edit),
         "save_settings" => Some(ProxyAccess::Custom),
         "analyze_song"
+        | "lyrics_set_region_lyrics"
         | "apply_song_analysis"
         | "cancel_analyze_song"
         | "create_empty_song"
@@ -407,6 +408,7 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "upsert_song_tempo_marker",
     "upsert_song_time_signature_marker",
     "analyze_song",
+    "lyrics_set_region_lyrics",
     "apply_song_analysis",
     "cancel_analyze_song",
     "create_empty_song",
@@ -1791,6 +1793,14 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             .map_err(|error| error.to_string())?
         }
         "analyze_song" => into_value_result(crate::commands::song_analysis::analyze_song(app.clone(), arg(&args, "request")?, app.state()).await),
+        "lyrics_set_region_lyrics" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::lyrics::lyrics_set_region_lyrics(app.state(), arg(&args, "regionId")?, arg(&args, "lyrics")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
         "apply_song_analysis" => {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {

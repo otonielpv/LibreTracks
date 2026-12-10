@@ -139,6 +139,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   mcp_regenerate_token: "local",
   mcp_pause: "local",
   mcp_activity_log: "local",
+  mcp_chart_reply: "local",
   list_custom_voice_cues: "view",
   get_song_sections_preview: "view",
   get_missing_media: "view",
@@ -314,6 +315,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   upsert_song_time_signature_marker: "edit",
   save_settings: "custom",
   analyze_song: "blocked",
+  lyrics_set_region_lyrics: "blocked",
   apply_song_analysis: "blocked",
   cancel_analyze_song: "blocked",
   create_empty_song: "blocked",
@@ -520,4 +522,5 @@ export const GUEST_LOCAL_COMMANDS: ReadonlySet<string> = new Set([
   "mcp_regenerate_token",
   "mcp_pause",
   "mcp_activity_log",
+  "mcp_chart_reply",
 ]);

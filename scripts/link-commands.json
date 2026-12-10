@@ -133,7 +133,8 @@
     "mcp_set_allow_edit_playing",
     "mcp_regenerate_token",
     "mcp_pause",
-    "mcp_activity_log"
+    "mcp_activity_log",
+    "mcp_chart_reply"
   ],
   "view": [
     "list_custom_voice_cues",
@@ -319,6 +320,7 @@
   ],
   "hostOnly": [
     "analyze_song",
+    "lyrics_set_region_lyrics",
     "apply_song_analysis",
     "cancel_analyze_song",
     "create_empty_song",

@@ -400,6 +400,7 @@ pub fn run() {
             mcp::mcp_regenerate_token,
             mcp::mcp_pause,
             mcp::mcp_activity_log,
+            mcp::bridge::mcp_chart_reply,
             link::commands::link_get_settings,
             link::commands::link_save_settings,
             link::commands::link_start_hosting,

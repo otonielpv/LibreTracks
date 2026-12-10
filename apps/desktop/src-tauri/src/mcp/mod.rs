@@ -2,6 +2,8 @@
 //! turns it on; loopback only; token in its own file; every command goes
 //! through `exec::run_command`.
 
+pub mod bridge;
+pub mod charts;
 pub mod exec;
 pub mod musical;
 pub mod plans;
@@ -128,6 +130,7 @@ pub fn initialize(app: &App) -> Result<(), String> {
         .add(builtin_tools().map_err(|e| e.to_string())?, handler)
         .map_err(|e| e.to_string())?;
     let server = McpServer::new(registry, ServerConfig::default(), Role::Editor);
+    app.manage(bridge::UiBridge::default());
     app.manage(McpService {
         runtime,
         server,
