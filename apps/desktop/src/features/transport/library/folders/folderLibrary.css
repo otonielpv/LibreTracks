@@ -14,6 +14,8 @@
   background: linear-gradient(180deg, rgb(var(--lt-c-121212, 18 18 18)) 0%, rgb(var(--lt-c-0d0d0d, 13 13 13)) 100%);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
 }
 
 .lt-folder-library-add {

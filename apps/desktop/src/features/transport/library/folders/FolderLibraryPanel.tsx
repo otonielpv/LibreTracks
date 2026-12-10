@@ -35,7 +35,12 @@ type PendingDrag = {
   dragging: boolean;
   x: number;
   y: number;
+  /** Con el dedo: el arrastre solo se arma tras una pulsación larga (si no, es scroll). */
+  touch?: boolean;
 };
+
+const TOUCH_HOLD_MS = 280;
+const TOUCH_HOLD_SLOP_PX = 10;
 
 type FolderLibraryPanelProps = {
   settings: LibrarySettings;
@@ -118,6 +123,11 @@ export function FolderLibraryPanel({
       const current = dragRef.current;
       if (!current) return;
       const moved = Math.hypot(event.clientX - current.originX, event.clientY - current.originY);
+      if (current.touch && !current.dragging) {
+        // Antes de la pulsación larga, mover el dedo es hacer scroll.
+        if (moved > TOUCH_HOLD_SLOP_PX) setDrag(null);
+        return;
+      }
       const dragging = current.dragging || moved >= DRAG_THRESHOLD_PX;
       setDrag({
         ...current,
@@ -150,6 +160,11 @@ export function FolderLibraryPanel({
       });
     };
 
+    const handleCancel = () => {
+      setDrag(null);
+      browserDrop.clearPreview();
+    };
+
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setDrag(null);
@@ -157,10 +172,26 @@ export function FolderLibraryPanel({
       }
     };
 
+    const preventScroll = (touchEvent: TouchEvent) => {
+      if (touchEvent.cancelable && dragRef.current?.dragging) touchEvent.preventDefault();
+    };
+    let holdTimer: number | null = null;
+    if (drag.touch && !drag.dragging) {
+      holdTimer = window.setTimeout(() => {
+        holdTimer = null;
+        setDrag((current) => (current?.touch ? { ...current, dragging: true } : current));
+        navigator.vibrate?.(15);
+      }, TOUCH_HOLD_MS);
+    }
+    window.addEventListener("touchmove", preventScroll, { passive: false });
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleCancel);
     window.addEventListener("keydown", handleKey);
     return () => {
+      if (holdTimer !== null) window.clearTimeout(holdTimer);
+      window.removeEventListener("touchmove", preventScroll);
+      window.removeEventListener("pointercancel", handleCancel);
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
       window.removeEventListener("keydown", handleKey);
@@ -170,10 +201,12 @@ export function FolderLibraryPanel({
   }, [drag !== null, browserDrop]);
 
   const startPress = (event: ReactPointerEvent, item: DragItem) => {
-    // Touch has no drag (it fights the list's scrolling): tap and the action
-    // bar instead, as in the classic library.
-    if (isMobileApp || event.button !== 0) return;
+    // Con el dedo el arrastre es pulsación larga; un toque o un scroll siguen
+    // siendo lo de siempre (abrir carpeta, seleccionar, desplazar la lista).
+    const touch = event.pointerType === "touch";
+    if (event.button !== 0) return;
     setDrag({
+      touch,
       item,
       originX: event.clientX,
       originY: event.clientY,
@@ -214,7 +247,16 @@ export function FolderLibraryPanel({
   };
 
   const pressFile = (event: ReactPointerEvent, entry: LibraryDirEntry) => {
-    if (isMobileApp) return;
+    if (isMobileApp) {
+      // Tocar selecciona (tapFile); la pulsación larga arrastra la selección.
+      const paths = selected.has(entry.path) ? [...selected] : [entry.path];
+      startPress(event, {
+        kind: "files",
+        paths,
+        label: paths.length === 1 ? entry.name : t("library.dragGhostMultiple", { count: paths.length }),
+      });
+      return;
+    }
     // Ctrl/Cmd toggles, Shift selects the range from the anchor, a plain press
     // on an unselected file selects just it. Dragging a selected file drags the
     // whole selection; a plain click on one of several collapses to it (click).
