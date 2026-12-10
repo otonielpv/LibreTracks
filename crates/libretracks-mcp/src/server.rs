@@ -12,6 +12,7 @@ use crate::registry::{
 };
 use crate::schema;
 
+/// Newest first: an unknown request is answered with the first one.
 pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26"];
 
 pub const PARSE_ERROR: i64 = -32700;
@@ -226,15 +227,13 @@ impl McpServer {
             .get("protocolVersion")
             .and_then(Value::as_str)
             .ok_or((INVALID_PARAMS, "initialize needs params.protocolVersion".to_string()))?;
-        if !SUPPORTED_PROTOCOL_VERSIONS.contains(&requested) {
-            return Err((
-                INVALID_PARAMS,
-                format!(
-                    "Unsupported protocol version '{requested}'. Supported: {}",
-                    SUPPORTED_PROTOCOL_VERSIONS.join(", ")
-                ),
-            ));
-        }
+        // The spec: answer with a version we support (our newest if the
+        // client asks for a newer one) and let the client decide to go on.
+        let requested = if SUPPORTED_PROTOCOL_VERSIONS.contains(&requested) {
+            requested
+        } else {
+            SUPPORTED_PROTOCOL_VERSIONS[0]
+        };
         Ok(json!({
             "protocolVersion": requested,
             "capabilities": {

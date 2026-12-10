@@ -5,7 +5,7 @@
 
 export const TOKEN_PLACEHOLDER = "<token>";
 
-export type McpSnippetKind = "claudeCode" | "json" | "claudeDesktop";
+export type McpSnippetKind = "claudeCode" | "json" | "claudeDesktop" | "codex";
 
 export function claudeCodeCommand(url: string, token: string): string {
   return `claude mcp add --transport http libretracks ${url} --header "Authorization: Bearer ${token}"`;
@@ -26,7 +26,15 @@ export function claudeDesktopConfig(): string {
   return JSON.stringify({ mcpServers: { libretracks: { command: BRIDGE_PATH_PLACEHOLDER } } }, null, 2);
 }
 
+/** Codex reads the token from an environment variable, so none is written here. */
+export const CODEX_TOKEN_ENV = "LIBRETRACKS_MCP_TOKEN";
+
+export function codexConfig(url: string): string {
+  return `[mcp_servers.libretracks]\nurl = "${url}"\nbearer_token_env_var = "${CODEX_TOKEN_ENV}"`;
+}
+
 export function buildSnippet(kind: McpSnippetKind, url: string, token: string): string {
   if (kind === "claudeDesktop") return claudeDesktopConfig();
+  if (kind === "codex") return codexConfig(url);
   return kind === "claudeCode" ? claudeCodeCommand(url, token) : jsonConfig(url, token);
 }

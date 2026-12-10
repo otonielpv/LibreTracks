@@ -4831,7 +4831,8 @@
       "snippet": {
         "claudeCode": "Claude Code (command)",
         "json": "Cursor and other clients (JSON)",
-        "claudeDesktop": "Claude Desktop (stdio bridge)"
+        "claudeDesktop": "Claude Desktop (stdio bridge)",
+        "codex": "Codex (config.toml, token in LIBRETRACKS_MCP_TOKEN)"
       },
       "folders": "Allowed folders",
       "foldersHelp": "Besides your library folders and the session, the assistant can read audio, packs and projects from these folders.",

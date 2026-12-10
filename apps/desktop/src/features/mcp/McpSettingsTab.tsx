@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { MCP_TOOL_SETS, mcpApi, type McpRole } from "./mcpApi";
 import { createMcpSettingsHandlers } from "./mcpSettingsHandlers";
-import { claudeCodeCommand, claudeDesktopConfig, jsonConfig, TOKEN_PLACEHOLDER, type McpSnippetKind } from "./mcpSnippets";
+import { claudeCodeCommand, claudeDesktopConfig, codexConfig, jsonConfig, TOKEN_PLACEHOLDER, type McpSnippetKind } from "./mcpSnippets";
 import { useMcpStore } from "./mcpStore";
 import { useSetlistLayout, type SetlistLayoutClass } from "../transport/setlist/useSetlistLayout";
 import "./mcp.css";
@@ -68,7 +68,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
     <details className="lt-mcp-snippet" open={layout === "wide"}>
       <summary>{t(`mcp.settings.snippet.${kind}`)}</summary>
       <pre>{text}</pre>
-      <button type="button" onClick={() => void handlers.copySnippet(kind)}>
+      <button type="button" className="lt-secondary-button" onClick={() => void handlers.copySnippet(kind)}>
         {copied === kind ? t("mcp.settings.copied") : t("mcp.settings.copy")}
       </button>
     </details>
@@ -113,7 +113,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
           </p>
           <button
             type="button"
-            className="lt-mcp-pause"
+            className="lt-secondary-button lt-mcp-pause"
             aria-pressed={status.paused}
             onClick={() => void handlers.setPaused(!status.paused)}
           >
@@ -172,13 +172,13 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
             <>
               <div className="lt-mcp-row">
                 <code aria-label={t("mcp.settings.url")}>{url}</code>
-                <button type="button" onClick={() => void handlers.copyUrl()}>
+                <button type="button" className="lt-secondary-button" onClick={() => void handlers.copyUrl()}>
                   {copied === "url" ? t("mcp.settings.copied") : t("mcp.settings.copyUrl")}
                 </button>
               </div>
               <div className="lt-mcp-row">
                 <code aria-label={t("mcp.settings.token")}>{TOKEN_PLACEHOLDER}</code>
-                <button type="button" onClick={() => void handlers.copyToken()}>
+                <button type="button" className="lt-secondary-button" onClick={() => void handlers.copyToken()}>
                   {copied === "token" ? t("mcp.settings.copied") : t("mcp.settings.copyToken")}
                 </button>
                 {confirmRegenerate ? (
@@ -186,6 +186,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
                     {t("mcp.settings.regenerateAsk")}
                     <button
                       type="button"
+                      className="lt-secondary-button"
                       onClick={() => {
                         setConfirmRegenerate(false);
                         void handlers.regenerateToken();
@@ -193,12 +194,12 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
                     >
                       {t("mcp.settings.regenerateYes")}
                     </button>
-                    <button type="button" onClick={() => setConfirmRegenerate(false)}>
+                    <button type="button" className="lt-secondary-button" onClick={() => setConfirmRegenerate(false)}>
                       {t("mcp.settings.cancel")}
                     </button>
                   </span>
                 ) : (
-                  <button type="button" onClick={() => setConfirmRegenerate(true)}>
+                  <button type="button" className="lt-secondary-button" onClick={() => setConfirmRegenerate(true)}>
                     {t("mcp.settings.regenerate")}
                   </button>
                 )}
@@ -206,6 +207,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
               {snippet("claudeCode", claudeCodeCommand(url, TOKEN_PLACEHOLDER))}
               {snippet("json", jsonConfig(url, TOKEN_PLACEHOLDER))}
               {snippet("claudeDesktop", claudeDesktopConfig())}
+              {snippet("codex", codexConfig(url))}
             </>
           ) : (
             <p>{t("mcp.settings.noUrl")}</p>
@@ -217,7 +219,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
             {status.extraRoots.map((root) => (
               <li key={root}>
                 <code>{root}</code>
-                <button type="button" aria-label={t("mcp.settings.removeFolder", { folder: root })} onClick={() => void handlers.removeRoot(root)}>
+                <button type="button" className="lt-secondary-button" aria-label={t("mcp.settings.removeFolder", { folder: root })} onClick={() => void handlers.removeRoot(root)}>
                   {t("mcp.settings.remove")}
                 </button>
               </li>
@@ -235,7 +237,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
               value={rootDraft}
               onChange={(event) => setRootDraft(event.target.value)}
             />
-            <button type="submit">{t("mcp.settings.addFolder")}</button>
+            <button type="submit" className="lt-secondary-button">{t("mcp.settings.addFolder")}</button>
           </form>
 
           <h3>{t("mcp.settings.activity")}</h3>
@@ -246,7 +248,7 @@ export function McpSettingsTab({ layoutClass }: { layoutClass?: SetlistLayoutCla
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
-            <button type="button" onClick={() => void handlers.clearActivity()}>
+            <button type="button" className="lt-secondary-button" onClick={() => void handlers.clearActivity()}>
               {t("mcp.settings.clear")}
             </button>
           </div>

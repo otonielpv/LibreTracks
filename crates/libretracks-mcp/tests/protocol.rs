@@ -106,8 +106,18 @@ async fn initialize_negotiates_version_and_returns_instructions() {
         .handle_message(req("initialize", json!({"protocolVersion":"1999-01-01"})))
         .await
         .unwrap();
-    assert_eq!(bad["error"]["code"], -32602);
-    assert!(bad["error"]["message"].as_str().unwrap().contains("2025-06-18"));
+    // An unknown (newer) version is answered with ours, not refused.
+    assert_eq!(bad["result"]["protocolVersion"], "2025-06-18");
+    let newer = s
+        .handle_message(req("initialize", json!({"protocolVersion":"2025-11-25"})))
+        .await
+        .unwrap();
+    assert_eq!(newer["result"]["protocolVersion"], "2025-06-18");
+    let older = s
+        .handle_message(req("initialize", json!({"protocolVersion":"2025-03-26"})))
+        .await
+        .unwrap();
+    assert_eq!(older["result"]["protocolVersion"], "2025-03-26");
 }
 
 // C2
