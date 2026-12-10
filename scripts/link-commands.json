@@ -1,5 +1,5 @@
 {
-  "$comment": "Network sessions, guest mirror mode (docs/plans/completed/network-sessions). Every command the desktop UI invokes is classified here, the single source for both sides: `npm run gen:link-proxy` writes packages/shared/src/guestCommandTable.ts (what the guest UI keeps local or sends to the host) and apps/desktop/src-tauri/src/link/proxy_dispatch.rs (what the host runs and which role it needs). local: about THIS device, never leaves it. view/control/edit: run on the host, minimum role. blocked: needs the host's files, dialogs or devices; refused in guest mode. custom: proxied, but the host runs a hand-written handler (see link/proxy.rs). events: app events about the SESSION that the host relays to guests; a guest UI listens to them under the link-mirror:// prefix.",
+  "$comment": "Network sessions, guest mirror mode (docs/plans/completed/network-sessions). Every command the desktop UI invokes is classified here, the single source for both sides: `npm run gen:link-proxy` writes packages/shared/src/guestCommandTable.ts (what the guest UI keeps local or sends to the host) and apps/desktop/src-tauri/src/link/proxy_dispatch.rs (what the host runs and which role it needs). local: about THIS device, never leaves it. view/control/edit: run on the host, minimum role. blocked: needs the host's files, dialogs or devices; refused in guest mode. custom: proxied, but the host runs a hand-written handler (see link/proxy.rs). events: app events about the SESSION that the host relays to guests; a guest UI listens to them under the link-mirror:// prefix. hostOnly: commands that only the host's own MCP server (mcp/exec.rs) may run, because they touch the host's files; a network guest is refused whatever its role, and a guest UI treats them as blocked.",
   "local": [
     "open_custom_cues_folder",
     "allow_remote_through_firewall",
@@ -126,7 +126,14 @@
     "duplicate_cue_entry",
     "delete_cue_entry",
     "read_cue_files",
-    "export_cue_pack"
+    "export_cue_pack",
+    "mcp_status",
+    "mcp_set_enabled",
+    "mcp_set_role",
+    "mcp_set_allow_edit_playing",
+    "mcp_regenerate_token",
+    "mcp_pause",
+    "mcp_activity_log"
   ],
   "view": [
     "list_custom_voice_cues",
@@ -310,17 +317,22 @@
   "custom": [
     "save_settings"
   ],
-  "blocked": [
+  "hostOnly": [
     "analyze_song",
-    "answer_video_import_question",
     "apply_song_analysis",
     "cancel_analyze_song",
+    "create_empty_song",
+    "import_audio_files_from_paths",
+    "import_song_package",
+    "save_project"
+  ],
+  "blocked": [
+    "answer_video_import_question",
     "cancel_measure_song_loudness",
     "cancel_render_song_audio",
     "create_audio_tracks_with_clips",
     "create_clips_batch",
     "create_clips_with_auto_tracks",
-    "create_empty_song",
     "create_video_clip",
     "delete_session_at",
     "export_region_as_package",
@@ -329,9 +341,7 @@
     "export_session_package_at",
     "extract_video_audio",
     "import_audio_files_from_bytes",
-    "import_audio_files_from_paths",
     "import_picked_library_audio",
-    "import_song_package",
     "import_staged_audio_files",
     "import_video_files",
     "measure_song_loudness",
@@ -351,7 +361,6 @@
     "get_collect_files_summary",
     "start_collect_files_into_session",
     "cancel_collect_files",
-    "save_project",
     "save_session_as_template_at",
     "set_session_storage_volume",
     "start_import_library_assets_from_dialog",

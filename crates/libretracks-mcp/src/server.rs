@@ -314,6 +314,7 @@ impl McpServer {
         let progress = ProgressReporter::default();
         let ctx = CallContext {
             role,
+            tool_role: def.role,
             progress: progress.clone(),
         };
         let mut task = tokio::spawn(handler.call(name, args, ctx));

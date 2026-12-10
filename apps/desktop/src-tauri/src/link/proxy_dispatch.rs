@@ -8,13 +8,16 @@ use tauri::{AppHandle, Manager};
 use super::proxy::{arg, into_value, into_value_result};
 
 /// The minimum role a proxied command needs on the host. `Custom` ones are
-/// handled by hand in `proxy.rs` before `dispatch`.
+/// handled by hand in `proxy.rs` before `dispatch`. `HostOnly` ones run
+/// only for the host's own MCP server (`mcp/exec.rs`); a network guest is
+/// always refused, whatever its role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProxyAccess {
     View,
     Control,
     Edit,
     Custom,
+    HostOnly,
 }
 
 /// None: not a command a guest may run on the host (local to the guest,
@@ -195,6 +198,13 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "upsert_song_tempo_marker"
         | "upsert_song_time_signature_marker" => Some(ProxyAccess::Edit),
         "save_settings" => Some(ProxyAccess::Custom),
+        "analyze_song"
+        | "apply_song_analysis"
+        | "cancel_analyze_song"
+        | "create_empty_song"
+        | "import_audio_files_from_paths"
+        | "import_song_package"
+        | "save_project" => Some(ProxyAccess::HostOnly),
         _ => None,
     }
 }
@@ -390,6 +400,13 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "upsert_mix_scene",
     "upsert_song_tempo_marker",
     "upsert_song_time_signature_marker",
+    "analyze_song",
+    "apply_song_analysis",
+    "cancel_analyze_song",
+    "create_empty_song",
+    "import_audio_files_from_paths",
+    "import_song_package",
+    "save_project",
 ];
 
 /// Run a proxied command with the guest's arguments, exactly as the host's
@@ -1757,6 +1774,48 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value_result(crate::commands::timeline::upsert_song_time_signature_marker(arg(&args, "startSeconds")?, arg(&args, "signature")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "analyze_song" => into_value_result(crate::commands::song_analysis::analyze_song(app.clone(), arg(&args, "request")?, app.state()).await),
+        "apply_song_analysis" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::song_analysis::apply_song_analysis(arg(&args, "regionId")?, arg(&args, "tempo")?, arg(&args, "key")?, arg(&args, "keyChanges")?, arg(&args, "sections")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "cancel_analyze_song" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                { crate::commands::song_analysis::cancel_analyze_song(); Ok(Value::Null) }
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "create_empty_song" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::timeline::create_empty_song(arg(&args, "name")?, arg(&args, "template")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "import_audio_files_from_paths" => into_value_result(crate::commands::project::import_audio_files_from_paths(arg(&args, "files")?, app.state()).await),
+        "import_song_package" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::import_song_package(app.clone(), arg(&args, "packagePath")?, arg(&args, "insertAtSeconds")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "save_project" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::save_project(app.state()))
             })
             .await
             .map_err(|error| error.to_string())?

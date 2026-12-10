@@ -386,6 +386,21 @@ pub struct AppSettings {
     /// session: the same sample folders serve every session.
     #[serde(default)]
     pub library_places: Vec<String>,
+    /// AI assistant (MCP server, plan mcp-server). Off until the user turns
+    /// it on. The access token is NOT here: settings are published to the
+    /// remote, so it lives in its own file (`mcp/mod.rs`).
+    #[serde(default)]
+    pub mcp_enabled: bool,
+    /// "viewer", "controller" or "editor": the same roles as a network guest.
+    #[serde(default = "default_mcp_role")]
+    pub mcp_role: String,
+    /// Let editing tools run while the transport is playing (off by default).
+    #[serde(default)]
+    pub mcp_allow_edit_while_playing: bool,
+    /// Folders, besides the library places and the session, that the
+    /// assistant may read from or write to.
+    #[serde(default)]
+    pub mcp_extra_roots: Vec<String>,
     /// Duration of the «Fade out y parar» live action, in seconds.
     #[serde(default = "default_fade_out_stop_seconds")]
     pub fade_out_stop_seconds: f64,
@@ -524,6 +539,10 @@ pub enum VideoAudioOnImport {
     Skip,
 }
 
+fn default_mcp_role() -> String {
+    "editor".to_string()
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -597,6 +616,10 @@ impl Default for AppSettings {
             fade_out_pause: default_fade_out_pause(),
             library_mode: default_library_mode(),
             library_places: Vec::new(),
+            mcp_enabled: false,
+            mcp_role: default_mcp_role(),
+            mcp_allow_edit_while_playing: false,
+            mcp_extra_roots: Vec::new(),
             vamp_mode: default_vamp_mode(),
             vamp_bars: default_vamp_bars(),
             pause_at_song_end: false,

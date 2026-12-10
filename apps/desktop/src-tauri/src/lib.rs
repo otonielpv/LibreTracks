@@ -14,6 +14,7 @@ mod external_project_folder;
 mod infra;
 mod link;
 mod lyrics;
+mod mcp;
 mod models;
 mod platform;
 mod redundancy;
@@ -360,6 +361,11 @@ pub fn run() {
                 .map_err(|error| std::io::Error::other(error.to_string()))?;
             remote::initialize_remote(app)
                 .map_err(|error| std::io::Error::other(error.to_string()))?;
+            // Assistant (MCP) server: stays off unless the user turned it on.
+            // A failure here must never stop the app from opening.
+            if let Err(error) = mcp::initialize(app) {
+                infra::error_log::write_error(&format!("mcp: {error}"));
+            }
 
             // iPhone con notch: sin esto el WebView pierde los insets laterales
             // y la interfaz deja una franja negra al lado. Ver el modulo.
@@ -387,6 +393,13 @@ pub fn run() {
             commands::app_close::exit_app,
             commands::app_close::cancel_app_close,
             commands::system::get_telemetry_platform,
+            mcp::mcp_status,
+            mcp::mcp_set_enabled,
+            mcp::mcp_set_role,
+            mcp::mcp_set_allow_edit_playing,
+            mcp::mcp_regenerate_token,
+            mcp::mcp_pause,
+            mcp::mcp_activity_log,
             link::commands::link_get_settings,
             link::commands::link_save_settings,
             link::commands::link_start_hosting,

@@ -46,7 +46,23 @@ pub fn role_allows(role: Role, access: ProxyAccess) -> bool {
         ProxyAccess::View => true,
         ProxyAccess::Control | ProxyAccess::Custom => role >= Role::Controller,
         ProxyAccess::Edit => role >= Role::Editor,
+        // Only the host's own MCP server runs these (`mcp/exec.rs`); no
+        // network role, not even Editor, ever reaches them.
+        ProxyAccess::HostOnly => false,
     }
+}
+
+/// Look the command up and check the role, before anything runs. Pure, so
+/// the rule that a `hostOnly` command is unreachable from the network is
+/// tested without an app.
+pub fn gate(role: Role, command: &str) -> Result<ProxyAccess, CommandFailure> {
+    let Some(access) = access(command) else {
+        return Err(CommandRejection::NotAvailable.into());
+    };
+    if !role_allows(role, access) {
+        return Err(CommandRejection::Forbidden.into());
+    }
+    Ok(access)
 }
 
 fn failed(message: String) -> CommandFailure {
@@ -70,12 +86,7 @@ pub async fn handle_invoke(
             "invokes": super::host::invoke_perf(),
         }));
     }
-    let Some(access) = access(command) else {
-        return Err(CommandRejection::NotAvailable.into());
-    };
-    if !role_allows(grants.role, access) {
-        return Err(CommandRejection::Forbidden.into());
-    }
+    let access = gate(grants.role, command)?;
     if access == ProxyAccess::Custom {
         return match command {
             "save_settings" => save_live_settings(app, grants.role, args).map_err(failed),
@@ -263,6 +274,9 @@ mod tests {
         assert!(!role_allows(Role::Viewer, ProxyAccess::Custom));
         assert!(role_allows(Role::Controller, ProxyAccess::Custom));
         assert!(role_allows(Role::Editor, ProxyAccess::Custom));
+        for role in [Role::Viewer, Role::Controller, Role::Editor] {
+            assert!(!role_allows(role, ProxyAccess::HostOnly));
+        }
     }
 
     #[test]
@@ -271,10 +285,18 @@ mod tests {
         assert_eq!(access("play_transport"), Some(ProxyAccess::Control));
         assert_eq!(access("move_clip"), Some(ProxyAccess::Edit));
         assert_eq!(access("save_settings"), Some(ProxyAccess::Custom));
+        assert_eq!(access("create_empty_song"), Some(ProxyAccess::HostOnly));
         // Local to the guest, or needing the host's files: never run here.
         assert_eq!(access("get_audio_output_devices"), None);
-        assert_eq!(access("import_audio_files_from_paths"), None);
-        assert_eq!(access("save_project"), None);
+        assert_eq!(access("pick_library_files"), None);
+        // Needing the host's files: since mcp-server/02 these are `hostOnly`,
+        // which no network role can run (the invariant this line protected).
+        for command in ["import_audio_files_from_paths", "save_project"] {
+            assert_eq!(access(command), Some(ProxyAccess::HostOnly));
+            for role in [Role::Viewer, Role::Controller, Role::Editor] {
+                assert!(gate(role, command).is_err(), "{command} as {role:?}");
+            }
+        }
         assert_eq!(access("whatever"), None);
     }
 

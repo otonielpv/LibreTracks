@@ -56,7 +56,10 @@ pub struct ToolDef {
 /// Contexto de una llamada.
 #[derive(Clone)]
 pub struct CallContext {
+    /// Rol del cliente MCP.
     pub role: Role,
+    /// Rol mínimo de la tool llamada (Editor = muta la sesión).
+    pub tool_role: Role,
     pub progress: ProgressReporter,
 }
 

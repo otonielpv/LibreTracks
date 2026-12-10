@@ -1,0 +1,305 @@
+//! MCP server inside the app (plan mcp-server, step 02). Off until the user
+//! turns it on; loopback only; token in its own file; every command goes
+//! through `exec::run_command`.
+
+pub mod exec;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use libretracks_audio::PlaybackState;
+use libretracks_mcp::{
+    router, spawn, ActivityEntry, HttpGuard, McpRuntime, McpServer, PathGuard, Role,
+    RunningServer, ServerConfig, ToolRegistry, TokenStore,
+};
+use serde::Serialize;
+use tauri::{App, AppHandle, Manager};
+
+use crate::infra::settings::{AppSettings, AppSettingsStore};
+use crate::state::DesktopState;
+
+const DEFAULT_MCP_PORT: u16 = 3040;
+
+/// Ports tried in order, like the remote: the usual one, neighbours, then
+/// whatever the system gives (0).
+fn port_candidates() -> impl Iterator<Item = u16> {
+    (DEFAULT_MCP_PORT..DEFAULT_MCP_PORT + 10).chain(std::iter::once(0))
+}
+
+pub struct McpService {
+    pub runtime: Arc<McpRuntime>,
+    pub server: Arc<McpServer>,
+    running: Mutex<Option<RunningServer>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpStatus {
+    pub enabled: bool,
+    pub running: bool,
+    pub port: Option<u16>,
+    pub role: String,
+    pub paused: bool,
+    pub allow_edit_while_playing: bool,
+    pub url: Option<String>,
+}
+
+pub fn parse_role(value: &str) -> Role {
+    match value {
+        "viewer" => Role::Viewer,
+        "controller" => Role::Controller,
+        _ => Role::Editor,
+    }
+}
+
+fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Viewer => "viewer",
+        Role::Controller => "controller",
+        Role::Editor => "editor",
+    }
+}
+
+/// Where the assistant may touch files: library places, the open session's
+/// folder and the extra folders the user added.
+fn allowed_roots(app: &AppHandle) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Ok(settings) = app.state::<AppSettingsStore>().current() {
+        roots.extend(settings.library_places.iter().map(PathBuf::from));
+        roots.extend(settings.mcp_extra_roots.iter().map(PathBuf::from));
+    }
+    if let Ok(session) = app.state::<DesktopState>().session.lock() {
+        if let Some(dir) = session.song_dir.clone() {
+            roots.push(dir);
+        }
+    }
+    roots
+}
+
+fn transport_is_playing(app: &AppHandle) -> bool {
+    app.state::<DesktopState>()
+        .session
+        .lock()
+        .map(|session| session.engine.playback_state() == PlaybackState::Playing)
+        .unwrap_or(false)
+}
+
+fn token_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_local_data_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|error| error.to_string())?;
+    Ok(dir.join("mcp-token"))
+}
+
+/// Create the service (server stopped) and start it if the setting says so.
+pub fn initialize(app: &App) -> Result<(), String> {
+    let handle = app.handle().clone();
+    let token = Arc::new(
+        TokenStore::load_or_create(token_path(&handle)?).map_err(|error| error.to_string())?,
+    );
+    let roots_app = handle.clone();
+    let playing_app = handle.clone();
+    let runtime = McpRuntime::new(
+        token,
+        PathGuard::new(move || allowed_roots(&roots_app)),
+        move || transport_is_playing(&playing_app),
+    );
+    // Tools arrive with step 03; the registry starts empty.
+    let server = McpServer::new(ToolRegistry::new(), ServerConfig::default(), Role::Editor);
+    app.manage(McpService {
+        runtime,
+        server,
+        running: Mutex::new(None),
+    });
+    apply_settings(&handle);
+    Ok(())
+}
+
+/// The assistant never runs on mobile, nor as a network guest, nor as the
+/// redundancy backup (it would edit a session it does not own).
+fn may_run(app: &AppHandle) -> bool {
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        return false;
+    }
+    if let Some(link) = app.try_state::<crate::link::LinkState>() {
+        if link.guest.lock().map(|g| g.is_some()).unwrap_or(false) {
+            return false;
+        }
+    }
+    crate::redundancy::role::get_redundancy_role(app.clone())
+        != crate::redundancy::role::RedundancyRole::Backup
+}
+
+/// Bring the running server in line with the settings.
+pub fn apply_settings(app: &AppHandle) {
+    let Some(service) = app.try_state::<McpService>() else {
+        return;
+    };
+    let settings: AppSettings = app
+        .state::<AppSettingsStore>()
+        .current()
+        .unwrap_or_default();
+    service.server.set_role(parse_role(&settings.mcp_role));
+    service
+        .runtime
+        .set_allow_edit_while_playing(settings.mcp_allow_edit_while_playing);
+
+    let want = settings.mcp_enabled && may_run(app);
+    let mut running = match service.running.lock() {
+        Ok(guard) => guard,
+        Err(_) => return,
+    };
+    match (want, running.is_some()) {
+        (true, false) => {
+            let token = service.runtime.token.clone();
+            let guard = HttpGuard::new(move || token.get());
+            let routes = router(service.server.clone(), guard);
+            match tauri::async_runtime::block_on(spawn(routes, port_candidates())) {
+                Ok(server) => *running = Some(server),
+                Err(error) => crate::infra::error_log::write_error(&format!(
+                    "mcp: could not start the server: {error}"
+                )),
+            }
+        }
+        (false, true) => {
+            if let Some(server) = running.take() {
+                tauri::async_runtime::block_on(server.stop());
+            }
+        }
+        _ => {}
+    }
+}
+
+fn status(app: &AppHandle) -> Result<McpStatus, String> {
+    let service = app
+        .try_state::<McpService>()
+        .ok_or_else(|| "assistant server unavailable".to_string())?;
+    let settings = app
+        .state::<AppSettingsStore>()
+        .current()
+        .map_err(|error| error.to_string())?;
+    let port = service
+        .running
+        .lock()
+        .map_err(|_| "poisoned".to_string())?
+        .as_ref()
+        .map(|server| server.port());
+    Ok(McpStatus {
+        enabled: settings.mcp_enabled,
+        running: port.is_some(),
+        port,
+        role: role_name(parse_role(&settings.mcp_role)).to_string(),
+        paused: service.runtime.is_paused(),
+        allow_edit_while_playing: settings.mcp_allow_edit_while_playing,
+        url: port.map(|port| format!("http://127.0.0.1:{port}/mcp")),
+    })
+}
+
+fn update_settings(
+    app: &AppHandle,
+    change: impl FnOnce(&mut AppSettings),
+) -> Result<(), String> {
+    let store = app.state::<AppSettingsStore>();
+    let mut settings = store.current().map_err(|error| error.to_string())?;
+    change(&mut settings);
+    crate::infra::settings::save_app_settings(app, &settings).map_err(|error| error.to_string())?;
+    store.set(settings).map_err(|error| error.to_string())?;
+    apply_settings(app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn mcp_status(app: AppHandle) -> Result<McpStatus, String> {
+    status(&app)
+}
+
+#[tauri::command(async)]
+pub fn mcp_set_enabled(app: AppHandle, enabled: bool) -> Result<McpStatus, String> {
+    update_settings(&app, |s| s.mcp_enabled = enabled)?;
+    status(&app)
+}
+
+#[tauri::command(async)]
+pub fn mcp_set_role(app: AppHandle, role: String) -> Result<McpStatus, String> {
+    let role = role_name(parse_role(&role)).to_string();
+    update_settings(&app, |s| s.mcp_role = role)?;
+    status(&app)
+}
+
+#[tauri::command(async)]
+pub fn mcp_set_allow_edit_playing(app: AppHandle, allow: bool) -> Result<McpStatus, String> {
+    update_settings(&app, |s| s.mcp_allow_edit_while_playing = allow)?;
+    status(&app)
+}
+
+/// Returns the new token once, so the UI can show it for copying. It is
+/// never part of `status` nor of the settings.
+#[tauri::command(async)]
+pub fn mcp_regenerate_token(app: AppHandle) -> Result<String, String> {
+    let service = app
+        .try_state::<McpService>()
+        .ok_or_else(|| "assistant server unavailable".to_string())?;
+    service
+        .runtime
+        .token
+        .regenerate()
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn mcp_pause(app: AppHandle, paused: bool) -> Result<McpStatus, String> {
+    let service = app
+        .try_state::<McpService>()
+        .ok_or_else(|| "assistant server unavailable".to_string())?;
+    service.runtime.set_paused(paused);
+    status(&app)
+}
+
+#[tauri::command]
+pub fn mcp_activity_log(app: AppHandle, limit: Option<usize>) -> Vec<ActivityEntry> {
+    app.try_state::<McpService>()
+        .map(|service| service.runtime.activity.recent(limit.unwrap_or(100).min(500)))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_token_is_not_part_of_the_settings_nor_the_status() {
+        let settings = serde_json::to_string(&AppSettings::default()).unwrap().to_lowercase();
+        assert!(!settings.contains("token"));
+        assert!(settings.contains("mcpenabled"));
+        let status = McpStatus {
+            enabled: true,
+            running: true,
+            port: Some(3040),
+            role: "editor".into(),
+            paused: false,
+            allow_edit_while_playing: false,
+            url: Some("http://127.0.0.1:3040/mcp".into()),
+        };
+        assert!(!serde_json::to_string(&status).unwrap().to_lowercase().contains("token"));
+    }
+
+    #[test]
+    fn the_assistant_is_off_by_default_and_old_settings_still_load() {
+        let defaults = AppSettings::default();
+        assert!(!defaults.mcp_enabled);
+        assert!(!defaults.mcp_allow_edit_while_playing);
+        assert_eq!(defaults.mcp_role, "editor");
+        let old: AppSettings = serde_json::from_str("{}").unwrap();
+        assert!(!old.mcp_enabled);
+    }
+
+    #[test]
+    fn roles_parse_and_unknown_falls_to_the_documented_default() {
+        assert_eq!(parse_role("viewer"), Role::Viewer);
+        assert_eq!(parse_role("controller"), Role::Controller);
+        assert_eq!(parse_role("editor"), Role::Editor);
+        assert_eq!(parse_role("nonsense"), Role::Editor);
+    }
+}
