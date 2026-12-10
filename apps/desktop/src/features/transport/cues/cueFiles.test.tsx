@@ -187,6 +187,18 @@ describe("cue files: drop, import and picker", () => {
     expect(arg.requests[0].atSeconds).toBe(12);
   });
 
+  it("a pack with rules never offers Place here (it would stack every cue at one instant)", async () => {
+    api.readCueFiles.mockResolvedValue({
+      items: [item("a")],
+      rules: [{ id: "r", anchor: { type: "songStart" }, offset: { unit: "quarters", count: 0 }, itemIds: ["a"] }],
+      warnings: [],
+    });
+    routeCueDrop(context({ paths: ["C:/x/p.ltcues"], resolveDrop: () => ({ isOverTimeline: true, dropSeconds: 12, targetTrackId: null }) }));
+    await vi.waitFor(() => expect(useCueImportStore.getState().request).not.toBeNull());
+    render(<CueImportDialog tracks={[]} />);
+    expect(screen.queryByText(/Place here|Colocar aquí/)).toBeNull();
+  });
+
   it("does not take audio drops", () => {
     expect(routeCueDrop(context({ paths: ["C:/x/a.wav"] }))).toBe(false);
     expect(routeCueDrop(context({ paths: ["C:/x/a.mid", "C:/x/a.wav"] }))).toBe(false);

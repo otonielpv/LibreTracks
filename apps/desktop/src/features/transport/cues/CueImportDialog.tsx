@@ -20,8 +20,11 @@ export function CueImportDialog({ tracks = [] }: { tracks?: TrackSummary[] }) {
   }, [request]);
   if (!request) return null;
   const { preview, regionId, dropSeconds } = request;
-  const canPlaceHere = dropSeconds != null;
   const hasRules = preview.rules.length > 0;
+  // «Colocar aquí» pone TODO en un instante: solo vale para clips sueltos. Un pack
+  // con reglas se aplica a la canción, que sí respeta la posición de cada cue.
+  const canPlaceHere = dropSeconds != null && !hasRules;
+  const canChooseTrack = canPlaceHere || Boolean(regionId && hasRules);
 
   const save = async () => {
     const pack = await handlers?.saveImported(preview, name.trim() || request.defaultName);
@@ -42,7 +45,7 @@ export function CueImportDialog({ tracks = [] }: { tracks?: TrackSummary[] }) {
             <input value={name} onChange={(event) => setName(event.target.value)} />
           </label>
         ) : null}
-        {canPlaceHere ? (
+        {canChooseTrack ? (
           <label className="lt-cue-field">
             <span>{t("cues.apply.targetTrack")}</span>
             <select value={targetTrack} onChange={(event) => setTargetTrack(event.target.value)}>
