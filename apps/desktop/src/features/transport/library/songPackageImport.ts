@@ -1,12 +1,15 @@
 import type { TransportSnapshot } from "@libretracks/shared/models";
 
 import {
+  createSongNamed,
   importExternalProjectFromPathWithProgress,
   importSongPackageFromPathWithProgress,
   pickAndImportSong,
   pickExternalProjectPath,
+  pickSessionFolder,
 } from "../desktopApi";
 import { formatClock } from "../helpers";
+import { rememberRecentSession } from "../recentSessions";
 import { getSong } from "../songStore";
 import type { LibraryDragDropDeps } from "./libraryDragDrop";
 
@@ -21,6 +24,13 @@ type SongPackageImportDeps = Pick<
   | "setStatus"
   | "formatErrorStatus"
 >;
+
+/** "…/Mi Proyecto/Mi Cancion.als" → "Mi Cancion". */
+export function externalProjectName(projectPath: string): string {
+  const fileName = projectPath.split(/[\\/]/).pop() ?? "";
+  const stem = fileName.replace(/\.[^.]*$/, "").trim();
+  return stem || "Proyecto importado";
+}
 
 function currentRegionIds(): Set<string> {
   return new Set(getSong()?.regions.map((region) => region.id) ?? []);
@@ -162,18 +172,37 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
   // Mobile: the system picker (a project FOLDER on iOS, the project file on
   // Android) hands back the path of the `.als`/`.rpp`, and from there it is the
   // same import as the timeline drop. Lands after the last song of the setlist.
-  async function pickAndImportExternalProject() {
-    let projectPath: string | null;
+  //
+  // `asNewSession` (the landing, with nothing open): the project becomes its own
+  // session, named after the file and saved where the user chooses, as with
+  // "Create session". Otherwise it is appended to the open one.
+  async function pickAndImportExternalProject(asNewSession = false) {
     try {
-      projectPath = await pickExternalProjectPath();
+      const projectPath = await pickExternalProjectPath();
+      if (!projectPath) {
+        return;
+      }
+      if (!asNewSession) {
+        await handleDroppedExternalProjectPath(projectPath, getSong()?.durationSeconds ?? 0);
+        return;
+      }
+      const name = externalProjectName(projectPath);
+      const parentDir = await pickSessionFolder(name);
+      if (!parentDir) {
+        return;
+      }
+      const created = await createSongNamed(name, parentDir);
+      if (!created) {
+        return;
+      }
+      if (created.songFilePath) {
+        await rememberRecentSession(created.songFilePath);
+      }
+      deps().applyPlaybackSnapshot(created);
+      await handleDroppedExternalProjectPath(projectPath, 0);
     } catch (error) {
       deps().setStatus(deps().formatErrorStatus(error));
-      return;
     }
-    if (!projectPath) {
-      return;
-    }
-    await handleDroppedExternalProjectPath(projectPath, getSong()?.durationSeconds ?? 0);
   }
 
   return {

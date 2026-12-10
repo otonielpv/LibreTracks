@@ -1008,11 +1008,20 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         )
         .max(1.0);
 
-    let project_title = title
-        .as_ref()
+    // Live does not store a project title in the `.als`, so the name of the
+    // file is the song's name; the generic one is only for a path with no stem.
+    let title = title
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
+        .or_else(|| {
+            path.file_stem()
+                .and_then(|value| value.to_str())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(|value| value.to_string())
+        })
         .unwrap_or_else(|| "Ableton Import".to_string());
+    let project_title = title.clone();
 
     // A LibreTracks `SongRegion` is a whole SONG on the session timeline, and a
     // clip may not straddle the boundary between two of them. Ableton locators
@@ -1026,18 +1035,6 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         start_seconds: 0.0,
         end_seconds: duration_seconds,
     }];
-
-    let title = title
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .or_else(|| {
-            path.file_stem()
-                .and_then(|value| value.to_str())
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(|value| value.to_string())
-        })
-        .unwrap_or_else(|| "Ableton Import".to_string());
 
     Ok(ReaperProject {
         title,
@@ -3616,6 +3613,24 @@ mod tests {
 
                 let parsed = parse_ableton_project(&project_path).expect("parse ableton");
                 assert_eq!(parsed.tracks[0].name, "Click Track");
+        }
+
+        #[test]
+        fn ableton_song_is_named_after_the_als_file() {
+                // The `.als` carries no project title, so the song used to come
+                // out as "Ableton Import" whatever the file was called.
+                let temp = tempfile::tempdir().expect("tempdir");
+                fs::write(temp.path().join("Bass.wav"), b"wav").expect("write wav");
+                let project_path = temp.path().join("Mi Cancion.als");
+                fs::write(
+                        &project_path,
+                        ableton_set_with_file_ref(r#"<FileRef><RelativePath Value="Bass.wav"/></FileRef>"#),
+                )
+                .expect("write als");
+
+                let parsed = parse_ableton_project(&project_path).expect("parse ableton");
+                assert_eq!(parsed.title, "Mi Cancion");
+                assert_eq!(parsed.regions[0].name, "Mi Cancion");
         }
 
         #[test]

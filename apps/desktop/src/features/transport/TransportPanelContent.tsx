@@ -6696,7 +6696,7 @@ export function TransportPanelContent() {
                   role="menuitem"
                   onClick={() => {
                     setIsMobileFileActionsOpen(false);
-                    void runAction(pickAndImportExternalProject);
+                    void runAction(() => pickAndImportExternalProject());
                   }}
                 >
                   <span className="material-symbols-outlined">upload_file</span>
@@ -6818,7 +6818,7 @@ export function TransportPanelContent() {
                     onOpenSessionFromPicker={handleOpenProjectClick}
                     onOpenSessionFromPath={handleOpenProjectFromPath}
                     onImportSession={() => void importSessionWithChoice(handleImportSessionClick)}
-                    onImportExternalProject={() => void runAction(pickAndImportExternalProject)}
+                    onImportExternalProject={() => void runAction(() => pickAndImportExternalProject(true))}
                   />
                 ) : (
                 <div className="lt-empty-state">
