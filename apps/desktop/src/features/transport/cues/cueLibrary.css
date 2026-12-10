@@ -215,3 +215,122 @@ body.lt-cue-dragging * {
   outline: 2px dashed rgb(var(--lt-accent-rgb) / 0.5);
   outline-offset: -2px;
 }
+
+/* Editor de reglas */
+.lt-cue-editor {
+  width: min(44rem, 94vw);
+}
+
+.lt-cue-editor-intro {
+  margin: 0.2rem 0 0.8rem;
+  opacity: 0.75;
+}
+
+.lt-cue-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  margin: 0 0 0.7rem;
+}
+
+.lt-cue-field > span:first-child {
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.lt-cue-editor input:not([type="checkbox"]),
+.lt-cue-editor select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.4rem 0.5rem;
+  background: rgb(var(--lt-c-201f1f, 32 31 31));
+  color: inherit;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.2);
+  font: inherit;
+}
+
+.lt-cue-field > input {
+  width: 100%;
+}
+
+.lt-cue-narrow {
+  width: 4.5rem !important;
+}
+
+.lt-cue-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lt-cue-inline small {
+  flex-basis: 100%;
+  opacity: 0.6;
+}
+
+.lt-cue-rules {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.lt-cue-rule {
+  padding: 0.7rem 0.8rem 0.2rem;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.18);
+  border-radius: 3px;
+  background: rgb(var(--lt-c-201f1f, 32 31 31) / 0.5);
+}
+
+.lt-cue-rule-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.lt-cue-rule-tools {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.lt-cue-rule-tools button {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.2);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lt-cue-rule-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.lt-cue-chip {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.25);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.lt-cue-chip input {
+  width: auto !important;
+  margin: 0;
+}
