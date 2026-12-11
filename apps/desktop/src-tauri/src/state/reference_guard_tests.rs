@@ -323,3 +323,32 @@ mod commands {
         assert!(proxied_command_allowed("move_clip"));
     }
 }
+
+#[test]
+fn a_locked_song_inside_a_normal_session_refuses_its_edits_but_not_midi_or_new_tracks() {
+    let mut session = reference_session(false);
+    session.reference_regions = vec![libretracks_project::reference::ReferenceRegion {
+        region_id: "r1".into(),
+        source_title: "Ref".into(),
+        rendered_at: String::new(),
+    }];
+    let audio = AudioController::default();
+    let before = song(&session);
+
+    assert!(is_read_only(session.move_clip("c1", 2.0, &audio)), "clip");
+    assert!(is_read_only(session.create_section_marker(4.0, None, None, None, &audio)), "marker");
+    assert!(is_read_only(session.update_song_region("r1", "Otro", 0.0, 20.0, &audio)), "region");
+    assert_eq!(song(&session), before);
+
+    // Lo que no es de la canción bloqueada sigue editable.
+    session.upsert_midi_clip(midi_clip("mc2", 8.0), &audio).expect("midi clip");
+    session
+        .create_track("Audio nuevo", TrackKind::Audio, None, None, &audio)
+        .expect("new track");
+    assert!(song(&session).midi_clips.iter().any(|clip| clip.id == "mc2"));
+
+    // Borrar el último audio de la canción la quita entera, como con cualquier
+    // canción: quitar una canción de referencia es una decisión válida.
+    session.delete_clip("c1", &audio).expect("remove the whole song");
+    assert!(song(&session).regions.is_empty());
+}

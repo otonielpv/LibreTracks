@@ -158,6 +158,10 @@ pub struct SongView {
     /// the backend refuses. Filled by the session, not by `song_to_view`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<libretracks_project::reference::ReferenceMeta>,
+    /// Canciones de referencia dentro de una sesión normal (se importó un
+    /// `.ltpkg` de referencia): solo esas regiones son de solo lectura.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_regions: Vec<libretracks_project::reference::ReferenceRegion>,
 }
 
 /// A MIDI clip in view space. `events` are passed through unchanged — the
@@ -1005,6 +1009,7 @@ pub(crate) fn song_to_view(
             .map(|name| name.to_string_lossy().into_owned()),
         project_revision,
         reference: None,
+        reference_regions: Vec::new(),
     }
 }
 

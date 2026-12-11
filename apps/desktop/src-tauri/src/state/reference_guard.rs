@@ -22,6 +22,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use libretracks_core::{AutomationAction, AutomationCue, Song, TrackKind};
+use libretracks_project::reference::ReferenceRegion;
 
 use crate::infra::error::DesktopError;
 use crate::link::proxy_dispatch::{reference_allows, REFERENCE_BLOCKED};
@@ -94,6 +95,148 @@ pub fn check_cues(cues: &[AutomationCue]) -> Result<(), DesktopError> {
         }
     }
     Ok(())
+}
+
+/// Intervalos `[inicio, fin)` de las canciones bloqueadas, según `song`.
+fn locked_ranges(locked: &[ReferenceRegion], song: &Song) -> Vec<(f64, f64)> {
+    locked
+        .iter()
+        .filter_map(|entry| song.regions.iter().find(|region| region.id == entry.region_id))
+        .map(|region| (region.start_seconds, region.end_seconds))
+        .collect()
+}
+
+fn overlaps(ranges: &[(f64, f64)], start: f64, end: f64) -> bool {
+    ranges
+        .iter()
+        .any(|&(from, to)| start < to && end.max(start + f64::EPSILON) > from)
+}
+
+fn at(ranges: &[(f64, f64)], seconds: f64) -> bool {
+    ranges.iter().any(|&(from, to)| seconds >= from && seconds < to)
+}
+
+/// Lo que hay dentro de las canciones bloqueadas, para compararlo antes y
+/// después: clips de audio, marcas, tempos, compases y vídeo.
+fn locked_content(song: &Song, ranges: &[(f64, f64)]) -> String {
+    let mut clips: Vec<_> = song
+        .clips
+        .iter()
+        .filter(|c| overlaps(ranges, c.timeline_start_seconds, c.timeline_start_seconds + c.duration_seconds))
+        .collect();
+    clips.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut markers: Vec<_> = song.section_markers.iter().filter(|m| at(ranges, m.start_seconds)).collect();
+    markers.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut tempos: Vec<_> = song.tempo_markers.iter().filter(|m| at(ranges, m.start_seconds)).collect();
+    tempos.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut signatures: Vec<_> = song.time_signature_markers.iter().filter(|m| at(ranges, m.start_seconds)).collect();
+    signatures.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut video: Vec<_> = song
+        .video_clips
+        .iter()
+        .filter(|c| overlaps(ranges, c.timeline_start_seconds, c.timeline_start_seconds + c.duration_seconds))
+        .collect();
+    video.sort_by(|a, b| a.id.cmp(&b.id));
+    // Separados por familia para poder nombrar la que cambió.
+    format!(
+        "{}\u{1}{}\u{1}{}\u{1}{}\u{1}{}",
+        serde_json::to_string(&clips).unwrap_or_default(),
+        serde_json::to_string(&markers).unwrap_or_default(),
+        serde_json::to_string(&tempos).unwrap_or_default(),
+        serde_json::to_string(&signatures).unwrap_or_default(),
+        serde_json::to_string(&video).unwrap_or_default(),
+    )
+}
+
+/// Barrera de datos de una sesión normal con canciones de referencia: lo que
+/// cae dentro de esas canciones no puede cambiar (audio, marcas, tempos,
+/// compases, vídeo, la propia región), venga de donde venga la edición. Lo de
+/// fuera, y las pistas MIDI y sus clips en todas partes, se edita como siempre.
+/// Las pistas que llevan audio bloqueado pueden cambiar de volumen, panorama,
+/// mute o nombre, pero no desaparecer ni cambiar de tipo o carpeta.
+pub fn check_regions(
+    locked: &[ReferenceRegion],
+    previous: &Song,
+    next: &Song,
+) -> Result<(), DesktopError> {
+    let refuse = |what: &str| Err(DesktopError::ReferenceReadOnly { what: what.to_string() });
+    // Quitar la canción entera (o deshacer su importación) es una decisión
+    // legítima: una región que ya no existe deja de estar bloqueada.
+    let locked: Vec<ReferenceRegion> = locked
+        .iter()
+        .filter(|entry| next.regions.iter().any(|r| r.id == entry.region_id))
+        .cloned()
+        .collect();
+    let before_ranges = locked_ranges(&locked, previous);
+    if before_ranges.is_empty() {
+        return Ok(());
+    }
+
+    // La propia región: ni moverla ni renombrarla.
+    for entry in &locked {
+        let Some(old) = previous.regions.iter().find(|r| r.id == entry.region_id) else { continue };
+        if next.regions.iter().find(|r| r.id == entry.region_id) != Some(old) {
+            return refuse("regions");
+        }
+    }
+    let after_ranges = locked_ranges(&locked, next);
+
+    let before = locked_content(previous, &before_ranges);
+    let after = locked_content(next, &after_ranges);
+    if before != after {
+        let names = ["clips", "markers", "tempo", "tempo", "video"];
+        let index = before
+            .split('\u{1}')
+            .zip(after.split('\u{1}'))
+            .position(|(a, b)| a != b)
+            .unwrap_or(0);
+        return refuse(names[index]);
+    }
+
+    // Una pista con audio bloqueado no se borra ni se mueve de tipo o carpeta.
+    for clip in previous.clips.iter().filter(|c| {
+        overlaps(&before_ranges, c.timeline_start_seconds, c.timeline_start_seconds + c.duration_seconds)
+    }) {
+        let old = previous.tracks.iter().find(|t| t.id == clip.track_id);
+        let new = next.tracks.iter().find(|t| t.id == clip.track_id);
+        match (old, new) {
+            (Some(old), Some(new)) if old.kind == new.kind && old.parent_track_id == new.parent_track_id => {}
+            (None, _) => {}
+            _ => return refuse("tracks"),
+        }
+    }
+
+    // El tempo base manda hasta el primer marcador: si una canción bloqueada
+    // empieza antes, cambiarlo la cambiaría a ella.
+    let first_tempo = previous.tempo_markers.iter().map(|m| m.start_seconds).fold(f64::INFINITY, f64::min);
+    let first_signature = previous
+        .time_signature_markers
+        .iter()
+        .map(|m| m.start_seconds)
+        .fold(f64::INFINITY, f64::min);
+    let starts = before_ranges.iter().map(|&(from, _)| from).fold(f64::INFINITY, f64::min);
+    if (previous.bpm != next.bpm && starts < first_tempo)
+        || (previous.time_signature != next.time_signature && starts < first_signature)
+    {
+        return refuse("tempo");
+    }
+    Ok(())
+}
+
+/// Barrera de cues con canciones de referencia: dentro de ellas, ninguna cue
+/// toca la mezcla de audio (va horneada en el WAV). Fuera, todo vale.
+pub fn check_cues_in_regions(
+    locked: &[ReferenceRegion],
+    song: &Song,
+    cues: &[AutomationCue],
+) -> Result<(), DesktopError> {
+    let ranges = locked_ranges(locked, song);
+    let inside: Vec<AutomationCue> = cues
+        .iter()
+        .filter(|cue| at(&ranges, cue.at_seconds))
+        .cloned()
+        .collect();
+    check_cues(&inside)
 }
 
 /// Barrera de comandos para quien llega por red, remote o MCP (`handle_invoke`):
@@ -210,6 +353,111 @@ mod tests {
                 other => panic!("{what}: {other:?}"),
             }
         }
+    }
+
+    fn two_songs() -> (Song, Vec<ReferenceRegion>) {
+        let mut song = song();
+        song.regions = serde_json::from_value(serde_json::json!([
+            {"id": "a", "name": "A", "startSeconds": 0.0, "endSeconds": 30.0},
+            {"id": "b", "name": "B", "startSeconds": 30.0, "endSeconds": 60.0}
+        ]))
+        .unwrap();
+        song.tracks.push(track("normal", TrackKind::Audio));
+        song.clips[0].duration_seconds = 30.0;
+        let mut second = song.clips[0].clone();
+        second.id = "cb".into();
+        second.track_id = "normal".into();
+        second.timeline_start_seconds = 30.0;
+        song.clips.push(second);
+        let locked = vec![ReferenceRegion { region_id: "a".into(), source_title: "A".into(), rendered_at: String::new() }];
+        (song, locked)
+    }
+
+    fn marker(id: &str, at: f64) -> libretracks_core::Marker {
+        libretracks_core::Marker {
+            id: id.into(), name: id.into(), start_seconds: at, digit: None,
+            kind: libretracks_core::MarkerKind::Custom, variant: None, color: None,
+            category_override: None, cue_name: None,
+        }
+    }
+
+    #[test]
+    fn a_locked_song_refuses_edits_inside_it_and_allows_the_rest() {
+        let (before, locked) = two_songs();
+        let refused: Vec<(&str, Box<dyn Fn(&mut Song)>)> = vec![
+            ("clips", Box::new(|s| s.clips[0].gain = 0.5)),
+            ("clips", Box::new(|s| s.clips[0].timeline_start_seconds = 5.0)),
+            ("clips", Box::new(|s| s.clips.retain(|c| c.id != "c"))),
+            ("markers", Box::new(|s| s.section_markers.push(marker("m", 10.0)))),
+            ("tempo", Box::new(|s| s.tempo_markers.push(libretracks_core::TempoMarker {
+                id: "t".into(), start_seconds: 10.0, bpm: 90.0, ramp: false, source_bpm: None,
+            }))),
+            ("regions", Box::new(|s| s.regions[0].end_seconds = 25.0)),
+            ("regions", Box::new(|s| s.regions[0].name = "X".into())),
+            ("tracks", Box::new(|s| s.tracks.retain(|t| t.id != "ref"))),
+        ];
+        for (what, edit) in refused {
+            let mut after = before.clone();
+            edit(&mut after);
+            match check_regions(&locked, &before, &after) {
+                Err(DesktopError::ReferenceReadOnly { what: got }) => {
+                    // El nombre exacto puede variar si una edición toca dos familias.
+                    assert!(!got.is_empty(), "{what}");
+                }
+                other => panic!("{what}: {other:?}"),
+            }
+        }
+        let allowed: Vec<(&str, Box<dyn Fn(&mut Song)>)> = vec![
+            ("clip of the other song", Box::new(|s| s.clips[1].gain = 0.5)),
+            ("marker in the other song", Box::new(|s| s.section_markers.push(marker("m", 40.0)))),
+            ("tempo in the other song", Box::new(|s| s.tempo_markers.push(libretracks_core::TempoMarker {
+                id: "t".into(), start_seconds: 40.0, bpm: 90.0, ramp: false, source_bpm: None,
+            }))),
+            ("other song region", Box::new(|s| s.regions[1].name = "Otra".into())),
+            ("reference track fader", Box::new(|s| s.tracks[0].volume = 0.5)),
+            ("midi clip inside the locked song", Box::new(|s| s.midi_clips.push(midi_clip("m1", 4.0)))),
+            ("new audio track", Box::new(|s| s.tracks.push(track("n2", TrackKind::Audio)))),
+        ];
+        for (what, edit) in allowed {
+            let mut after = before.clone();
+            edit(&mut after);
+            assert!(check_regions(&locked, &before, &after).is_ok(), "{what}");
+        }
+    }
+
+    #[test]
+    fn removing_the_whole_locked_song_is_allowed() {
+        let (before, locked) = two_songs();
+        let mut after = before.clone();
+        after.regions.retain(|r| r.id != "a");
+        after.clips.retain(|c| c.id != "c");
+        assert!(check_regions(&locked, &before, &after).is_ok());
+    }
+
+    #[test]
+    fn the_base_tempo_is_locked_only_when_it_governs_a_locked_song() {
+        let (before, locked) = two_songs();
+        let mut after = before.clone();
+        after.bpm = 100.0;
+        assert!(check_regions(&locked, &before, &after).is_err());
+        let mut with_marker = before.clone();
+        with_marker.tempo_markers.push(libretracks_core::TempoMarker { id: "t0".into(), start_seconds: 0.0, bpm: 80.0, ramp: false, source_bpm: None });
+        let mut changed = with_marker.clone();
+        changed.bpm = 100.0;
+        // Un marcador en 0 ya manda: el tempo base no afecta a la canción bloqueada.
+        assert!(check_regions(&locked, &with_marker, &changed).is_ok());
+    }
+
+    #[test]
+    fn cues_with_a_mix_action_are_refused_only_inside_a_locked_song() {
+        let (song, locked) = two_songs();
+        let cue = |at: f64| AutomationCue {
+            id: "c".into(), name: "c".into(), at_seconds: at, enabled: true, max_runs: None,
+            actions: vec![AutomationAction::SetTrackMute { track_id: "t".into(), muted: true }],
+            lead: None, origin: None,
+        };
+        assert!(check_cues_in_regions(&locked, &song, &[cue(10.0)]).is_err());
+        assert!(check_cues_in_regions(&locked, &song, &[cue(40.0)]).is_ok());
     }
 
     #[test]

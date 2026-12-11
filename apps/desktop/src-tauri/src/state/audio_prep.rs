@@ -165,6 +165,7 @@ impl DesktopSession {
         // The folder says whether this is a reference session (read-only mode).
         self.reference = libretracks_project::reference::read_reference_file(&song_dir);
         super::reference_guard::set_active(self.reference.is_some());
+        self.reference_regions = libretracks_project::reference::read_reference_regions(&song_dir);
         self.last_drift_sample = None;
         self.automation = load_automation(&song_dir)
             .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;

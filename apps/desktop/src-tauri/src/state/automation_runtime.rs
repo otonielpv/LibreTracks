@@ -165,6 +165,8 @@ impl DesktopSession {
     ) -> Result<(), DesktopError> {
         if self.reference.is_some() {
             super::reference_guard::check_cues(&cues)?;
+        } else if !self.reference_regions.is_empty() {
+            super::reference_guard::check_cues_in_regions(&self.reference_regions, &song, &cues)?;
         }
         let in_arrangement = super::structure_guard::absorb_cue_edits(
             &mut song,

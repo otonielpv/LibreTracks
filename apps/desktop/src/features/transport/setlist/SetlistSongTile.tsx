@@ -20,6 +20,7 @@ import { useTransportStore } from "../store";
 import type { SongViewBindings } from "../songs/songViewBindings";
 import { SONG_DROP_CLASS, songDropHandlers } from "./songDrop";
 import type { SetlistLayoutClass } from "./useSetlistLayout";
+import { ReferenceChip } from "../reference/ReferenceChip";
 
 /** The stable callbacks every tile shares (created once by the row). */
 export type SetlistSongTileActions = {
@@ -149,6 +150,7 @@ function SetlistSongTileComponent({
       ) : null}
       <span className="lt-setlist-song-artwork">
         <SongCover region={region} />
+        <ReferenceChip regionId={region.id} className="is-on-cover" />
         {!region.coverImage ? <span className="material-symbols-outlined lt-setlist-cover-placeholder" aria-hidden="true">music_note</span> : null}
         <span className="lt-setlist-cover-index">
           {index + 1}

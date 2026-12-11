@@ -76,16 +76,14 @@ export function ReferenceExportDialog() {
       <div className="lt-cue-assign" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         <p>{t("reference.explanation")}</p>
-        <label className="lt-cue-field">
-          <span>
-            <input
-              type="checkbox"
-              checked={includeClick}
-              disabled={running}
-              onChange={(event) => setIncludeClick(event.target.checked)}
-            />{" "}
-            {t("reference.includeClick")}
-          </span>
+        <label className="lt-reference-check">
+          <input
+            type="checkbox"
+            checked={includeClick}
+            disabled={running}
+            onChange={(event) => setIncludeClick(event.target.checked)}
+          />
+          <span>{t("reference.includeClick")}</span>
         </label>
         {running ? (
           <div role="status" aria-live="polite">

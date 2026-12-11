@@ -497,8 +497,8 @@ Sirve para que dos personas trabajen a la vez: quien arma los multitracks y quie
 
 **Quien programa el MIDI:**
 
-1. Importa el archivo como cualquier paquete. La sesión se abre en solo lectura y arriba aparece la franja «Versión de referencia (solo lectura)».
-2. Puedes añadir cues, clips MIDI y automatizaciones. El audio, las marcas, los tempos y la mezcla están bloqueados; si intentas cambiarlos, la app lo dice.
+1. Importa el archivo como cualquier paquete. Si es una canción (`.ltpkg`), esa canción queda de solo lectura dentro de tu sesión, marcada con la etiqueta `REF`, y el resto de la sesión se edita con normalidad. Si es una sesión entera (`.ltset`), toda ella se abre en solo lectura. En los dos casos aparece arriba una franja de versión de referencia.
+2. Puedes añadir cues, clips MIDI y automatizaciones. El audio, las marcas y los tempos de la canción de referencia están bloqueados; si intentas cambiarlos, la app lo dice.
 3. Cuando termines, pulsa `Exportar cues…` en la franja (si hay varias canciones, elige cuál). Se guarda un archivo `.ltcues`.
 
 **Cómo vuelve el trabajo:** quien armó los multitracks abre su sesión original, elige `Aplicar cues…` y escoge el `.ltcues`. Si el pack viene de otra canción distinta de la de destino, la app avisa antes de aplicar.

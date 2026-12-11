@@ -37,6 +37,7 @@ import { SONG_REORDER_IGNORE_ATTRIBUTE } from "../songs/useSongReorder";
 import { SongMasterMeter } from "../tracks/TrackMeter";
 import { SongCover } from "../songs/SongCoverImage";
 import { useCapOnlyRange } from "./faderGrab";
+import { ReferenceChip } from "../reference/ReferenceChip";
 
 /** Spread onto the fader: dragging it must never start a song reorder from
  * the header surface. (The context menu already stops pointerdown.) */
@@ -236,6 +237,7 @@ export function CompactSongHeaderComponent({
         <div className="lt-compact-song-name" title={region.name}>
           {region.name}
         </div>
+        <ReferenceChip regionId={region.id} />
         <ArrangementBadge region={region} />
         {isQueued ? (
           <div className="lt-compact-song-queued">{t("liveView.queued")}</div>

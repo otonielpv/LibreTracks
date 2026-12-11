@@ -495,8 +495,8 @@ It lets two people work at the same time: one builds the multitracks, the other 
 
 **Whoever programs the MIDI:**
 
-1. Import the file like any package. The session opens read-only and a "Reference version (read-only)" strip appears at the top.
-2. You can add cues, MIDI clips and automation. Audio, markers, tempos and mix are locked; if you try to change them, the app tells you.
+1. Import the file like any package. A song (`.ltpkg`) becomes read-only inside your session, tagged `REF`, and the rest of the session edits as usual. A whole session (`.ltset`) opens fully read-only. Either way a reference strip appears at the top.
+2. You can add cues, MIDI clips and automation. The reference song's audio, markers and tempos are locked; if you try to change them, the app tells you.
 3. When you are done, press `Export cues…` in the strip (with several songs, pick which one). A `.ltcues` file is saved.
 
 **How the work comes back:** whoever built the multitracks opens their original session, chooses `Apply cues…` and picks the `.ltcues`. If the pack comes from a different song than the target, the app warns you before applying.

@@ -460,6 +460,9 @@ pub struct DesktopSession {
     /// `reference-mode`): `reference.json` in its folder. Turns on the guards
     /// in `reference_guard`. `None` in every normal session.
     pub reference: Option<libretracks_project::reference::ReferenceMeta>,
+    /// Canciones de referencia dentro de esta sesión (`reference-regions.json`).
+    /// Solo ellas son de solo lectura; ver `reference_guard::check_regions`.
+    pub reference_regions: Vec<libretracks_project::reference::ReferenceRegion>,
     /// Redundancy (docs/plans/completed/redundancy step 04): every transport change
     /// leaves here as one intent, see `state/redundancy.rs`.
     pub(super) intents: redundancy::IntentBus,
@@ -642,6 +645,7 @@ impl Default for DesktopSession {
             song_dir: None,
             song_file_path: None,
             reference: None,
+            reference_regions: Vec::new(),
             last_drift_sample: None,
             last_runtime_pitch: None,
             last_source_readiness: None,
@@ -1827,6 +1831,7 @@ impl DesktopSession {
                 include_waveforms,
             );
             view.reference = self.reference.clone();
+            view.reference_regions = self.reference_regions.clone();
             view
         });
         let build_micros = started_at.elapsed().as_micros();
@@ -2620,6 +2625,10 @@ impl DesktopSession {
         // off the lock by the caller, which owns the 7..40% progress band);
         // merging it into the song is fast, so this phase owns 42..50%.
         let track_mode = song_import_track_mode(app);
+        // Un paquete de referencia bloquea SU canción, no la sesión (plan
+        // reference-mode): se anota qué regiones había para ver cuál llega.
+        let package_reference = extracted.reference().cloned();
+        let regions_before: Vec<String> = song.regions.iter().map(|r| r.id.clone()).collect();
         let mut imported =
             merge_extracted_song_package(&song, extracted, insert_at_seconds, track_mode)?;
         organise_imported_with_template(&song, &mut imported.song, track_mode, audio)?;
@@ -2685,6 +2694,19 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
+        if let Some(reference) = package_reference {
+            let new_regions = loaded_song
+                .regions
+                .iter()
+                .filter(|region| !regions_before.contains(&region.id))
+                .map(|region| libretracks_project::reference::ReferenceRegion {
+                    region_id: region.id.clone(),
+                    source_title: reference.source_title.clone(),
+                    rendered_at: reference.rendered_at.clone(),
+                });
+            self.reference_regions.extend(new_regions);
+            libretracks_project::reference::write_reference_regions(&song_dir, &self.reference_regions)?;
+        }
         emit_project_load_progress(app, 50, "Preparando formas de onda...".into(), 0, 0, 0, 0);
         self.prime_waveform_cache(&song_dir, &loaded_song)?;
         Ok(SongPackageImportResponse {
@@ -2766,6 +2788,8 @@ impl DesktopSession {
             // Un `Option::is_none` en las sesiones normales.
             if self.reference.is_some() {
                 reference_guard::check(previous, &song)?;
+            } else if !self.reference_regions.is_empty() {
+                reference_guard::check_regions(&self.reference_regions, previous, &song)?;
             }
         }
         self.sync_position(audio)?;

@@ -105,6 +105,7 @@ import { TIMELINE_RULER_HEIGHT } from "../constants";
 import { TempoLaneOverlay, type TempoLaneActions } from "../tempo/TempoLaneOverlay";
 import { PitchLaneOverlay, type PitchLaneActions } from "../tempo/PitchLaneOverlay";
 import { MidiLearnBadge } from "../midi/MidiMappable";
+import { ReferenceChip } from "../reference/ReferenceChip";
 
 // Must stay in sync with the lane layout in Renderer/drawBackground.ts and
 // the ruler heights in styles.css: 94px is the mobile lanes' bottom edge (87)
@@ -976,6 +977,7 @@ export function TimelineCanvasPane({
                   }}
                 >
                   <span className="lt-sr-only lt-region-hotspot-name">{region.name}</span>
+                  <ReferenceChip regionId={region.id} className="is-on-timeline" />
                   <div
                     className="lt-region-resize-handle is-start"
                     role="presentation"

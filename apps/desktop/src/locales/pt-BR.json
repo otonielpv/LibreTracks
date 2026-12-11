@@ -4648,7 +4648,13 @@
     "noCues": "Ainda não há cues nem clipes MIDI para exportar.",
     "mismatchWarning": "Estes cues foram feitos sobre a referência de \"{{source}}\", que não corresponde a alguma das músicas de destino. Revise antes de aplicar.",
     "readOnlyError": "Esta é uma versão de referência somente leitura: só dá para editar cues, clipes MIDI e automações.",
-    "blockedTitle": "Indisponível em uma versão de referência"
+    "blockedTitle": "Indisponível em uma versão de referência",
+    "chip": "REF",
+    "chipTitle": "Versão de referência: só dá para adicionar cues, clipes MIDI e automações",
+    "bannerSongs_one": "Uma música de referência (somente leitura)",
+    "bannerSongs_other": "{{count}} músicas de referência (somente leitura)",
+    "bannerSongsBody": "{{names}}. O áudio, as marcas e os andamentos delas estão bloqueados; o resto da sessão se edita normalmente.",
+    "bannerSongs_many": "{{count}} músicas de referência (somente leitura)"
   },
   "nativeDialogs": {
     "referenceTrackName": "Referência",

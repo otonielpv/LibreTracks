@@ -1135,6 +1135,13 @@ export type VideoClipProps = {
 };
 
 /** `reference.json` of a session opened from a reference package. */
+/** Una canción de referencia dentro de una sesión normal (solo esa es de solo lectura). */
+export type ReferenceRegionInfo = {
+  regionId: string;
+  sourceTitle: string;
+  renderedAt: string;
+};
+
 export type ReferenceInfo = {
   version: number;
   sourceTitle: string;
@@ -1169,6 +1176,8 @@ export type SongView = {
   /** Present when the session came from a reference package: read-only mode
    * (plan reference-mode). The backend enforces it; the UI mirrors it. */
   reference?: ReferenceInfo | null;
+  /** Canciones de referencia dentro de una sesión normal: solo ellas están bloqueadas. */
+  referenceRegions?: ReferenceRegionInfo[];
   projectRevision: number;
 };
 

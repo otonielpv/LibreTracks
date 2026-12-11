@@ -546,6 +546,7 @@ impl DesktopSession {
         if let Some(reference) = &self.reference {
             libretracks_project::reference::write_reference_file(&target_song_dir, reference)?;
         }
+        libretracks_project::reference::write_reference_regions(&target_song_dir, &self.reference_regions)?;
         self.perf_metrics.song_save_millis = save_started_at.elapsed().as_millis();
 
         self.song_dir = Some(target_song_dir.clone());
@@ -575,6 +576,9 @@ impl DesktopSession {
         let sidecars = vec![
             SidecarFile {
                 file_name: libretracks_project::reference::REFERENCE_FILE_NAME.to_string(),
+            },
+            SidecarFile {
+                file_name: libretracks_project::reference::REFERENCE_REGIONS_FILE_NAME.to_string(),
             },
             SidecarFile {
                 file_name: LIBRARY_MANIFEST_FILE_NAME.to_string(),

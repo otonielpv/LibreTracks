@@ -73,6 +73,42 @@ pub fn read_reference_file(song_dir: &std::path::Path) -> Option<ReferenceMeta> 
     serde_json::from_slice(&json).ok()
 }
 
+/// Una canción de referencia dentro de una sesión normal (se importó un `.ltpkg`
+/// de referencia). Solo esa región queda en solo lectura; el resto de la sesión
+/// se edita como siempre.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceRegion {
+    pub region_id: String,
+    pub source_title: String,
+    #[serde(default)]
+    pub rendered_at: String,
+}
+
+/// Fichero hermano de `reference.json` con las canciones bloqueadas.
+pub const REFERENCE_REGIONS_FILE_NAME: &str = "reference-regions.json";
+
+pub fn write_reference_regions(
+    song_dir: &std::path::Path,
+    regions: &[ReferenceRegion],
+) -> Result<(), crate::ProjectError> {
+    let path = song_dir.join(REFERENCE_REGIONS_FILE_NAME);
+    if regions.is_empty() {
+        let _ = std::fs::remove_file(path);
+        return Ok(());
+    }
+    crate::write_file_atomically(&path, &serde_json::to_vec_pretty(regions)?)?;
+    Ok(())
+}
+
+/// Ausente o ilegible = ninguna canción bloqueada.
+pub fn read_reference_regions(song_dir: &std::path::Path) -> Vec<ReferenceRegion> {
+    std::fs::read(song_dir.join(REFERENCE_REGIONS_FILE_NAME))
+        .ok()
+        .and_then(|json| serde_json::from_slice(&json).ok())
+        .unwrap_or_default()
+}
+
 /// El `Song` de referencia: sin pistas de audio originales, con una pista
 /// «Referencia» que lleva un clip por canción en su región. Regiones, marcas,
 /// tempos, compases, letra, MIDI y vídeo quedan igual.
@@ -286,6 +322,17 @@ mod tests {
         assert_eq!(read_reference_file(dir.path()), Some(meta));
         std::fs::write(dir.path().join(REFERENCE_FILE_NAME), b"{ no es json").expect("break");
         assert_eq!(read_reference_file(dir.path()), None);
+    }
+
+    #[test]
+    fn reference_regions_round_trip_and_an_empty_list_removes_the_file() {
+        let dir = tempfile::tempdir().expect("dir");
+        assert!(read_reference_regions(dir.path()).is_empty());
+        let regions = vec![ReferenceRegion { region_id: "r1".into(), source_title: "Digno".into(), rendered_at: String::new() }];
+        write_reference_regions(dir.path(), &regions).expect("write");
+        assert_eq!(read_reference_regions(dir.path()), regions);
+        write_reference_regions(dir.path(), &[]).expect("clear");
+        assert!(!dir.path().join(REFERENCE_REGIONS_FILE_NAME).exists());
     }
 
     #[test]

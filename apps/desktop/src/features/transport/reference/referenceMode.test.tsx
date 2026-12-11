@@ -13,6 +13,7 @@ vi.mock("../desktopApi", () => api);
 import { formatTransportError } from "../errors/formatTransportError";
 import { useSongStore } from "../songStore";
 import { ReferenceBanner } from "./ReferenceBanner";
+import { ReferenceChip } from "./ReferenceChip";
 import { isReferenceBlocked, referenceBlockedNow, referenceLock, useReferenceMode } from "./useReferenceMode";
 import i18n from "../../../shared/i18n";
 import { LOCALES } from "../../../shared/i18n/resources";
@@ -129,12 +130,63 @@ describe("reference mode UI", () => {
   it("has the reference texts in every language, without long dashes", () => {
     type Locale = { reference?: Record<string, string> };
     const locales = LOCALES as unknown as Record<string, Locale>;
-    const keys = Object.keys(locales["en"].reference ?? {});
+    // Las formas de plural (_one, _many, _other) cambian de un idioma a otro.
+    const base = (list: string[]) => [...new Set(list.map((key) => key.replace(/_(one|many|other)$/, "")))].sort();
+    const keys = base(Object.keys(locales["en"].reference ?? {}));
     expect(keys.length).toBeGreaterThan(10);
     for (const [code, locale] of Object.entries(locales)) {
       const block = locale.reference ?? {};
-      expect(Object.keys(block).sort(), code).toEqual([...keys].sort());
+      expect(base(Object.keys(block)), code).toEqual(keys);
       for (const value of Object.values(block)) expect(value, code).not.toContain("\u2014");
     }
+  });
+});
+
+describe("a reference song inside a normal session", () => {
+  const withRegions = () => {
+    const song = songView(null);
+    return { ...song, referenceRegions: [{ regionId: "a", sourceTitle: "Mi canción", renderedAt: "1" }] } as SongView;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useSongStore.setState({ song: null });
+  });
+
+  it("marks only the locked song with the chip", () => {
+    act(() => useSongStore.getState().setSong(withRegions()));
+    render(
+      <>
+        <div data-testid="a"><ReferenceChip regionId="a" /></div>
+        <div data-testid="b"><ReferenceChip regionId="b" /></div>
+      </>,
+    );
+    expect(screen.getByTestId("a").textContent).toBe("REF");
+    expect(screen.getByTestId("b").textContent).toBe("");
+  });
+
+  it("every song is marked when the whole session is a reference", () => {
+    act(() => useSongStore.getState().setSong(songView(REFERENCE)));
+    render(<ReferenceChip regionId="b" />);
+    expect(screen.getByText("REF")).toBeTruthy();
+  });
+
+  it("the banner names the locked songs and exports cues only for them", () => {
+    act(() => useSongStore.getState().setSong(withRegions()));
+    render(<ReferenceBanner size="wide" />);
+    expect(screen.getByRole("status").textContent).toContain("Primera");
+    expect(screen.getByRole("status").textContent).not.toContain("Segunda");
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("no banner and no chip in a plain session", () => {
+    act(() => useSongStore.getState().setSong(songView(null)));
+    const { container } = render(
+      <>
+        <ReferenceBanner size="wide" />
+        <ReferenceChip regionId="a" />
+      </>,
+    );
+    expect(container.textContent).toBe("");
   });
 });

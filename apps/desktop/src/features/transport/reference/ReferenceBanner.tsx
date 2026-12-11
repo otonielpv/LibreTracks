@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { captureCuePack, exportCuePack, isMobileApp } from "../desktopApi";
 import { useSongStore } from "../songStore";
 import { classifySetlistLayout } from "../setlist/useSetlistLayout";
-import { useReferenceMode } from "./useReferenceMode";
+import { useReferenceMode, useReferenceRegions } from "./useReferenceMode";
 import "./reference.css";
 
 /** Una de las tres clases de tamaño de la app: wide, medium, short. */
@@ -20,10 +20,16 @@ export function ReferenceBanner({ size: forced }: { size?: ReferenceBannerSize }
   const measured = useWindowSizeClass();
   const size = forced ?? measured;
   const reference = useReferenceMode();
-  const regions = useSongStore((state) => state.song?.regions);
+  const referenceRegions = useReferenceRegions();
+  const allRegions = useSongStore((state) => state.song?.regions);
   const [regionId, setRegionId] = useState("");
   const [status, setStatus] = useState<string | null>(null);
-  if (!reference) return null;
+  // Sesión de referencia entera: todas las canciones. En una sesión normal,
+  // solo las canciones de referencia que se importaron.
+  const regions = reference
+    ? allRegions
+    : allRegions?.filter((region) => referenceRegions.some((entry) => entry.regionId === region.id));
+  if (!reference && (!regions || regions.length === 0)) return null;
 
   const chosen = regionId || regions?.[0]?.id || "";
   const exportCues = async () => {
@@ -46,8 +52,17 @@ export function ReferenceBanner({ size: forced }: { size?: ReferenceBannerSize }
   return (
     <div className="lt-reference-banner" role="status" data-size={size} data-touch={isMobileApp}>
       <div className="lt-reference-banner-text">
-        <strong>{t("reference.banner")}</strong>{" "}
-        <span>{t("reference.bannerBody", { name: reference.sourceTitle })}</span>
+        {reference ? (
+          <>
+            <strong>{t("reference.banner")}</strong>{" "}
+            <span>{t("reference.bannerBody", { name: reference.sourceTitle })}</span>
+          </>
+        ) : (
+          <>
+            <strong>{t("reference.bannerSongs", { count: regions?.length ?? 0 })}</strong>{" "}
+            <span>{t("reference.bannerSongsBody", { names: (regions ?? []).map((region) => region.name).join(", ") })}</span>
+          </>
+        )}
         {status ? <div>{status}</div> : null}
       </div>
       {regions && regions.length > 1 ? (
