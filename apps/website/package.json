@@ -8,7 +8,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check:functions": "tsc -p tsconfig.functions.json"
+    "check:functions": "tsc -p tsconfig.functions.json",
+    "test:functions": "node --test functions/api/cues/_validate.test.mjs functions/api/cues/_endpoints.test.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.37.0",
