@@ -24,6 +24,11 @@ export function ReferenceBanner({ size: forced }: { size?: ReferenceBannerSize }
   const allRegions = useSongStore((state) => state.song?.regions);
   const [regionId, setRegionId] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  // Se puede plegar el aviso; vuelve a salir entero si cambia la sesión o las
+  // canciones de referencia. La franja plegada conserva «Exportar cues…».
+  const identity = `${reference?.sourceTitle ?? ""}|${(referenceRegions ?? []).map((entry) => entry.regionId).join(",")}`;
+  const [collapsedFor, setCollapsedFor] = useState<string | null>(null);
+  const collapsed = collapsedFor === identity;
   // Sesión de referencia entera: todas las canciones. En una sesión normal,
   // solo las canciones de referencia que se importaron.
   const regions = reference
@@ -50,17 +55,17 @@ export function ReferenceBanner({ size: forced }: { size?: ReferenceBannerSize }
   };
 
   return (
-    <div className="lt-reference-banner" role="status" data-size={size} data-touch={isMobileApp}>
+    <div className="lt-reference-banner" role="status" data-size={size} data-touch={isMobileApp} data-collapsed={collapsed}>
       <div className="lt-reference-banner-text">
         {reference ? (
           <>
-            <strong>{t("reference.banner")}</strong>{" "}
-            <span>{t("reference.bannerBody", { name: reference.sourceTitle })}</span>
+            <strong>{t("reference.banner")}</strong>
+            {collapsed ? null : <>{" "}<span>{t("reference.bannerBody", { name: reference.sourceTitle })}</span></>}
           </>
         ) : (
           <>
-            <strong>{t("reference.bannerSongs", { count: regions?.length ?? 0 })}</strong>{" "}
-            <span>{t("reference.bannerSongsBody", { names: (regions ?? []).map((region) => region.name).join(", ") })}</span>
+            <strong>{t("reference.bannerSongs", { count: regions?.length ?? 0 })}</strong>
+            {collapsed ? null : <>{" "}<span>{t("reference.bannerSongsBody", { names: (regions ?? []).map((region) => region.name).join(", ") })}</span></>}
           </>
         )}
         {status ? <div>{status}</div> : null}
@@ -80,6 +85,16 @@ export function ReferenceBanner({ size: forced }: { size?: ReferenceBannerSize }
       ) : null}
       <button type="button" onClick={() => void exportCues()}>
         {t("reference.exportCues")}
+      </button>
+      <button
+        type="button"
+        className="lt-reference-banner-toggle"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? t("reference.showBanner") : t("reference.hideBanner")}
+        title={collapsed ? t("reference.showBanner") : t("reference.hideBanner")}
+        onClick={() => setCollapsedFor(collapsed ? null : identity)}
+      >
+        <span className="material-symbols-outlined" aria-hidden="true">{collapsed ? "expand_more" : "close"}</span>
       </button>
     </div>
   );

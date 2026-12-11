@@ -85,7 +85,7 @@ describe("reference mode UI", () => {
       useSongStore.setState({ song: songView(REFERENCE) });
       render(<ReferenceBanner size={size} />);
       expect(screen.getByRole("status").getAttribute("data-size")).toBe(size);
-      expect(screen.getByRole("button")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Exportar cues|Export cues/ })).toBeTruthy();
     });
   }
 
@@ -105,7 +105,7 @@ describe("reference mode UI", () => {
     render(<ReferenceBanner />);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "b" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button"));
+      fireEvent.click(screen.getByRole("button", { name: /Exportar cues|Export cues/ }));
     });
     expect(api.captureCuePack).toHaveBeenCalledWith({ regionId: "b", clipIds: ["m1"], cueIds: [] });
     expect(api.exportCuePack).toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe("reference mode UI", () => {
     useSongStore.setState({ song: songView(REFERENCE) });
     render(<ReferenceBanner />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button"));
+      fireEvent.click(screen.getByRole("button", { name: /Exportar cues|Export cues/ }));
     });
     expect(api.exportCuePack).not.toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toContain(i18n.t("reference.noCues"));
@@ -177,6 +177,17 @@ describe("a reference song inside a normal session", () => {
     expect(screen.getByRole("status").textContent).toContain("Primera");
     expect(screen.getByRole("status").textContent).not.toContain("Segunda");
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("the banner can be folded and keeps the export button", () => {
+    act(() => useSongStore.getState().setSong(songView(REFERENCE)));
+    render(<ReferenceBanner size="wide" />);
+    expect(screen.getByRole("status").textContent).toContain("Mi canción");
+    fireEvent.click(screen.getByRole("button", { name: /Ocultar el aviso|Hide the notice/ }));
+    expect(screen.getByRole("status").textContent).not.toContain("Mi canción");
+    expect(screen.getByRole("button", { name: /Exportar cues|Export cues/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Mostrar el aviso|Show the notice/ }));
+    expect(screen.getByRole("status").textContent).toContain("Mi canción");
   });
 
   it("no banner and no chip in a plain session", () => {

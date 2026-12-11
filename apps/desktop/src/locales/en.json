@@ -4653,7 +4653,9 @@
     "chipTitle": "Reference version: only cues, MIDI clips and automation can be added",
     "bannerSongs_one": "One reference song (read-only)",
     "bannerSongs_other": "{{count}} reference songs (read-only)",
-    "bannerSongsBody": "{{names}}. Their audio, markers and tempos are locked; the rest of the session edits as usual."
+    "bannerSongsBody": "{{names}}. Their audio, markers and tempos are locked; the rest of the session edits as usual.",
+    "hideBanner": "Hide the notice",
+    "showBanner": "Show the notice"
   },
   "nativeDialogs": {
     "referenceTrackName": "Reference",

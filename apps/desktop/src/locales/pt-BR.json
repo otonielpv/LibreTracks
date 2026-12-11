@@ -4654,7 +4654,9 @@
     "bannerSongs_one": "Uma música de referência (somente leitura)",
     "bannerSongs_other": "{{count}} músicas de referência (somente leitura)",
     "bannerSongsBody": "{{names}}. O áudio, as marcas e os andamentos delas estão bloqueados; o resto da sessão se edita normalmente.",
-    "bannerSongs_many": "{{count}} músicas de referência (somente leitura)"
+    "bannerSongs_many": "{{count}} músicas de referência (somente leitura)",
+    "hideBanner": "Ocultar o aviso",
+    "showBanner": "Mostrar o aviso"
   },
   "nativeDialogs": {
     "referenceTrackName": "Referência",
