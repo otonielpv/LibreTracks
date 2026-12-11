@@ -1134,6 +1134,13 @@ export type VideoClipProps = {
   color: string | null;
 };
 
+/** `reference.json` of a session opened from a reference package. */
+export type ReferenceInfo = {
+  version: number;
+  sourceTitle: string;
+  renderedAt: string;
+};
+
 export type SongView = {
   id: string;
   title: string;
@@ -1159,6 +1166,9 @@ export type SongView = {
   /** Name of the loaded session folder. Absent on snapshots from before the
    * session name was surfaced, or when no session is loaded from disk. */
   sessionName?: string | null;
+  /** Present when the session came from a reference package: read-only mode
+   * (plan reference-mode). The backend enforces it; the UI mirrors it. */
+  reference?: ReferenceInfo | null;
   projectRevision: number;
 };
 

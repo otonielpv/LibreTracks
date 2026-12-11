@@ -7,6 +7,7 @@
   "exports": {
     "./models": "./src/models.ts",
     "./desktopApi": "./src/desktopApi.ts",
+    "./guestCommandTable": "./src/guestCommandTable.ts",
     "./timelineMath": "./src/timelineMath.ts",
     "./gridMode": "./src/gridMode.ts",
     "./meterBallistics": "./src/meterBallistics.ts",

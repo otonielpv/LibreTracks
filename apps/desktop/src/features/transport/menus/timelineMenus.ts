@@ -71,6 +71,7 @@ import {
 import { AUTOMATION_TRACK_ID, PITCH_TRACK_ID, TEMPO_TRACK_ID } from "../library/pendingAudioImports";
 import { useTimelineUIStore } from "../uiStore";
 import { useReferenceExportStore } from "../reference/referenceExportStore";
+import { referenceBlockedNow } from "../reference/useReferenceMode";
 import {
   findPreviousFolderTrack,
   findTrack,
@@ -635,7 +636,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           label: t("transport.menu.exportSong", {
             defaultValue: "Exportar Cancion",
           }),
-          disabled: isGuestMirrorMode(),
+          disabled: isGuestMirrorMode() || referenceBlockedNow("export_region_as_package"),
           onSelect: () => {
             d.setExportSongTarget({
               regionId: region.id,
@@ -648,7 +649,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           : [
               {
                 label: t("reference.menuEntry"),
-                disabled: isGuestMirrorMode(),
+                disabled: isGuestMirrorMode() || referenceBlockedNow("export_reference_package"),
                 onSelect: () =>
                   useReferenceExportStore
                     .getState()
@@ -657,7 +658,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
             ]),
         {
           label: t("transport.menu.renderSong"),
-          disabled: isGuestMirrorMode(),
+          disabled: isGuestMirrorMode() || referenceBlockedNow("render_song_audio"),
           onSelect: () => {
             openRenderSong({ regionId: region.id, regionName: region.name });
           },

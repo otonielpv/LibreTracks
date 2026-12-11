@@ -1817,7 +1817,7 @@ impl DesktopSession {
     ) -> Result<Option<SongView>, DesktopError> {
         let started_at = Instant::now();
         let song_view = self.engine.song().map(|song| {
-            song_to_view(
+            let mut view = song_to_view(
                 song,
                 &self.automation,
                 &self.automation_run_counts,
@@ -1825,7 +1825,9 @@ impl DesktopSession {
                 self.project_revision,
                 self.song_dir.as_deref(),
                 include_waveforms,
-            )
+            );
+            view.reference = self.reference.clone();
+            view
         });
         let build_micros = started_at.elapsed().as_micros();
         let build_ms = build_micros / 1000;

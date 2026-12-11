@@ -1,0 +1,41 @@
+.lt-reference-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.35rem 0.75rem;
+  border-bottom: 1px solid rgb(var(--lt-accent-rgb) / 0.3);
+  background: rgb(var(--lt-accent-rgb) / 0.12);
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+  font: 500 12px/1.3 "Space Grotesk", sans-serif;
+}
+
+.lt-reference-banner strong {
+  font-weight: 700;
+}
+
+.lt-reference-banner-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.lt-reference-banner select,
+.lt-reference-banner button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.4);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* short: la franja se queda en una línea y la explicación se recorta. */
+.lt-reference-banner[data-size="short"] .lt-reference-banner-text span {
+  display: none;
+}
+
+/* Tacto solo en la app móvil: objetivos de 44 px. */
+.lt-reference-banner[data-touch="true"] select,
+.lt-reference-banner[data-touch="true"] button {
+  min-height: 44px;
+}

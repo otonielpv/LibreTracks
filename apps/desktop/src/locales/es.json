@@ -4710,7 +4710,15 @@
     "export": "Exportar",
     "close": "Cerrar",
     "cancelExport": "Cancelar",
-    "menuEntry": "Exportar versión de referencia…"
+    "menuEntry": "Exportar versión de referencia…",
+    "banner": "Versión de referencia (solo lectura)",
+    "bannerBody": "Viene de \"{{name}}\". Puedes añadir cues, clips MIDI y automatizaciones; el audio, las marcas, los tempos y la mezcla están bloqueados.",
+    "exportCues": "Exportar cues…",
+    "exportCuesFor": "Canción a exportar",
+    "exportedCues": "Cues exportados: {{name}}",
+    "noCues": "Todavía no hay cues ni clips MIDI que exportar.",
+    "readOnlyError": "Esta es una versión de referencia de solo lectura: solo se pueden editar cues, clips MIDI y automatizaciones.",
+    "blockedTitle": "No disponible en una versión de referencia"
   },
   "nativeDialogs": {
     "referenceTrackName": "Referencia",

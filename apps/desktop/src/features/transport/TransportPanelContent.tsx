@@ -212,6 +212,7 @@ import { createMidiClipHandlers } from "./midi/midiClipHandlers";
 import { CueAssignDialog } from "./cues/CueAssignDialog";
 import { ApplyCuesDialog } from "./cues/ApplyCuesDialog";
 import { ReferenceExportDialog } from "./reference/ReferenceExportDialog";
+import { ReferenceBanner } from "./reference/ReferenceBanner";
 import { CuePackEditor } from "./cues/CuePackEditor";
 import { CueImportDialog } from "./cues/CueImportDialog";
 import { CueLibraryPanel } from "./cues/CueLibraryPanel";
@@ -6457,6 +6458,7 @@ export function TransportPanelContent() {
         <StructureGuardDialog onEditOriginal={structureHandlers.editOriginal} />
         <SongStructurePanel handlers={structureHandlers} />
 
+        <ReferenceBanner />
         <TimelineTopbar
           runShortcutAction={runShortcutAction}
           openTopMenu={openTopMenu}

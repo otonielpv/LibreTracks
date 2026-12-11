@@ -1,5 +1,6 @@
 import { VideoOutputBadge } from "../video/VideoOutputBadge";
 import { useReferenceExportStore } from "../reference/referenceExportStore";
+import { referenceBlockedNow } from "../reference/useReferenceMode";
 import { useEffect, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -477,7 +478,7 @@ export function TimelineTopbar({
                 <button
                   type="button"
                   role="menuitem"
-                  disabled={!canPersistProject && !learnModeActive}
+                  disabled={(!canPersistProject && !learnModeActive) || referenceBlockedNow("export_session_package")}
                   onClick={() => onTopMenuAction(onExportSession)}
                 >
                   <span>
@@ -490,7 +491,7 @@ export function TimelineTopbar({
                   <button
                     type="button"
                     role="menuitem"
-                    disabled={!canPersistProject}
+                    disabled={!canPersistProject || referenceBlockedNow("export_reference_session")}
                     onClick={() =>
                       onTopMenuAction(() => useReferenceExportStore.getState().open({ kind: "session" }))
                     }
@@ -498,7 +499,7 @@ export function TimelineTopbar({
                     <span>{t("reference.menuEntry")}</span>
                   </button>
                 ) : null}
-                <button type="button" role="menuitem" disabled={!canPersistProject}
+                <button type="button" role="menuitem" disabled={!canPersistProject || referenceBlockedNow("render_song_audio")}
                   onClick={() => onTopMenuAction(() => openRenderSong({ regionId: "", regionName: "" }))}>
                   <span>{t("transport.renderModal.renderSession")}</span>
                 </button>

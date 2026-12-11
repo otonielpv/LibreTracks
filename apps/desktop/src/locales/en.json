@@ -4639,7 +4639,15 @@
     "export": "Export",
     "close": "Close",
     "cancelExport": "Cancel",
-    "menuEntry": "Export reference version…"
+    "menuEntry": "Export reference version…",
+    "banner": "Reference version (read-only)",
+    "bannerBody": "From \"{{name}}\". You can add cues, MIDI clips and automation; audio, markers, tempos and mix are locked.",
+    "exportCues": "Export cues…",
+    "exportCuesFor": "Song to export",
+    "exportedCues": "Cues exported: {{name}}",
+    "noCues": "There are no cues or MIDI clips to export yet.",
+    "readOnlyError": "This is a read-only reference version: only cues, MIDI clips and automation can be edited.",
+    "blockedTitle": "Not available in a reference version"
   },
   "nativeDialogs": {
     "referenceTrackName": "Reference",

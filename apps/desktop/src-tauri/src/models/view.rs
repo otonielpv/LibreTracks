@@ -153,6 +153,11 @@ pub struct SongView {
     /// the user-facing project name.
     pub session_name: Option<String>,
     pub project_revision: u64,
+    /// Set when the session came from a reference package (plan
+    /// `reference-mode`): the UI shows the read-only banner and disables what
+    /// the backend refuses. Filled by the session, not by `song_to_view`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<libretracks_project::reference::ReferenceMeta>,
 }
 
 /// A MIDI clip in view space. `events` are passed through unchanged — the
@@ -999,6 +1004,7 @@ pub(crate) fn song_to_view(
             .and_then(|dir| dir.file_name())
             .map(|name| name.to_string_lossy().into_owned()),
         project_revision,
+        reference: None,
     }
 }
 

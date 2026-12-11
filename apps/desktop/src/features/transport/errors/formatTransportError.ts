@@ -10,6 +10,9 @@ const REGION_OVERLAP_PATTERN =
 // keeps the same pattern to open the "Edit original?" dialog).
 const STRUCTURE_LOCKED_PATTERN = /song structure locked: (\S+) arrangement=(.*)$/;
 
+// Must match `DesktopError::ReferenceReadOnly` (infra/error.rs).
+const REFERENCE_READ_ONLY_PATTERN = /reference read only: (\S+)/;
+
 function regionName(song: SongView | null, regionId: string): string | null {
   return song?.regions.find((region) => region.id === regionId)?.name ?? null;
 }
@@ -120,6 +123,10 @@ export function formatTransportError(
       firstSong: namedRegion(song, regionOverlap[1], t),
       secondSong: namedRegion(song, regionOverlap[2], t),
     });
+  }
+
+  if (REFERENCE_READ_ONLY_PATTERN.test(raw)) {
+    return t("reference.readOnlyError");
   }
 
   const structureLocked = STRUCTURE_LOCKED_PATTERN.exec(raw);
