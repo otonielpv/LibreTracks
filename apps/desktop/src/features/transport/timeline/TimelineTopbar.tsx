@@ -1,3 +1,4 @@
+import { useTimelineUIStore } from "../uiStore";
 import { VideoOutputBadge } from "../video/VideoOutputBadge";
 import { useReferenceExportStore } from "../reference/referenceExportStore";
 import { referenceBlockedNow } from "../reference/useReferenceMode";
@@ -574,6 +575,13 @@ export function TimelineTopbar({
                   onClick={() => onTopMenuAction(openMixSceneEditor)}
                 >
                   <span>{t("transport.menu.mixScenes")}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => onTopMenuAction(() => useTimelineUIStore.getState().setFocusMode(true))}
+                >
+                  <span>{t("timelineTopbar.hideBars")}</span>
                 </button>
                 <div className="lt-top-menu-separator" aria-hidden="true" />
                 {/* Salir desde ARCHIVO: guarda, avisa de que esta guardado y

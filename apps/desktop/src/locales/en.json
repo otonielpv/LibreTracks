@@ -2805,7 +2805,8 @@
     "midiInputWaiting": "MIDI controller disconnected",
     "midiOutputWaiting": "MIDI output disconnected",
     "midiReconnect": "Reconnect",
-    "midiWaitingTitle": "The selected MIDI device is missing. It reconnects by itself as soon as you plug it back in; no need to open Settings."
+    "midiWaitingTitle": "The selected MIDI device is missing. It reconnects by itself as soon as you plug it back in; no need to open Settings.",
+    "hideBars": "Hide top bars"
   },
   "idleWake": {
     "title": "The app was idle",
@@ -3636,6 +3637,12 @@
       "song": "Song",
       "mix": "Mix",
       "pads": "Pads"
+    },
+    "focus": {
+      "enter": "Focus",
+      "exit": "Close",
+      "enterTitle": "Hide the top bars to see only the essentials",
+      "exitTitle": "Show the top bars again"
     }
   },
   "simpleLyrics": {

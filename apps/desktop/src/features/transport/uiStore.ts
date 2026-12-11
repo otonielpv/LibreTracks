@@ -154,6 +154,9 @@ function stepViewMode(current: ViewMode, step: 1 | -1): ViewMode {
 
 type TimelineUIState = {
   navigationCollapsed: boolean;
+  /** Modo enfoque del Setlist: oculta las barras superiores para ver solo lo esencial en directo. Solo de sesión. */
+  focusMode: boolean;
+  setFocusMode: (focusMode: boolean) => void;
   /** Carril de automatización de tempo (como la envolvente de Ableton) en la
    * vista principal. Preferencia de este equipo. */
   tempoLaneVisible: boolean;
@@ -284,6 +287,8 @@ export const useTimelineUIStore = create<TimelineUIState>()(
       try { window.localStorage.setItem("lt-tempo-lane-visible", String(tempoLaneVisible)); }
       catch {}
     },
+    focusMode: false,
+    setFocusMode: (focusMode) => set({ focusMode }),
     toggleNavigation: () => {
       const navigationCollapsed = !get().navigationCollapsed;
       set({ navigationCollapsed });

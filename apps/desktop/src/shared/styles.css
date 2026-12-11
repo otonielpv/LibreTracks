@@ -16023,3 +16023,9 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   flex: 1 1 auto;
   padding-inline: 0.6rem;
 }
+
+/* Modo enfoque del Setlist: sin barras superiores, solo lo esencial en directo. */
+.lt-daw-shell.is-focus-mode .lt-topbar,
+.lt-daw-shell.is-focus-mode .lt-timeline-topline {
+  display: none;
+}

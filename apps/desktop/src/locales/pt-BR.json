@@ -2805,7 +2805,8 @@
     "midiInputWaiting": "Controlador MIDI desconectado",
     "midiOutputWaiting": "Saída MIDI desconectada",
     "midiReconnect": "Reconectar",
-    "midiWaitingTitle": "O dispositivo MIDI selecionado não está presente. Ele se reconecta sozinho assim que você o plugar de novo; não precisa abrir as Configurações."
+    "midiWaitingTitle": "O dispositivo MIDI selecionado não está presente. Ele se reconecta sozinho assim que você o plugar de novo; não precisa abrir as Configurações.",
+    "hideBars": "Ocultar barras superiores"
   },
   "idleWake": {
     "title": "O app estava ocioso",
@@ -3636,6 +3637,12 @@
       "song": "Música",
       "mix": "Mix",
       "pads": "Pads"
+    },
+    "focus": {
+      "enter": "Foco",
+      "exit": "Fechar",
+      "enterTitle": "Ocultar as barras superiores para ver só o essencial",
+      "exitTitle": "Mostrar as barras superiores de novo"
     }
   },
   "simpleLyrics": {

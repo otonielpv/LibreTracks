@@ -1098,6 +1098,7 @@ export function TransportPanelContent() {
     (state) => state.setMissingMediaOpen,
   );
   const viewMode = useTimelineUIStore((state) => state.viewMode);
+  const focusMode = useTimelineUIStore((state) => state.focusMode);
   const setViewMode = useTimelineUIStore((state) => state.setViewMode);
   const toggleViewMode = useTimelineUIStore((state) => state.toggleViewMode);
   const toggleViewModeBackward = useTimelineUIStore(
@@ -6447,7 +6448,7 @@ export function TransportPanelContent() {
   return (
     <Profiler id="transport-panel" onRender={handlePanelRender}>
       <div
-        className={`lt-daw-shell ${midiLearnMode !== null ? "is-midi-learn-active" : ""} ${isShellBusy ? "is-busy" : ""}`}
+        className={`lt-daw-shell ${midiLearnMode !== null ? "is-midi-learn-active" : ""} ${isShellBusy ? "is-busy" : ""} ${focusMode && viewMode === "setlist" ? "is-focus-mode" : ""}`}
         ref={panelRef}
         onContextMenu={(event) => event.preventDefault()}
       >
