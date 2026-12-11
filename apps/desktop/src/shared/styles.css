@@ -16029,3 +16029,21 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
 .lt-daw-shell.is-focus-mode .lt-timeline-topline {
   display: none;
 }
+
+.lt-focus-exit {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgb(var(--lt-c-3a3a3a, 58 58 58));
+  border-radius: 4px;
+  background: rgb(var(--lt-c-1c1b1b, 28 27 27) / 0.92);
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

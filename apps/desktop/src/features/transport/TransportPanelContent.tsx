@@ -146,6 +146,7 @@ import { SongStructurePanel } from "./structure/SongStructurePanel";
 import { openStructureGuardFromError } from "./structure/structureGuard";
 import { createStructureHandlers } from "./structure/structureHandlers";
 import { TimelineToolbar } from "./timeline/TimelineToolbar";
+import { FocusModeExit } from "./shell/FocusModeExit";
 import { TimelineTopbar } from "./timeline/TimelineTopbar";
 import { PadsPopover } from "./panels/PadsPopover";
 import { RhythmDock, RhythmViewButton } from "./rhythm/RhythmDock";
@@ -6448,7 +6449,7 @@ export function TransportPanelContent() {
   return (
     <Profiler id="transport-panel" onRender={handlePanelRender}>
       <div
-        className={`lt-daw-shell ${midiLearnMode !== null ? "is-midi-learn-active" : ""} ${isShellBusy ? "is-busy" : ""} ${focusMode && viewMode === "setlist" ? "is-focus-mode" : ""}`}
+        className={`lt-daw-shell ${midiLearnMode !== null ? "is-midi-learn-active" : ""} ${isShellBusy ? "is-busy" : ""} ${focusMode ? "is-focus-mode" : ""}`}
         ref={panelRef}
         onContextMenu={(event) => event.preventDefault()}
       >
@@ -6460,6 +6461,7 @@ export function TransportPanelContent() {
         <SongStructurePanel handlers={structureHandlers} />
 
         <ReferenceBanner />
+        <FocusModeExit />
         <TimelineTopbar
           runShortcutAction={runShortcutAction}
           openTopMenu={openTopMenu}
