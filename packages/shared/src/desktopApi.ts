@@ -1719,6 +1719,23 @@ export async function exportRegionAsPackage(
   });
 }
 
+/**
+ * Exporta una canción como paquete de REFERENCIA (`.ltpkg`): un WAV con su
+ * mezcla más marcas, tempos, letra y MIDI. `false` si se cancela. Progreso por
+ * `listenToSessionExportProgress`; cancelar con `cancelRenderSongAudio`.
+ */
+export async function exportReferencePackage(
+  regionId: string,
+  includeClick = false,
+): Promise<boolean> {
+  return invokeCommand<boolean>("export_reference_package", { regionId, includeClick });
+}
+
+/** Lo mismo para la sesión entera (`.ltset`): un WAV por canción. */
+export async function exportReferenceSession(includeClick = false): Promise<boolean> {
+  return invokeCommand<boolean>("export_reference_session", { includeClick });
+}
+
 /** Videos an export would carry (paso 12): one song, or the session (null). */
 export async function getVideoExportPayload(regionId: string | null): Promise<VideoExportPayload> {
   return invokeCommand<VideoExportPayload>("video_export_payload", { regionId });

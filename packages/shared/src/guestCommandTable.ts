@@ -332,6 +332,8 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   start_import_external_project_from_path: "blocked",
   create_clips_with_auto_tracks: "blocked",
   export_region_as_package_at: "blocked",
+  export_reference_package: "blocked",
+  export_reference_session: "blocked",
   answer_video_import_question: "blocked",
   cancel_measure_song_loudness: "blocked",
   cancel_render_song_audio: "blocked",

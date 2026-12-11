@@ -1,4 +1,5 @@
 import { VideoOutputBadge } from "../video/VideoOutputBadge";
+import { useReferenceExportStore } from "../reference/referenceExportStore";
 import { useEffect, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -485,6 +486,18 @@ export function TimelineTopbar({
                     })}
                   </span>
                 </button>
+                {!isMobileApp ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!canPersistProject}
+                    onClick={() =>
+                      onTopMenuAction(() => useReferenceExportStore.getState().open({ kind: "session" }))
+                    }
+                  >
+                    <span>{t("reference.menuEntry")}</span>
+                  </button>
+                ) : null}
                 <button type="button" role="menuitem" disabled={!canPersistProject}
                   onClick={() => onTopMenuAction(() => openRenderSong({ regionId: "", regionName: "" }))}>
                   <span>{t("transport.renderModal.renderSession")}</span>

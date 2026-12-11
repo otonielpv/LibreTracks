@@ -584,6 +584,8 @@ pub fn run() {
             commands::project::export_region_as_package,
             commands::project::export_region_as_package_at,
             commands::project::video_export_payload,
+            commands::reference_export::export_reference_package,
+            commands::reference_export::export_reference_session,
             commands::render::render_song_audio,
             commands::render::cancel_render_song_audio,
             commands::level_songs::measure_song_loudness,

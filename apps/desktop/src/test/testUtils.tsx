@@ -56,6 +56,7 @@ import { useCollectFilesStore } from "../features/transport/collectFiles/collect
 import { useMixSceneEditorStore } from "../features/transport/panels/mixScenes/mixSceneEditorStore";
 import { useTrackEqStore } from "../features/transport/eq/trackEqStore";
 import { useRenderStore } from "../features/transport/render/renderStore";
+import { useReferenceExportStore } from "../features/transport/reference/referenceExportStore";
 import {
   useBatchSongAnalysisStore,
   useSongAnalysisStore,
@@ -487,6 +488,7 @@ beforeEach(async () => {
   // El modal de renderizar se abre desde un store; sin cerrarlo, una prueba
   // que lo abra lo dejaria abierto encima de la siguiente.
   useRenderStore.setState({ target: null });
+  useReferenceExportStore.setState({ target: null });
   useLevelSongsStore.setState({ open: false });
   resetCueLibraryStore();
   resetApplyCuesStore();

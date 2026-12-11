@@ -15,6 +15,7 @@ pub use disk_space::{
 mod importer;
 mod package;
 mod prepared_audio;
+pub mod reference;
 mod session_package;
 mod session_sample_rate;
 mod song_store;
@@ -41,6 +42,7 @@ pub use package::{
     PackageLibraryAssetEntry, SongImportTrackMode, SongPackageExport, SongPackageImportResult,
     StagedPackageAudio,
     export_region_as_package_with_options, export_region_as_package_with_progress,
+    export_region_as_package_with_reference,
     extract_song_package_from_reader_with_options,
     PackageVideoEntry, video_clips_in_region,
 };
@@ -50,7 +52,7 @@ pub use session_package::{
     SessionPackageAudio,
     export_session_as_package, extract_session_package, extract_session_package_from_reader,
     ExtractedSessionPackage,
-    export_session_as_package_with_options, extract_session_package_from_reader_with_options,
+    export_session_as_package_with_options, export_session_as_package_with_reference, extract_session_package_from_reader_with_options,
     package_video_payload, session_video_payload, ExtractOptions, PackageVideoPayload,
     SessionPackageExport, SidecarFile,
 };

@@ -94,6 +94,10 @@ struct SessionPackageManifest {
     /// stops it from opening (and re-saving) the session without its videos.
     #[serde(default)]
     bundled_video: bool,
+    /// Present when this is a reference package (plan `reference-mode`).
+    /// Additive: an older reader ignores it and opens a normal session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reference: Option<crate::reference::ReferenceMeta>,
 }
 
 /// A project file that travels alongside the session document but whose
@@ -918,6 +922,26 @@ pub fn export_session_as_package_with_options(
     include_video: bool,
     on_progress: impl FnMut(usize, usize),
 ) -> Result<SessionPackageExport, ProjectError> {
+    export_session_as_package_with_reference(
+        cache_root, song_dir, song, sidecars, output_path, audio_mode, include_video, None,
+        on_progress,
+    )
+}
+
+/// [`export_session_as_package_with_options`] stamping the manifest with
+/// `reference` when this is a reference package.
+#[allow(clippy::too_many_arguments)]
+pub fn export_session_as_package_with_reference(
+    cache_root: &Path,
+    song_dir: &Path,
+    song: &Song,
+    sidecars: &[SidecarFile],
+    output_path: &Path,
+    audio_mode: SessionPackageAudio,
+    include_video: bool,
+    reference: Option<&crate::reference::ReferenceMeta>,
+    on_progress: impl FnMut(usize, usize),
+) -> Result<SessionPackageExport, ProjectError> {
     let result = write_session_package(
         cache_root,
         song_dir,
@@ -926,6 +950,7 @@ pub fn export_session_as_package_with_options(
         output_path,
         audio_mode,
         include_video,
+        reference,
         on_progress,
     );
     remove_partial_output_on_error(&result, output_path);
@@ -1000,6 +1025,7 @@ fn write_session_package(
     output_path: &Path,
     audio_mode: SessionPackageAudio,
     include_video: bool,
+    reference: Option<&crate::reference::ReferenceMeta>,
     mut on_progress: impl FnMut(usize, usize),
 ) -> Result<SessionPackageExport, ProjectError> {
     let include_audio = audio_mode.bundles_audio();
@@ -1299,6 +1325,7 @@ fn write_session_package(
             _ => None,
         },
         bundled_video: !planned_videos.is_empty(),
+        reference: reference.cloned(),
     };
     zip.start_file("manifest.json", deflated)
         .map_err(crate::song_store::zip_error)?;
@@ -2019,6 +2046,7 @@ mod tests {
                 prepared_sample_rate: None,
                 prepared_format: None,
                 bundled_video: false,
+                reference: None,
             })
             .expect("manifest");
             writer.start_file("manifest.json", options).expect("start");
@@ -2813,6 +2841,7 @@ mod tests {
             prepared_sample_rate: None,
             prepared_format: None,
             bundled_video: false,
+            reference: None,
 };
         zip.write_all(&serde_json::to_vec(&manifest).unwrap())
             .expect("write");
@@ -2838,6 +2867,7 @@ mod tests {
             prepared_sample_rate: None,
             prepared_format: None,
             bundled_video: false,
+            reference: None,
 };
         zip.write_all(&serde_json::to_vec(&manifest).unwrap())
             .expect("write");

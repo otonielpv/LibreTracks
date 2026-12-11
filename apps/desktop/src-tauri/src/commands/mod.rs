@@ -18,6 +18,7 @@ pub mod pads;
 pub mod pco;
 pub mod rhythm;
 pub mod project;
+pub mod reference_export;
 pub mod render;
 pub mod render_automation;
 pub mod render_encode;

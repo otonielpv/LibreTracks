@@ -159,10 +159,10 @@ struct RenderProgressPayload {
 }
 
 /// Released on drop so an early return or a panic never leaves renders locked.
-struct ActiveRender;
+pub(crate) struct ActiveRender;
 
 impl ActiveRender {
-    fn acquire() -> Option<Self> {
+    pub(crate) fn acquire() -> Option<Self> {
         RENDER_ACTIVE
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .ok()?;
@@ -415,6 +415,88 @@ fn ensure_space_for_render(
 /// Remove whatever a failed or cancelled render left at the write path.
 fn discard_target(target: &ExportTarget) {
     let _ = std::fs::remove_file(target.write_path());
+}
+
+/// Whether the user asked to cancel the render in progress.
+pub(crate) fn render_cancelled() -> bool {
+    RENDER_CANCEL.load(Ordering::Acquire)
+}
+
+/// Everything needed to bounce ONE song's mix to a WAV file, for the reference
+/// export. The caller holds the [`ActiveRender`] guard for the whole job.
+pub(crate) struct MixWavJob<'a> {
+    pub emit: &'a dyn Fn(f64, &'static str),
+    pub song_dir: &'a Path,
+    pub song: &'a libretracks_core::Song,
+    pub settings: &'a crate::infra::settings::AppSettings,
+    pub engine_rate: u32,
+    pub staging_root: &'a Path,
+    pub automation: Option<&'a crate::audio::automation::AutomationDocument>,
+    pub pads_dir: String,
+    pub include_click: bool,
+    pub pad_label: String,
+}
+
+/// Render a song's mix (mixer and automation applied, 16-bit stereo WAV) to
+/// `write_path`. Same path as "Render audio": `RenderJob` with a mix request.
+pub(crate) fn render_region_mix_wav(
+    job: &MixWavJob<'_>,
+    region_id: &str,
+    file_name: &str,
+    write_path: &Path,
+    render: impl FnMut(&RenderRequest, &mut dyn FnMut(f64) -> bool) -> Result<lt_audio_engine_v2::RenderReport, RenderError>,
+) -> Result<RenderSongAudioResult, JobError> {
+    let request = RenderSongAudioRequest {
+        region_id: region_id.to_string(),
+        scope: RenderScope::Song,
+        track_ids: job
+            .song
+            .tracks
+            .iter()
+            .filter(|track| track.kind == libretracks_core::TrackKind::Audio)
+            .map(|track| track.id.clone())
+            .collect(),
+        mode: RenderMode::Mix,
+        format: RenderSampleFormat::Pcm16,
+        file_type: RenderFileType::Wav,
+        mp3_bitrate: default_mp3_bitrate(),
+        sample_rate: None,
+        channels: 2,
+        normalize: false,
+        apply_mixer: true,
+        include_metronome: job.include_click,
+        include_voice_guide: false,
+        tracks_pan: 0.0,
+        metronome_pan: 0.0,
+        voice_guide_pan: 0.0,
+        file_name: file_name.to_string(),
+        metronome_label: default_metronome_label(),
+        voice_guide_label: default_voice_guide_label(),
+        apply_automation: job.automation.is_some(),
+        pad_label: job.pad_label.clone(),
+    };
+    RenderJob {
+        emit: job.emit,
+        request: &request,
+        song_dir: job.song_dir,
+        song: job.song,
+        settings: job.settings,
+        engine_rate: job.engine_rate,
+        voices_dir: None,
+        custom_cues_dir: None,
+        staging_root: job.staging_root,
+        automation: job.automation,
+        pads_dir: job.pads_dir.clone(),
+    }
+    .run_with_renderer(write_path, render)
+}
+
+/// The real engine renderer, for callers outside this module.
+pub(crate) fn engine_renderer(
+    request: &RenderRequest,
+    on_progress: &mut dyn FnMut(f64) -> bool,
+) -> Result<lt_audio_engine_v2::RenderReport, RenderError> {
+    lt_audio_engine_v2::render_offline(request, on_progress)
 }
 
 #[derive(Debug)]
@@ -863,6 +945,11 @@ async fn pick_render_target(
     pick_export_target_async(app, &crate::infra::ui_text::ui_text("nativeDialogs.renderAudio"), filter, &[extension], suggested).await
 }
 
+/// RENDER_ACTIVE and RENDER_CANCEL are global: tests that take the render
+/// guard (here and in `reference_export`) must not overlap.
+#[cfg(test)]
+pub(crate) static RENDER_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1186,6 +1273,7 @@ mod tests {
 
     #[test]
     fn only_one_render_runs_at_a_time() {
+        let _serial = RENDER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let first = ActiveRender::acquire().expect("free");
         assert!(ActiveRender::acquire().is_none());
         drop(first);

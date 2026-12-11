@@ -184,6 +184,9 @@ struct SongPackageManifest {
     video_library_meta: Vec<PackageVideoEntry>,
     #[serde(default)]
     bundled_video: bool,
+    /// Present when this is a reference package (plan `reference-mode`). Additive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reference: Option<crate::reference::ReferenceMeta>,
     /// The song's captured original and arrangements, untouched (positions in
     /// the coordinates of the session it came from: placing it is adding
     /// `region start - origin`, the same as in that session). Absent in songs
@@ -421,6 +424,26 @@ pub fn export_region_as_package_with_progress(
     include_video: bool,
     on_progress: impl FnMut(usize, usize),
 ) -> Result<SongPackageExport, ProjectError> {
+    export_region_as_package_with_reference(
+        cache_root, song_dir, song, region_id, output_path, audio_mode, include_video, None,
+        on_progress,
+    )
+}
+
+/// Same as [`export_region_as_package_with_progress`], stamping the manifest
+/// with `reference` when this is a reference package.
+#[allow(clippy::too_many_arguments)]
+pub fn export_region_as_package_with_reference(
+    cache_root: &Path,
+    song_dir: &Path,
+    song: &Song,
+    region_id: &str,
+    output_path: &Path,
+    audio_mode: crate::SessionPackageAudio,
+    include_video: bool,
+    reference: Option<&crate::reference::ReferenceMeta>,
+    on_progress: impl FnMut(usize, usize),
+) -> Result<SongPackageExport, ProjectError> {
     let result = write_region_package(
         cache_root,
         song_dir,
@@ -429,6 +452,7 @@ pub fn export_region_as_package_with_progress(
         output_path,
         audio_mode,
         include_video,
+        reference,
         on_progress,
     );
     crate::session_package::remove_partial_output_on_error(&result, output_path);
@@ -443,6 +467,7 @@ fn write_region_package(
     output_path: &Path,
     audio_mode: crate::SessionPackageAudio,
     include_video: bool,
+    reference: Option<&crate::reference::ReferenceMeta>,
     mut on_progress: impl FnMut(usize, usize),
 ) -> Result<SongPackageExport, ProjectError> {
     let include_audio = !matches!(audio_mode, crate::SessionPackageAudio::Referenced);
@@ -651,6 +676,7 @@ fn write_region_package(
         region_cover_image: region.cover_image.clone(),
         region_loop: region.drum_loop.clone(),
         region_lyrics: region.lyrics.clone(),
+        reference: reference.cloned(),
     };
 
     // What does not travel inside the package is referenced by path, and a

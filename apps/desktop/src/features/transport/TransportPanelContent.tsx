@@ -211,6 +211,7 @@ import { buildMidiOutputSettings } from "./midi/midiOutputSettings";
 import { createMidiClipHandlers } from "./midi/midiClipHandlers";
 import { CueAssignDialog } from "./cues/CueAssignDialog";
 import { ApplyCuesDialog } from "./cues/ApplyCuesDialog";
+import { ReferenceExportDialog } from "./reference/ReferenceExportDialog";
 import { CuePackEditor } from "./cues/CuePackEditor";
 import { CueImportDialog } from "./cues/CueImportDialog";
 import { CueLibraryPanel } from "./cues/CueLibraryPanel";
@@ -6767,6 +6768,7 @@ export function TransportPanelContent() {
                 onCancel={cueLibraryHandlers.cancelAssignment}
               />
               <ApplyCuesDialog tracks={song?.tracks ?? []} scenes={song?.mixScenes ?? []} />
+              <ReferenceExportDialog />
               <CuePackEditor />
               <CueImportDialog tracks={song?.tracks ?? []} />
               <LibraryPanel

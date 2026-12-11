@@ -70,6 +70,7 @@ import {
 } from "../markerKinds";
 import { AUTOMATION_TRACK_ID, PITCH_TRACK_ID, TEMPO_TRACK_ID } from "../library/pendingAudioImports";
 import { useTimelineUIStore } from "../uiStore";
+import { useReferenceExportStore } from "../reference/referenceExportStore";
 import {
   findPreviousFolderTrack,
   findTrack,
@@ -642,6 +643,18 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
             });
           },
         },
+        ...(isMobileApp
+          ? []
+          : [
+              {
+                label: t("reference.menuEntry"),
+                disabled: isGuestMirrorMode(),
+                onSelect: () =>
+                  useReferenceExportStore
+                    .getState()
+                    .open({ kind: "song", regionId: region.id, regionName: region.name }),
+              },
+            ]),
         {
           label: t("transport.menu.renderSong"),
           disabled: isGuestMirrorMode(),

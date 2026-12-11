@@ -4701,7 +4701,19 @@
     "title": "LibreTracks ha tenido un error inesperado",
     "body": "El error se ha guardado en el registro. Reinicia la app y, si vuelve a pasar, avísanos adjuntando el registro de errores."
   },
+  "reference": {
+    "exportSongTitle": "Exportar versión de referencia: {{name}}",
+    "exportSessionTitle": "Exportar versión de referencia de la sesión",
+    "explanation": "Crea un paquete ligero: un WAV con la mezcla de cada canción, más marcas, tempos, letra y MIDI. Se abre en solo lectura: solo se pueden añadir cues, clips MIDI y automatizaciones.",
+    "includeClick": "Incluir el clic en el audio",
+    "progress": "Progreso de la exportación",
+    "export": "Exportar",
+    "close": "Cerrar",
+    "cancelExport": "Cancelar",
+    "menuEntry": "Exportar versión de referencia…"
+  },
   "nativeDialogs": {
+    "referenceTrackName": "Referencia",
     "addLibraryFolder": "Añadir carpeta a la biblioteca",
     "selectPackage": "Selecciona un paquete .ltpkg",
     "selectExternalProject": "Selecciona un proyecto externo (.rpp o .als)",

@@ -4630,7 +4630,19 @@
     "title": "LibreTracks hit an unexpected error",
     "body": "The error was saved to the log. Restart the app; if it keeps happening, please report it with your error log."
   },
+  "reference": {
+    "exportSongTitle": "Export reference version: {{name}}",
+    "exportSessionTitle": "Export reference version of the session",
+    "explanation": "Creates a light package: one WAV with the mix of each song, plus markers, tempos, lyrics and MIDI. It opens read-only: only cues, MIDI clips and automation can be added.",
+    "includeClick": "Include the click in the audio",
+    "progress": "Export progress",
+    "export": "Export",
+    "close": "Close",
+    "cancelExport": "Cancel",
+    "menuEntry": "Export reference version…"
+  },
   "nativeDialogs": {
+    "referenceTrackName": "Reference",
     "addLibraryFolder": "Add a folder to the library",
     "selectPackage": "Select an .ltpkg package",
     "selectExternalProject": "Select an external project (.rpp or .als)",
