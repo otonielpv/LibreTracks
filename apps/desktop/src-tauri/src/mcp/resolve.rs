@@ -3,7 +3,7 @@
 //! Pure and tested without an app. It reuses the repo's own vocabulary
 //! (`section_vocab`) and stem matcher (`track_matching`), never a copy.
 
-use libretracks_core::model::{Marker, Song, SongRegion, Track};
+use libretracks_core::model::{implicit_start_section_id, Marker, MarkerCategory, Song, SongRegion, Track};
 use libretracks_core::section_vocab::{canonical_section, marker_section_id};
 use libretracks_core::track_matching::{fold_text, match_stems};
 use serde_json::{json, Value};
@@ -267,6 +267,71 @@ pub fn markers_of<'a>(song: &'a Song, region: &SongRegion) -> Vec<&'a Marker> {
         .collect();
     markers.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
     markers
+}
+
+/// The sections an arrangement is built from, as (marker id, name), in order.
+/// With a saved structure they are the original's (the timeline may show an
+/// arranged copy); without one they come from the section marks, the same way
+/// capture will derive them (a start section «Inicio» when the first mark is
+/// not at the start). Capture still rejects any id it does not find, so a
+/// drift here can fail a call but never write a wrong arrangement.
+pub fn original_sections(song: &Song, region: &SongRegion) -> Vec<(String, String)> {
+    if let Some(structure) = &region.structure {
+        return structure
+            .sections
+            .iter()
+            .map(|s| {
+                let name = structure
+                    .original
+                    .section_markers
+                    .iter()
+                    .find(|m| m.id == s.marker_id)
+                    .map_or_else(|| "Inicio".to_string(), |m| m.name.clone());
+                (s.marker_id.clone(), name)
+            })
+            .collect();
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut last: Option<f64> = None;
+    for marker in markers_of(song, region)
+        .into_iter()
+        .filter(|m| m.category() == MarkerCategory::Section)
+    {
+        let relative = marker.start_seconds - region.start_seconds;
+        let start = if relative <= 0.05 { 0.0 } else { relative };
+        if last.is_none() && start > 0.0 {
+            out.push((implicit_start_section_id(&region.id), "Inicio".to_string()));
+            last = Some(0.0);
+        }
+        if last.is_some_and(|l| start - l < 1e-3) {
+            continue;
+        }
+        out.push((marker.id.clone(), marker.name.clone()));
+        last = Some(start);
+    }
+    out
+}
+
+/// One section by id or by name (accents and case ignored). Two sections with
+/// the same name are ambiguous: the message lists them with their ids.
+pub fn resolve_original_section(sections: &[(String, String)], query: &str) -> Result<String, String> {
+    let q = query.trim();
+    if let Some((id, _)) = sections.iter().find(|(id, _)| id == q) {
+        return Ok(id.clone());
+    }
+    let folded = fold_text(q);
+    let hits: Vec<&(String, String)> = sections.iter().filter(|(_, n)| fold_text(n) == folded).collect();
+    match hits.as_slice() {
+        [one] => Ok(one.0.clone()),
+        [] => Err(format!(
+            "No section named '{q}'. Sections: {:?}",
+            sections.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>()
+        )),
+        many => Err(format!(
+            "Section '{q}' is ambiguous; use its id: {:?}",
+            many.iter().map(|(id, n)| format!("{n} = {id}")).collect::<Vec<_>>()
+        )),
+    }
 }
 
 enum Pick {

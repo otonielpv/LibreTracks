@@ -6,7 +6,9 @@ use libretracks_core::model::{Song, SongRegion, Track};
 use libretracks_mcp::{PathGuard, ToolResult};
 use serde_json::{json, Value};
 
-use super::resolve::{resolve_song, songs_in_order, tracks_of};
+use libretracks_core::track_matching::fold_text;
+
+use super::resolve::{original_sections, resolve_original_section, resolve_song, songs_in_order, tracks_of};
 
 #[derive(Debug)]
 pub enum Step {
@@ -182,6 +184,121 @@ pub fn apply_arrangement(song: &Song, args: &Value) -> Planned {
         "apply_song_arrangement",
         json!({"regionId": region.id, "arrangementId": id}),
         json!({"song": region.name, "arrangement": wanted.unwrap_or("original")}),
+    ))
+}
+
+/// Create or update an arrangement: `sections` are the original's sections in
+/// the order they should play, repeats allowed. The same `name` updates that
+/// arrangement (its edited blocks keep their content when the block stays in
+/// the same place). `apply: true` also writes it to the timeline.
+pub fn save_arrangement(song: &Song, args: &Value) -> Planned {
+    let region = song_of(song, args)?;
+    let name = text(args, "name")?;
+    if name.eq_ignore_ascii_case("original") {
+        return fail("'original' is the song as it was; pick another name for the arrangement");
+    }
+    let wanted: Vec<&str> = args
+        .get("sections")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| ToolResult::error("'sections' must be a non-empty list of section names"))?;
+    let available = original_sections(song, region);
+    if available.is_empty() {
+        return fail(format!(
+            "'{}' has no section marks to arrange; create them first (create_section_marker)",
+            region.name
+        ));
+    }
+    let mut ids = Vec::new();
+    for query in &wanted {
+        ids.push(resolve_original_section(&available, query).map_err(ToolResult::error)?);
+    }
+
+    let saved: &[libretracks_core::model::Arrangement] =
+        region.structure.as_ref().map_or(&[], |s| s.arrangements.as_slice());
+    let existing = saved.iter().find(|a| a.name.trim().eq_ignore_ascii_case(name));
+    let arrangement_id = match existing {
+        Some(a) => a.id.clone(),
+        None => {
+            let slug: String = fold_text(name)
+                .chars()
+                .map(|c| if c.is_alphanumeric() { c } else { '-' })
+                .collect::<String>()
+                .trim_matches('-')
+                .to_string();
+            let base = format!("mcp-{slug}");
+            let mut candidate = base.clone();
+            let mut n = 2;
+            while saved.iter().any(|a| a.id == candidate) {
+                candidate = format!("{base}-{n}");
+                n += 1;
+            }
+            candidate
+        }
+    };
+    let old_blocks = existing.map(|a| a.blocks.as_slice()).unwrap_or(&[]);
+    let mut used: Vec<String> = Vec::new();
+    let mut blocks = Vec::new();
+    for (index, section) in ids.iter().enumerate() {
+        let kept = old_blocks
+            .get(index)
+            .filter(|b| &b.section_marker_id == section && !used.contains(&b.id))
+            .map(|b| b.id.clone());
+        let id = kept.unwrap_or_else(|| {
+            let mut n = index + 1;
+            loop {
+                let candidate = format!("{arrangement_id}-b{n}");
+                if !used.contains(&candidate) && !old_blocks.iter().any(|b| b.id == candidate) {
+                    break candidate;
+                }
+                n += 1;
+            }
+        });
+        used.push(id.clone());
+        blocks.push(json!({"id": id, "sectionMarkerId": section}));
+    }
+    let apply = args.get("apply").and_then(Value::as_bool).unwrap_or(false);
+    Ok(one(
+        "save_song_arrangement",
+        json!({
+            "regionId": region.id,
+            "arrangement": {"id": arrangement_id, "name": name, "blocks": blocks},
+            "apply": apply,
+        }),
+        json!({
+            "song": region.name, "arrangement": name, "updated": existing.is_some(),
+            "sections": wanted, "applied": apply,
+            "next": (!apply).then_some("Not applied yet: call apply_song_arrangement to hear it on the timeline."),
+        }),
+    ))
+}
+
+/// Delete a saved arrangement by name. If it is the applied one the song goes
+/// back to its original first (the command does it, in the same undo step).
+pub fn delete_arrangement(song: &Song, args: &Value) -> Planned {
+    let region = song_of(song, args)?;
+    let wanted = text(args, "arrangement")?;
+    let structure = region
+        .structure
+        .as_ref()
+        .ok_or_else(|| ToolResult::error(format!("'{}' has no saved arrangements", region.name)))?;
+    let hit = structure
+        .arrangements
+        .iter()
+        .find(|a| a.id == wanted || a.name.trim().eq_ignore_ascii_case(wanted))
+        .ok_or_else(|| {
+            let names: Vec<&str> = structure.arrangements.iter().map(|a| a.name.as_str()).collect();
+            ToolResult::error(format!("No arrangement named '{wanted}'. Available: {names:?}"))
+        })?;
+    Ok(one(
+        "delete_song_arrangement",
+        json!({"regionId": region.id, "arrangementId": hit.id}),
+        json!({
+            "song": region.name, "deleted": hit.name,
+            "wasApplied": structure.applied_arrangement_id.as_deref() == Some(hit.id.as_str()),
+            "undo": "Call undo to restore it.",
+        }),
     ))
 }
 
@@ -487,6 +604,137 @@ mod tests {
         let original = apply_arrangement(&s, &json!({"song": "Alfa"})).unwrap();
         assert!(commands(&original)[0].1["arrangementId"].is_null());
         assert!(apply_arrangement(&s, &json!({"song": "Alfa", "arrangement": "X"})).is_err());
+    }
+
+    fn song_with_sections() -> Song {
+        let mut s = song();
+        s.section_markers = [("verso", "Verso", "verse", 0.0), ("coro", "Coro", "chorus", 30.0), ("puente", "Puente", "bridge", 60.0)]
+            .iter()
+            .map(|(id, name, kind, at)| {
+                serde_json::from_value(json!({
+                    "id": id, "name": name, "kind": kind, "startSeconds": at, "digit": null
+                }))
+                .unwrap()
+            })
+            .collect();
+        s
+    }
+
+    fn block_sections(args: &Value) -> Vec<String> {
+        args["arrangement"]["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["sectionMarkerId"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn save_arrangement_maps_section_names_to_blocks_without_applying() {
+        let s = song_with_sections();
+        let plan = save_arrangement(
+            &s,
+            &json!({"song": "Alfa", "name": "Corto", "sections": ["verso", "Coro", "coro", "Puente"]}),
+        )
+        .unwrap();
+        let steps = commands(&plan);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].0, "save_song_arrangement");
+        assert_eq!(steps[0].1["regionId"], "r0");
+        assert_eq!(steps[0].1["apply"], false);
+        assert_eq!(steps[0].1["arrangement"]["id"], "mcp-corto");
+        assert_eq!(block_sections(&steps[0].1), ["verso", "coro", "coro", "puente"]);
+        let ids: Vec<&str> = steps[0].1["arrangement"]["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["id"].as_str().unwrap())
+            .collect();
+        let mut unique = ids.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), 4, "every block needs its own id: {ids:?}");
+
+        let applied = save_arrangement(
+            &s,
+            &json!({"song": "Alfa", "name": "Corto", "sections": ["Verso"], "apply": true}),
+        )
+        .unwrap();
+        assert_eq!(commands(&applied)[0].1["apply"], true);
+    }
+
+    #[test]
+    fn save_arrangement_refuses_what_it_cannot_place() {
+        let s = song_with_sections();
+        for args in [
+            json!({"song": "Alfa", "name": "X", "sections": ["Solo"]}),
+            json!({"song": "Alfa", "name": "X", "sections": []}),
+            json!({"song": "Alfa", "name": "Original", "sections": ["Verso"]}),
+            json!({"song": "Alfa", "sections": ["Verso"]}),
+            // Beta has no section marks at all.
+            json!({"song": "Beta", "name": "X", "sections": ["Verso"]}),
+        ] {
+            assert!(save_arrangement(&s, &args).is_err(), "{args}");
+        }
+        let mut twins = song_with_sections();
+        twins.section_markers[2].name = "Coro".into();
+        let err = match save_arrangement(&twins, &json!({"song": "Alfa", "name": "X", "sections": ["Coro"]})) {
+            Err(e) => e,
+            Ok(_) => panic!("ambiguous name must not plan"),
+        };
+        assert!(err.value.as_str().unwrap().contains("ambiguous"));
+        // The id disambiguates.
+        assert!(save_arrangement(&twins, &json!({"song": "Alfa", "name": "X", "sections": ["puente"]})).is_ok());
+    }
+
+    #[test]
+    fn updating_by_name_keeps_the_ids_of_blocks_that_stay_in_place_and_delete_finds_it() {
+        use libretracks_core::model::{Arrangement, ArrangementBlock, OriginalSection, OriginalSnapshot, SongStructure};
+        let mut s = song_with_sections();
+        let block = |id: &str, section: &str| ArrangementBlock {
+            id: id.into(),
+            section_marker_id: section.into(),
+            content: None,
+        };
+        let section = |id: &str, a: f64, b: f64| OriginalSection {
+            marker_id: id.into(),
+            start_seconds: a,
+            end_seconds: b,
+        };
+        s.regions[0].structure = Some(SongStructure {
+            original: OriginalSnapshot {
+                section_markers: s.section_markers.clone(),
+                ..Default::default()
+            },
+            sections: vec![section("verso", 0.0, 30.0), section("coro", 30.0, 60.0), section("puente", 60.0, 100.0)],
+            arrangements: vec![Arrangement {
+                id: "dom".into(),
+                name: "Domingo".into(),
+                blocks: vec![block("b1", "verso"), block("b2", "coro")],
+            }],
+            applied_arrangement_id: Some("dom".into()),
+        });
+        // The timeline now shows an arranged copy: sections still come from the original.
+        s.section_markers.clear();
+
+        let plan = save_arrangement(
+            &s,
+            &json!({"song": "Alfa", "name": "domingo", "sections": ["Verso", "Puente", "Coro"]}),
+        )
+        .unwrap();
+        let args = &commands(&plan)[0].1;
+        assert_eq!(args["arrangement"]["id"], "dom");
+        assert_eq!(plan.info["updated"], true);
+        assert_eq!(args["arrangement"]["blocks"][0]["id"], "b1");
+        assert_ne!(args["arrangement"]["blocks"][1]["id"], "b2", "b2 held another section");
+        assert_eq!(block_sections(args), ["verso", "puente", "coro"]);
+
+        let del = delete_arrangement(&s, &json!({"song": "Alfa", "arrangement": "DOMINGO"})).unwrap();
+        assert_eq!(commands(&del)[0].0, "delete_song_arrangement");
+        assert_eq!(commands(&del)[0].1["arrangementId"], "dom");
+        assert_eq!(del.info["wasApplied"], true);
+        assert!(delete_arrangement(&s, &json!({"song": "Alfa", "arrangement": "Nope"})).is_err());
+        assert!(delete_arrangement(&s, &json!({"song": "Beta", "arrangement": "Domingo"})).is_err());
     }
 
     // C1

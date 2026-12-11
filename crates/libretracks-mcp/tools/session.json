@@ -449,6 +449,86 @@
       ]
     },
     {
+      "name": "save_song_arrangement",
+      "title": "Create or update arrangement",
+      "description": "Create an arrangement of a song, or update the one with the same name: the order its sections play, repeats allowed (e.g. [\"Verso\",\"Coro\",\"Coro\",\"Puente\",\"Coro\"]). Section names come from get_song (arrangements.sections). It is only saved unless apply is true, which also rewrites the timeline. One undo step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Arrangement name. An existing name updates that arrangement. \"original\" is reserved."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "Sections of the original in play order, by name or id. Repeat a name to repeat the section."
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "Also apply it to the timeline now. Default false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "name",
+          "sections"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "save_song_arrangement"
+      ]
+    },
+    {
+      "name": "delete_song_arrangement",
+      "title": "Delete arrangement",
+      "description": "Delete a saved arrangement by name. If it was applied, the song goes back to its original first. Undo restores it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "arrangement": {
+            "type": "string",
+            "description": "Arrangement name or id."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "arrangement"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "delete_song_arrangement"
+      ]
+    },
+    {
       "name": "undo",
       "title": "Undo",
       "description": "Undo the last change (one tool call is one undo step).",

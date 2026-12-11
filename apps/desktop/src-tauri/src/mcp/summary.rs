@@ -8,7 +8,7 @@ use libretracks_core::section_vocab::marker_section_id;
 use libretracks_core::warp::warp_timeline_seconds_at;
 use serde_json::{json, Value};
 
-use super::resolve::{markers_of, songs_in_order, tracks_of};
+use super::resolve::{markers_of, original_sections, songs_in_order, tracks_of};
 
 pub const DEFAULT_PAGE: usize = 100;
 pub const MAX_PAGE: usize = 500;
@@ -158,6 +158,40 @@ fn track_json(song: &Song, track: &Track) -> Value {
     })
 }
 
+/// The sections arrangements are made of and the saved arrangements, by name,
+/// so the assistant can build one without guessing ids.
+fn arrangements_json(song: &Song, region: &SongRegion) -> Value {
+    let sections = original_sections(song, region);
+    let name_of = |id: &str| {
+        sections
+            .iter()
+            .find(|(sid, _)| sid == id)
+            .map_or_else(|| id.to_string(), |(_, n)| n.clone())
+    };
+    let saved: Vec<Value> = region
+        .structure
+        .as_ref()
+        .map(|s| {
+            s.arrangements
+                .iter()
+                .map(|a| {
+                    json!({
+                        "name": a.name,
+                        "applied": s.applied_arrangement_id.as_deref() == Some(a.id.as_str()),
+                        "sections": a.blocks.iter().map(|b| name_of(&b.section_marker_id)).collect::<Vec<_>>(),
+                        "editedBlocks": a.blocks.iter().filter(|b| b.content.is_some()).count(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({
+        "sections": sections.iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
+        "saved": saved,
+        "appliedName": region.structure.as_ref().and_then(|s| s.applied_arrangement()).map(|a| a.name.clone()),
+    })
+}
+
 fn page(items: Vec<Value>, offset: usize, limit: usize) -> Value {
     let total = items.len();
     let limit = limit.clamp(1, MAX_PAGE);
@@ -215,6 +249,7 @@ pub fn song_detail(
         "keyChanges": region.key_changes.iter().map(|k| json!({"id": k.id, "offsetSeconds": round(k.offset_seconds, 3), "key": k.key})).collect::<Vec<_>>(),
         "markers": markers_of(song, region).iter().map(|m| marker_json(song, &grid, region, m)).collect::<Vec<_>>(),
         "tracks": tracks.iter().map(|t| track_json(song, t)).collect::<Vec<_>>(),
+        "arrangements": arrangements_json(song, region),
         "master": {"gainDb": db(region.master.gain)},
         "chart": region.chart.as_ref().map(|c| json!({
             "present": !c.text.trim().is_empty(),

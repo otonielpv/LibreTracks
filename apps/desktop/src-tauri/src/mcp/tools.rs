@@ -248,6 +248,8 @@ async fn edit_tool(
             | "reorder_songs"
             | "create_medley"
             | "apply_song_arrangement"
+            | "save_song_arrangement"
+            | "delete_song_arrangement"
             | "export_song_package"
             | "import_stems_to_song"
     );
@@ -265,6 +267,8 @@ async fn edit_tool(
         "reorder_songs" => plans::reorder_songs(&song, args),
         "create_medley" => plans::create_medley(&song, args),
         "apply_song_arrangement" => plans::apply_arrangement(&song, args),
+        "save_song_arrangement" => plans::save_arrangement(&song, args),
+        "delete_song_arrangement" => plans::delete_arrangement(&song, args),
         "export_song_package" => plans::export_song_package(&song, args, guard),
         _ => {
             // import_stems_to_song: a folder or a list of files, both checked.
