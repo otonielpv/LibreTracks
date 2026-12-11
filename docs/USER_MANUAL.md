@@ -483,6 +483,24 @@ For stereo exports, adjust the tracks, metronome and voice guide pans independen
 
 Each rendered range is limited to three hours. For longer sessions, export each song separately as long as each song is within that limit.
 
+### Working as a team: reference version
+
+It lets two people work at the same time: one builds the multitracks, the other programs MIDI, lights or automation. The reference version is a light copy: a single WAV with the mix of each song, plus markers, tempos, lyrics, MIDI and video. With no original tracks it is small and easy to send.
+
+**Whoever builds the multitracks:**
+
+1. Right-click the song (or open the session menu) and choose `Export reference version…`.
+2. Choose whether to include the click in the audio and press `Export`. You can cancel while it exports.
+3. Send the file (`.ltpkg` for a song, `.ltset` for the whole session).
+
+**Whoever programs the MIDI:**
+
+1. Import the file like any package. The session opens read-only and a "Reference version (read-only)" strip appears at the top.
+2. You can add cues, MIDI clips and automation. Audio, markers, tempos and mix are locked; if you try to change them, the app tells you.
+3. When you are done, press `Export cues…` in the strip (with several songs, pick which one). A `.ltcues` file is saved.
+
+**How the work comes back:** whoever built the multitracks opens their original session, chooses `Apply cues…` and picks the `.ltcues`. If the pack comes from a different song than the target, the app warns you before applying.
+
 ### Import songs and packages
 
 Use `Import song` from the top `File` section when you want to bring another LibreTracks song or session package into the current session. This is useful for building a show from prepared songs without recreating tracks and markers by hand.

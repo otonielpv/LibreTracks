@@ -485,6 +485,24 @@ En estéreo puedes ajustar por separado el paneo del conjunto de pistas, del met
 
 Cada intervalo renderizado está limitado a tres horas. Para sesiones más largas, usa la salida por canción siempre que cada canción esté dentro de ese límite.
 
+### Trabajar en equipo: versión de referencia
+
+Sirve para que dos personas trabajen a la vez: quien arma los multitracks y quien programa el MIDI, las luces o las automatizaciones. La versión de referencia es una copia ligera: un único WAV con la mezcla de cada canción, más las marcas, los tempos, la letra, el MIDI y el vídeo. Sin las pistas originales, pesa poco y se manda fácil.
+
+**Quien arma los multitracks:**
+
+1. Haz clic derecho en la canción (o abre el menú de la sesión) y elige `Exportar versión de referencia…`.
+2. Marca si quieres incluir el clic en el audio y pulsa `Exportar`. Puedes cancelar mientras exporta.
+3. Manda el archivo (`.ltpkg` si es una canción, `.ltset` si es la sesión entera).
+
+**Quien programa el MIDI:**
+
+1. Importa el archivo como cualquier paquete. La sesión se abre en solo lectura y arriba aparece la franja «Versión de referencia (solo lectura)».
+2. Puedes añadir cues, clips MIDI y automatizaciones. El audio, las marcas, los tempos y la mezcla están bloqueados; si intentas cambiarlos, la app lo dice.
+3. Cuando termines, pulsa `Exportar cues…` en la franja (si hay varias canciones, elige cuál). Se guarda un archivo `.ltcues`.
+
+**Cómo vuelve el trabajo:** quien armó los multitracks abre su sesión original, elige `Aplicar cues…` y escoge el `.ltcues`. Si el pack viene de otra canción distinta de la de destino, la app avisa antes de aplicar.
+
 ### Importar canciones y paquetes
 
 Usa `Importar cancion` desde la sección `Archivo` en la parte superior cuando quieras traer otra cancion o paquete de sesion de LibreTracks a la sesion actual. Es util para construir un show a partir de canciones preparadas sin rehacer pistas y marcas a mano.

@@ -421,6 +421,9 @@ impl DesktopSession {
         }
         pack.items = items;
         pack.rules = rules;
+        if self.reference.is_some() {
+            pack.from_reference = Some(region.name.clone());
+        }
         Ok(pack)
     }
 }

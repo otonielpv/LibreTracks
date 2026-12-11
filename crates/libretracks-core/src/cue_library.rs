@@ -374,6 +374,10 @@ pub struct CuePack {
     pub rules: Vec<PlacementRule>,
     #[serde(default)]
     pub scenes: Vec<MixScene>,
+    /// Título de la canción de origen cuando el pack sale de una sesión de
+    /// referencia. «Aplicar cues» avisa si no coincide con la canción destino.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_reference: Option<String>,
 }
 
 impl CuePack {
@@ -386,6 +390,7 @@ impl CuePack {
             items: Vec::new(),
             rules: Vec::new(),
             scenes: Vec::new(),
+            from_reference: None,
         }
     }
 }

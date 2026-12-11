@@ -3551,6 +3551,8 @@ export type CuePack = {
   items: CueItem[];
   rules: CuePlacementRule[];
   scenes: MixSceneSummary[];
+  /** Canción de origen si el pack sale de una sesión de referencia (D7b). */
+  fromReference?: string | null;
 };
 
 export type CueLibraryData = { items: CueItem[]; packs: CuePack[] };

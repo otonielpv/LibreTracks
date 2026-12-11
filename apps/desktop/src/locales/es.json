@@ -4717,6 +4717,7 @@
     "exportCuesFor": "Canción a exportar",
     "exportedCues": "Cues exportados: {{name}}",
     "noCues": "Todavía no hay cues ni clips MIDI que exportar.",
+    "mismatchWarning": "Estos cues se hicieron sobre la referencia de \"{{source}}\", que no coincide con alguna de las canciones destino. Revisa antes de aplicar.",
     "readOnlyError": "Esta es una versión de referencia de solo lectura: solo se pueden editar cues, clips MIDI y automatizaciones.",
     "blockedTitle": "No disponible en una versión de referencia"
   },

@@ -1028,3 +1028,15 @@ fn infer_rules_anchors_to_song_start_before_the_first_marker() {
     assert_eq!(rule.anchor, Anchor::SongStart);
     assert!(matches!(rule.offset, MusicalTime::Quarters { count } if (count - 6.0).abs() < 1e-6));
 }
+
+#[test]
+fn from_reference_is_optional_and_round_trips() {
+    let mut pack = CuePack::new("p", "Cues");
+    let json = serde_json::to_string(&pack).unwrap();
+    assert!(!json.contains("fromReference"));
+    pack.from_reference = Some("Canción".into());
+    let back: CuePack = serde_json::from_str(&serde_json::to_string(&pack).unwrap()).unwrap();
+    assert_eq!(back.from_reference.as_deref(), Some("Canción"));
+    let old: CuePack = serde_json::from_str(&json).unwrap();
+    assert_eq!(old.from_reference, None);
+}

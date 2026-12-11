@@ -4646,6 +4646,7 @@
     "exportCuesFor": "Song to export",
     "exportedCues": "Cues exported: {{name}}",
     "noCues": "There are no cues or MIDI clips to export yet.",
+    "mismatchWarning": "These cues were made on the reference of \"{{source}}\", which does not match some of the target songs. Check before applying.",
     "readOnlyError": "This is a read-only reference version: only cues, MIDI clips and automation can be edited.",
     "blockedTitle": "Not available in a reference version"
   },

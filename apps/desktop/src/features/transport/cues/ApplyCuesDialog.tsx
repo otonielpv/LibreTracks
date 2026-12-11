@@ -7,6 +7,8 @@ import { destinationNames, useApplyCuesStore } from "./applyCuesStore";
 import { CueAssignDialog } from "./CueAssignDialog";
 import { useCueLibraryStore } from "./cueLibraryStore";
 
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
  * «Aplicar cues…»: pack → vista previa por canción → «Asignar» si hace falta →
  * aplicar. Las cuatro vistas llegan aquí por `openApplyCues`.
@@ -42,6 +44,7 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
 
   useDismissOnBack(close, Boolean(target));
   if (!target) return null;
+  const fromReference = packs.find((pack) => pack.id === packId)?.fromReference ?? null;
 
   const apply = async (assignments?: CueAssignment[]) => {
     await handlers?.applyPack(packId, target.regionIds, assignments, targetTrack || null);
@@ -94,6 +97,9 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
               ))}
           </select>
         </label>
+        {preview && fromReference && preview.songs.some((song) => !sameTitle(song.regionName, fromReference)) ? (
+          <p role="alert">{t("reference.mismatchWarning", { source: fromReference })}</p>
+        ) : null}
         {preview ? (
           <ul className="lt-cue-apply-songs">
             {preview.songs.map((song) => (
