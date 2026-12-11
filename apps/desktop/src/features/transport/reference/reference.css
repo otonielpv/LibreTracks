@@ -112,3 +112,13 @@
 .lt-reference-banner-toggle {
   padding: 0 0.3rem;
 }
+
+.lt-cue-reference-export {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lt-cue-reference-export:empty {
+  display: none;
+}

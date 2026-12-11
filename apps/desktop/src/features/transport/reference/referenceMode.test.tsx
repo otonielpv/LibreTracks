@@ -14,6 +14,7 @@ import { formatTransportError } from "../errors/formatTransportError";
 import { useSongStore } from "../songStore";
 import { ReferenceBanner } from "./ReferenceBanner";
 import { ReferenceChip } from "./ReferenceChip";
+import { ReferenceCuesExport } from "./ReferenceCuesExport";
 import { isReferenceBlocked, referenceBlockedNow, referenceLock, useReferenceMode } from "./useReferenceMode";
 import i18n from "../../../shared/i18n";
 import { LOCALES } from "../../../shared/i18n/resources";
@@ -179,15 +180,18 @@ describe("a reference song inside a normal session", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("the banner can be folded and keeps the export button", () => {
+  it("the banner can be closed and the export stays in the Cues panel", () => {
     act(() => useSongStore.getState().setSong(songView(REFERENCE)));
-    render(<ReferenceBanner size="wide" />);
-    expect(screen.getByRole("status").textContent).toContain("Mi canción");
+    const { container } = render(
+      <>
+        <ReferenceBanner size="wide" />
+        <ReferenceCuesExport />
+      </>,
+    );
+    expect(screen.getAllByRole("button", { name: /Exportar cues|Export cues/ })).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Ocultar el aviso|Hide the notice/ }));
-    expect(screen.getByRole("status").textContent).not.toContain("Mi canción");
-    expect(screen.getByRole("button", { name: /Exportar cues|Export cues/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Mostrar el aviso|Show the notice/ }));
-    expect(screen.getByRole("status").textContent).toContain("Mi canción");
+    expect(container.querySelector(".lt-reference-banner")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Exportar cues|Export cues/ })).toHaveLength(1);
   });
 
   it("no banner and no chip in a plain session", () => {

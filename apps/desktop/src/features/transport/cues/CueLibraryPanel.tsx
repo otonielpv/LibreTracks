@@ -8,6 +8,7 @@ import { clearCueDropMarker, showCueDropMarker } from "./cueDropMarker";
 import { pickCueFiles, previewCueFiles } from "./cueFiles";
 import { resolveCueDropTarget, type TimelineDrop } from "./cueDropTarget";
 import { useCueLibraryStore } from "./cueLibraryStore";
+import { ReferenceCuesExport } from "../reference/ReferenceCuesExport";
 import { CommunityBrowser } from "./community/CommunityBrowser";
 import { useCommunityStore } from "./community/communityStore";
 import { ShareCuePackDialog } from "./community/ShareCuePackDialog";
@@ -175,6 +176,7 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
         <button type="button" className="lt-folder-library-add" onClick={() => communitySet({ browserOpen: true })}>
           {t("community.open")}
         </button>
+        <div className="lt-cue-reference-export"><ReferenceCuesExport /></div>
       </div>
       <div className="lt-cue-body">
         {isLoading && isEmpty ? <p className="lt-cue-empty">{t("cues.loading")}</p> : null}
