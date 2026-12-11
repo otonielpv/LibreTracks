@@ -643,6 +643,12 @@ mod tests {
 
         let target = harness.dir.path().join("opened");
         let extracted = libretracks_project::extract_session_package(&target, &harness.output, |_, _| {}).unwrap();
+        // Opening it turns the read-only mode on: the file is in the new folder.
+        assert_eq!(extracted.reference.as_ref().map(|r| r.source_title.as_str()), Some("Set"));
+        assert_eq!(
+            libretracks_project::reference::read_reference_file(&target),
+            extracted.reference
+        );
         let opened = libretracks_project::load_song_from_file(&extracted.song_file).unwrap();
         assert_eq!(opened.clips.len(), 2);
         assert_eq!(opened.clips[0].timeline_start_seconds, 0.0);

@@ -47,6 +47,7 @@ impl DesktopSession {
         changes: Vec<(String, Option<TrackEq>)>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.ensure_not_reference("tracks")?;
         let changes: Vec<(String, Option<TrackEq>)> = changes
             .into_iter()
             .map(|(track_id, eq)| (track_id, eq.map(|eq| eq.sanitized())))

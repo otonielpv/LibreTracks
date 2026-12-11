@@ -1076,6 +1076,11 @@ pub struct ExtractedSongPackage {
 }
 
 impl ExtractedSongPackage {
+    /// Set when this is a reference package (plan `reference-mode`).
+    pub fn reference(&self) -> Option<&crate::reference::ReferenceMeta> {
+        self.manifest.reference.as_ref()
+    }
+
     /// How long the song region this package becomes will be, read from the
     /// manifest alone: its nominal length, stretched to the furthest clip it
     /// carries. Same rule as the region [`merge_extracted_song_package`]

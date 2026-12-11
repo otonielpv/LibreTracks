@@ -53,6 +53,26 @@ pub struct ReferenceAudio {
     pub duration_seconds: f64,
 }
 
+/// El fichero que activa el modo en la carpeta de una sesión.
+pub const REFERENCE_FILE_NAME: &str = "reference.json";
+
+/// Escribe `reference.json` en la carpeta de la sesión (atómico).
+pub fn write_reference_file(
+    song_dir: &std::path::Path,
+    meta: &ReferenceMeta,
+) -> Result<(), crate::ProjectError> {
+    let json = serde_json::to_vec_pretty(meta)?;
+    crate::write_file_atomically(&song_dir.join(REFERENCE_FILE_NAME), &json)?;
+    Ok(())
+}
+
+/// Lee `reference.json`. Ausente o ilegible = sesión normal: un fichero
+/// estropeado nunca debe dejar a alguien sin poder abrir su sesión.
+pub fn read_reference_file(song_dir: &std::path::Path) -> Option<ReferenceMeta> {
+    let json = std::fs::read(song_dir.join(REFERENCE_FILE_NAME)).ok()?;
+    serde_json::from_slice(&json).ok()
+}
+
 /// El `Song` de referencia: sin pistas de audio originales, con una pista
 /// «Referencia» que lleva un clip por canción en su región. Regiones, marcas,
 /// tempos, compases, letra, MIDI y vídeo quedan igual.
@@ -255,6 +275,17 @@ mod tests {
         assert!(!built.regions[0].warp_enabled);
         assert_eq!(built.regions[0].warp_source_bpm, None);
         assert_eq!(built.regions[0].key, source.regions[0].key);
+    }
+
+    #[test]
+    fn the_reference_file_round_trips_and_a_broken_one_is_a_normal_session() {
+        let dir = tempfile::tempdir().expect("dir");
+        assert_eq!(read_reference_file(dir.path()), None);
+        let meta = ReferenceMeta::new("Set");
+        write_reference_file(dir.path(), &meta).expect("write");
+        assert_eq!(read_reference_file(dir.path()), Some(meta));
+        std::fs::write(dir.path().join(REFERENCE_FILE_NAME), b"{ no es json").expect("break");
+        assert_eq!(read_reference_file(dir.path()), None);
     }
 
     #[test]

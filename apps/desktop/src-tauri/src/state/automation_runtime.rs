@@ -163,6 +163,9 @@ impl DesktopSession {
         track_present: bool,
         audio: &AudioController,
     ) -> Result<(), DesktopError> {
+        if self.reference.is_some() {
+            super::reference_guard::check_cues(&cues)?;
+        }
         let in_arrangement = super::structure_guard::absorb_cue_edits(
             &mut song,
             &self.automation.cues,

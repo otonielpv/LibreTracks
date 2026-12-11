@@ -136,6 +136,9 @@ pub struct ExtractedSessionPackage {
     /// The package carried its videos (they are under `video/` unless the
     /// import skipped them, see [`ExtractOptions::skip_video`]).
     pub bundled_video: bool,
+    /// Set when this is a reference package (plan `reference-mode`). The
+    /// extraction already wrote `reference.json` into `song_dir`.
+    pub reference: Option<crate::reference::ReferenceMeta>,
     /// The package carried videos and this import left them in the zip on
     /// purpose (plan video-mobile, paso 08): the session must not report them
     /// as missing.
@@ -1523,6 +1526,12 @@ fn extract_session_package_inner<R: Read + io::Seek>(
         ));
     }
 
+    // A reference package turns the mode on in the session it becomes. A
+    // sidecar `reference.json` (a reference session exported again) already did.
+    if let Some(reference) = &manifest.reference {
+        crate::reference::write_reference_file(target_song_dir, reference)?;
+    }
+
     let song_file = target_song_dir.join(&session_file_name);
     // Validate the session document loads before we report success — a corrupt
     // set should fail here, not halfway through opening.
@@ -1545,6 +1554,7 @@ fn extract_session_package_inner<R: Read + io::Seek>(
             _ => None,
         },
         bundled_video: manifest.bundled_video,
+        reference: manifest.reference,
         videos_left_out,
     })
 }

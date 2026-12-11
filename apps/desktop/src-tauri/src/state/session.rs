@@ -542,6 +542,10 @@ impl DesktopSession {
         save_song_to_file(&target_song_file, &song)?;
         save_automation(&target_song_dir, &self.automation)
             .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;
+        // "Save as" of a reference session is still a reference session.
+        if let Some(reference) = &self.reference {
+            libretracks_project::reference::write_reference_file(&target_song_dir, reference)?;
+        }
         self.perf_metrics.song_save_millis = save_started_at.elapsed().as_millis();
 
         self.song_dir = Some(target_song_dir.clone());
@@ -566,7 +570,12 @@ impl DesktopSession {
         save_automation(&song_dir, &self.automation)
             .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;
 
+        // `reference.json` travels as a sidecar (missing ones are skipped), so
+        // a reference session exported again stays one when it is opened.
         let sidecars = vec![
+            SidecarFile {
+                file_name: libretracks_project::reference::REFERENCE_FILE_NAME.to_string(),
+            },
             SidecarFile {
                 file_name: LIBRARY_MANIFEST_FILE_NAME.to_string(),
             },

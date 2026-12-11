@@ -976,6 +976,7 @@ impl DesktopSession {
         color: Option<&str>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.ensure_reference_track_editable(track_id)?;
         self.sync_position(audio)?;
         self.push_history_entry();
         self.redo_stack.clear();
@@ -1007,6 +1008,7 @@ impl DesktopSession {
         track_ids: &[String],
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.ensure_not_reference("tracks")?;
         let wanted: std::collections::HashSet<&str> =
             track_ids.iter().map(String::as_str).collect();
         let changes: Vec<(usize, &'static str)> = self
@@ -1115,6 +1117,7 @@ impl DesktopSession {
         height_offset: Option<i32>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.ensure_reference_track_editable(track_id)?;
         let height_offset = height_offset
             .map(|offset| offset.clamp(-TRACK_HEIGHT_OFFSET_LIMIT, TRACK_HEIGHT_OFFSET_LIMIT))
             .filter(|offset| *offset != 0);
@@ -1144,6 +1147,7 @@ impl DesktopSession {
         color: Option<&str>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.ensure_not_reference("clips")?;
         self.sync_position(audio)?;
         self.push_history_entry();
         self.redo_stack.clear();
@@ -1274,6 +1278,7 @@ impl DesktopSession {
         audio_to: Option<&str>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
+        self.ensure_reference_track_editable(track_id)?;
         self.sync_position(audio)?;
         self.push_history_entry();
         self.redo_stack.clear();

@@ -109,6 +109,7 @@ pub(crate) use template_catalog::import_template_into_catalog;
 mod song_reorder;
 mod song_structure;
 mod structure_guard;
+pub mod reference_guard;
 mod song_info;
 mod tempo_automation;
 #[cfg(test)]
@@ -455,6 +456,10 @@ pub struct DesktopSession {
     /// Marker jumps never had this problem because they are scheduled once.
     pub(super) scheduled_native_vamp_loop: Option<(f64, f64)>,
     pub(super) automation: AutomationDocument,
+    /// Set when the open session came from a reference package (plan
+    /// `reference-mode`): `reference.json` in its folder. Turns on the guards
+    /// in `reference_guard`. `None` in every normal session.
+    pub reference: Option<libretracks_project::reference::ReferenceMeta>,
     /// Redundancy (docs/plans/completed/redundancy step 04): every transport change
     /// leaves here as one intent, see `state/redundancy.rs`.
     pub(super) intents: redundancy::IntentBus,
@@ -636,6 +641,7 @@ impl Default for DesktopSession {
             transport_clock: TransportClock::default(),
             song_dir: None,
             song_file_path: None,
+            reference: None,
             last_drift_sample: None,
             last_runtime_pitch: None,
             last_source_readiness: None,
@@ -2754,6 +2760,11 @@ impl DesktopSession {
         // aplicado se rechaza sin persistir (ver `structure_guard`).
         if let Some(previous) = self.engine.song() {
             structure_guard::reconcile_song_structures(previous, &mut song)?;
+            // Sesión de referencia: solo MIDI y cues (ver `reference_guard`).
+            // Un `Option::is_none` en las sesiones normales.
+            if self.reference.is_some() {
+                reference_guard::check(previous, &song)?;
+            }
         }
         self.sync_position(audio)?;
 
@@ -5073,6 +5084,8 @@ mod charts_tests;
 mod lyrics_tests;
 #[cfg(test)]
 mod midi_song_ops_tests;
+#[cfg(test)]
+mod reference_guard_tests;
 #[cfg(test)]
 mod cue_library_tests;
 #[cfg(test)]

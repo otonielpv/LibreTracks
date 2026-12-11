@@ -87,6 +87,13 @@ pub async fn handle_invoke(
         }));
     }
     let access = gate(grants.role, command)?;
+    // Reference session (read-only mode): anything the list does not allow
+    // is refused for guests, the remote and the MCP server alike.
+    if !crate::state::reference_guard::proxied_command_allowed(command) {
+        return Err(failed(
+            crate::state::reference_guard::blocked_command_error(command).to_string(),
+        ));
+    }
     if access == ProxyAccess::Custom {
         return match command {
             "save_settings" => save_live_settings(app, grants.role, args).map_err(failed),

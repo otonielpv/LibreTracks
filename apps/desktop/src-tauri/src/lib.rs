@@ -385,7 +385,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(state::reference_guard::gate(tauri::generate_handler![
             commands::system::healthcheck,
             commands::system::is_debug_build,
             commands::system::set_screen_orientation,
@@ -842,7 +842,7 @@ pub fn run() {
             commands::engine_v2::engine_v2_list_devices,
             commands::engine_v2::engine_v2_get_diagnostics,
             commands::engine_v2::engine_v2_load_session
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("failed to run LibreTracks desktop application")
         .run(|app, event| {

@@ -44,7 +44,16 @@ pub async fn run_command(
     args: Value,
 ) -> Result<Value, String> {
     match authorize(role, command)? {
-        ProxyAccess::HostOnly => dispatch(app, command, args).await,
+        ProxyAccess::HostOnly => {
+            // `hostOnly` commands skip `handle_invoke`, so the reference-mode
+            // barrier has to be applied here too.
+            if !crate::state::reference_guard::proxied_command_allowed(command) {
+                return Err(
+                    crate::state::reference_guard::blocked_command_error(command).to_string()
+                );
+            }
+            dispatch(app, command, args).await
+        }
         _ => handle_invoke(
             app,
             Grants {

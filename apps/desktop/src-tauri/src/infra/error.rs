@@ -52,4 +52,9 @@ pub enum DesktopError {
         region_id: String,
         arrangement_name: String,
     },
+    /// Edición que una sesión de referencia no admite (plan `reference-mode`).
+    /// La UI lo reconoce por el texto: no cambiar el formato sin cambiar allí
+    /// la expresión regular.
+    #[error("reference read only: {what}")]
+    ReferenceReadOnly { what: String },
 }

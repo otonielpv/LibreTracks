@@ -48,6 +48,27 @@ for (const match of handlerBlock.matchAll(/^\s*([a-z_][a-z0-9_:]*)::([a-z_0-9]+)
   handlerPaths.set(match[2], match[1]);
 }
 
+// --- reference mode (plan reference-mode/02): every registered command is in
+// exactly one of `referenceAllowed` / `referenceBlocked`. A new command that
+// nobody classified fails here, so it can never be born editable. ---
+{
+  const allowed = new Set(table.referenceAllowed ?? []);
+  const blockedInReference = new Set(table.referenceBlocked ?? []);
+  const problems = [];
+  for (const name of handlerPaths.keys()) {
+    const inAllowed = allowed.has(name);
+    const inBlocked = blockedInReference.has(name);
+    if (inAllowed && inBlocked) problems.push(`${name} is in referenceAllowed and referenceBlocked`);
+    if (!inAllowed && !inBlocked) {
+      problems.push(`${name} is not classified for reference mode (add it to referenceAllowed or referenceBlocked)`);
+    }
+  }
+  for (const name of [...allowed, ...blockedInReference]) {
+    if (!handlerPaths.has(name)) problems.push(`${name} is classified for reference mode but not registered`);
+  }
+  if (problems.length) throw new Error(problems.join("\n"));
+}
+
 function moduleFile(modulePath) {
   const parts = modulePath.split("::");
   const base = path.join(srcTauri, ...parts);
@@ -201,6 +222,23 @@ ${accessArms}
     }
 }
 
+/// Commands a reference session (read-only mode) still runs: whatever is not
+/// here is refused with \`ReferenceReadOnly\`. Every registered command is in
+/// exactly one of the two lists of the table (the generator checks it).
+pub const REFERENCE_ALLOWED: &[&str] = &[
+${(table.referenceAllowed ?? []).map((name) => `    "${name}",`).join("\n")}
+];
+
+pub const REFERENCE_BLOCKED: &[&str] = &[
+${(table.referenceBlocked ?? []).map((name) => `    "${name}",`).join("\n")}
+];
+
+/// Whether a reference session may run this command. Unknown commands are
+/// refused: a command nobody classified is born blocked.
+pub fn reference_allows(command: &str) -> bool {
+    REFERENCE_ALLOWED.contains(&command)
+}
+
 /// Session events the host relays to its guests (mirror mode).
 pub const EVENTS_TO_RELAY: &[&str] = &[
 ${table.events.map((name) => `    "${name}",`).join("\n")}
@@ -242,6 +280,11 @@ ${categories
  * \`link-mirror://<name>\`. */
 export const GUEST_MIRRORED_EVENTS: ReadonlySet<string> = new Set([
 ${list(table.events)}
+]);
+
+/** Commands a reference session (read-only mode) still runs; the rest are refused. */
+export const REFERENCE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
+${list(table.referenceAllowed ?? [])}
 ]);
 
 /** Run on the guest's own device even in guest mode. */
