@@ -3555,6 +3555,50 @@ export type CuePack = {
   fromReference?: string | null;
 };
 
+/** Un pack publicado en la biblioteca comunitaria (plan reference-mode, paso 06). */
+export type CommunityPackInfo = {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  license: "CC0" | "CC-BY-4.0";
+  tags: string[];
+  lang: string;
+  formatVersion: number;
+  cueCount: number;
+  ruleCount: number;
+  bytes: number;
+  createdAt: number;
+};
+
+export type CommunityPackList = { packs: CommunityPackInfo[]; hasMore: boolean };
+
+export type CommunityPackSummary = {
+  cueCount: number;
+  ruleCount: number;
+  midiCues: number;
+  automationCues: number;
+  actionTypes: string[];
+};
+
+export type CommunityPackDetail = { pack: CuePack; summary: CommunityPackSummary };
+
+export type CommunityUploadMeta = {
+  name: string;
+  description: string;
+  author: string;
+  license: "CC0" | "CC-BY-4.0";
+  tags: string[];
+  lang: string;
+};
+
+export type CommunityUpload = {
+  remoteId: string;
+  name: string;
+  status: "published" | "pending" | "suspended" | "removed";
+  uploadedAt: number;
+};
+
 export type CueLibraryData = { items: CueItem[]; packs: CuePack[] };
 export type CueEntryKind = "item" | "pack";
 

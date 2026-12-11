@@ -211,6 +211,11 @@ export async function dailyDeviceToken(
   ).join("");
 }
 
+/** El mismo token anónimo diario de la telemetría, para la biblioteca comunitaria de cues. */
+export function communityDeviceToken(): Promise<string> {
+  return sessionDailyDeviceToken(getInstallSecret());
+}
+
 function sessionDailyDeviceToken(installSecret: string): Promise<string> {
   const now = new Date();
   const utcDay = now.toISOString().slice(0, 10);

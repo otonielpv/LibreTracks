@@ -8,6 +8,10 @@ import { clearCueDropMarker, showCueDropMarker } from "./cueDropMarker";
 import { pickCueFiles, previewCueFiles } from "./cueFiles";
 import { resolveCueDropTarget, type TimelineDrop } from "./cueDropTarget";
 import { useCueLibraryStore } from "./cueLibraryStore";
+import { CommunityBrowser } from "./community/CommunityBrowser";
+import { useCommunityStore } from "./community/communityStore";
+import { ShareCuePackDialog } from "./community/ShareCuePackDialog";
+import { useCommunity } from "./community/useCommunity";
 import "./cueLibrary.css";
 
 type CueLibraryPanelProps = {
@@ -32,6 +36,8 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
   const handlers = useCueLibraryStore((state) => state.handlers);
   const setSearch = useCueLibraryStore((state) => state.setSearch);
   const togglePack = useCueLibraryStore((state) => state.togglePack);
+  const community = useCommunity();
+  const communitySet = useCommunityStore((state) => state.set);
 
   useEffect(() => {
     void handlers?.load();
@@ -123,6 +129,14 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
             <button type="button" aria-label={t("cues.editor.edit")} title={t("cues.editor.edit")} onClick={() => editPackRules(pack.id)}>
               <span className="material-symbols-outlined">tune</span>
             </button>
+            <button
+              type="button"
+              aria-label={t("community.share")}
+              title={t("community.share")}
+              onClick={() => communitySet({ shareTarget: pack.id })}
+            >
+              <span className="material-symbols-outlined">cloud_upload</span>
+            </button>
             <button type="button" aria-label={t("cues.apply.toAll")} title={t("cues.apply.toAll")} onClick={() => openApplyCuesToAll(pack.id)}>
               <span className="material-symbols-outlined">playlist_add_check</span>
             </button>
@@ -158,6 +172,9 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
         >
           {t("cues.import.button")}
         </button>
+        <button type="button" className="lt-folder-library-add" onClick={() => communitySet({ browserOpen: true })}>
+          {t("community.open")}
+        </button>
       </div>
       <div className="lt-cue-body">
         {isLoading && isEmpty ? <p className="lt-cue-empty">{t("cues.loading")}</p> : null}
@@ -180,6 +197,8 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
           </section>
         ))}
       </div>
+      <CommunityBrowser handlers={community} />
+      <ShareCuePackDialog handlers={community} />
     </aside>
   );
 }

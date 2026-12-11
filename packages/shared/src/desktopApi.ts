@@ -94,6 +94,11 @@ import type {
   CueItem,
   CueLibraryData,
   CuePack,
+  CommunityPackDetail,
+  CommunityPackList,
+  CommunityPackSummary,
+  CommunityUpload,
+  CommunityUploadMeta,
 } from "./models";
 
 export * from "./models";
@@ -3578,6 +3583,33 @@ export async function deleteCueEntry(
  */
 export async function readCueFiles(paths: string[]): Promise<CueImportPreview> {
   return invokeCommand<CueImportPreview>("read_cue_files", { paths });
+}
+
+/** Biblioteca comunitaria de cues: todo el HTTP lo hace Rust contra un dominio fijo. */
+export async function communityList(query: string, tag: string, page: number): Promise<CommunityPackList> {
+  return invokeCommand<CommunityPackList>("cue_community_list", { query, tag, page });
+}
+
+/** Descarga y valida un pack sin guardarlo. */
+export async function communityGet(id: string): Promise<CommunityPackDetail> {
+  return invokeCommand<CommunityPackDetail>("cue_community_get", { id });
+}
+
+/** Guarda el pack en la biblioteca local. No toca ninguna sesión. */
+export async function communityInstall(id: string): Promise<CommunityPackSummary> {
+  return invokeCommand<CommunityPackSummary>("cue_community_install", { id });
+}
+
+export async function communityUpload(packId: string, meta: CommunityUploadMeta, token: string): Promise<CommunityUpload> {
+  return invokeCommand<CommunityUpload>("cue_community_upload", { packId, meta, token });
+}
+
+export async function communityUploads(): Promise<CommunityUpload[]> {
+  return invokeCommand<CommunityUpload[]>("cue_community_uploads");
+}
+
+export async function communityReport(id: string, token: string): Promise<void> {
+  return invokeCommand<void>("cue_community_report", { id, token });
 }
 
 /** Exporta un pack como `.ltcues` con el diálogo de guardar. `false` si se cancela. */

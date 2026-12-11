@@ -50,6 +50,7 @@ import {
 import { INITIAL_LYRICS_STATE, useLyricsStore } from "../features/lyrics/lyricsStore";
 import { useLevelSongsStore } from "../features/transport/levelSongs/levelSongsStore";
 import { resetCueLibraryStore } from "../features/transport/cues/cueLibraryStore";
+import { resetCommunityStore } from "../features/transport/cues/community/communityStore";
 import { resetApplyCuesStore } from "../features/transport/cues/applyCuesStore";
 import { resetCueImportStore } from "../features/transport/cues/cueImportStore";
 import { useCollectFilesStore } from "../features/transport/collectFiles/collectFilesStore";
@@ -491,6 +492,7 @@ beforeEach(async () => {
   useReferenceExportStore.setState({ target: null });
   useLevelSongsStore.setState({ open: false });
   resetCueLibraryStore();
+  resetCommunityStore();
   resetApplyCuesStore();
   resetCueImportStore();
   useCollectFilesStore.setState({ open: false });

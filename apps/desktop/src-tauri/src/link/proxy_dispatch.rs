@@ -220,6 +220,12 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
 /// here is refused with `ReferenceReadOnly`. Every registered command is in
 /// exactly one of the two lists of the table (the generator checks it).
 pub const REFERENCE_ALLOWED: &[&str] = &[
+    "cue_community_list",
+    "cue_community_get",
+    "cue_community_install",
+    "cue_community_upload",
+    "cue_community_uploads",
+    "cue_community_report",
     "accept_redundancy_role_change",
     "add_automation_track",
     "allow_remote_through_firewall",
