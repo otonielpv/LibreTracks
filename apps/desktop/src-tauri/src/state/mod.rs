@@ -1735,7 +1735,8 @@ pub(crate) fn plan_audio_settings_change(
     // flipped between blocks: go to the engine, never reopen the stream.
     let pause_at_song_end_changed = previous.pause_at_song_end != next.pause_at_song_end
         || previous.vamp_between_songs != next.vamp_between_songs
-        || previous.track_meter_mode != next.track_meter_mode;
+        || previous.track_meter_mode != next.track_meter_mode
+        || previous.pitch_backend != next.pitch_backend;
 
     AudioSettingsChangePlan {
         apply: device_changed
