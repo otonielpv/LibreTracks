@@ -184,7 +184,7 @@ TEST_CASE("bench: R3 desfase del clic por ratio, tono y fase" * doctest::skip(!s
     const Frame click = kSr * 4, target = kSr * 3;
     const Source src = click_source(click);
     for (PitchBackend b : {PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
-        for (double ratio : {0.8, 0.9, 1.0, 1.15, 1.25}) for (double semis : {-2.0, 0.0, 3.0}) {
+        for (double ratio : {0.8, 0.9, 1.0, 1.15, 1.25}) for (double semis : {-5.0, -2.0, 0.0, 3.0}) {
             std::string line;
             for (int k = 0; k < 3; ++k) {
                 const Run run = drive(b, src, target, ratio, std::pow(2.0, semis / 12.0), 200);

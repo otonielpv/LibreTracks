@@ -458,3 +458,37 @@ TEST_CASE("at-frame due jump carries prepared voice map payload") {
     CHECK(due->prepared_voice_map.get() == prepared.get());
     CHECK(due->suppress_seek_fade);
 }
+
+// A beat jump is queued before its voices exist so building them can never
+// make it miss its frame; the voices arrive later through attach_prepared.
+TEST_CASE("attach_prepared hands voices to a queued jump, only while it has not fired") {
+    TransportClock clock(48000);
+    auto sess = make_session_with_marker();
+    JumpScheduler sched;
+    clock.seek(95800);
+    clock.play();
+
+    ScheduledJump jump;
+    jump.jump_id = "beat";
+    jump.target = frame_target(1234);
+    jump.trigger = JumpTrigger::AtFrame;
+    jump.status = JumpStatus::Pending;
+    jump.trigger_frame = 96000;
+    sched.schedule(jump);
+    sched.drain_pending();
+
+    auto voices = std::make_shared<const PreparedVoiceMap>();
+    sched.attach_prepared("beat", voices);
+    sched.drain_pending();
+    auto due = sched.check_due(clock, sess, 512);
+    REQUIRE(due.has_value());
+    CHECK(due->trigger_frame == 96000);           // still on its frame
+    CHECK(due->prepared_voice_map.get() == voices.get());   // and with the late voices
+    sched.mark_executed(96000, 1234);
+
+    // Too late: the jump already fired, the voices are simply not used.
+    auto late = std::make_shared<const PreparedVoiceMap>();
+    sched.attach_prepared("beat", late);
+    sched.drain_pending();
+    CHECK(late.use_count() == 1);
+}

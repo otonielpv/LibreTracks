@@ -504,3 +504,38 @@ TEST_CASE("region transpose enrolls many voices and reports the time") {
     }
 #endif
 }
+
+// Play after Pause must not rebuild: the standby voices built in the
+// background for the paused frame are still untouched (nothing renders while
+// stopped). Anything published afterwards retires them, and so does a
+// different frame or tag.
+TEST_CASE("standby voices stay ready for Play until something else is published") {
+    BungeeVoiceManager mgr;
+    if (!mgr.prepare(kSR, kChannels, kBlock)) return;  // stub build path
+    auto session = make_one_transposed_clip_session(/*semitones=*/-1);
+    SourceManager sm;
+    REQUIRE(register_loaded_source(sm, "src1", kSR * 4));
+
+    constexpr std::uint64_t tag = 42;
+    CHECK_FALSE(mgr.standby_ready(kSR, tag));
+    mgr.prepare_standby_async(kSR, session, sm, tag);
+    for (int i = 0; i < 300 && !mgr.standby_ready(kSR, tag); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    REQUIRE(mgr.standby_ready(kSR, tag));
+#if LT_ENGINE_HAVE_BUNGEE
+    CHECK(mgr.voice_for("clip1") != nullptr);
+#endif
+    CHECK_FALSE(mgr.standby_ready(kSR + 1, tag));    // another frame
+    CHECK_FALSE(mgr.standby_ready(kSR, tag + 1));    // another session/backend/device
+
+    mgr.publish_empty_voice_map_realtime();          // anything published retires it
+    CHECK_FALSE(mgr.standby_ready(kSR, tag));
+
+    auto map = mgr.build_seek_voice_map(kSR, session, sm);
+    REQUIRE(map);
+    mgr.publish_prepared_voice_map_realtime(map);
+    mgr.mark_standby(kSR, tag);                      // a seek while stopped
+    CHECK(mgr.standby_ready(kSR, tag));
+    mgr.rebuild_for_session(session, sm, 0);         // an edit rebuild retires it
+    CHECK_FALSE(mgr.standby_ready(kSR, tag));
+}

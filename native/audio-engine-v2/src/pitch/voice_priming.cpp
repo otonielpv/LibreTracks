@@ -74,6 +74,14 @@ void warm(BungeePitchVoice& voice,
     const int budget = std::max(0, static_cast<int>(
         static_cast<long long>(kMaxWarmFramesAt48k) * sample_rate / 48000));
     if (budget <= 0 || max_in_frames <= 0) return;
+    if (voice.backlog_output_frames() > 0) {
+        // Rubber Band: no zero warm-up. align_on_source feeds it real music
+        // from before the target instead (preroll_frames), which fills its
+        // analysis window with the right context: a cold start on the target
+        // blurred and shifted the first transient.
+        voice.start_backend(pitch_scale, time_ratio);
+        return;
+    }
 
     Planes planes(channel_count, max_in_frames);
 
@@ -121,13 +129,21 @@ Alignment align_on_source(BungeePitchVoice& voice,
                           double time_ratio) {
     const Alignment nothing_to_do{target_source_frame, target_source_frame};
     if (!voice.is_ready() || max_in_frames <= 0) return nothing_to_do;
-    const int latency_frames = static_cast<int>(voice.latency_frames());
-    if (latency_frames <= 0) return nothing_to_do;  // not warm yet
+    const bool rubberband = voice.backlog_output_frames() > 0;
+    // Rubber Band needs no latency flush: start_backend positioned it so the
+    // first real frame fed is the first one it emits after its start delay,
+    // and the trim below cuts the queue to the target exactly.
+    const int latency_frames = rubberband ? 0 : static_cast<int>(voice.latency_frames());
+    if (!rubberband && latency_frames <= 0) return nothing_to_do;  // not warm yet
 
     Planes planes(channel_count, max_in_frames);
 
     const Frame src_end = source_end;
-    Frame read_cursor = target_source_frame;
+    // Rubber Band starts from the music BEFORE the target (see preroll_frames)
+    // and the trim below cuts it away; anything before the file start reads
+    // as silence.
+    const int preroll = rubberband ? voice.preroll_frames() : 0;
+    Frame read_cursor = target_source_frame - preroll;
 
     // Read `frames` of source at read_cursor into the input planes, zero-padding
     // anything before the start or past the end, and advance the cursor. The
@@ -157,7 +173,7 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // source frames: every frame fed from here is one source frame, read
     // contiguously.
     const long long input_pos_before_real = voice.input_position();
-    const Frame real_audio_read_start = read_cursor;
+    const Frame real_audio_read_start = target_source_frame;
 
     // Push `latency_frames` of real source through and discard the output. That
     // output is the flush of the warm silence, so it belongs to positions
@@ -168,7 +184,6 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // |ratio - 1| > 1e-6, which disagreed with the engine's own definition of
     // warp (warp_enabled && warp_source_bpm > 0). Any ratio close enough to 1
     // satisfied one and not the other, and the tests sat in exactly that gap.
-    const bool rubberband = voice.backlog_output_frames() > 0;
     if (rubberband) voice.clear_queued_output();   // warm leftovers are not ours
     const int chunk_cap = input_chunk_cap(max_in_frames, time_ratio);
     int fed = 0;
@@ -195,11 +210,12 @@ Alignment align_on_source(BungeePitchVoice& voice,
         // 10 ms slip phases the stems against each other), so keep feeding
         // the real audio until the queue reaches it, then drop the frames
         // that precede it.
-        const double target_position = static_cast<double>(input_pos_before_real);
+        const double target_position =
+            static_cast<double>(input_pos_before_real) + static_cast<double>(preroll);
         for (int guard = 0; guard < 64; ++guard) {
             if (voice.trim_output_to(target_position)) break;
             if (voice.output_position() > target_position + 2.0) break;   // overshot
-            const int chunk = std::max(1, std::min(chunk_cap, 256));
+            const int chunk = std::max(1, std::min(chunk_cap, 512));
             read_source(chunk);
             voice.feed_ahead(planes.in_ptrs.data(), chunk,
                              output_for(chunk, time_ratio, max_in_frames), pitch_scale);
@@ -211,7 +227,8 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // Ask Bungee where it is instead of predicting it. outputPosition() is the
     // input-frame position of the next sample it will emit.
     const double consumed_before_output =
-        voice.output_position() - static_cast<double>(input_pos_before_real);
+        voice.output_position() - static_cast<double>(input_pos_before_real)
+        - static_cast<double>(preroll);
     const Frame anchor = real_audio_read_start
         + static_cast<Frame>(std::llround(consumed_before_output));
 

@@ -78,6 +78,16 @@ public:
     // input AFTER discarding the pre-target flush. Output frames of backlog
     // wanted: 0 for Bungee, whose Stream always returns what is asked.
     int backlog_output_frames() const noexcept;
+
+    // Rubber Band only: build the stretcher at the real pitch and ratio
+    // (`in_per_out` = input frames per output frame) so priming can feed real
+    // audio straight away. Its start pad already absorbs the latency, so the
+    // zero warm-up Bungee needs is wasted work for R3. No-op for Bungee.
+    void start_backend(double pitch_scale, double in_per_out) noexcept;
+    // Rubber Band only, after start_backend: how much REAL audio before the
+    // target to feed so its analysis window is full of music by the target.
+    // Starting cold on the target blurs and shifts the first transient.
+    int preroll_frames() const noexcept;
     // Feed input and keep the output queued: nothing is delivered. Priming
     // only; a no-op for Bungee.
     void feed_ahead(const float* const* input, int input_frames,

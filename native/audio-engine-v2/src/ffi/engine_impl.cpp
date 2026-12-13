@@ -984,6 +984,23 @@ Result<void> EngineImpl::send_command(const std::string& cmd_json) {
     return result;
 }
 
+std::uint64_t EngineImpl::pin_standby_tag() {
+    standby_session_hold_ = std::atomic_load(&session_);
+    return standby_tag();
+}
+
+// What standby voices were built for: the session snapshot, the pitch backend
+// and the device geometry. Any of these changing makes them unusable.
+std::uint64_t EngineImpl::standby_tag() const {
+    std::uint64_t h = static_cast<std::uint64_t>(
+        reinterpret_cast<std::uintptr_t>(std::atomic_load(&session_).get()));
+    auto mix = [&h](std::uint64_t v) { h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2); };
+    mix(static_cast<std::uint64_t>(pitch_backend::current()));
+    mix(static_cast<std::uint64_t>(clock_ ? clock_->sample_rate() : 0));
+    mix(static_cast<std::uint64_t>(device_manager_ ? device_manager_->actual_buffer_size() : 0));
+    return h;
+}
+
 void EngineImpl::service_control_thread_tasks() {
     if (mixer_) {
         // Las versiones retiradas del banco de muestras se liberan aquí, en el
@@ -1004,6 +1021,31 @@ void EngineImpl::service_control_thread_tasks() {
             && session_ && source_manager_) {
             bungee_voices_->enroll_missing_voices_async(
                 prepared_target, *session_, *source_manager_);
+        }
+    }
+    // Keep the prepared jump targets around the playhead while a song plays.
+    // They were only re-ranked after a jump or an edit, so the further the
+    // song ran from that point the more the prepared set pointed at targets
+    // already left behind, and the jump the user then made hit nothing
+    // prepared. Targets still kept are not rebuilt; only the ones that come
+    // into range are, on the prearm worker at background priority.
+    // Desktop only: a phone keeps one or two targets and rebuilding them in
+    // the background while it plays costs CPU it does not have.
+    const auto device_class = lt_device_profile().device_class;
+    const bool roomy = device_class != DeviceClass::Constrained
+        && device_class != DeviceClass::Handheld
+        && device_class != DeviceClass::RoomyHandheld;
+    if (roomy && prearmed_jumps_ && clock_ && session_ && source_manager_) {
+        const auto pos = clock_->position();
+        if (pos.state == TransportState::Playing) {
+            const Frame every = static_cast<Frame>(clock_->sample_rate()) * 4;
+            Frame last = prearm_refresh_frame_.load(std::memory_order_relaxed);
+            if ((last < 0 || std::llabs(pos.frame - last) >= every)
+                && prearm_refresh_frame_.compare_exchange_strong(last, pos.frame)) {
+                prearmed_jumps_->prepare_all_targets_async(
+                    std::atomic_load(&session_), source_manager_.get(),
+                    prearm_revision_.load(std::memory_order_relaxed));
+            }
         }
     }
 }
@@ -2080,6 +2122,12 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
         else if constexpr (std::is_same_v<T, CmdPause>) {
             clock_->pause();
             set_playback_active(false);
+            // Build the voices Play will need now, in the background, so Play
+            // only has to start the clock (see the no-op seek in CmdSeekAbsolute).
+            if (bungee_voices_ && bungee_voices_->is_available() && session_
+                && source_manager_)
+                bungee_voices_->prepare_standby_async(
+                    clock_->position().frame, *session_, *source_manager_, pin_standby_tag());
             push_event(EvPlaybackPaused{ clock_->position().frame });
             return Result<void>::ok();
         }
@@ -2087,16 +2135,15 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             Frame f = clock_->position().frame;
             clock_->stop();
             set_playback_active(false);
-            // Reposition Bungee voices to frame 0 so the next play emits
-            // audio aligned with the clock instead of a brief blip from the
-            // grain buffers left over by the pre-stop render. Done async so
-            // the stop command returns instantly; the mixer outputs silence
-            // while state != Playing, so it doesn't matter that the rebuild
-            // takes ~600ms — by the time the user presses play the new
-            // voice map is already published.
+            // Rebuild the voices in the background so the next play emits
+            // audio aligned with the clock instead of a blip from the buffers
+            // left over by the pre-stop render; the mixer is silent while
+            // stopped, so nothing hears them until then. The app pauses with Stop and resumes with SeekAbsolute(where it
+            // paused) + Play, so build the standby for THAT frame, where the
+            // stopped seek below can pick it up instead of rebuilding.
             if (bungee_voices_ && bungee_voices_->is_available() && session_) {
-                bungee_voices_->rebuild_for_seek_async(
-                    0, *session_, *source_manager_);
+                bungee_voices_->prepare_standby_async(
+                    f, *session_, *source_manager_, pin_standby_tag());
             }
             push_event(EvPlaybackStopped{ f });
             return Result<void>::ok();
@@ -2111,7 +2158,12 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             // clock already is while stopped/paused, use it as the guarded
             // first-play preparation point: fill the near-future disk cache and
             // publish any transposed voices before the clock is allowed to run.
-            if (c.frame == from) {
+            // Play sends the position as seconds, and seconds -> frame can
+            // round one frame off the paused clock. A frame is inaudible, and
+            // treating it as a real seek would throw away the standby voices.
+            const bool same_spot = c.frame == from
+                || (pos.state != TransportState::Playing && std::llabs(c.frame - from) <= 1);
+            if (same_spot) {
                 if (pos.state != TransportState::Playing && source_manager_ && session_) {
                     const int sr = clock_ ? clock_->sample_rate() : 48000;
                     wait_playback_audio_window_ready(
@@ -2122,15 +2174,22 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     request_playback_audio_window(
                         *source_manager_, *session_, c.frame,
                         playback_prefetch_window_frames(sr));
-                    if (bungee_voices_ && bungee_voices_->is_available()) {
+                    // Voices already built for this very frame while stopped
+                    // (standby, see CmdPause) are still untouched: nothing
+                    // renders them until Play. Rebuilding them here is what
+                    // made Play wait, 70 ms with 24 R3 stems.
+                    if (bungee_voices_ && bungee_voices_->is_available()
+                        && !bungee_voices_->standby_ready(from, standby_tag())) {
                         auto seek_voice_map = bungee_voices_->build_seek_voice_map(
-                            c.frame, *session_, *source_manager_);
-                        if (seek_voice_map)
+                            from, *session_, *source_manager_);
+                        if (seek_voice_map) {
                             bungee_voices_->publish_prepared_voice_map_realtime(
                                 std::move(seek_voice_map));
+                            bungee_voices_->mark_standby(from, pin_standby_tag());
+                        }
                     }
                 }
-                push_event(EvSeekExecuted{ from, c.frame });
+                push_event(EvSeekExecuted{ from, from });
                 return Result<void>::ok();
             }
 
@@ -2160,8 +2219,26 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             // dominates here IS the latency the user feels between the click
             // and the audio moving. Gated on the jump-debug flag.
             const auto seek_t0 = std::chrono::steady_clock::now();
+            // Resuming after a pause: the voices built at Stop for the paused
+            // frame are still unheard. The app sends its own idea of that
+            // frame, which can trail the engine's by an audio block or two, so
+            // land on the standby frame when it is that close: a few ms of
+            // song nobody hears beat rebuilding every pitched voice (70 ms
+            // with 24 R3 stems) before Play.
+            Frame seek_frame = c.frame;
+            bool use_standby = false;
+            if (preparing_stopped_playback && bungee_voices_ && bungee_voices_->is_available()) {
+                const auto standby = bungee_voices_->standby_frame(standby_tag());
+                const Frame close_enough = static_cast<Frame>(
+                    (device_manager_ ? device_manager_->actual_buffer_size() : 1024) * 4);
+                if (standby && std::llabs(*standby - c.frame) <= close_enough) {
+                    seek_frame = *standby;
+                    use_standby = true;
+                }
+            }
             std::shared_ptr<const PreparedVoiceMap> seek_voice_map;
-            if (bungee_voices_ && bungee_voices_->is_available() && session_ && source_manager_) {
+            if (!use_standby && bungee_voices_ && bungee_voices_->is_available()
+                && session_ && source_manager_) {
                 seek_voice_map = bungee_voices_->build_seek_voice_map(
                     c.frame, *session_, *source_manager_);
             }
@@ -2212,12 +2289,15 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     ms(seek_t_voices, seek_t_wait),
                     ms(seek_t0, seek_t_wait));
             }
-            clock_->seek(c.frame);
-            if (bungee_voices_ && seek_voice_map)
+            clock_->seek(seek_frame);
+            if (bungee_voices_ && seek_voice_map) {
                 bungee_voices_->publish_prepared_voice_map_realtime(std::move(seek_voice_map));
+                if (preparing_stopped_playback)
+                    bungee_voices_->mark_standby(c.frame, pin_standby_tag());
+            }
             (void)session_generation_.fetch_add(1, std::memory_order_relaxed);
             if (mixer_) mixer_->trigger_crossfade();
-            push_event(EvSeekExecuted{ from, c.frame });
+            push_event(EvSeekExecuted{ from, seek_frame });
             return Result<void>::ok();
         }
         else if constexpr (std::is_same_v<T, CmdSeekRelative>) {
@@ -2944,6 +3024,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                 jump.trigger_frame = c.trigger_frame;
                 jump.suppress_seek_fade = c.suppress_seek_fade;
                 jump.created_frame = clock_->position().frame;
+                bool queued_before_voices = false;
                 Frame resolved_target_frame_for_log = -1;
                 auto resolved_for_schedule_log = resolve_jump_target(c.target, *session_, *clock_);
                 if (resolved_for_schedule_log.is_ok()) {
@@ -3071,6 +3152,16 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                             if (prepared) {
                                 prearm_source = "take_ready";
                             }
+                            if (!prepared && !queued_before_voices) {
+                                // Not prepared: building it takes 10 ms
+                                // (Bungee) to 70 ms (R3) and the trigger may be
+                                // closer than that. Queue the jump NOW so it
+                                // fires on its frame no matter what; the voices
+                                // follow through attach_prepared below.
+                                auto queued = scheduler_->schedule(jump);
+                                if (queued.is_err()) return queued;
+                                queued_before_voices = true;
+                            }
                             if (!prepared) {
                                 prepared = prearmed_jumps_->prepare_target_now(
                                     *session_, *source_manager_, *prearm_kind, song_id,
@@ -3086,6 +3177,11 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                                 prearmed_jumps_->prepare_all_targets_async(
                                     session_, source_manager_.get(), rev);
                             }
+                        }
+                        if (!jump.prepared_voice_map && !queued_before_voices) {
+                            auto queued = scheduler_->schedule(jump);
+                            if (queued.is_err()) return queued;
+                            queued_before_voices = true;
                         }
                         if (!jump.prepared_voice_map) {
                             wait_jump_target_audio_ready(
@@ -3124,8 +3220,17 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         prepared_summary.queued_max,
                         prepared_summary.queued_total);
                 }
-                auto r = scheduler_->schedule(jump);
-                if (r.is_err()) return r;
+                if (queued_before_voices) {
+                    if (jump.prepared_voice_map) {
+                        // Our reference keeps the audio thread from ever being
+                        // the last owner if the jump fired before this lands.
+                        late_attached_voices_ = jump.prepared_voice_map;
+                        scheduler_->attach_prepared(c.jump_id, jump.prepared_voice_map);
+                    }
+                } else {
+                    auto r = scheduler_->schedule(jump);
+                    if (r.is_err()) return r;
+                }
                 // (RubberBand pre-prepare removed — Bungee voices are kept
                 // current by the prearmed-jump path / rebuild_for_seek.)
             }

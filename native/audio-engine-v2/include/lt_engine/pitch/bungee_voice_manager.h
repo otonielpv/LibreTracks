@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -131,6 +132,23 @@ public:
                                 const Session& session,
                                 const SourceManager& sources);
 
+    // Standby voices for Play. While the transport is stopped nothing renders
+    // the published voices, so voices built for the paused frame stay exactly
+    // there until Play. `tag` identifies what they were built for (the engine
+    // packs the session, the pitch backend and the device into it).
+    //  - prepare_standby_async: build them in the background (after Pause or
+    //    Stop) and publish them when ready.
+    //  - mark_standby: the map just published (a seek while stopped) is the
+    //    standby for `frame`.
+    //  - standby_ready: true while the published map is still the standby for
+    //    `frame` and `tag`; any later publish or rebuild clears it.
+    void prepare_standby_async(Frame frame, const Session& session,
+                               const SourceManager& sources, std::uint64_t tag);
+    void mark_standby(Frame frame, std::uint64_t tag) noexcept;
+    bool standby_ready(Frame frame, std::uint64_t tag) const noexcept;
+    // The frame the published map is standby for, if it still is (for `tag`).
+    std::optional<Frame> standby_frame(std::uint64_t tag) const noexcept;
+
     // Drop all voices (e.g. session unload).
     void clear();
 
@@ -207,7 +225,7 @@ public:
 
 private:
     struct Impl;
-    void rebuild_for_seek_guarded(Frame target_frame,
+    bool rebuild_for_seek_guarded(Frame target_frame,
                                   const Session& session,
                                   const SourceManager& sources,
                                   std::uint64_t expected_generation);
