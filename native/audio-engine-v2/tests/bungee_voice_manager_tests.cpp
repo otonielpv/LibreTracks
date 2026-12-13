@@ -526,7 +526,7 @@ TEST_CASE("standby voices stay ready for Play until something else is published"
     CHECK(mgr.voice_for("clip1") != nullptr);
 #endif
     CHECK_FALSE(mgr.standby_ready(kSR + 1, tag));    // another frame
-    CHECK_FALSE(mgr.standby_ready(kSR, tag + 1));    // another session/backend/device
+    CHECK_FALSE(mgr.standby_ready(kSR, tag + 1));    // another session/device
 
     mgr.publish_empty_voice_map_realtime();          // anything published retires it
     CHECK_FALSE(mgr.standby_ready(kSR, tag));

@@ -776,13 +776,6 @@ EngineCommand command_from_json(const std::string& raw) {
         return c;
     }
 
-    if (type == "SetPitchBackend") {
-        const std::string backend = j.value("backend", std::string{"bungee"});
-        CmdSetPitchBackend c;
-        c.backend = backend == "rubberbandFast" ? 1 : backend == "rubberbandQuality" ? 2 : 0;
-        return c;
-    }
-
     if (type == "SetLowLatency")
         return CmdSetLowLatency{ j.at("enabled").get<bool>() };
 
@@ -942,11 +935,6 @@ std::string command_to_json(const EngineCommand& cmd) {
         else if constexpr (std::is_same_v<T, CmdSetTrackMeterMode>) {
             j["type"] = "SetTrackMeterMode";
             j["mode"] = c.mode == 1 ? "postPan" : c.mode == 2 ? "preFader" : "postFader";
-        }
-        else if constexpr (std::is_same_v<T, CmdSetPitchBackend>) {
-            j["type"] = "SetPitchBackend";
-            j["backend"] = c.backend == 1 ? "rubberbandFast"
-                         : c.backend == 2 ? "rubberbandQuality" : "bungee";
         }
         else if constexpr (std::is_same_v<T, CmdLoadPadClip>) {
             j["type"] = "LoadPadClip";

@@ -425,8 +425,7 @@ int seek_source_wait_ms() {
 bool ensure_seek_read_window_ready(const SourceManager& sources,
                                    const VoiceSpec& spec,
                                    int max_in_frames,
-                                   int latency_frames,
-                                   int preroll_frames) {
+                                   int latency_frames) {
     if (!spec.source)
         return false;
 
@@ -439,10 +438,7 @@ bool ensure_seek_read_window_ready(const SourceManager& sources,
     const int read_ahead = std::max(
         std::max(1, max_in_frames) * 2,
         std::max(1, spec.source->sample_rate() / 2));
-    // Rubber Band also reads `preroll_frames` before the target (see
-    // BungeePitchVoice::preroll_frames); a cold cache there would feed it
-    // silence and blur the first transient again.
-    const Frame required_start = std::min(spec.source_frame - static_cast<Frame>(preroll_frames), read_start);
+    const Frame required_start = std::min(spec.source_frame, read_start);
     const Frame required_end = read_start + static_cast<Frame>(read_ahead);
 
     const Frame clamped_start = std::max<Frame>(0, required_start);
@@ -505,7 +501,7 @@ std::shared_ptr<BungeePitchVoice> build_voice_for_spec(
     // voice_priming::warm (zero input) leaves in Bungee's output FIFO.
     const int latency_frames = static_cast<int>(voice->latency_frames());
     const bool window_ready = ensure_seek_read_window_ready(
-        sources, spec, max_in_frames, latency_frames, voice->preroll_frames());
+        sources, spec, max_in_frames, latency_frames);
     voice_priming::Alignment aligned{spec.source_frame,
                                      spec.source_frame + latency_frames};
     if (window_ready && spec.source) {
@@ -874,7 +870,7 @@ BungeeVoiceManager::build_seek_voice_map(Frame target_frame,
             // fade length are conditional on the window being ready.
             const bool window_ready = ensure_seek_read_window_ready(
                 sources, spec, max_in_frames,
-                latency_frames, voice->preroll_frames());
+                latency_frames);
             voice_priming::Alignment aligned{spec.source_frame,
                                   spec.source_frame + latency_frames};
             if (window_ready && spec.source) {
@@ -966,7 +962,7 @@ bool BungeeVoiceManager::rebuild_for_seek_guarded(Frame target_frame,
         // rebuild_for_session / build_seek_voice_map.
         const bool window_ready = ensure_seek_read_window_ready(
             sources, spec, impl_->max_in_frames,
-            latency_frames, voice->preroll_frames());
+            latency_frames);
         voice_priming::Alignment aligned{spec.source_frame,
                               spec.source_frame + latency_frames};
         if (window_ready && spec.source) {

@@ -57,10 +57,6 @@ fn default_prerendered_pitch_bridge() -> bool {
     true
 }
 
-fn default_prerendered_pitch_engine() -> String {
-    "rubberband".to_string()
-}
-
 fn default_voice_guide_language() -> String {
     "es".to_string()
 }
@@ -422,11 +418,6 @@ pub struct AppSettings {
     /// is not affected.
     #[serde(default)]
     pub track_meter_mode: lt_audio_engine_v2::TrackMeterMode,
-    /// Stretcher of the realtime pitch and tempo voices: Bungee (default,
-    /// lightest), Rubber Band R3 fast or R3 default (better quality, a lot more
-    /// CPU). Global. Platforms without Rubber Band fall back to Bungee.
-    #[serde(default)]
-    pub pitch_backend: lt_audio_engine_v2::PitchBackend,
     #[serde(default = "default_timeline_navigation_scheme")]
     pub timeline_navigation_scheme: String,
     #[serde(default = "default_timeline_playhead_follow_mode")]
@@ -471,10 +462,6 @@ pub struct AppSettings {
     /// Ver `audio::pitch_prerender`.
     #[serde(default)]
     pub prerendered_pitch: bool,
-    /// Motor que prepara ese audio: `"rubberband"` (R3, más calidad, tarda más
-    /// en preparar) o `"bungee"` (el mismo del directo, rápido).
-    #[serde(default = "default_prerendered_pitch_engine")]
-    pub prerendered_pitch_engine: String,
     /// Mientras el audio preparado no está listo, el clip suena con Bungee en
     /// directo (tono y saltos al instante, con más CPU unos segundos). Apagado
     /// = sigue con el tono anterior hasta que esté.
@@ -624,7 +611,6 @@ impl Default for AppSettings {
             pause_at_song_end: false,
             vamp_between_songs: false,
             track_meter_mode: lt_audio_engine_v2::TrackMeterMode::PostFader,
-            pitch_backend: lt_audio_engine_v2::PitchBackend::Bungee,
             timeline_navigation_scheme: default_timeline_navigation_scheme(),
             timeline_playhead_follow_mode: default_timeline_playhead_follow_mode(),
             // A fresh install starts with each song's tracks on their own. The
@@ -635,7 +621,6 @@ impl Default for AppSettings {
             default_song_template: None,
             auto_color_new_tracks: default_auto_color_new_tracks(),
             prerendered_pitch: false,
-            prerendered_pitch_engine: default_prerendered_pitch_engine(),
             prerendered_pitch_bridge: true,
             auto_save_enabled: default_auto_save_enabled(),
             auto_save_interval_minutes: default_auto_save_interval_minutes(),

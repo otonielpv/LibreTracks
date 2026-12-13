@@ -5,7 +5,6 @@
 
 #include <lt_engine/core/fs_path.h>
 #include <lt_engine/pitch/bungee_pitch_voice.h>
-#include <lt_engine/pitch/rubberband_clip_voice.h>
 #include <lt_engine/pitch/voice_priming.h>
 #include <lt_engine/render/mix_math.h>
 #include <lt_engine/render/pitch_resolution.h>
@@ -266,8 +265,6 @@ struct ClipRuntime {
     // through Bungee, primed exactly like BungeeVoiceManager's
     // build_voice_for_spec.
     std::unique_ptr<BungeePitchVoice> voice;
-    // Same role when the request asks for Rubber Band R3 instead.
-    std::unique_ptr<RubberBandClipVoice> r3;
 };
 
 struct Scratch {
@@ -393,8 +390,7 @@ void render_varispeed(const ClipRuntime& cr, const ClipBlock& cb, double pitch_s
 Result<void> build_voice(ClipRuntime& cr, Frame source_frame, double pitch_scale,
                          double time_ratio, int sample_rate) {
     auto voice = std::make_unique<BungeePitchVoice>();
-    // Bungee by name: a render must not depend on the live playback backend.
-    if (!voice->configure(sample_rate, 2, kMaxInFrames, PitchBackend::Bungee))
+    if (!voice->configure(sample_rate, 2, kMaxInFrames))
         return Result<void>::err(
             "time-stretch (Bungee) is not available in this build, so a song with "
             "warp cannot be rendered");
@@ -417,8 +413,7 @@ Result<void> build_voice(ClipRuntime& cr, Frame source_frame, double pitch_scale
 // Mirror of TrackRenderer::render_path_stretched (minus its diagnostics).
 Result<void> render_stretched(ClipRuntime& cr, const ClipBlock& cb,
                               Semitones effective_semitones, double warp_time_ratio,
-                              int sample_rate, Scratch& s, const Song& song,
-                              bool use_rubberband) {
+                              int sample_rate, Scratch& s, const Song& song) {
     const Clip& clip = *cr.clip;
     const double safe_ratio = warp_time_ratio > 0.0 ? warp_time_ratio : 1.0;
     const double pitch_scale = std::pow(2.0, static_cast<double>(effective_semitones) / 12.0);
@@ -427,31 +422,6 @@ Result<void> render_stretched(ClipRuntime& cr, const ClipBlock& cb,
 
     // Misma regla que el directo: con automatización, el mapa de la región.
     const Frame view_start = clip.timeline_start_frame + static_cast<Frame>(timeline_offset);
-    if (use_rubberband) {
-        const WindowedAudio& audio = cr.audio;
-        const RubberBandClipVoice::SourceReader read =
-            [&audio](Frame start, int frames, float* const* into) {
-                audio.read(start, frames, into[0], into[1]);
-            };
-        if (!cr.r3) {
-            const Frame first_source_frame = static_cast<Frame>(
-                clip_source_start
-                + std::llround(clip_source_offset_frames(song, clip, view_start, safe_ratio)));
-            auto voice = std::make_unique<RubberBandClipVoice>();
-            if (!voice->start(sample_rate, pitch_scale, safe_ratio, first_source_frame, read))
-                return Result<void>::err(
-                    "Rubber Band is not available in this build, so the prepared "
-                    "pitch cannot be rendered with the high-quality engine");
-            cr.r3 = std::move(voice);
-        }
-        const Frame through = static_cast<Frame>(
-            clip_source_start
-            + std::llround(clip_source_offset_frames(
-                song, clip, view_start + cb.frames_to_read, safe_ratio)));
-        cr.r3->render(read, through, cb.frames_to_read, pitch_scale,
-                      s.clip_l.data(), s.clip_r.data());
-        return Result<void>::ok();
-    }
     if (!cr.voice) {
         const Frame first_source_frame = static_cast<Frame>(
             clip_source_start
@@ -796,7 +766,7 @@ Result<void> render_track(RenderContext& ctx, const Song& song, const Track& tra
     if (previous_end >= 0 && segment.start != previous_end) {
         // A jump: Bungee voices are primed for where they were; rebuild them
         // at the landing, as the realtime voice manager does after a seek.
-        for (auto& cr : clips) { cr.voice.reset(); cr.r3.reset(); }
+        for (auto& cr : clips) cr.voice.reset();
     }
     previous_end = segment.end;
     for (Frame timeline_frame = segment.start; timeline_frame < segment.end;
@@ -823,8 +793,7 @@ Result<void> render_track(RenderContext& ctx, const Song& song, const Track& tra
                     break;
                 case ClipPathKind::Stretched: {
                     auto stretched = render_stretched(cr, cb, d.effective_semitones,
-                                                      d.warp_time_ratio, sample_rate, s, song,
-                                                      ctx.request.pitch_engine == OfflinePitchEngine::RubberBand);
+                                                      d.warp_time_ratio, sample_rate, s, song);
                     if (stretched.is_err())
                         return stretched;
                     break;
@@ -1657,8 +1626,6 @@ Result<OfflineRenderRequest> offline_render_request_from_json(const std::string&
         req.apply_mixer = j.value("apply_mixer", true);
         req.dither = j.value("dither", true);
         req.measure_loudness = j.value("measure_loudness", false);
-        req.pitch_engine = j.value("pitch_engine", std::string("bungee")) == "rubberband"
-            ? OfflinePitchEngine::RubberBand : OfflinePitchEngine::Bungee;
         if (j.contains("pans") && j["pans"].is_object()) {
             const auto& pans = j["pans"];
             req.tracks_pan = pans.value("tracks", 0.0f);

@@ -38,8 +38,6 @@ add_executable(lt_engine_tests
     transport_audio_sync_tests.cpp
     test_folder_controls.cpp
     bungee_pitch_voice_tests.cpp
-    test_rubberband_live_voice.cpp
-    test_rubberband_live_bench.cpp
     bungee_voice_manager_tests.cpp
     warp_timing_tests.cpp
     prearmed_jump_tests.cpp

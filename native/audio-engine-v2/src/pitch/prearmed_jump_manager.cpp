@@ -4,7 +4,6 @@
 #include <lt_engine/core/device_profile.h>
 #include <lt_engine/debug/logging.h>
 #include <lt_engine/pitch/bungee_voice_manager.h>
-#include <lt_engine/pitch/pitch_backend.h>
 #include <lt_engine/pitch/voice_priming.h>
 #include <lt_engine/render/pitch_resolution.h>
 #include <lt_engine/sources/source_manager.h>
@@ -190,8 +189,7 @@ std::vector<PrepSpec> enumerate_prep_specs(const Song& song,
 bool ensure_bungee_jump_read_window_ready(const SourceManager& sources,
                                           const PrepSpec& spec,
                                           int max_in_frames,
-                                          int latency_frames,
-                                          int preroll_frames) {
+                                          int latency_frames) {
     if (!spec.source)
         return false;
 
@@ -206,10 +204,7 @@ bool ensure_bungee_jump_read_window_ready(const SourceManager& sources,
     // callback immediately feeds Bungee from read_start. Make that future
     // input window part of the readiness contract, otherwise a prepared jump
     // can still feed zeros on the first real post-jump Bungee process().
-    // Rubber Band also reads `preroll_frames` before the target (see
-    // BungeePitchVoice::preroll_frames); a cold cache there would feed it
-    // silence and blur the first transient again.
-    const Frame required_start = std::min(spec.target_source_frame - static_cast<Frame>(preroll_frames), read_start);
+    const Frame required_start = std::min(spec.target_source_frame, read_start);
     const int prepared_read_ahead = std::max(
         std::max(1, max_in_frames) * 2,
         std::max(1, spec.source->sample_rate() / 2));
@@ -510,7 +505,7 @@ BuildResult build_prepared_set(
             static_cast<int>(voice->latency_frames());
         if (!ensure_bungee_jump_read_window_ready(
                 sources, spec, max_in_frames,
-                latency_frames, voice->preroll_frames())) {
+                latency_frames)) {
             slot.outcome = Outcome::Unloaded;
             return;
         }
@@ -541,9 +536,8 @@ BuildResult build_prepared_set(
     };
 
     // `parallel` is for a target the user is waiting on (prepare_target_now):
-    // building its voices one after another took 150 ms (R3 fast) to 450 ms
-    // (R3 default) for 24 stems, longer than a "next bar" jump at slow tempo
-    // gives. Background prearm keeps one thread per target instead, so it
+    // building its voices one after another for 24 stems can take longer
+    // than a "next bar" jump at slow tempo gives. Background prearm keeps one thread per target instead, so it
     // never floods the cores the audio callback needs.
     // At most 4 helpers: more would land on the hyperthread siblings of the
     // render pool's threads while the song is still playing.
@@ -683,9 +677,7 @@ void PrearmedJumpManager::prepare_all_targets(const Session& session,
         };
         std::stable_sort(tasks.begin(), tasks.end(),
                          [&](const BuildTask& a, const BuildTask& b) { return rank(a) < rank(b); });
-        int cap = impl_->max_prepared_targets;
-        if (pitch_backend::is_rubberband(pitch_backend::current()))
-            cap = std::min(cap, kMaxPreparedTargetsRubberBand);
+        const int cap = impl_->max_prepared_targets;
         if (cap > 0 && tasks.size() > static_cast<std::size_t>(cap))
             tasks.resize(static_cast<std::size_t>(cap));
     } else if (handheld && tasks.size() > static_cast<std::size_t>(impl_->max_prepared_targets)) {

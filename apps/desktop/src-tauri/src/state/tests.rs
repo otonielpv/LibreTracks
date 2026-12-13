@@ -6131,18 +6131,6 @@ fn toggling_multicore_render_reaches_the_engine_without_reopening_the_device() {
 }
 
 #[test]
-fn changing_the_pitch_backend_reaches_the_engine_without_reopening_the_device() {
-    let previous = crate::infra::settings::AppSettings::default();
-    let mut next = previous.clone();
-    next.pitch_backend = lt_audio_engine_v2::PitchBackend::RubberBandQuality;
-
-    let plan = plan_audio_settings_change(&previous, &next);
-
-    assert!(plan.apply, "el motor de tono tiene que llegar al motor, no sólo al disco");
-    assert!(!plan.rebuild_stream, "se reconstruyen las voces, no el dispositivo");
-}
-
-#[test]
 fn toggling_pause_at_song_end_reaches_the_engine_without_reopening_the_device() {
     let previous = crate::infra::settings::AppSettings::default();
     assert!(

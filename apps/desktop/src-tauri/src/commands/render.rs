@@ -776,7 +776,6 @@ impl RenderJob<'_> {
             apply_mixer: request.apply_mixer,
             dither: true,
             measure_loudness: false,
-            pitch_engine: Default::default(),
             pans: Some(RenderPans {
                 tracks: if request.channels == 2 { request.tracks_pan } else { 0.0 },
                 metronome: if request.channels == 2 { request.metronome_pan } else { 0.0 },

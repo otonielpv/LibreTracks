@@ -116,11 +116,6 @@ struct OfflineAutomation {
     std::string pads_dir;
 };
 
-// Which stretcher renders clips that need pitch or warp. Bungee is the
-// realtime engine and the default; Rubber Band R3 sounds closer to Elastique
-// but is too heavy for the audio callback, so only the offline path uses it.
-enum class OfflinePitchEngine { Bungee, RubberBand };
-
 struct OfflineRenderRequest {
     std::string project_json;               // same payload as LoadSession
     int         sample_rate = 48000;        // output rate; the session is built at it
@@ -140,7 +135,6 @@ struct OfflineRenderRequest {
     // empty), the limiter is skipped and each output's loudness is reported.
     // "Level songs" uses it to compare songs as they reach the desk.
     bool   measure_loudness = false;
-    OfflinePitchEngine pitch_engine = OfflinePitchEngine::Bungee;
 
     float tracks_pan = 0.0f;
     float metronome_pan = 0.0f;
