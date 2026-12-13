@@ -112,6 +112,14 @@ public:
     // FIFO.
     int queued_output_frames() const noexcept;
 
+    // Rubber Band only (returns false for Bungee): drop queued output frames
+    // from the FRONT so the next frame emitted sits exactly at input position
+    // `position` (output_position() units). False when the queue does not reach
+    // that far yet, or already starts past it. R3 emits in whole hops, so the
+    // position after a priming flush lands anywhere within one hop of the
+    // target; this is what makes it land ON it.
+    bool trim_output_to(double position) noexcept;
+
     // ── Latency / position introspection (per Bungee issue #38) ─────────
     //
     // Per the Bungee maintainer, the correct way to know the current
@@ -129,7 +137,7 @@ public:
     // Total input frames passed to the underlying Stream so far.
     long long input_position() const noexcept;
 
-    // Input-frame position corresponding to the most recent output sample.
+    // Input-frame position of the next frame render_block() will emit.
     double output_position() const noexcept;
 
     // Current algorithmic delay in input-rate frames. 0 when no Bungee voice

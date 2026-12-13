@@ -94,9 +94,12 @@ struct BungeePitchVoice::Impl {
     std::unique_ptr<RubberBand::RubberBandStretcher> rb;
     long long rb_in_total = 0;
     double    rb_out_pos = 0.0;
+    double    rb_in_per_out = 1.0;   // input frames per output frame, last drain
     std::size_t rb_skip = 0;
     bool      rb_got_output = false;
     static constexpr int kRbBacklogOutputFrames = 2048;
+    // Span the per-voice hop phase is spread over: wider than R3's longest hop.
+    static constexpr double kRbPhaseSpanFrames = 1024.0;
     int  rb_options = 0;
     bool rb_started = false;
 
@@ -132,6 +135,27 @@ struct BungeePitchVoice::Impl {
         }
         rb_out_pos = static_cast<double>(rb_in_total);
         rb_skip = rb->getStartDelay();
+        // Stagger the hop phase between voices. R3 does its work in whole hops,
+        // so voices that all started on the same frame hop on the same audio
+        // block: with small device buffers every Nth block carries the whole
+        // song's synthesis (p99 3-5x the average) and that is what drops out.
+        // Extra zero input shifts where this voice's hop boundaries fall. It
+        // sits AFTER the position origin above, so it only shows up as extra
+        // latency, which the position accounting already measures.
+        static std::atomic<unsigned> voice_serial{0};
+        const unsigned serial = voice_serial.fetch_add(1, std::memory_order_relaxed);
+        // Golden-ratio spacing: any run of consecutive voices spreads evenly.
+        const double golden = 0.6180339887498949;
+        double frac = static_cast<double>(serial) * golden;
+        frac -= std::floor(frac);
+        std::size_t phase = static_cast<std::size_t>(frac * kRbPhaseSpanFrames);
+        while (phase > 0) {
+            const std::size_t n = std::min<std::size_t>(
+                phase, static_cast<std::size_t>(max_in_frames));
+            rb->process(zero_ptrs.data(), n, false);
+            rb_in_total += static_cast<long long>(n);
+            phase -= n;
+        }
         rb_drain(1.0);
         rb_started = true;
     }
@@ -176,6 +200,7 @@ struct BungeePitchVoice::Impl {
             if (kept > 0) {
                 push_fifo(static_cast<int>(kept));
                 rb_out_pos += static_cast<double>(kept) * in_per_out;
+                rb_in_per_out = in_per_out;
                 rb_got_output = true;
             }
         }
@@ -506,7 +531,11 @@ long long BungeePitchVoice::input_position() const noexcept {
 
 double BungeePitchVoice::output_position() const noexcept {
 #if LT_ENGINE_HAVE_RUBBERBAND
-    if (impl_ && impl_->rb) return impl_->rb_out_pos;
+    // R3: rb_out_pos counts what was RETRIEVED, part of which still waits in
+    // the FIFO, so the next emitted frame is that far back.
+    if (impl_ && impl_->rb)
+        return impl_->rb_out_pos
+             - static_cast<double>(impl_->fifo_size) * impl_->rb_in_per_out;
 #endif
     if (!impl_ || !impl_->stream) return 0.0;
     return impl_->stream->outputPosition();
@@ -563,6 +592,28 @@ void BungeePitchVoice::clear_queued_output() noexcept {
     if (impl_) impl_->clear_fifo();
 }
 
+bool BungeePitchVoice::trim_output_to(double position) noexcept {
+#if LT_ENGINE_HAVE_RUBBERBAND
+    if (!impl_ || !impl_->rb) return false;
+    auto& I = *impl_;
+    const double front = I.rb_out_pos - static_cast<double>(I.fifo_size) * I.rb_in_per_out;
+    const double ahead = position - front;           // input frames to drop
+    if (ahead < -2.0) return false;                  // already past the target
+    const int drop = ahead <= 0.0 ? 0
+        : static_cast<int>(std::llround(ahead / I.rb_in_per_out));
+    if (drop > I.fifo_size) return false;            // the queue does not reach it yet
+    if (drop > 0) {
+        I.fifo_read = (I.fifo_read + drop) % I.fifo_capacity_frames;
+        I.fifo_size -= drop;
+        if (I.fifo_size == 0) I.fifo_read = 0;
+    }
+    return true;
+#else
+    (void)position;
+    return false;
+#endif
+}
+
 void BungeePitchVoice::set_clip_mapping(long long timeline_start_frame,
                                         long long source_start_frame,
                                         double time_ratio) noexcept {
@@ -594,6 +645,7 @@ BungeePitchVoice::~BungeePitchVoice() { note_voice_destruction(); }
 BungeePitchVoice::BungeePitchVoice(BungeePitchVoice&&) noexcept = default;
 BungeePitchVoice& BungeePitchVoice::operator=(BungeePitchVoice&&) noexcept = default;
 
+bool BungeePitchVoice::trim_output_to(double) noexcept { return false; }
 bool BungeePitchVoice::configure(int, int, int) { return false; }
 bool BungeePitchVoice::configure(int, int, int, PitchBackend) { return false; }
 PitchBackend BungeePitchVoice::backend() const noexcept { return PitchBackend::Bungee; }
