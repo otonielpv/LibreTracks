@@ -127,6 +127,9 @@ struct BungeeVoiceManager::Impl {
     }
 
     void store_active(std::shared_ptr<const VoiceMap> next) noexcept {
+        // Whatever replaces the map is no longer the Play standby; the
+        // standby builder marks its own map again right after publishing.
+        standby_generation.store(~0ull, std::memory_order_release);
 #if !defined(_MSC_VER)
         std::atomic_store_explicit(&active, std::move(next), std::memory_order_release);
 #else
@@ -235,7 +238,16 @@ struct BungeeVoiceManager::Impl {
         // Only add the voices the live map lacks (enroll_missing_voices)
         // instead of rebuilding them all at `target_frame`.
         bool                           enroll_only = false;
+        // A standby build for Play (prepare_standby_async).
+        bool                           standby = false;
+        std::uint64_t                  standby_tag = 0;
     };
+    // What the published map is standby for. standby_generation is the
+    // publish_generation it was published at; any later publish moves the
+    // generation on and so retires it.
+    std::atomic<Frame>         standby_frame{-1};
+    std::atomic<std::uint64_t> standby_tag{0};
+    std::atomic<std::uint64_t> standby_generation{~0ull};
     std::mutex                  worker_mutex;
     std::condition_variable     worker_cv;
     std::optional<AsyncJob>     pending_job;
@@ -413,7 +425,8 @@ int seek_source_wait_ms() {
 bool ensure_seek_read_window_ready(const SourceManager& sources,
                                    const VoiceSpec& spec,
                                    int max_in_frames,
-                                   int latency_frames) {
+                                   int latency_frames,
+                                   int preroll_frames) {
     if (!spec.source)
         return false;
 
@@ -426,7 +439,10 @@ bool ensure_seek_read_window_ready(const SourceManager& sources,
     const int read_ahead = std::max(
         std::max(1, max_in_frames) * 2,
         std::max(1, spec.source->sample_rate() / 2));
-    const Frame required_start = std::min(spec.source_frame, read_start);
+    // Rubber Band also reads `preroll_frames` before the target (see
+    // BungeePitchVoice::preroll_frames); a cold cache there would feed it
+    // silence and blur the first transient again.
+    const Frame required_start = std::min(spec.source_frame - static_cast<Frame>(preroll_frames), read_start);
     const Frame required_end = read_start + static_cast<Frame>(read_ahead);
 
     const Frame clamped_start = std::max<Frame>(0, required_start);
@@ -489,7 +505,7 @@ std::shared_ptr<BungeePitchVoice> build_voice_for_spec(
     // voice_priming::warm (zero input) leaves in Bungee's output FIFO.
     const int latency_frames = static_cast<int>(voice->latency_frames());
     const bool window_ready = ensure_seek_read_window_ready(
-        sources, spec, max_in_frames, latency_frames);
+        sources, spec, max_in_frames, latency_frames, voice->preroll_frames());
     voice_priming::Alignment aligned{spec.source_frame,
                                      spec.source_frame + latency_frames};
     if (window_ready && spec.source) {
@@ -858,7 +874,7 @@ BungeeVoiceManager::build_seek_voice_map(Frame target_frame,
             // fade length are conditional on the window being ready.
             const bool window_ready = ensure_seek_read_window_ready(
                 sources, spec, max_in_frames,
-                latency_frames);
+                latency_frames, voice->preroll_frames());
             voice_priming::Alignment aligned{spec.source_frame,
                                   spec.source_frame + latency_frames};
             if (window_ready && spec.source) {
@@ -908,11 +924,11 @@ BungeeVoiceManager::build_seek_voice_map(Frame target_frame,
 #endif
 }
 
-void BungeeVoiceManager::rebuild_for_seek_guarded(Frame target_frame,
+bool BungeeVoiceManager::rebuild_for_seek_guarded(Frame target_frame,
                                                    const Session& session,
                                                    const SourceManager& sources,
                                                    std::uint64_t expected_generation) {
-    if (!is_available()) return;
+    if (!is_available()) return false;
 
 #if LT_ENGINE_HAVE_BUNGEE
     std::lock_guard build_lock(impl_->build_mutex);
@@ -950,7 +966,7 @@ void BungeeVoiceManager::rebuild_for_seek_guarded(Frame target_frame,
         // rebuild_for_session / build_seek_voice_map.
         const bool window_ready = ensure_seek_read_window_ready(
             sources, spec, impl_->max_in_frames,
-            latency_frames);
+            latency_frames, voice->preroll_frames());
         voice_priming::Alignment aligned{spec.source_frame,
                               spec.source_frame + latency_frames};
         if (window_ready && spec.source) {
@@ -983,7 +999,7 @@ void BungeeVoiceManager::rebuild_for_seek_guarded(Frame target_frame,
                 static_cast<unsigned long long>(
                     impl_->publish_generation.load(std::memory_order_acquire)));
         }
-        return;
+        return false;
     }
     impl_->publish_from_control(std::shared_ptr<const VoiceMap>(std::move(next)));
     if (bungee_debug_enabled()) {
@@ -991,8 +1007,10 @@ void BungeeVoiceManager::rebuild_for_seek_guarded(Frame target_frame,
             "[BUNGEE] rebuild_for_seek target=%lld active=%d built=%d\n",
             static_cast<long long>(target_frame), active_count, built);
     }
+    return true;
 #else
     (void)target_frame; (void)session; (void)sources;
+    return false;
 #endif
 }
 
@@ -1031,9 +1049,11 @@ void BungeeVoiceManager::ensure_async_worker() {
                 enroll_missing_voices(*job.session, *job.sources, job.target_frame);
                 continue;
             }
-            rebuild_for_seek_guarded(
+            const bool published = rebuild_for_seek_guarded(
                 job.target_frame, *job.session, *job.sources,
                 job.expected_generation);
+            if (published && job.standby)
+                mark_standby(job.target_frame, job.standby_tag);
         }
     });
 #endif
@@ -1064,6 +1084,54 @@ void BungeeVoiceManager::rebuild_for_seek_async(Frame target_frame,
             static_cast<long long>(target_frame));
     }
 #endif
+}
+
+void BungeeVoiceManager::prepare_standby_async(Frame frame,
+                                                const Session& session,
+                                                const SourceManager& sources,
+                                                std::uint64_t tag) {
+    if (!is_available()) return;
+#if !LT_ENGINE_HAVE_BUNGEE
+    (void)frame; (void)session; (void)sources; (void)tag;
+#else
+    {
+        std::lock_guard lock(impl_->worker_mutex);
+        Impl::AsyncJob job;
+        job.target_frame = frame;
+        job.session = std::make_shared<const Session>(session);
+        job.sources = &sources;
+        job.expected_generation = impl_->publish_generation.load(std::memory_order_acquire);
+        job.standby = true;
+        job.standby_tag = tag;
+        impl_->pending_job = std::move(job);
+    }
+    ensure_async_worker();
+    impl_->worker_cv.notify_one();
+#endif
+}
+
+void BungeeVoiceManager::mark_standby(Frame frame, std::uint64_t tag) noexcept {
+    if (!impl_) return;
+    impl_->standby_frame.store(frame, std::memory_order_relaxed);
+    impl_->standby_tag.store(tag, std::memory_order_relaxed);
+    impl_->standby_generation.store(
+        impl_->publish_generation.load(std::memory_order_acquire),
+        std::memory_order_release);
+}
+
+std::optional<Frame> BungeeVoiceManager::standby_frame(std::uint64_t tag) const noexcept {
+    if (!impl_) return std::nullopt;
+    const Frame frame = impl_->standby_frame.load(std::memory_order_relaxed);
+    if (!standby_ready(frame, tag)) return std::nullopt;
+    return frame;
+}
+
+bool BungeeVoiceManager::standby_ready(Frame frame, std::uint64_t tag) const noexcept {
+    if (!impl_ || frame < 0) return false;
+    return impl_->standby_generation.load(std::memory_order_acquire)
+               == impl_->publish_generation.load(std::memory_order_acquire)
+        && impl_->standby_frame.load(std::memory_order_relaxed) == frame
+        && impl_->standby_tag.load(std::memory_order_relaxed) == tag;
 }
 
 void BungeeVoiceManager::clear() {

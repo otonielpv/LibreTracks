@@ -161,8 +161,9 @@ struct OpSchedule  { ScheduledJump jump; };
 struct OpCancel    { Id jump_id; };
 struct OpCancelAll {};
 struct OpReplace   { Id jump_id; JumpTarget new_target; JumpTrigger new_trigger; };
+struct OpAttach    { Id jump_id; std::shared_ptr<const PreparedVoiceMap> map; };
 
-using PendingOp = std::variant<OpSchedule, OpCancel, OpCancelAll, OpReplace>;
+using PendingOp = std::variant<OpSchedule, OpCancel, OpCancelAll, OpReplace, OpAttach>;
 
 // ---------------------------------------------------------------------------
 // JumpScheduler::Impl
@@ -233,6 +234,13 @@ Result<void> JumpScheduler::schedule(const ScheduledJump& jump) {
     return Result<void>::ok();
 }
 
+Result<void> JumpScheduler::attach_prepared(const Id& jump_id,
+                                             std::shared_ptr<const PreparedVoiceMap> map) {
+    std::lock_guard lock(impl_->pending_mutex);
+    impl_->pending_ops.push(OpAttach{jump_id, std::move(map)});
+    return Result<void>::ok();
+}
+
 Result<void> JumpScheduler::cancel(const Id& jump_id) {
     std::lock_guard lock(impl_->pending_mutex);
     impl_->pending_ops.push(OpCancel{jump_id});
@@ -299,6 +307,18 @@ void JumpScheduler::drain_pending() {
                     if (j.status == JumpStatus::Pending ||
                         j.status == JumpStatus::Armed) {
                         j.status = JumpStatus::Cancelled;
+                    }
+                }
+            }
+            else if constexpr (std::is_same_v<T, OpAttach>) {
+                // Copy, not move: the control thread keeps its own reference,
+                // so a jump that already fired never makes the audio thread
+                // the last owner of these voices.
+                for (auto& j : impl_->jumps) {
+                    if (j.jump_id == o.jump_id && j.status == JumpStatus::Pending
+                        && !j.prepared_voice_map) {
+                        j.prepared_voice_map = o.map;
+                        break;
                     }
                 }
             }

@@ -89,6 +89,12 @@ public:
                                      const TransportClock& clock);
 
     Result<void>  schedule(const ScheduledJump& jump);
+    // Hand voices prepared after the jump was queued to that jump, if it has
+    // not fired yet. A jump on a beat is queued first and its voices follow,
+    // so building them can never make it miss its frame. The caller must keep
+    // its own reference to `map` (see OpAttach).
+    Result<void>  attach_prepared(const Id& jump_id,
+                                  std::shared_ptr<const PreparedVoiceMap> map);
     Result<void>  cancel(const Id& jump_id);
     void          cancel_all();
     Result<void>  replace(const Id& jump_id,

@@ -752,7 +752,7 @@ TEST_CASE("PrearmedJumpManager: revision bump invalidates stale prepared sets") 
 // cache limit. Before, every target in the session was built and the FIFO kept
 // the LAST ones built (the end of the setlist), so the next section's jump was
 // a miss exactly when the user scheduled it.
-TEST_CASE("PrearmedJumpManager: prepares the targets nearest the playhead first") {
+TEST_CASE("PrearmedJumpManager: prepares the targets nearest the playhead first, ahead before behind") {
     SourceManager sources;
     Session       session;
     init_fixture(sources, session, "src-near", "clip-near", "track-near", "song-near",
@@ -782,6 +782,9 @@ TEST_CASE("PrearmedJumpManager: prepares the targets nearest the playhead first"
     };
     CHECK(prearm.take_ready(key_for(10)) != nullptr);
     CHECK(prearm.take_ready(key_for(11)) != nullptr);
+    // Forward first: m13 is further than m9 but ahead of the playhead.
+    CHECK(prearm.take_ready(key_for(13)) != nullptr);
+    CHECK(prearm.take_ready(key_for(9)) == nullptr);
     CHECK(prearm.take_ready(key_for(0)) == nullptr);
     CHECK(prearm.take_ready(key_for(19)) == nullptr);
 }
@@ -1024,6 +1027,7 @@ TEST_CASE("PrearmedJumpManager prefeed: R3 lands prepared jumps on time") {
     const Frame u_onset = test::first_onset_frame(unpitched_il, 0.2f);
     REQUIRE(u_onset >= 0);
 
+    struct ResetBackend { ~ResetBackend() { pitch_backend::set(PitchBackend::Bungee); } } reset_backend;
     for (PitchBackend backend : {PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
         for (Semitones semitones : {-5, -2, 3}) {
             pitch_backend::set(backend);
@@ -1052,18 +1056,110 @@ TEST_CASE("PrearmedJumpManager prefeed: R3 lands prepared jumps on time") {
             auto pitched_il = render_chunk_sequence(p_session.songs[0].tracks[0],
                                                      kMarkerFrame, chunks, p_sources,
                                                      &bvm, semitones);
-            const Frame p_onset = test::first_onset_frame(pitched_il, 0.2f);
+            // Relative threshold: R3 fast spreads a click over a short window
+            // (more so pitched down), so its peak depends on where the voice's
+            // hop phase falls and an absolute 0.2 can miss it entirely.
+            float peak = 0.0f;
+            for (float v : pitched_il) peak = std::max(peak, std::abs(v));
+            const Frame p_onset = test::first_onset_frame(pitched_il, 0.5f * peak);
             CAPTURE(static_cast<int>(backend));
             CAPTURE(semitones);
             CAPTURE(p_onset);
             CAPTURE(u_onset);
             REQUIRE(p_onset >= 0);
-            const Frame tolerance = backend == PitchBackend::RubberBandFast ? kSR * 4 / 1000
+            // The leading edge, not the click's centre: R3 fast pre-rings a
+            // pitched-down transient by up to ~4.5 ms depending on the hop
+            // phase (its centre stays within ~2 ms, see the live voice test).
+            const Frame tolerance = backend == PitchBackend::RubberBandFast ? kSR * 5 / 1000
                                                                             : kSR * 2 / 1000;
             CHECK(std::llabs(p_onset - u_onset) <= tolerance);
         }
     }
     pitch_backend::set(PitchBackend::Bungee);
+}
+#endif
+
+#if LT_ENGINE_HAVE_RUBBERBAND
+// The user's complaint was silence after jumps with R3, not timing. Render a
+// sustained tone across a prepared jump, a fallback rebuild and a prepared
+// jump on a STREAMING source (cold cache at the target, so the preroll before
+// it must be fetched too) and require sound in every block.
+TEST_CASE("R3: no silent block after a prepared, fallback or cold-cache jump") {
+    struct ResetBackend { ~ResetBackend() { pitch_backend::set(PitchBackend::Bungee); } } reset_backend;
+    for (PitchBackend backend : {PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
+        pitch_backend::set(backend);
+        CAPTURE(static_cast<int>(backend));
+        auto every_block_sounds = [](const std::vector<float>& il, const char* what) {
+            const std::size_t block = static_cast<std::size_t>(kBlockFrames) * kCh;
+            for (std::size_t at = 0; at + block <= il.size(); at += block) {
+                std::vector<float> b(il.begin() + static_cast<std::ptrdiff_t>(at),
+                                     il.begin() + static_cast<std::ptrdiff_t>(at + block));
+                const float rms = block_rms(b);
+                INFO(what, " block ", at / block, " rms=", rms);
+                CHECK(rms > 0.1f);   // 0.5-amp sine: ~0.35 when sounding
+            }
+        };
+        const auto tag = std::to_string(static_cast<int>(backend));
+        {   // prepared
+            SourceManager sources; Session session;
+            init_fixture(sources, session, "src-q" + tag, "clip-q" + tag, "track-q" + tag,
+                         "song-q" + tag, "marker-q" + tag, kMarkerFrame, true);
+            BungeeVoiceManager bvm; REQUIRE(bvm.prepare(kSR, kCh, kBlockFrames));
+            PrearmedJumpManager prearm; REQUIRE(prearm.prepare(kSR, kCh, kBlockFrames));
+            auto prepared = prearm.prepare_target_now(session, sources, PrearmTargetKind::Marker,
+                                                      "song-q" + tag, "marker-q" + tag, kMarkerFrame, 1);
+            REQUIRE(prepared);
+            bvm.swap_in_prepared_voices(prepared->extract_voice_map());
+            every_block_sounds(render_n_blocks(session.songs[0].tracks[0], kMarkerFrame, 20,
+                                               sources, &bvm, kSemitones), "prepared");
+        }
+        {   // fallback: nothing prepared, rebuild at the target
+            SourceManager sources; Session session;
+            init_fixture(sources, session, "src-r" + tag, "clip-r" + tag, "track-r" + tag,
+                         "song-r" + tag, "marker-r" + tag, kMarkerFrame, true);
+            BungeeVoiceManager bvm; REQUIRE(bvm.prepare(kSR, kCh, kBlockFrames));
+            bvm.publish_prepared_voice_map_realtime(
+                bvm.build_seek_voice_map(kMarkerFrame, session, sources));
+            every_block_sounds(render_n_blocks(session.songs[0].tracks[0], kMarkerFrame, 20,
+                                               sources, &bvm, kSemitones), "seek map");
+        }
+        {   // cold cache: streaming source, target and its preroll not decoded yet
+            constexpr Frame marker_frame = kDefaultBlockFrames * 300;
+            constexpr Frame clip_len = marker_frame + kDefaultBlockFrames * 40;
+            SourceManager sources;
+            sources.register_source("src-s" + tag, "stream-r3-" + tag + ".wav");
+            REQUIRE(sources.store_decoded_source("src-s" + tag,
+                test::make_stereo_sine(clip_len, 440.0, 0.5f), kCh, kSR, clip_len).is_ok());
+            Session session;
+            Track track;
+            track.id = "track-s" + tag;
+            track.transpose_behavior = TransposeBehavior::FollowsSongOrRegion;
+            track.clips.push_back(Clip{"clip-s" + tag, "src-s" + tag, 0, 0, clip_len});
+            Song song;
+            song.id = "song-s" + tag; song.start_frame = 0; song.end_frame = clip_len; song.bpm = 120.0;
+            Region region;
+            region.id = "region-s" + tag; region.start_frame = 0; region.end_frame = clip_len;
+            region.warp_enabled = true; region.warp_source_bpm = 120.0001;
+            region.transpose_semitones = kSemitones;
+            song.regions.push_back(region);
+            song.tracks.push_back(track);
+            song.markers.push_back(Marker{"marker-s" + tag, "Far", marker_frame});
+            session.songs.push_back(song);
+            auto source = sources.get_shared("src-s" + tag);
+            REQUIRE(source);
+            REQUIRE(source->is_streaming());
+            REQUIRE_FALSE(source->is_range_ready(marker_frame - kSR / 10, kSR / 10));
+            BungeeVoiceManager bvm; REQUIRE(bvm.prepare(kSR, kCh, kBlockFrames));
+            PrearmedJumpManager prearm; REQUIRE(prearm.prepare(kSR, kCh, kBlockFrames));
+            auto prepared = prearm.prepare_target_now(session, sources, PrearmTargetKind::Marker,
+                                                      "song-s" + tag, "marker-s" + tag, marker_frame, 1);
+            REQUIRE(prepared);
+            CHECK(prepared->valid);
+            bvm.swap_in_prepared_voices(prepared->extract_voice_map());
+            every_block_sounds(render_n_blocks(session.songs[0].tracks[0], marker_frame, 20,
+                                               sources, &bvm, kSemitones), "cold cache");
+        }
+    }
 }
 #endif
 
@@ -1263,3 +1359,55 @@ TEST_CASE("PrearmedJumpManager prepare_target_now waits for streaming target blo
 }
 
 #endif // LT_ENGINE_HAVE_BUNGEE
+
+// Wall time of the two things a click / scheduled jump waits on, per backend,
+// with a song shaped like a real multitrack (24 transposed + warped stems).
+TEST_CASE("bench: tiempo de armar un salto por motor" * doctest::skip(!std::getenv("LT_BENCH"))) {
+    constexpr int kTracks = 24;
+    SourceManager sources;
+    Session session;
+    Song song;
+    song.id = "song-b"; song.start_frame = 0; song.end_frame = kClipLen; song.bpm = 67.5;
+    Region region;
+    region.id = "region-b"; region.start_frame = 0; region.end_frame = kClipLen;
+    region.warp_enabled = true; region.transpose_semitones = 3; region.warp_source_bpm = 75.0;
+    song.regions.push_back(region);
+    auto samples = test::make_stereo_sine(kClipLen, 440.0, 0.5f);
+    for (int t = 0; t < kTracks; ++t) {
+        const std::string n = std::to_string(t);
+        sources.register_source("src-b" + n, "");
+        REQUIRE(sources.store_decoded_source("src-b" + n, samples, kCh, kSR, kClipLen).is_ok());
+        Track track;
+        track.id = "track-b" + n; track.gain = 1.0f;
+        track.transpose_behavior = TransposeBehavior::FollowsSongOrRegion;
+        track.clips.push_back(Clip{"clip-b" + n, "src-b" + n, 0, 0, kClipLen});
+        song.tracks.push_back(track);
+    }
+    song.markers.push_back(Marker{"m-b", "M", kMarkerFrame});
+    session.songs.push_back(song);
+    for (PitchBackend backend : {PitchBackend::Bungee, PitchBackend::RubberBandFast,
+                                 PitchBackend::RubberBandQuality}) {
+        pitch_backend::set(backend);
+        BungeeVoiceManager bvm;
+        REQUIRE(bvm.prepare(kSR, kCh, kBlockFrames));
+        PrearmedJumpManager prearm;
+        REQUIRE(prearm.prepare(kSR, kCh, kBlockFrames));
+        using C = std::chrono::steady_clock;
+        double seek_ms = 0, now_ms = 0;
+        for (int rep = 0; rep < 3; ++rep) {
+            auto t0 = C::now();
+            auto map = bvm.build_seek_voice_map(kMarkerFrame, session, sources);
+            auto t1 = C::now();
+            auto set = prearm.prepare_target_now(session, sources, PrearmTargetKind::Marker,
+                                                 "song-b", "m-b", kMarkerFrame, 1);
+            auto t2 = C::now();
+            REQUIRE(map);
+            REQUIRE(set);
+            seek_ms += std::chrono::duration<double, std::milli>(t1 - t0).count() / 3;
+            now_ms += std::chrono::duration<double, std::milli>(t2 - t1).count() / 3;
+        }
+        MESSAGE("backend " << static_cast<int>(backend) << ": clic/play (seek map) "
+                << seek_ms << " ms, salto programado sin precarga " << now_ms << " ms");
+    }
+    pitch_backend::set(PitchBackend::Bungee);
+}

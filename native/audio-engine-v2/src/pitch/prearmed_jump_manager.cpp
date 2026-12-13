@@ -190,7 +190,8 @@ std::vector<PrepSpec> enumerate_prep_specs(const Song& song,
 bool ensure_bungee_jump_read_window_ready(const SourceManager& sources,
                                           const PrepSpec& spec,
                                           int max_in_frames,
-                                          int latency_frames) {
+                                          int latency_frames,
+                                          int preroll_frames) {
     if (!spec.source)
         return false;
 
@@ -205,7 +206,10 @@ bool ensure_bungee_jump_read_window_ready(const SourceManager& sources,
     // callback immediately feeds Bungee from read_start. Make that future
     // input window part of the readiness contract, otherwise a prepared jump
     // can still feed zeros on the first real post-jump Bungee process().
-    const Frame required_start = std::min(spec.target_source_frame, read_start);
+    // Rubber Band also reads `preroll_frames` before the target (see
+    // BungeePitchVoice::preroll_frames); a cold cache there would feed it
+    // silence and blur the first transient again.
+    const Frame required_start = std::min(spec.target_source_frame - static_cast<Frame>(preroll_frames), read_start);
     const int prepared_read_ahead = std::max(
         std::max(1, max_in_frames) * 2,
         std::max(1, spec.source->sample_rate() / 2));
@@ -456,7 +460,8 @@ BuildResult build_prepared_set(
         int sample_rate,
         int channel_count,
         int max_in_frames,
-        std::uint64_t session_revision) {
+        std::uint64_t session_revision,
+        bool parallel = false) {
     BuildResult br;
     br.set = std::make_unique<PreparedJumpVoiceSet>();
     auto& set = br.set;
@@ -485,12 +490,18 @@ BuildResult build_prepared_set(
         return br;
     }
 
-    for (const auto& spec : specs_to_prepare) {
+    // One voice per clip, each independent of the others. Results go into
+    // fixed slots so the set keeps the spec order whichever thread finishes
+    // first.
+    enum class Outcome { Failed, Unloaded, Ready };
+    struct Slot { Outcome outcome = Outcome::Failed; PreparedTrackVoice ptv; };
+    std::vector<Slot> slots(specs_to_prepare.size());
+    auto build_voice = [&](std::size_t index) {
+        const auto& spec = specs_to_prepare[index];
+        auto& slot = slots[index];
         auto voice = std::make_shared<BungeePitchVoice>();
-        if (!voice->configure(sample_rate, channel_count, max_in_frames)) {
-            any_failed = true;
-            continue;
-        }
+        if (!voice->configure(sample_rate, channel_count, max_in_frames))
+            return;
         const double pitch_scale =
             semitones_to_pitch_scale(spec.effective_semitones);
         voice_priming::warm(*voice, sample_rate, channel_count, max_in_frames,
@@ -499,9 +510,9 @@ BuildResult build_prepared_set(
             static_cast<int>(voice->latency_frames());
         if (!ensure_bungee_jump_read_window_ready(
                 sources, spec, max_in_frames,
-                latency_frames)) {
-            ++br.unloaded_clips_skipped;
-            continue;
+                latency_frames, voice->preroll_frames())) {
+            slot.outcome = Outcome::Unloaded;
+            return;
         }
         voice_priming::Alignment aligned{
             spec.target_source_frame,
@@ -522,12 +533,48 @@ BuildResult build_prepared_set(
         // audio after the mixer has already applied the seek de-click
         // ramp, which shows up as roughness on transposed jumps.
         voice->arm_fade_in(0);
-        PreparedTrackVoice ptv;
-        ptv.clip_id             = spec.clip_id;
-        ptv.voice               = std::move(voice);
-        ptv.target_source_frame = spec.target_source_frame;
-        ptv.ready               = true;
-        set->tracks.push_back(std::move(ptv));
+        slot.ptv.clip_id             = spec.clip_id;
+        slot.ptv.voice               = std::move(voice);
+        slot.ptv.target_source_frame = spec.target_source_frame;
+        slot.ptv.ready               = true;
+        slot.outcome = Outcome::Ready;
+    };
+
+    // `parallel` is for a target the user is waiting on (prepare_target_now):
+    // building its voices one after another took 150 ms (R3 fast) to 450 ms
+    // (R3 default) for 24 stems, longer than a "next bar" jump at slow tempo
+    // gives. Background prearm keeps one thread per target instead, so it
+    // never floods the cores the audio callback needs.
+    // At most 4 helpers: more would land on the hyperthread siblings of the
+    // render pool's threads while the song is still playing.
+    const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
+    const std::size_t thread_count = parallel
+        ? std::min<std::size_t>({specs_to_prepare.size(), std::size_t{4},
+                                 std::size_t{std::max(1u, hw / 4)}})
+        : 1;
+    if (thread_count <= 1) {
+        for (std::size_t i = 0; i < specs_to_prepare.size(); ++i)
+            build_voice(i);
+    } else {
+        std::atomic<std::size_t> next{0};
+        std::vector<std::thread> pool;
+        pool.reserve(thread_count);
+        for (std::size_t t = 0; t < thread_count; ++t) {
+            pool.emplace_back([&] {
+                set_prearm_worker_thread_priority();
+                for (std::size_t i = next.fetch_add(1); i < specs_to_prepare.size();
+                     i = next.fetch_add(1))
+                    build_voice(i);
+            });
+        }
+        for (auto& th : pool) th.join();
+    }
+    for (auto& slot : slots) {
+        switch (slot.outcome) {
+            case Outcome::Failed:   any_failed = true; break;
+            case Outcome::Unloaded: ++br.unloaded_clips_skipped; break;
+            case Outcome::Ready:    set->tracks.push_back(std::move(slot.ptv)); break;
+        }
     }
     // Set is valid ONLY if every audible-at-target clip got a voice.
     // 0-voice sets where no clip is audible (e.g. all NeverTranspose) are
@@ -618,10 +665,21 @@ void PrearmedJumpManager::prepare_all_targets(const Session& session,
         const Song* current = nullptr;
         for (const auto& song : session.songs)
             if (playhead >= song.start_frame && playhead < song.end_frame) { current = &song; break; }
+        // The song that follows the current one, by position.
+        const Song* next_song = nullptr;
+        if (current)
+            for (const auto& song : session.songs)
+                if (song.start_frame >= current->end_frame
+                    && (!next_song || song.start_frame < next_song->start_frame))
+                    next_song = &song;
+        // Forward first: the jumps a performer schedules are mostly to a
+        // section ahead or to the next song. Targets behind still count (a
+        // repeated chorus) but weigh three times their distance.
         auto rank = [&](const BuildTask& t) {
             const double d = static_cast<double>(t.target_frame - playhead);
-            if (t.song == current) return std::abs(d);           // this song, either way
-            return d >= 0.0 ? 1e12 + d : 1e15 - d;               // songs ahead, then behind
+            if (t.song == current) return d >= 0.0 ? d : -3.0 * d;
+            if (t.song == next_song && t.kind == PrearmTargetKind::SongStart) return d;
+            return d >= 0.0 ? 1e12 + d : 1e15 - d;               // other songs ahead, then behind
         };
         std::stable_sort(tasks.begin(), tasks.end(),
                          [&](const BuildTask& a, const BuildTask& b) { return rank(a) < rank(b); });
@@ -817,11 +875,13 @@ PrearmedJumpManager::prepare_target_now(const Session& session,
         bs = impl_->max_in_frames;
     }
     auto br  = build_prepared_set(kind, *song_ptr, target_id, target_frame,
-                                   sources, sr, ch, bs, session_revision);
+                                   sources, sr, ch, bs, session_revision,
+                                   /*parallel=*/true);
     for (int attempt = 0; br.unloaded_clips_skipped > 0 && attempt < 10; ++attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
         br = build_prepared_set(kind, *song_ptr, target_id, target_frame,
-                                sources, sr, ch, bs, session_revision);
+                                sources, sr, ch, bs, session_revision,
+                                /*parallel=*/true);
     }
     auto set = std::move(br.set);
 

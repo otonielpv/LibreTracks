@@ -441,6 +441,29 @@ int BungeePitchVoice::backlog_output_frames() const noexcept {
     return 0;
 }
 
+void BungeePitchVoice::start_backend(double pitch_scale, double in_per_out) noexcept {
+#if LT_ENGINE_HAVE_RUBBERBAND
+    if (!impl_ || !impl_->rb || impl_->rb_started) return;
+    const double safe = in_per_out > 0.0 ? in_per_out : 1.0;
+    impl_->rb_in_per_out = safe;
+    impl_->rb_start(pitch_scale, 1.0 / safe);
+    impl_->warm = true;
+#else
+    (void)pitch_scale;
+    (void)in_per_out;
+#endif
+}
+
+int BungeePitchVoice::preroll_frames() const noexcept {
+#if LT_ENGINE_HAVE_RUBBERBAND
+    if (!impl_ || !impl_->rb || !impl_->rb_started) return 0;
+    const double frames = 2.0 * static_cast<double>(impl_->rb_skip) * impl_->rb_in_per_out;
+    return static_cast<int>(std::ceil(frames));
+#else
+    return 0;
+#endif
+}
+
 void BungeePitchVoice::feed_ahead(const float* const* input, int input_frames,
                                   int output_frames, double pitch_scale) noexcept {
 #if LT_ENGINE_HAVE_RUBBERBAND
@@ -556,7 +579,16 @@ double BungeePitchVoice::output_position() const noexcept {
 
 double BungeePitchVoice::latency_frames() const noexcept {
 #if LT_ENGINE_HAVE_RUBBERBAND
-    if (impl_ && impl_->rb) return impl_->rb_latency();
+    if (impl_ && impl_->rb) {
+        // Before the first output (start_backend, no input yet) report what
+        // the pipeline will hold: the start delay plus any hop-phase zeros.
+        // The no-prefeed fallbacks skip this far into the source so the voice
+        // does not run permanently late.
+        if (!impl_->rb_got_output && impl_->rb_started)
+            return static_cast<double>(impl_->rb_in_total) - impl_->rb_out_pos
+                 + static_cast<double>(impl_->rb_skip) * impl_->rb_in_per_out;
+        return impl_->rb_latency();
+    }
 #endif
     if (!impl_ || !impl_->stream) return 0.0;
     return impl_->stream->latency();
@@ -663,6 +695,8 @@ bool BungeePitchVoice::configure(int, int, int) { return false; }
 bool BungeePitchVoice::configure(int, int, int, PitchBackend) { return false; }
 PitchBackend BungeePitchVoice::backend() const noexcept { return PitchBackend::Bungee; }
 int BungeePitchVoice::backlog_output_frames() const noexcept { return 0; }
+void BungeePitchVoice::start_backend(double, double) noexcept {}
+int BungeePitchVoice::preroll_frames() const noexcept { return 0; }
 void BungeePitchVoice::feed_ahead(const float* const*, int, int, double) noexcept {}
 bool BungeePitchVoice::is_ready() const noexcept { return false; }
 const char* BungeePitchVoice::backend_name() const noexcept { return "unavailable"; }

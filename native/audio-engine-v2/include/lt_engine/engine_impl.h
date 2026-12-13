@@ -26,6 +26,7 @@
 #include <lt_engine/scheduler/jump_scheduler.h>
 #include <chrono>
 #include <memory>
+#include <lt_engine/pitch/prepared_voice_map.h>
 #include <mutex>
 #include <atomic>
 #include <string>
@@ -50,6 +51,8 @@ public:
 
     Result<void> send_command(const std::string& json);
     void         service_control_thread_tasks();  // call once before command batches
+    std::uint64_t standby_tag() const;            // see CmdPause / no-op seek
+    std::uint64_t pin_standby_tag();              // standby_tag + keep the session alive
     std::string  poll_event();           // returns "" when queue empty
     std::string  get_snapshot()  const;
     /// get_snapshot() without the per-source state (source_states and the
@@ -135,6 +138,14 @@ private:
     // those for the changed song. Acceptable since prearming is async and
     // re-population is cheap.
     std::atomic<std::uint64_t>          prearm_revision_{0};
+    // Playhead where the jump targets were last re-ranked (see
+    // service_control_thread_tasks). Control thread only.
+    std::atomic<Frame>                  prearm_refresh_frame_{-1};
+    // Keeps the session the standby voices were tagged with alive, so its
+    // address (part of standby_tag) cannot be reused by a later session.
+    std::shared_ptr<const Session>      standby_session_hold_;
+    // Voices handed to an already-queued jump (JumpScheduler::attach_prepared).
+    std::shared_ptr<const PreparedVoiceMap> late_attached_voices_;
     std::unique_ptr<Mixer>              mixer_;
 
     // Hilos del pool de render (pasos 08/09).
