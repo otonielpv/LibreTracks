@@ -404,6 +404,27 @@ export function createSettingsHandlers(deps: SettingsHandlerDeps) {
       })();
     },
 
+    handlePitchBackendChange(nextValue: AppSettings["pitchBackend"]) {
+      persistAudioPatch(
+        { pitchBackend: nextValue },
+        t("transport.status.pitchBackendUpdated"),
+      );
+    },
+
+    handlePrerenderedPitchEngineChange(nextValue: AppSettings["prerenderedPitchEngine"]) {
+      persistAudioPatch(
+        { prerenderedPitchEngine: nextValue },
+        t("transport.status.prerenderedPitchUpdated"),
+      );
+    },
+
+    handlePrerenderedPitchBridgeChange(nextValue: boolean) {
+      persistAudioPatch(
+        { prerenderedPitchBridge: nextValue },
+        t("transport.status.prerenderedPitchUpdated"),
+      );
+    },
+
     handleReferenceImportedAudioChange(nextValue: boolean) {
       persistAudioPatch(
         { referenceImportedAudio: nextValue },

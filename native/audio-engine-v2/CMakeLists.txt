@@ -283,6 +283,45 @@ else()
     target_compile_definitions(lt_audio_engine_v2 PUBLIC LT_ENGINE_HAVE_BUNGEE=0)
 endif()
 
+# ---------------------------------------------------------------------------
+# Rubber Band R3 (offline pitch/warp quality engine).
+#
+# Rubber Band (https://breakfastquay.com/rubberband/, GPL-2.0-or-later, so
+# compatible with this project's AGPL-3.0) is vendored under
+# vendor/rubberband and built from its single-file unit: no external
+# dependencies, same source on every platform (vDSP FFT on Apple). The engine
+# uses it ONLY in the offline renderer, to bake prepared-pitch audio at
+# higher quality than Bungee; the realtime mixer stays on Bungee.
+# Off on iOS: the App Store terms do not sit well with the GPL.
+# ---------------------------------------------------------------------------
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    option(LT_ENGINE_USE_RUBBERBAND "Link Rubber Band R3 for offline pitch rendering" OFF)
+else()
+    option(LT_ENGINE_USE_RUBBERBAND "Link Rubber Band R3 for offline pitch rendering" ON)
+endif()
+if(LT_ENGINE_USE_RUBBERBAND)
+    set(_lt_rb_dir "${CMAKE_CURRENT_SOURCE_DIR}/vendor/rubberband")
+    if(NOT EXISTS "${_lt_rb_dir}/single/RubberBandSingle.cpp")
+        message(FATAL_ERROR "vendor/rubberband is missing (expected ${_lt_rb_dir}/single/RubberBandSingle.cpp)")
+    endif()
+    target_sources(lt_audio_engine_v2 PRIVATE "${_lt_rb_dir}/single/RubberBandSingle.cpp")
+    target_include_directories(lt_audio_engine_v2 PRIVATE "${_lt_rb_dir}")
+    target_compile_definitions(lt_audio_engine_v2 PUBLIC LT_ENGINE_HAVE_RUBBERBAND=1)
+    if(MSVC)
+        # NOMINMAX: Rubber Band calls std::numeric_limits<T>::max(), which the
+        # Windows min/max macros break. Scoped to this one file.
+        set_source_files_properties("${_lt_rb_dir}/single/RubberBandSingle.cpp"
+            PROPERTIES COMPILE_OPTIONS "/wd4244;/wd4267;/wd4305;/wd4996"
+                       COMPILE_DEFINITIONS "NOMINMAX")
+    endif()
+    if(APPLE)
+        target_link_libraries(lt_audio_engine_v2 PRIVATE "-framework Accelerate")
+    endif()
+    message(STATUS "Offline pitch quality engine: Rubber Band R3 (vendored)")
+else()
+    target_compile_definitions(lt_audio_engine_v2 PUBLIC LT_ENGINE_HAVE_RUBBERBAND=0)
+endif()
+
 if(LT_ENGINE_ENABLE_ASAN)
     if(MSVC)
         target_compile_options(lt_audio_engine_v2 PRIVATE /fsanitize=address)

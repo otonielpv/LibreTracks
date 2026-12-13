@@ -2160,6 +2160,8 @@ impl AudioController {
             .lock()
             .map(|mut state| {
                 pitch_prerender::set_enabled(settings.prerendered_pitch);
+                pitch_prerender::set_use_rubberband(settings.prerendered_pitch_engine != "bungee");
+                pitch_prerender::set_bridge_live(settings.prerendered_pitch_bridge);
                 state.settings = settings
             })
             .map_err(|_| DesktopError::AudioCommand("audio v2 state lock poisoned".into()))
@@ -2476,7 +2478,14 @@ impl AudioController {
             engine.send_command(&EngineCommand::SetTrackMeterMode {
                 mode: settings.track_meter_mode,
             })?;
+            // Stretcher of the live voices. The engine rebuilds them at the
+            // playhead only when the value changes, so resending it is free.
+            engine.send_command(&EngineCommand::SetPitchBackend {
+                backend: settings.pitch_backend,
+            })?;
             pitch_prerender::set_enabled(settings.prerendered_pitch);
+                pitch_prerender::set_use_rubberband(settings.prerendered_pitch_engine != "bungee");
+                pitch_prerender::set_bridge_live(settings.prerendered_pitch_bridge);
             state.settings = settings;
             Ok(())
         })

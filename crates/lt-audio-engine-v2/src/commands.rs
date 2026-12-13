@@ -203,6 +203,12 @@ pub enum EngineCommand {
         mode: TrackMeterMode,
     },
 
+    /// Stretcher of the realtime pitch/warp voices. The engine rebuilds its
+    /// voices at the playhead so the change is heard at once.
+    SetPitchBackend {
+        backend: PitchBackend,
+    },
+
     /// Set the ambient-pad config (enable/volume/route/key). Applied
     /// realtime-safely on the next audio block.
     SetPadConfig {
@@ -677,6 +683,23 @@ pub struct TimeSignatureMarkerUpdate {
     pub frame: i64,
     pub beats_per_bar: i32,
     pub beat_unit: i32,
+}
+
+/// Stretcher the realtime voices run (`lt::PitchBackend` in the engine).
+/// Crosses the FFI as "bungee", "rubberbandFast" or "rubberbandQuality"; the
+/// C++ parser falls back to Bungee for anything else.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PitchBackend {
+    /// Cheapest (~120 us per voice per block).
+    #[default]
+    #[serde(rename = "bungee")]
+    Bungee,
+    /// Rubber Band R3, short-window profile: ~3x Bungee's CPU.
+    #[serde(rename = "rubberbandFast")]
+    RubberBandFast,
+    /// Rubber Band R3, default profile: best quality, ~8x Bungee's CPU.
+    #[serde(rename = "rubberbandQuality")]
+    RubberBandQuality,
 }
 
 /// Metering point of the track meters (`lt::TrackMeterMode` in the engine).

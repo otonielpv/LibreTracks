@@ -167,6 +167,24 @@ pub struct RenderAutomation {
     pub pads_dir: String,
 }
 
+/// Stretcher that renders clips needing pitch or warp (see
+/// `lt::OfflinePitchEngine`). Bungee is the realtime engine; Rubber Band R3
+/// sounds closer to Elastique but only the offline path can afford it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PitchEngine {
+    #[default]
+    Bungee,
+    #[serde(rename = "rubberband")]
+    RubberBand,
+}
+
+impl PitchEngine {
+    fn is_default(&self) -> bool {
+        *self == PitchEngine::Bungee
+    }
+}
+
 /// Mirrors `lt::OfflineRenderRequest` (see offline_renderer.h).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenderRequest {
@@ -186,6 +204,8 @@ pub struct RenderRequest {
     /// empty), no limiter, and each [`RenderedFile`] carries its loudness.
     #[serde(default)]
     pub measure_loudness: bool,
+    #[serde(default, skip_serializing_if = "PitchEngine::is_default")]
+    pub pitch_engine: PitchEngine,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pans: Option<RenderPans>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -342,6 +362,7 @@ mod tests {
             apply_mixer: true,
             dither: true,
             measure_loudness: false,
+            pitch_engine: PitchEngine::Bungee,
             pans: None,
             metronome: None,
             voice_guide: None,
@@ -351,6 +372,11 @@ mod tests {
         assert_eq!(value["format"], "float32");
         assert_eq!(value["outputs"][0]["track_ids"][0], "t");
         assert!(value.get("metronome").is_none());
+        // Bungee is the default and stays off the wire; Rubber Band is explicit.
+        assert!(value.get("pitch_engine").is_none());
+        let mut with_rb = request.clone();
+        with_rb.pitch_engine = PitchEngine::RubberBand;
+        assert_eq!(serde_json::to_value(&with_rb).unwrap()["pitch_engine"], "rubberband");
         assert_eq!(
             serde_json::to_value(RenderSampleFormat::Pcm16).unwrap(),
             "pcm16"

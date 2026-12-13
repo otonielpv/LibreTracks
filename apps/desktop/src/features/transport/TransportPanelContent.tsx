@@ -1809,7 +1809,10 @@ export function TransportPanelContent() {
     handleSongTrackLayoutChange,
     handleDefaultSongTemplateChange,
     handleAutoColorNewTracksChange,
+    handlePitchBackendChange,
     handlePrerenderedPitchChange,
+    handlePrerenderedPitchEngineChange,
+    handlePrerenderedPitchBridgeChange,
     handleReferenceImportedAudioChange,
     handleAutoSaveEnabledChange,
     handleAutoSaveIntervalMinutesChange,
@@ -4859,9 +4862,10 @@ export function TransportPanelContent() {
   );
 
   // Cambio de tono preparado: tono y tempo esperan a «Aplicar». Ver
-  // ./tempo/usePendingPitchGate.
+  // ./tempo/usePendingPitchGate. Con «seguir en directo» el cambio suena al
+  // instante con Bungee mientras se prepara, así que no hace falta esperar.
   const pendingPitchGate = usePendingPitchGate({
-    enabled: appSettings.prerenderedPitch,
+    enabled: appSettings.prerenderedPitch && !appSettings.prerenderedPitchBridge,
     selectedRegion,
     applyTranspose: handleSelectedRegionTransposeChange,
     applyTempo: handleSelectedRegionTempoChange,
@@ -7584,7 +7588,10 @@ export function TransportPanelContent() {
               }
               onDefaultSongTemplateChange={handleDefaultSongTemplateChange}
               onAutoColorNewTracksChange={handleAutoColorNewTracksChange}
+              onPitchBackendChange={handlePitchBackendChange}
               onPrerenderedPitchChange={handlePrerenderedPitchChange}
+              onPrerenderedPitchEngineChange={handlePrerenderedPitchEngineChange}
+              onPrerenderedPitchBridgeChange={handlePrerenderedPitchBridgeChange}
               onReferenceImportedAudioChange={handleReferenceImportedAudioChange}
               onAutoSaveEnabledChange={handleAutoSaveEnabledChange}
               onAutoSaveIntervalMinutesChange={

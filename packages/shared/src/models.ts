@@ -1884,6 +1884,13 @@ export type AppSettings = {
    * master meter is not affected.
    */
   trackMeterMode: TrackMeterMode;
+  /**
+   * Stretcher of the realtime pitch and tempo voices. `bungee` is the lightest
+   * (about 11 % of one core for 9 voices); `rubberbandFast` is Rubber Band R3's
+   * short-window profile (about 3x Bungee); `rubberbandQuality` is R3's default
+   * (best quality, about 8x Bungee). Platforms without Rubber Band use Bungee.
+   */
+  pitchBackend: "bungee" | "rubberbandFast" | "rubberbandQuality";
   timelineNavigationScheme: "ableton" | "libretracks";
   timelinePlayheadFollowMode: "ahead" | "center";
   /**
@@ -1923,6 +1930,18 @@ export type AppSettings = {
    * sigue sonando el anterior. `false` = tono al instante, como siempre.
    */
   prerenderedPitch: boolean;
+  /**
+   * Motor que prepara el audio de «Cambio de tono preparado»: `rubberband`
+   * (R3: más calidad, tarda más en preparar) o `bungee` (el del directo,
+   * rápido).
+   */
+  prerenderedPitchEngine: "rubberband" | "bungee";
+  /**
+   * Mientras el audio preparado no está listo, el clip suena con Bungee en
+   * directo (tono y saltos al instante, algo más de CPU unos segundos). Sin
+   * esto sigue sonando el tono anterior hasta que esté.
+   */
+  prerenderedPitchBridge: boolean;
   /**
    * Android only: absolute path of the app-specific external directory new
    * sessions are created in, as `getExternalFilesDirs` reports it. `null` = the
@@ -2047,6 +2066,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pauseAtSongEnd: false,
   vampBetweenSongs: false,
   trackMeterMode: "postFader",
+  pitchBackend: "bungee",
   timelineNavigationScheme: "ableton",
   timelinePlayheadFollowMode: "ahead",
   importMergeMatchingTracks: true,
@@ -2054,6 +2074,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultSongTemplate: null,
   autoColorNewTracks: true,
   prerenderedPitch: false,
+  prerenderedPitchEngine: "rubberband",
+  prerenderedPitchBridge: true,
   sessionStorageVolume: null,
   referenceImportedAudio: true,
   autoSaveEnabled: true,
@@ -2405,6 +2427,10 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     vampBetweenSongs: Boolean(settings.vampBetweenSongs),
     // Absent in settings written before the meter point was configurable, or
     // unknown: post-fader, matching the engine and the Rust default.
+    pitchBackend:
+      settings.pitchBackend === "rubberbandFast" || settings.pitchBackend === "rubberbandQuality"
+        ? settings.pitchBackend
+        : "bungee",
     trackMeterMode: isTrackMeterMode(settings.trackMeterMode)
       ? settings.trackMeterMode
       : DEFAULT_APP_SETTINGS.trackMeterMode,
@@ -2425,6 +2451,8 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     // default to on, matching DEFAULT_APP_SETTINGS and the Rust side.
     autoColorNewTracks: settings.autoColorNewTracks ?? true,
     prerenderedPitch: settings.prerenderedPitch ?? false,
+    prerenderedPitchEngine: settings.prerenderedPitchEngine === "bungee" ? "bungee" : "rubberband",
+    prerenderedPitchBridge: settings.prerenderedPitchBridge ?? true,
     sessionStorageVolume: settings.sessionStorageVolume ?? null,
     referenceImportedAudio: settings.referenceImportedAudio ?? true,
     // Absent in settings files written before autosave shipped: default to on,

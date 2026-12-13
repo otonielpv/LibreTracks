@@ -633,6 +633,7 @@ fn run_job(
         apply_mixer: false,
         dither: false,
         measure_loudness: false,
+        pitch_engine: Default::default(),
         pans: None,
         metronome: None,
         voice_guide: None,

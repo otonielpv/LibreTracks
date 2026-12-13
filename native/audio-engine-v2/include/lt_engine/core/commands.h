@@ -243,6 +243,12 @@ struct CmdSetOneShotConfig {
 // (render/mixer.h): 0 = PostFader, 1 = PostPan, 2 = PreFader.
 struct CmdSetTrackMeterMode { int mode = 0; };
 
+// Stretcher of the realtime pitch/warp voices (lt::PitchBackend). JSON:
+// {"type":"SetPitchBackend","backend":"bungee"|"rubberbandFast"|
+// "rubberbandQuality"}; unknown falls back to bungee. The engine rebuilds its
+// voices at the playhead so the change is heard at once.
+struct CmdSetPitchBackend { int backend = 0; };
+
 // Decode a single pad key from disk and hand it to the renderer. Runs the
 // (slow) decode on the command thread; the resulting clip is swapped in
 // realtime-safely. `pads_dir/<pad_id>/<key>.<ext>`.
@@ -522,6 +528,7 @@ using EngineCommand = std::variant<
     CmdSetLoopPattern, CmdSetLoopTransport, CmdSetLoopRow, CmdSetLoopAllRows,
     CmdSetLoopConfig, CmdSetRegionLoops, CmdSetOneShotBank, CmdSetOneShotConfig,
     CmdSetTrackMeterMode,
+    CmdSetPitchBackend,
     CmdSetSongTranspose, CmdSetRegionTranspose, CmdSetRegionWarp, CmdSetRegionMasterGain, CmdSetSongRegions,
     CmdSetSongClips, CmdSetSongMarkers, CmdSetSongTiming, CmdSetSongTimelineWindow,
     CmdUpsertSongTracks, CmdPrepareSources,
