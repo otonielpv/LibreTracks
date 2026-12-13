@@ -2443,6 +2443,9 @@
       "closeGaps": "Pegar las canciones (quitar el silencio entre ellas)",
       "created": "Medley «{{name}}»: {{count}} canciones suenan ahora de corrido.",
       "needTwo": "Un medley necesita al menos dos canciones.",
+      "errorLayout": "No se pudo crear el medley: al juntar las canciones, una de ellas quedaba con el inicio después del final (o encima de otra), y la sesión no lo admite. Es un fallo de LibreTracks, no de tus canciones. No se ha cambiado nada en la sesión. Si nos mandas la sesión podremos arreglarlo.",
+      "errorFailed": "No se pudo crear el medley: {{reason}} No se ha cambiado nada en la sesión.",
+      "errorDetail": "Detalle técnico: {{detail}}",
       "cancel": "Cancelar",
       "create": "Crear medley"
     },

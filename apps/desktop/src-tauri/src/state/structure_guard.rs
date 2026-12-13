@@ -48,6 +48,10 @@ use super::song_structure::{built_for_region, replace_region_items, sort_markers
 /// flotante y puede no coincidir bit a bit con colocar el original.
 const POSITION_TOLERANCE: f64 = 1e-6;
 
+/// Una marca «en el inicio» de la canción: la misma tolerancia que usa la
+/// pertenencia (`owning_region_id`).
+const PIN_TOLERANCE: f64 = 0.001;
+
 /// Id base de una copia: `"coro~2"` → `"coro"`.
 fn base_id(id: &str) -> &str {
     match id.rsplit_once('~') {
@@ -539,13 +543,17 @@ fn check_applied_regions(previous: &Song, song: &Song) -> Result<(), DesktopErro
             |m: &Marker| &m.id,
         ) && same_items(
             &expected.tempo_markers,
-            song.tempo_markers.iter().filter(|m| mine(m.start_seconds)),
+            song.tempo_markers.iter().filter(|m| {
+                mine(m.start_seconds)
+                    && !pins_inherited_tempo(m, region.start_seconds, &expected, structure)
+            }),
             |m: &TempoMarker| &m.id,
         ) && same_items(
             &expected.time_signature_markers,
-            song.time_signature_markers
-                .iter()
-                .filter(|m| mine(m.start_seconds)),
+            song.time_signature_markers.iter().filter(|m| {
+                mine(m.start_seconds)
+                    && !pins_inherited_signature(m, region.start_seconds, &expected, structure)
+            }),
             |m: &TimeSignatureMarker| &m.id,
         ) && expected.keys.as_ref().is_none_or(|keys| {
             keys.key == region.key
@@ -556,6 +564,40 @@ fn check_applied_regions(previous: &Song, song: &Song) -> Result<(), DesktopErro
         }
     }
     Ok(())
+}
+
+/// Un arreglo que arranca con el tempo que hereda de fuera no lleva marca en
+/// su inicio. Reordenar canciones fija ese tempo heredado con una marca en el
+/// inicio (`pin_implicit_meter`) para que no cambie al cambiar de vecina: esa
+/// marca dice lo mismo que el original y no es una edición del arreglo.
+fn pins_inherited_tempo(
+    marker: &TempoMarker,
+    region_start: f64,
+    expected: &BuiltRegion,
+    structure: &libretracks_core::SongStructure,
+) -> bool {
+    !marker.ramp
+        && (marker.start_seconds - region_start).abs() <= PIN_TOLERANCE
+        && (marker.bpm - structure.original.base_bpm).abs() < 1e-9
+        && !expected
+            .tempo_markers
+            .iter()
+            .any(|m| (m.start_seconds - region_start).abs() <= PIN_TOLERANCE)
+}
+
+/// Lo mismo que [`pins_inherited_tempo`] para el compás.
+fn pins_inherited_signature(
+    marker: &TimeSignatureMarker,
+    region_start: f64,
+    expected: &BuiltRegion,
+    structure: &libretracks_core::SongStructure,
+) -> bool {
+    (marker.start_seconds - region_start).abs() <= PIN_TOLERANCE
+        && marker.signature == structure.original.base_time_signature
+        && !expected
+            .time_signature_markers
+            .iter()
+            .any(|m| (m.start_seconds - region_start).abs() <= PIN_TOLERANCE)
 }
 
 /// Mismos elementos (por id, sin importar el orden) y mismos valores, con

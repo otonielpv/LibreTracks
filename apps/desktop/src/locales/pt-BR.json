@@ -2384,6 +2384,9 @@
       "closeGaps": "Juntar as músicas (remover o silêncio entre elas)",
       "created": "Medley “{{name}}”: {{count}} músicas agora tocam emendadas.",
       "needTwo": "Um medley precisa de pelo menos duas músicas.",
+      "errorLayout": "Não foi possível criar o medley: ao juntar as músicas, uma delas ficou começando depois do próprio fim (ou em cima de outra), e a sessão não permite isso. É um erro do LibreTracks, não das suas músicas. Nada foi alterado na sessão. Se você nos enviar a sessão, podemos corrigir.",
+      "errorFailed": "Não foi possível criar o medley: {{reason}} Nada foi alterado na sessão.",
+      "errorDetail": "Detalhe técnico: {{detail}}",
       "cancel": "Cancelar",
       "create": "Criar medley"
     },

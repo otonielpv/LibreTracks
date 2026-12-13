@@ -307,7 +307,14 @@ pub(super) fn lay_out_songs(
     for (slot, &index) in order.iter().enumerate() {
         let start = spans[index].0;
         if slot < keep_first {
-            previous_end = Some(start + lengths[index]);
+            // El fin REAL de la región, no `start + length`: en coma flotante
+            // puede quedarse un ulp corto y la siguiente empezaría dentro.
+            previous_end = song
+                .regions
+                .iter()
+                .find(|region| region.id == ids[index])
+                .map(|region| region.end_seconds)
+                .or(Some(start + lengths[index]));
             continue;
         }
         let target_start = match previous_end {
@@ -322,8 +329,19 @@ pub(super) fn lay_out_songs(
             Some(prev_end) => prev_end + gaps[slot - 1],
         };
         owners.translate(song, &ids[index], index, target_start - (start + park));
+        // Ir al aparcamiento (~decenas de miles de segundos) y volver pierde
+        // bits: la canción podía acabar 1e-12 s antes del fin de la anterior y
+        // la validación rechazaba la edición entera (RegionsOutOfOrder, visto
+        // al crear un medley). Los límites se fijan exactos, y lo que estaba
+        // clavado en el inicio (la marca de tempo de la canción) también.
+        let target_end = target_start + lengths[index];
+        owners.snap_to_start(song, index, target_start);
+        if let Some(region) = song.regions.iter_mut().find(|region| region.id == ids[index]) {
+            region.start_seconds = target_start;
+            region.end_seconds = target_end;
+        }
         sort_song_regions(&mut song.regions);
-        previous_end = Some(target_start + lengths[index]);
+        previous_end = Some(target_end);
     }
 
     let by_start = |left: f64, right: f64| {
@@ -385,6 +403,49 @@ impl Owners {
     ///
     /// Las listas de elementos no se reordenan hasta el final de
     /// `lay_out_songs`, así que los índices de `self` siguen valiendo.
+    /// Lo de la canción `index` que quedó a un pelo (redondeo) de `start` pasa
+    /// a estar exactamente en `start`.
+    fn snap_to_start(&self, song: &mut Song, index: usize, start: f64) {
+        const SNAP: f64 = 1e-9;
+        let near = |owner: &Option<usize>, position: f64| {
+            *owner == Some(index) && (position - start).abs() <= SNAP
+        };
+        for (clip, owner) in song.clips.iter_mut().zip(&self.clips) {
+            if near(owner, clip.timeline_start_seconds) {
+                clip.timeline_start_seconds = start;
+            }
+        }
+        for (clip, owner) in song.video_clips.iter_mut().zip(&self.video_clips) {
+            if near(owner, clip.timeline_start_seconds) {
+                clip.timeline_start_seconds = start;
+            }
+        }
+        for (clip, owner) in song.midi_clips.iter_mut().zip(&self.midi_clips) {
+            if near(owner, clip.timeline_start_seconds) {
+                clip.timeline_start_seconds = start;
+            }
+        }
+        for (marker, owner) in song.tempo_markers.iter_mut().zip(&self.tempo_markers) {
+            if near(owner, marker.start_seconds) {
+                marker.start_seconds = start;
+            }
+        }
+        for (marker, owner) in song
+            .time_signature_markers
+            .iter_mut()
+            .zip(&self.time_signature_markers)
+        {
+            if near(owner, marker.start_seconds) {
+                marker.start_seconds = start;
+            }
+        }
+        for (marker, owner) in song.section_markers.iter_mut().zip(&self.section_markers) {
+            if near(owner, marker.start_seconds) {
+                marker.start_seconds = start;
+            }
+        }
+    }
+
     fn translate(&self, song: &mut Song, region_id: &str, index: usize, delta: f64) {
         let mine = |owner: &Option<usize>| *owner == Some(index);
         if let Some(region) = song

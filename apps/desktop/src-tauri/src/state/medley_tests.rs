@@ -161,3 +161,136 @@ fn a_medley_needs_two_songs_and_a_name() {
     unnamed.name = "  ".into();
     assert!(session.create_medley(unnamed, &audio).is_err());
 }
+
+/// Cinco canciones con duraciones, huecos y tempos «feos» (como los de un
+/// import real), cada una con dos o tres secciones. Generador determinista.
+fn ugly_song(seed: u64) -> libretracks_core::Song {
+    use libretracks_core::{MarkerKind, TempoMarker};
+    use crate::state::song_structure::tests::{clip, marker, region};
+    let mut state = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut next = move || {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((state >> 33) as f64) / ((1u64 << 31) as f64)
+    };
+    let mut song = base_song();
+    song.regions.clear();
+    song.clips.clear();
+    song.section_markers.clear();
+    song.tempo_markers.clear();
+    let mut cursor = 0.0;
+    for index in 0..5 {
+        let gap_roll = next();
+        let start = cursor
+            + if index == 0 {
+                0.0
+            } else if gap_roll < 0.3 {
+                0.0
+            } else if gap_roll < 0.5 {
+                next() * 2e-4
+            } else {
+                next() * 6.0
+            };
+        let sections = 2 + (next() * 2.0) as usize;
+        let mut at = start;
+        for section in 0..sections {
+            let length = 7.0 + next() * 40.0;
+            let id = format!("s{index}_{section}");
+            song.section_markers.push(marker(&id, at, MarkerKind::Verse));
+            song.clips.push(clip(&format!("x{index}_{section}"), at, length));
+            at += length;
+        }
+        let bpm = 60.0 + (next() * 120.0).round();
+        song.tempo_markers.push(TempoMarker {
+            id: format!("t{index}"),
+            start_seconds: start,
+            bpm,
+            ramp: false,
+            source_bpm: None,
+        });
+        let mut r = region(&format!("r{index}"), start, at);
+        if next() < 0.5 {
+            r.warp_enabled = true;
+            r.warp_source_bpm = Some(bpm);
+        }
+        song.regions.push(r);
+        cursor = at;
+    }
+    song.duration_seconds = cursor;
+    song
+}
+
+/// Medleys de cinco canciones sobre disposiciones «feas». Atrapó (2026-12-13):
+/// - aplicar las secciones a una canción pegada a la siguiente la dejaba
+///   1e-12 s dentro de ella (`lay_out_songs` aparca y vuelve en coma
+///   flotante) → `RegionsOutOfOrder`;
+/// - tempo común con secciones elegidas → el punto de velocidad chocaba con
+///   la guardia del arreglo (`SongStructureLocked`);
+/// - reordenar una canción arreglada que hereda el tempo: la marca que lo
+///   fija también chocaba con la guardia.
+/// De la misma familia que el `region …_fragment_… has invalid bounds` que
+/// vio un usuario con 5 canciones.
+const SEEDS: u64 = 40;
+
+#[test]
+fn medleys_of_five_songs_with_ugly_layouts_never_break_the_song() {
+    let audio = AudioController::default();
+    for seed in 0..SEEDS {
+        let song = ugly_song(seed);
+        let mut session = session_with(song.clone(), vec![]);
+        // Orden revuelto, secciones parciales en algunas, tempo común en la mitad.
+        let mut order: Vec<usize> = (0..5).collect();
+        order.rotate_left((seed % 5) as usize);
+        if seed % 3 == 0 {
+            order.swap(1, 3);
+        }
+        let songs = order
+            .iter()
+            .map(|&index| {
+                let sections: Vec<String> = song
+                    .section_markers
+                    .iter()
+                    .filter(|m| m.id.starts_with(&format!("s{index}_")))
+                    .map(|m| m.id.clone())
+                    .collect();
+                let chosen = if (seed + index as u64) % 2 == 0 && sections.len() > 1 {
+                    Some(sections.iter().rev().take(sections.len() - 1).rev().cloned().collect())
+                } else {
+                    None
+                };
+                MedleySongPlan {
+                    region_id: format!("r{index}"),
+                    section_marker_ids: chosen,
+                    transpose_semitones: Some(((seed as i32 + index as i32) % 5) - 2),
+                }
+            })
+            .collect();
+        let target_bpm = (seed % 2 == 0).then_some(70.0 + (seed % 7) as f64 * 11.3);
+        let result = session.create_medley(plan(songs, target_bpm), &audio);
+        assert!(result.is_ok(), "semilla {seed}: {:?}", result.err());
+        let after = song_of(&session);
+        for index in 0..5 {
+            let id = format!("r{index}");
+            assert!(
+                after.regions.iter().any(|r| r.id == id),
+                "semilla {seed}: {id} desapareció: {:?}",
+                after.regions.iter().map(|r| (&r.id, r.start_seconds, r.end_seconds)).collect::<Vec<_>>()
+            );
+        }
+        assert!(
+            after.regions.iter().all(|r| !r.id.contains("_fragment_")),
+            "semilla {seed}: fragmentos {:?}",
+            after.regions.iter().map(|r| (&r.id, r.start_seconds, r.end_seconds)).collect::<Vec<_>>()
+        );
+        libretracks_core::validation::validate_song(&after).expect("canción válida");
+        if let Some(bpm) = target_bpm {
+            for index in 0..5 {
+                let start = span(&after, &format!("r{index}")).0;
+                let sounding = libretracks_core::effective_bpm_at(&after, start + 1e-3);
+                assert!(
+                    (sounding - bpm).abs() < 1e-6,
+                    "semilla {seed}: r{index} arranca a {sounding}, no a {bpm}"
+                );
+            }
+        }
+    }
+}

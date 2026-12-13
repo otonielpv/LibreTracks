@@ -2384,6 +2384,9 @@
       "closeGaps": "Join the songs (remove the silence between them)",
       "created": "Medley “{{name}}”: {{count}} songs now play back to back.",
       "needTwo": "A medley needs at least two songs.",
+      "errorLayout": "The medley could not be created: while joining the songs, one of them ended up starting after its own end (or on top of another one), which the session does not allow. This is a LibreTracks bug, not a problem with your songs. Nothing in the session has changed. If you send us the session we can fix it.",
+      "errorFailed": "The medley could not be created: {{reason}} Nothing in the session has changed.",
+      "errorDetail": "Technical detail: {{detail}}",
       "cancel": "Cancel",
       "create": "Create medley"
     },

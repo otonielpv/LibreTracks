@@ -12,6 +12,7 @@ import { createMedley, getSongSectionsPreview, getSongView } from "../desktopApi
 import { usePortraitWhileOpen } from "../mobile/usePortraitWhileOpen";
 import { useSongStore } from "../songStore";
 import { formatTempoBpm } from "../tempo/tempoEnvelope";
+import { medleyErrorMessage, type MedleyErrorMessage } from "./medleyError";
 import { planMedleyTransposes, type MedleyKeyStrategy } from "./medleyKeys";
 import { songsInOrder, useMedleyStore } from "./medleyStore";
 
@@ -99,7 +100,7 @@ function MedleyDialog({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sections, setSections] = useState<Record<string, StructureSectionSummary[]>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MedleyErrorMessage | null>(null);
 
   // Las secciones de cada canción, al desplegarla.
   useEffect(() => {
@@ -182,7 +183,7 @@ function MedleyDialog({
       onStatus?.(t("transport.medley.created", { name: name.trim(), count: entries.length }));
       close();
     } catch (cause) {
-      setError(String(cause));
+      setError(medleyErrorMessage(cause, t, useSongStore.getState().song));
     } finally {
       setBusy(false);
     }
@@ -362,7 +363,17 @@ function MedleyDialog({
         </label>
 
         {songs.length < 2 ? <p className="lt-guide-prompt-error">{t("transport.medley.needTwo")}</p> : null}
-        {error ? <p className="lt-guide-prompt-error">{error}</p> : null}
+        {error ? (
+          <p className="lt-guide-prompt-error" role="alert">
+            {error.message}
+            {error.detail ? (
+              <>
+                <br />
+                <small>{t("transport.medley.errorDetail", { detail: error.detail })}</small>
+              </>
+            ) : null}
+          </p>
+        ) : null}
 
         <footer className="lt-update-modal-actions">
           <button type="button" className="lt-settings-modal-close" disabled={busy} onClick={close}>

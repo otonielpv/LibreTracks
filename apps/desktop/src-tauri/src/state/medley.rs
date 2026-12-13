@@ -193,61 +193,30 @@ impl DesktopSession {
         name: &str,
         audio: &AudioController,
     ) -> Result<(), DesktopError> {
-        // 1. Secciones elegidas → arreglo «Medley: nombre», aplicado.
-        for entry in &plan.songs {
-            let Some(sections) = entry.section_marker_ids.as_ref() else {
-                continue;
-            };
-            if sections.is_empty() || self.applied_blocks_are(&entry.region_id, sections) {
-                continue;
-            }
-            let arrangement = Arrangement {
-                id: format!("medley_{}", entry.region_id),
-                name: format!("Medley: {name}"),
-                blocks: sections
+        // 0. Con tempo común, la guardia del arreglo rechaza el punto de
+        //    velocidad en una canción con arreglo aplicado (cambia el tempo de
+        //    su contenido). Se vuelve antes al original, se pone el tempo y
+        //    el arreglo se aplica después: aplicarlo recaptura el original,
+        //    que ya lleva el tempo nuevo.
+        let mut reapply: Vec<(String, String)> = Vec::new();
+        if plan.target_bpm.is_some() {
+            for entry in &plan.songs {
+                let applied = self
+                    .current_song()?
+                    .regions
                     .iter()
-                    .enumerate()
-                    .map(|(index, section)| ArrangementBlock {
-                        id: format!("medley_block_{index}_{section}"),
-                        section_marker_id: section.clone(),
-                        content: None,
-                    })
-                    .collect(),
-            };
-            self.save_song_arrangement(&entry.region_id, arrangement, true, audio)?;
-        }
-
-        // 2. Seguidas, en el orden del medley, donde estaba la primera.
-        let start_index = {
-            let song = self.current_song()?;
-            let mut regions = song.regions.clone();
-            sort_song_regions(&mut regions);
-            regions
-                .iter()
-                .position(|region| plan.songs.iter().any(|entry| entry.region_id == region.id))
-                .unwrap_or(0)
-        };
-        for (offset, entry) in plan.songs.iter().enumerate() {
-            self.reorder_song_region(&entry.region_id, start_index + offset, audio)?;
-        }
-
-        // 3. Transposición de cada canción.
-        for entry in &plan.songs {
-            let Some(semitones) = entry.transpose_semitones else {
-                continue;
-            };
-            let current = self
-                .current_song()?
-                .regions
-                .iter()
-                .find(|region| region.id == entry.region_id)
-                .map(|region| region.transpose_semitones);
-            if current != Some(semitones) {
-                self.update_song_region_transpose(&entry.region_id, semitones, audio)?;
+                    .find(|region| region.id == entry.region_id)
+                    .and_then(|region| region.structure.as_ref())
+                    .and_then(|structure| structure.applied_arrangement_id.clone());
+                if let Some(applied) = applied {
+                    self.apply_song_arrangement(&entry.region_id, None, audio)?;
+                    reapply.push((entry.region_id.clone(), applied));
+                }
             }
         }
 
-        // 4 y 5. Tempo de arranque y nombre del medley, en una edición.
+        // 1. Tempo de arranque y nombre del medley, en una edición (antes que
+        //    los arreglos: ver el paso 0).
         let mut song = self.current_song()?;
         let previous = song.clone();
         for entry in &plan.songs {
@@ -285,7 +254,73 @@ impl DesktopSession {
             )?;
         }
 
-        // 6. Sin huecos: cada una empieza donde acaba la anterior.
+        // 2. Secciones elegidas → arreglo «Medley: nombre», aplicado. Las
+        //    que no eligen secciones recuperan el arreglo que tenían.
+        for entry in &plan.songs {
+            let previous = reapply
+                .iter()
+                .find(|(id, _)| id == &entry.region_id)
+                .map(|(_, arrangement)| arrangement.as_str());
+            let Some(sections) = entry
+                .section_marker_ids
+                .as_ref()
+                .filter(|sections| !sections.is_empty())
+            else {
+                if let Some(arrangement) = previous {
+                    self.apply_song_arrangement(&entry.region_id, Some(arrangement), audio)?;
+                }
+                continue;
+            };
+            if self.applied_blocks_are(&entry.region_id, sections) {
+                continue;
+            }
+            let arrangement = Arrangement {
+                id: format!("medley_{}", entry.region_id),
+                name: format!("Medley: {name}"),
+                blocks: sections
+                    .iter()
+                    .enumerate()
+                    .map(|(index, section)| ArrangementBlock {
+                        id: format!("medley_block_{index}_{section}"),
+                        section_marker_id: section.clone(),
+                        content: None,
+                    })
+                    .collect(),
+            };
+            self.save_song_arrangement(&entry.region_id, arrangement, true, audio)?;
+        }
+
+        // 3. Seguidas, en el orden del medley, donde estaba la primera.
+        let start_index = {
+            let song = self.current_song()?;
+            let mut regions = song.regions.clone();
+            sort_song_regions(&mut regions);
+            regions
+                .iter()
+                .position(|region| plan.songs.iter().any(|entry| entry.region_id == region.id))
+                .unwrap_or(0)
+        };
+        for (offset, entry) in plan.songs.iter().enumerate() {
+            self.reorder_song_region(&entry.region_id, start_index + offset, audio)?;
+        }
+
+        // 4. Transposición de cada canción.
+        for entry in &plan.songs {
+            let Some(semitones) = entry.transpose_semitones else {
+                continue;
+            };
+            let current = self
+                .current_song()?
+                .regions
+                .iter()
+                .find(|region| region.id == entry.region_id)
+                .map(|region| region.transpose_semitones);
+            if current != Some(semitones) {
+                self.update_song_region_transpose(&entry.region_id, semitones, audio)?;
+            }
+        }
+
+        // 5. Sin huecos: cada una empieza donde acaba la anterior.
         if plan.close_gaps {
             for pair in plan.songs.windows(2) {
                 let song = self.current_song()?;

@@ -86,6 +86,19 @@ describe("asistente de medley", () => {
     await waitFor(() => expect(onStatus).toHaveBeenCalledWith("transport.medley.created"));
   });
 
+  it("si el motor rechaza la canción, explica qué pasó y guarda el detalle", async () => {
+    useSongStore.getState().setSong(song);
+    const raw =
+      "audio engine error: song is invalid: region region_1797179541469_2_fragment_1797179541888_1 has invalid bounds";
+    api.createMedley.mockRejectedValueOnce(raw as never);
+    render(<MedleyDialogHost />);
+    act(() => openMedleyDialog(["a", "b"]));
+    fireEvent.click(screen.getByText("transport.medley.create"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("transport.medley.errorLayout");
+    expect(alert.textContent).toContain("transport.medley.errorDetail");
+  });
+
   it("con una sola canción no deja crearlo", () => {
     useSongStore.getState().setSong(song);
     render(<MedleyDialogHost />);
