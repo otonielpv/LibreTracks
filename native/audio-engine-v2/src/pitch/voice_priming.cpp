@@ -154,6 +154,8 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // |ratio - 1| > 1e-6, which disagreed with the engine's own definition of
     // warp (warp_enabled && warp_source_bpm > 0). Any ratio close enough to 1
     // satisfied one and not the other, and the tests sat in exactly that gap.
+    const bool rubberband = voice.backlog_output_frames() > 0;
+    if (rubberband) voice.clear_queued_output();   // warm leftovers are not ours
     int fed = 0;
     while (fed < latency_frames) {
         const int chunk = std::min(max_in_frames, latency_frames - fed);
@@ -164,7 +166,25 @@ Alignment align_on_source(BungeePitchVoice& voice,
                                  pitch_scale);
         fed += chunk;
     }
-    voice.clear_queued_output();
+    if (rubberband) {
+        // R3 emits whole hops, so the flush ends up to a hop away from the
+        // target on either side. The renderer needs the next frame to be
+        // EXACTLY the target (it maps timeline to source from there, and a
+        // 10 ms slip phases the stems against each other), so keep feeding
+        // the real audio until the queue reaches it, then drop the frames
+        // that precede it.
+        const double target_position = static_cast<double>(input_pos_before_real);
+        for (int guard = 0; guard < 64; ++guard) {
+            if (voice.trim_output_to(target_position)) break;
+            if (voice.output_position() > target_position + 2.0) break;   // overshot
+            const int chunk = std::max(1, std::min(max_in_frames, 256));
+            read_source(chunk);
+            voice.feed_ahead(planes.in_ptrs.data(), chunk,
+                             output_for(chunk, time_ratio, max_in_frames), pitch_scale);
+        }
+    } else {
+        voice.clear_queued_output();
+    }
 
     // Ask Bungee where it is instead of predicting it. outputPosition() is the
     // input-frame position of the next sample it will emit.

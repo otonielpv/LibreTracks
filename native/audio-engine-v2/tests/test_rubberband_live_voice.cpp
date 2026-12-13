@@ -143,7 +143,7 @@ TEST_CASE("rubberband live voice: lands on the target frame, whatever backend pr
         CHECK(std::abs(got - expected) < kSr * tolerance_ms / 1000.0);
         // The anchor is where the voice really is (R3 emits in hops, so it can
         // sit up to one hop from the target; the renderer works from the anchor).
-        CHECK(std::abs(static_cast<double>(run.anchor - target)) < kSr * 0.006);   // one R3 hop
+        CHECK(std::abs(static_cast<double>(run.anchor - target)) <= 3.0);   // exactly the target (the renderer maps from it)
     }
 }
 

@@ -38,6 +38,26 @@
 
 namespace lt {
 
+namespace {
+// Render pool size the policy recommends for this machine, with Rubber Band's
+// extra appetite taken into account: R3 costs 3x (fast) to 8x (default) what
+// Bungee does per voice, so on a desktop it gets half the logical cores (up to
+// the pool's cap of 8) instead of the flat 4. Phones keep their profile.
+int recommended_render_threads_now() {
+    const unsigned hw = std::thread::hardware_concurrency();
+    const int cores = hw > 0 ? static_cast<int>(hw) : 0;
+    const DeviceClass device_class = lt_device_profile().device_class;
+    int recommended = lt_recommend_render_threads_for(device_class, cores);
+    const bool phone = device_class == DeviceClass::Constrained
+                    || device_class == DeviceClass::Handheld
+                    || device_class == DeviceClass::RoomyHandheld;
+    if (!phone && pitch_backend::is_rubberband(pitch_backend::current()))
+        recommended = std::max(recommended, std::min(8, cores / 2));
+    return recommended;
+}
+} // namespace
+
+
 using json = nlohmann::json;
 
 namespace {
@@ -835,9 +855,7 @@ Result<void> EngineImpl::initialize() {
         // Por PERFIL, no sólo por núcleos: un móvil de 8 núcleos es big.LITTLE
         // y con presupuesto térmico, así que decidir por el número le daría 4
         // hilos de tiempo real. Ver lt_recommend_render_threads_for.
-        const unsigned hw = std::thread::hardware_concurrency();
-        const int recommended = lt_recommend_render_threads_for(
-            lt_device_profile().device_class, hw > 0 ? static_cast<int>(hw) : 0);
+        const int recommended = recommended_render_threads_now();
         const char* env = std::getenv("LIBRETRACKS_RENDER_THREADS");
         const int threads = lt_resolve_render_threads(recommended,
                                                       render_threads_user_choice_, env);
@@ -2312,9 +2330,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             // el nuevo, así que cambiar esto mientras suena es seguro y no
             // corta el audio: entre bloques, el mixer ejecuta el camino serie.
             render_threads_user_choice_ = c.threads;
-            const unsigned hw = std::thread::hardware_concurrency();
-            const int recommended = lt_recommend_render_threads_for(
-                lt_device_profile().device_class, hw > 0 ? static_cast<int>(hw) : 0);
+            const int recommended = recommended_render_threads_now();
             const int threads = lt_resolve_render_threads(
                 recommended, render_threads_user_choice_,
                 std::getenv("LIBRETRACKS_RENDER_THREADS"));
@@ -2494,6 +2510,14 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                                                      : PitchBackend::Bungee;
             if (next == pitch_backend::current()) return Result<void>::ok();
             pitch_backend::set(next);
+            // The pool size depends on the backend (see the helper above).
+            if (mixer_) {
+                const int threads = lt_resolve_render_threads(
+                    recommended_render_threads_now(), render_threads_user_choice_,
+                    std::getenv("LIBRETRACKS_RENDER_THREADS"));
+                mixer_->set_render_thread_count(threads);
+                render_threads_effective_ = threads;
+            }
             // Existing voices keep the stretcher they were built with, so
             // rebuild them at the playhead (as a seek does) and re-prearm the
             // jump targets, which hold voices of the old backend.
