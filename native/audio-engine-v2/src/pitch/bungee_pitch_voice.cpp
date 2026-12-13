@@ -366,6 +366,13 @@ bool BungeePitchVoice::configure(int sample_rate,
 
         impl_->fifo_capacity_frames = std::max(max_input_frames_per_block * 4,
                                                max_input_frames_per_block + 1);
+        // R3 keeps a standing backlog and, while priming, holds a whole
+        // latency of output until the trim: a FIFO sized to the block (as for
+        // Bungee) overflows and push_fifo drops frames silently, which tears
+        // the position accounting. 16384 frames covers latency + backlog with
+        // room for any device block.
+        if (backend != PitchBackend::Bungee)
+            impl_->fifo_capacity_frames = std::max(impl_->fifo_capacity_frames, 16384);
         impl_->process_planes.assign(
             static_cast<std::size_t>(channel_count),
             std::vector<float>(static_cast<std::size_t>(max_input_frames_per_block), 0.0f));
@@ -473,7 +480,13 @@ int BungeePitchVoice::render_block(const float* const* input,
             I.rb_start(pitch_scale, static_cast<double>(output_frames) / in_frames);
         if (in_frames > 0)
             I.rb_process(input, in_frames, output_frames, pitch_scale);
-        I.observe_latency(I.rb_latency());
+        // R3 needs no convergence wait: rb_start already ran the start pad at
+        // the real pitch and ratio, so its delay is known the moment the first
+        // output appears. Waiting for two equal latency readings, as Bungee
+        // does, never happens with R3 (its latency moves in whole hops) and
+        // burned the whole 600 ms warm budget: ~33 ms per voice for "fast",
+        // ~82 ms for the default profile, on every jump and every play.
+        if (I.rb_started && I.rb_got_output) I.warm = true;
         const int delivered_rb = I.pop_fifo(output, 0, output_frames);
         I.apply_fade(output, 0, delivered_rb);
         return delivered_rb;

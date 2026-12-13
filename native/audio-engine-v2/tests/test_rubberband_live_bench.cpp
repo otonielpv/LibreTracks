@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 #include <lt_engine/pitch/bungee_voice_manager.h>
 #include <lt_engine/pitch/pitch_backend.h>
+#include <lt_engine/pitch/voice_priming.h>
 #include <lt_engine/render/track_renderer.h>
 #include <lt_engine/session/session.h>
 #include <lt_engine/sources/source_manager.h>
@@ -18,6 +19,10 @@
 #include <atomic>
 #include <thread>
 #include <vector>
+#if defined(_WIN32)
+#include <windows.h>
+#include <psapi.h>
+#endif
 
 using namespace lt;
 
@@ -251,6 +256,64 @@ TEST_CASE("bench: hilos" * doctest::skip(!std::getenv("LT_BENCH"))) {
     }
     pitch_backend::set(PitchBackend::Bungee);
 }
+
+TEST_CASE("bench: armar una voz por fases" * doctest::skip(!std::getenv("LT_BENCH"))) {
+    std::vector<float> mono(static_cast<std::size_t>(kSR) * 30);
+    float ph = 0; for (auto& v : mono) { ph += 0.03f; v = 0.2f * std::sin(ph); }
+    const voice_priming::SourceSpanReader reader = [&](Frame start, int frames, float* const* into) {
+        for (int i = 0; i < frames; ++i) {
+            const Frame p = start + i;
+            const float v = (p >= 0 && p < static_cast<Frame>(mono.size())) ? mono[static_cast<std::size_t>(p)] : 0.0f;
+            into[0][i] = v; into[1][i] = v;
+        }
+        return frames;
+    };
+    const double ratio = 70.0 / 67.5, pitch = std::pow(2.0, 3.0 / 12.0);
+    const int max_in = kBlock * 4;
+    for (PitchBackend b : {PitchBackend::Bungee, PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
+        double t_cfg = 0, t_warm = 0, t_align = 0;
+        const int n = 10;
+        for (int k = 0; k < n; ++k) {
+            BungeePitchVoice v;
+            auto t0 = std::chrono::steady_clock::now();
+            REQUIRE(v.configure(kSR, 2, max_in, b));
+            auto t1 = std::chrono::steady_clock::now();
+            voice_priming::warm(v, kSR, 2, max_in, ratio, pitch);
+            auto t2 = std::chrono::steady_clock::now();
+            (void)voice_priming::align_on_source(v, static_cast<Frame>(mono.size()), reader,
+                                                 kSR * 5, 2, max_in, pitch, ratio);
+            auto t3 = std::chrono::steady_clock::now();
+            t_cfg += std::chrono::duration<double, std::milli>(t1 - t0).count();
+            t_warm += std::chrono::duration<double, std::milli>(t2 - t1).count();
+            t_align += std::chrono::duration<double, std::milli>(t3 - t2).count();
+        }
+        std::fprintf(stderr, "backend %d: configure %.1f ms  warm %.1f ms  align %.1f ms  (por voz)\n",
+                     static_cast<int>(b), t_cfg / n, t_warm / n, t_align / n);
+    }
+}
+
+#if defined(_WIN32)
+TEST_CASE("bench: memoria por voz" * doctest::skip(!std::getenv("LT_BENCH"))) {
+    auto private_bytes = [] {
+        PROCESS_MEMORY_COUNTERS_EX pmc{};
+        GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc));
+        return static_cast<double>(pmc.PrivateUsage);
+    };
+    std::vector<float> zeros(4096 * 2, 0.0f);
+    for (PitchBackend b : {PitchBackend::Bungee, PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
+        const double before = private_bytes();
+        std::vector<std::unique_ptr<BungeePitchVoice>> voices;
+        for (int i = 0; i < 100; ++i) {
+            auto v = std::make_unique<BungeePitchVoice>();
+            REQUIRE(v->configure(kSR, 2, kBlock * 4, b));
+            voice_priming::warm(*v, kSR, 2, kBlock * 4, 1.0, 1.1);
+            voices.push_back(std::move(v));
+        }
+        const double after = private_bytes();
+        std::fprintf(stderr, "backend %d: %.2f MB por voz\n", static_cast<int>(b), (after - before) / 100.0 / 1048576.0);
+    }
+}
+#endif
 
 TEST_CASE("bench: saltos" * doctest::skip(!std::getenv("LT_BENCH"))) {
     for (PitchBackend b : {PitchBackend::Bungee, PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {

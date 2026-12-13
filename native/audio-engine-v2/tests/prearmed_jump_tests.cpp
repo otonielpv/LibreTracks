@@ -17,6 +17,7 @@
 #include <doctest/doctest.h>
 #include <lt_engine/pitch/bungee_voice_manager.h>
 #include <lt_engine/pitch/prearmed_jump_manager.h>
+#include <lt_engine/pitch/pitch_backend.h>
 #include <lt_engine/render/track_renderer.h>
 #include <lt_engine/session/session.h>
 #include <lt_engine/sources/source_manager.h>
@@ -747,6 +748,44 @@ TEST_CASE("PrearmedJumpManager: revision bump invalidates stale prepared sets") 
 
 // Phase 6: PrearmedJumpManager::clear() drops everything regardless of
 // revision — used by device-change handlers in engine_impl.
+// With a playhead, a build prepares the targets nearest it and stops at the
+// cache limit. Before, every target in the session was built and the FIFO kept
+// the LAST ones built (the end of the setlist), so the next section's jump was
+// a miss exactly when the user scheduled it.
+TEST_CASE("PrearmedJumpManager: prepares the targets nearest the playhead first") {
+    SourceManager sources;
+    Session       session;
+    init_fixture(sources, session, "src-near", "clip-near", "track-near", "song-near",
+                  "m0", 1000, /*transposed*/ true);
+    auto& song = session.songs[0];
+    song.markers.clear();
+    for (int i = 0; i < 20; ++i)
+        song.markers.push_back(Marker{"m" + std::to_string(i), "M", Frame(1000 + i * 1500)});
+
+    PrearmedJumpManager prearm;
+    REQUIRE(prearm.prepare(kSR, kCh, kBlockFrames));
+    prearm.set_max_prepared_targets(4);
+    const Frame playhead = 1000 + 10 * 1500 + 200;   // just past m10
+    prearm.set_playhead_provider([playhead] { return playhead; });
+    prearm.prepare_all_targets(session, sources, 1);
+
+    auto key_for = [&](int i) {
+        PrearmTargetKey key;
+        key.kind             = PrearmTargetKind::Marker;
+        key.song_id          = "song-near";
+        key.target_id        = "m" + std::to_string(i);
+        key.timeline_frame   = Frame(1000 + i * 1500);
+        key.sample_rate      = kSR;
+        key.block_size       = kBlockFrames;
+        key.session_revision = 1;
+        return key;
+    };
+    CHECK(prearm.take_ready(key_for(10)) != nullptr);
+    CHECK(prearm.take_ready(key_for(11)) != nullptr);
+    CHECK(prearm.take_ready(key_for(0)) == nullptr);
+    CHECK(prearm.take_ready(key_for(19)) == nullptr);
+}
+
 TEST_CASE("PrearmedJumpManager: clear() drops all prepared sets") {
     SourceManager sources;
     Session       session;
@@ -962,6 +1001,71 @@ TEST_CASE("PrearmedJumpManager prefeed: pitched click alignment is stable across
         CHECK(std::llabs(p_onset - u_onset) <= 32);
     }
 }
+
+#if LT_ENGINE_HAVE_RUBBERBAND
+// Same contract with Rubber Band R3 as the live backend: a prepared (scheduled)
+// jump must land the pitched track on the beat, not a hop early or late. R3
+// smears transients a little more than Bungee, hence 2 ms (default) / 4 ms
+// (fast) instead of 32 samples, measured on a mid-callback jump too.
+TEST_CASE("PrearmedJumpManager prefeed: R3 lands prepared jumps on time") {
+    constexpr Frame click_offset = 1024;
+    auto click_samples = test::make_stereo_click(
+        kClipLen, kMarkerFrame + click_offset, 1.0f);
+    SourceManager u_sources;
+    Session       u_session;
+    init_fixture(u_sources, u_session, "src-r3-u", "clip-r3-u", "track-r3-u",
+                  "song-r3-u", "marker-r3-u", kMarkerFrame, /*transposed*/ false,
+                  click_samples);
+    const std::vector<int> chunks = {177, kBlockFrames, kBlockFrames, kBlockFrames,
+                                     kBlockFrames, kBlockFrames, kBlockFrames};
+    auto unpitched_il = render_chunk_sequence(u_session.songs[0].tracks[0],
+                                               kMarkerFrame, chunks, u_sources,
+                                               nullptr, 0);
+    const Frame u_onset = test::first_onset_frame(unpitched_il, 0.2f);
+    REQUIRE(u_onset >= 0);
+
+    for (PitchBackend backend : {PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
+        for (Semitones semitones : {-5, -2, 3}) {
+            pitch_backend::set(backend);
+            SourceManager p_sources;
+            Session       p_session;
+            const auto suffix = std::to_string(static_cast<int>(backend)) + "-" + std::to_string(semitones);
+            init_fixture(p_sources, p_session, "src-r3-" + suffix, "clip-r3-" + suffix,
+                          "track-r3-" + suffix, "song-r3-" + suffix, "marker-r3-" + suffix,
+                          kMarkerFrame, /*transposed*/ true, click_samples, semitones);
+            BungeeVoiceManager bvm;
+            REQUIRE(bvm.prepare(kSR, kCh, kBlockFrames));
+            PrearmedJumpManager prearm;
+            REQUIRE(prearm.prepare(kSR, kCh, kBlockFrames));
+            prearm.prepare_all_markers(p_session, p_sources, 1);
+            PrearmTargetKey key;
+            key.kind             = PrearmTargetKind::Marker;
+            key.song_id          = "song-r3-" + suffix;
+            key.target_id        = "marker-r3-" + suffix;
+            key.timeline_frame   = kMarkerFrame;
+            key.sample_rate      = kSR;
+            key.block_size       = kBlockFrames;
+            key.session_revision = 1;
+            auto prepared = prearm.take_ready(key);
+            REQUIRE(prepared);
+            bvm.swap_in_prepared_voices(prepared->extract_voice_map());
+            auto pitched_il = render_chunk_sequence(p_session.songs[0].tracks[0],
+                                                     kMarkerFrame, chunks, p_sources,
+                                                     &bvm, semitones);
+            const Frame p_onset = test::first_onset_frame(pitched_il, 0.2f);
+            CAPTURE(static_cast<int>(backend));
+            CAPTURE(semitones);
+            CAPTURE(p_onset);
+            CAPTURE(u_onset);
+            REQUIRE(p_onset >= 0);
+            const Frame tolerance = backend == PitchBackend::RubberBandFast ? kSR * 4 / 1000
+                                                                            : kSR * 2 / 1000;
+            CHECK(std::llabs(p_onset - u_onset) <= tolerance);
+        }
+    }
+    pitch_backend::set(PitchBackend::Bungee);
+}
+#endif
 
 TEST_CASE("PrearmedJumpManager prefeed: scheduled mid-callback jump keeps pitched track aligned") {
     constexpr Frame click_offset = 1024;

@@ -769,6 +769,9 @@ Result<void> EngineImpl::initialize() {
     });
     bungee_voices_  = std::make_unique<BungeeVoiceManager>();
     prearmed_jumps_ = std::make_unique<PrearmedJumpManager>();
+    prearmed_jumps_->set_playhead_provider([this] {
+        return clock_ ? clock_->position().frame : Frame{0};
+    });
     worker_pool_    = std::make_unique<DecodeWorkerPool>();
     // The prep queue + source manager now PERSIST for the engine's lifetime —
     // they are NOT destroyed/recreated per LoadSession. This lets a source

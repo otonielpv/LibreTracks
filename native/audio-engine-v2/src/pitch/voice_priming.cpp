@@ -49,6 +49,19 @@ int output_for(int input_frames, double ratio, int max_in_frames) {
     return std::max(1, std::min(wanted, max_in_frames));
 }
 
+// Largest input chunk whose output (input / ratio) still fits in
+// max_in_frames. output_for() clamps the OUTPUT to max_in_frames, and a clamped
+// call silently runs at a different ratio: when warp slows the song down
+// (ratio < 1) a full max_in_frames chunk asked for 1.0 instead of the real
+// ratio. Bungee shrugged it off; Rubber Band builds its stretcher from the
+// first call's ratio, and its start delay was then off by ~250-600 frames, so
+// every jump in a slowed-down song landed early.
+int input_chunk_cap(int max_in_frames, double ratio) {
+    const double safe = ratio > 0.0 ? ratio : 1.0;
+    if (safe >= 1.0) return max_in_frames;
+    return std::max(1, static_cast<int>(std::floor(static_cast<double>(max_in_frames) * safe)));
+}
+
 } // namespace
 
 void warm(BungeePitchVoice& voice,
@@ -65,8 +78,9 @@ void warm(BungeePitchVoice& voice,
     Planes planes(channel_count, max_in_frames);
 
     int fed = 0;
+    const int chunk_cap = input_chunk_cap(max_in_frames, time_ratio);
     while (fed < budget) {
-        const int chunk = std::min(max_in_frames, budget - fed);
+        const int chunk = std::min(chunk_cap, budget - fed);
         (void)voice.render_block(planes.in_ptrs.data(), chunk,
                                  planes.out_ptrs.data(),
                                  output_for(chunk, time_ratio, max_in_frames),
@@ -156,14 +170,22 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // satisfied one and not the other, and the tests sat in exactly that gap.
     const bool rubberband = voice.backlog_output_frames() > 0;
     if (rubberband) voice.clear_queued_output();   // warm leftovers are not ours
+    const int chunk_cap = input_chunk_cap(max_in_frames, time_ratio);
     int fed = 0;
     while (fed < latency_frames) {
-        const int chunk = std::min(max_in_frames, latency_frames - fed);
+        const int chunk = std::min(chunk_cap, latency_frames - fed);
         read_source(chunk);
-        (void)voice.render_block(planes.in_ptrs.data(), chunk,
-                                 planes.out_ptrs.data(),
-                                 output_for(chunk, time_ratio, max_in_frames),
-                                 pitch_scale);
+        if (rubberband) {
+            // Feed without popping: the queue must still hold the frames
+            // around the target for the trim below to cut exactly there.
+            voice.feed_ahead(planes.in_ptrs.data(), chunk,
+                             output_for(chunk, time_ratio, max_in_frames), pitch_scale);
+        } else {
+            (void)voice.render_block(planes.in_ptrs.data(), chunk,
+                                     planes.out_ptrs.data(),
+                                     output_for(chunk, time_ratio, max_in_frames),
+                                     pitch_scale);
+        }
         fed += chunk;
     }
     if (rubberband) {
@@ -177,7 +199,7 @@ Alignment align_on_source(BungeePitchVoice& voice,
         for (int guard = 0; guard < 64; ++guard) {
             if (voice.trim_output_to(target_position)) break;
             if (voice.output_position() > target_position + 2.0) break;   // overshot
-            const int chunk = std::max(1, std::min(max_in_frames, 256));
+            const int chunk = std::max(1, std::min(chunk_cap, 256));
             read_source(chunk);
             voice.feed_ahead(planes.in_ptrs.data(), chunk,
                              output_for(chunk, time_ratio, max_in_frames), pitch_scale);
