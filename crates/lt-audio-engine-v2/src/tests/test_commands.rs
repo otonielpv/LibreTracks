@@ -627,27 +627,6 @@ fn song_gap_vamp_commands_speak_the_engines_json() {
 }
 
 #[test]
-fn set_pitch_backend_speaks_the_engines_json() {
-    // The C++ parser reads {"type":"SetPitchBackend","backend":"bungee"|
-    // "rubberbandFast"|"rubberbandQuality"}.
-    for (backend, wire) in [
-        (PitchBackend::Bungee, "bungee"),
-        (PitchBackend::RubberBandFast, "rubberbandFast"),
-        (PitchBackend::RubberBandQuality, "rubberbandQuality"),
-    ] {
-        let json =
-            serde_json::to_value(EngineCommand::SetPitchBackend { backend }).expect("serialize");
-        assert_eq!(json["type"], "SetPitchBackend");
-        assert_eq!(json["backend"], wire);
-        assert!(matches!(
-            round_trip(&EngineCommand::SetPitchBackend { backend }),
-            EngineCommand::SetPitchBackend { backend: back } if back == backend
-        ));
-    }
-    assert_eq!(PitchBackend::default(), PitchBackend::Bungee);
-}
-
-#[test]
 fn set_track_meter_mode_speaks_the_engines_json() {
     // The C++ parser reads {"type":"SetTrackMeterMode","mode":"postFader"|
     // "postPan"|"preFader"}: camelCase strings, not the Rust variant names.

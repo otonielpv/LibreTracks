@@ -44,18 +44,6 @@ pub fn is_enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-/// Ajuste «Motor del audio preparado»: true = Rubber Band R3 (más calidad,
-/// más lento de preparar), false = Bungee offline.
-static USE_RUBBERBAND: AtomicBool = AtomicBool::new(true);
-
-pub fn set_use_rubberband(value: bool) {
-    USE_RUBBERBAND.store(value, Ordering::Relaxed);
-}
-
-pub fn use_rubberband() -> bool {
-    USE_RUBBERBAND.load(Ordering::Relaxed)
-}
-
 /// Ajuste «Seguir en directo mientras se prepara»: mientras falta el audio
 /// preparado, el clip suena con Bungee en directo (tono y saltos al
 /// instante) en lugar de quedarse con el tono anterior.
@@ -71,7 +59,8 @@ pub fn bridge_live() -> bool {
 
 /// Versión del formato del audio preparado. Súbela si cambia cómo se
 /// renderiza (otro Bungee, otra calidad) para no reutilizar ficheros viejos.
-const FORMAT_VERSION: u32 = 2;
+// 3: Rubber Band quitado; nada de lo preparado con R3 se reutiliza.
+const FORMAT_VERSION: u32 = 3;
 
 /// Margen de tolerancia, en segundos, para decidir que un clip cabe dentro de
 /// su región. Los extremos salen de conversiones en coma flotante.
@@ -103,9 +92,6 @@ pub struct BakeSpec {
     pub target_bpm: f64,
     pub source_bpm: f64,
     pub sample_rate: u32,
-    /// Motor que lo renderiza: Rubber Band R3 (true) o Bungee (false). Forma
-    /// parte de la clave: cambiar de motor no reutiliza el audio del otro.
-    pub rubberband: bool,
 }
 
 impl BakeSpec {
@@ -126,7 +112,7 @@ impl BakeSpec {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let canonical = format!(
-            "v{FORMAT_VERSION}|{}|{}|{}|{:x}|{:x}|{}|{:x}|{:x}|{}|{}",
+            "v{FORMAT_VERSION}|{}|{}|{}|{:x}|{:x}|{}|{:x}|{:x}|{}",
             self.source_path,
             meta.len(),
             mtime,
@@ -136,7 +122,6 @@ impl BakeSpec {
             self.target_bpm.to_bits(),
             self.source_bpm.to_bits(),
             self.sample_rate,
-            if self.rubberband { "rb3" } else { "bungee" },
         );
         Some(format!("{:016x}.wav", fnv1a64(canonical.as_bytes())))
     }
@@ -258,7 +243,6 @@ pub fn plan(
             target_bpm,
             source_bpm,
             sample_rate,
-            rubberband: use_rubberband(),
         };
         let Some(name) = spec.file_name() else {
             continue;
@@ -562,11 +546,6 @@ fn bake_request(
         apply_mixer: false,
         dither: false,
         measure_loudness: false,
-        pitch_engine: if bake.spec.rubberband {
-            lt_audio_engine_v2::PitchEngine::RubberBand
-        } else {
-            lt_audio_engine_v2::PitchEngine::Bungee
-        },
         pans: None,
         metronome: None,
         voice_guide: None,
@@ -988,10 +967,6 @@ mod tests {
             },
             BakeSpec {
                 sample_rate: 44_100,
-                ..base.clone()
-            },
-            BakeSpec {
-                rubberband: !base.rubberband,
                 ..base.clone()
             },
         ];

@@ -39,21 +39,11 @@
 namespace lt {
 
 namespace {
-// Render pool size the policy recommends for this machine, with Rubber Band's
-// extra appetite taken into account: R3 costs 3x (fast) to 8x (default) what
-// Bungee does per voice, so on a desktop it gets half the logical cores (up to
-// the pool's cap of 8) instead of the flat 4. Phones keep their profile.
+// Render pool size the policy recommends for this machine.
 int recommended_render_threads_now() {
     const unsigned hw = std::thread::hardware_concurrency();
-    const int cores = hw > 0 ? static_cast<int>(hw) : 0;
-    const DeviceClass device_class = lt_device_profile().device_class;
-    int recommended = lt_recommend_render_threads_for(device_class, cores);
-    const bool phone = device_class == DeviceClass::Constrained
-                    || device_class == DeviceClass::Handheld
-                    || device_class == DeviceClass::RoomyHandheld;
-    if (!phone && pitch_backend::is_rubberband(pitch_backend::current()))
-        recommended = std::max(recommended, std::min(8, cores / 2));
-    return recommended;
+    return lt_recommend_render_threads_for(lt_device_profile().device_class,
+                                           hw > 0 ? static_cast<int>(hw) : 0);
 }
 } // namespace
 
@@ -989,13 +979,12 @@ std::uint64_t EngineImpl::pin_standby_tag() {
     return standby_tag();
 }
 
-// What standby voices were built for: the session snapshot, the pitch backend
-// and the device geometry. Any of these changing makes them unusable.
+// What standby voices were built for: the session snapshot and the device
+// geometry. Any of these changing makes them unusable.
 std::uint64_t EngineImpl::standby_tag() const {
     std::uint64_t h = static_cast<std::uint64_t>(
         reinterpret_cast<std::uintptr_t>(std::atomic_load(&session_).get()));
     auto mix = [&h](std::uint64_t v) { h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2); };
-    mix(static_cast<std::uint64_t>(pitch_backend::current()));
     mix(static_cast<std::uint64_t>(clock_ ? clock_->sample_rate() : 0));
     mix(static_cast<std::uint64_t>(device_manager_ ? device_manager_->actual_buffer_size() : 0));
     return h;
@@ -2177,7 +2166,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     // Voices already built for this very frame while stopped
                     // (standby, see CmdPause) are still untouched: nothing
                     // renders them until Play. Rebuilding them here is what
-                    // made Play wait, 70 ms with 24 R3 stems.
+                    // made Play wait.
                     if (bungee_voices_ && bungee_voices_->is_available()
                         && !bungee_voices_->standby_ready(from, standby_tag())) {
                         auto seek_voice_map = bungee_voices_->build_seek_voice_map(
@@ -2223,8 +2212,8 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             // frame are still unheard. The app sends its own idea of that
             // frame, which can trail the engine's by an audio block or two, so
             // land on the standby frame when it is that close: a few ms of
-            // song nobody hears beat rebuilding every pitched voice (70 ms
-            // with 24 R3 stems) before Play.
+            // song nobody hears beat rebuilding every pitched voice before
+            // Play.
             Frame seek_frame = c.frame;
             bool use_standby = false;
             if (preparing_stopped_playback && bungee_voices_ && bungee_voices_->is_available()) {
@@ -2584,43 +2573,6 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     c.mode == 1 ? TrackMeterMode::PostPan
                     : c.mode == 2 ? TrackMeterMode::PreFader
                     : TrackMeterMode::PostFader);
-            }
-            return Result<void>::ok();
-        }
-        else if constexpr (std::is_same_v<T, CmdSetPitchBackend>) {
-            const PitchBackend next = c.backend == 1 ? PitchBackend::RubberBandFast
-                                    : c.backend == 2 ? PitchBackend::RubberBandQuality
-                                                     : PitchBackend::Bungee;
-            if (next == pitch_backend::current()) return Result<void>::ok();
-            pitch_backend::set(next);
-            // The pool size depends on the backend (see the helper above).
-            if (mixer_) {
-                const int threads = lt_resolve_render_threads(
-                    recommended_render_threads_now(), render_threads_user_choice_,
-                    std::getenv("LIBRETRACKS_RENDER_THREADS"));
-                mixer_->set_render_thread_count(threads);
-                render_threads_effective_ = threads;
-            }
-            // Existing voices keep the stretcher they were built with, so
-            // rebuild them at the playhead (as a seek does) and re-prearm the
-            // jump targets, which hold voices of the old backend.
-            if (session_ && bungee_voices_ && bungee_voices_->is_available()
-                && source_manager_ && clock_) {
-                const auto current = std::atomic_load(&session_);
-                const Frame frame = clock_->position().frame;
-                request_playback_audio_window(
-                    *source_manager_, *current, frame,
-                    playback_prefetch_window_frames(clock_->sample_rate()));
-                auto prepared_voice_map = bungee_voices_->build_seek_voice_map(
-                    frame, *current, *source_manager_);
-                if (prepared_voice_map)
-                    bungee_voices_->publish_prepared_voice_map_realtime(prepared_voice_map);
-                if (prearmed_jumps_) {
-                    const auto rev = prearm_revision_.fetch_add(1,
-                        std::memory_order_relaxed) + 1;
-                    prearmed_jumps_->prepare_all_targets_async(
-                        current, source_manager_.get(), rev);
-                }
             }
             return Result<void>::ok();
         }
@@ -3153,8 +3105,8 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                                 prearm_source = "take_ready";
                             }
                             if (!prepared && !queued_before_voices) {
-                                // Not prepared: building it takes 10 ms
-                                // (Bungee) to 70 ms (R3) and the trigger may be
+                                // Not prepared: building it takes ~10 ms
+                                // and the trigger may be
                                 // closer than that. Queue the jump NOW so it
                                 // fires on its frame no matter what; the voices
                                 // follow through attach_prepared below.

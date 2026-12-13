@@ -1819,9 +1819,7 @@ export function TransportPanelContent() {
     handleSongTrackLayoutChange,
     handleDefaultSongTemplateChange,
     handleAutoColorNewTracksChange,
-    handlePitchBackendChange,
     handlePrerenderedPitchChange,
-    handlePrerenderedPitchEngineChange,
     handlePrerenderedPitchBridgeChange,
     handleReferenceImportedAudioChange,
     handleAutoSaveEnabledChange,
@@ -7642,9 +7640,7 @@ export function TransportPanelContent() {
               }
               onDefaultSongTemplateChange={handleDefaultSongTemplateChange}
               onAutoColorNewTracksChange={handleAutoColorNewTracksChange}
-              onPitchBackendChange={handlePitchBackendChange}
               onPrerenderedPitchChange={handlePrerenderedPitchChange}
-              onPrerenderedPitchEngineChange={handlePrerenderedPitchEngineChange}
               onPrerenderedPitchBridgeChange={handlePrerenderedPitchBridgeChange}
               onReferenceImportedAudioChange={handleReferenceImportedAudioChange}
               onAutoSaveEnabledChange={handleAutoSaveEnabledChange}

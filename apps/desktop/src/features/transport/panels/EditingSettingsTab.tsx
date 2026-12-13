@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import type { AppSettings } from "@libretracks/shared/models";
 import { AUTO_SAVE_INTERVAL_PRESETS, isSongTrackLayout } from "@libretracks/shared/models";
-import { isIOSApp, isMobileApp } from "@libretracks/shared/desktopApi";
+import { isMobileApp } from "@libretracks/shared/desktopApi";
 import { DefaultSongTemplateField } from "../templates/DefaultSongTemplateField";
 import { TemplateLibraryField } from "../templates/TemplateLibraryField";
 import { SettingsTabSection } from "./SettingsTabSection";
@@ -14,9 +14,7 @@ type Props = {
   onDefaultSongTemplateChange: (value: string | null) => void;
   onReferenceImportedAudioChange: (value: boolean) => void;
   onAutoColorNewTracksChange: (value: boolean) => void;
-  onPitchBackendChange: (value: AppSettings["pitchBackend"]) => void;
   onPrerenderedPitchChange: (value: boolean) => void;
-  onPrerenderedPitchEngineChange: (value: AppSettings["prerenderedPitchEngine"]) => void;
   onPrerenderedPitchBridgeChange: (value: boolean) => void;
   onAutoSaveEnabledChange: (value: boolean) => void;
   onAutoSaveIntervalMinutesChange: (value: number) => void;
@@ -34,9 +32,7 @@ export function EditingSettingsTab({
   onDefaultSongTemplateChange,
   onReferenceImportedAudioChange,
   onAutoColorNewTracksChange,
-  onPitchBackendChange,
   onPrerenderedPitchChange,
-  onPrerenderedPitchEngineChange,
   onPrerenderedPitchBridgeChange,
   onAutoSaveEnabledChange,
   onAutoSaveIntervalMinutesChange,
@@ -142,38 +138,6 @@ export function EditingSettingsTab({
         </span>
       </label>
 
-      {!isIOSApp ? (
-        <label className="lt-settings-field">
-          <span className="lt-settings-field-label">
-            {t("transport.settingsModal.pitchBackend")}
-          </span>
-          <select
-            value={appSettings.pitchBackend}
-            disabled={disabled}
-            onChange={(event) =>
-              onPitchBackendChange(event.target.value as AppSettings["pitchBackend"])
-            }
-          >
-            <option value="bungee">{t("transport.settingsModal.pitchBackendBungee")}</option>
-            <option value="rubberbandFast">
-              {t("transport.settingsModal.pitchBackendRubberbandFast")}
-            </option>
-            <option value="rubberbandQuality">
-              {t("transport.settingsModal.pitchBackendRubberbandQuality")}
-            </option>
-          </select>
-          <small>
-            {t(
-              appSettings.pitchBackend === "rubberbandQuality"
-                ? "transport.settingsModal.pitchBackendRubberbandQualityHint"
-                : appSettings.pitchBackend === "rubberbandFast"
-                  ? "transport.settingsModal.pitchBackendRubberbandFastHint"
-                  : "transport.settingsModal.pitchBackendBungeeHint",
-            )}
-          </small>
-        </label>
-      ) : null}
-
       <label className="lt-settings-toggle">
         <input
           type="checkbox"
@@ -188,49 +152,18 @@ export function EditingSettingsTab({
       </label>
 
       {appSettings.prerenderedPitch ? (
-        <>
-          <label className="lt-settings-field">
-            <span className="lt-settings-field-label">
-              {t("transport.settingsModal.prerenderedPitchEngine")}
-            </span>
-            <select
-              value={appSettings.prerenderedPitchEngine}
-              disabled={disabled}
-              onChange={(event) =>
-                onPrerenderedPitchEngineChange(
-                  event.target.value as AppSettings["prerenderedPitchEngine"],
-                )
-              }
-            >
-              <option value="rubberband">
-                {t("transport.settingsModal.prerenderedPitchEngineRubberband")}
-              </option>
-              <option value="bungee">
-                {t("transport.settingsModal.prerenderedPitchEngineBungee")}
-              </option>
-            </select>
-            <small>
-              {t(
-                appSettings.prerenderedPitchEngine === "bungee"
-                  ? "transport.settingsModal.prerenderedPitchEngineBungeeHint"
-                  : "transport.settingsModal.prerenderedPitchEngineRubberbandHint",
-              )}
-            </small>
-          </label>
-
-          <label className="lt-settings-toggle">
-            <input
-              type="checkbox"
-              checked={appSettings.prerenderedPitchBridge}
-              disabled={disabled}
-              onChange={(event) => onPrerenderedPitchBridgeChange(event.target.checked)}
-            />
-            <span className="lt-settings-toggle-copy">
-              <span>{t("transport.settingsModal.prerenderedPitchBridge")}</span>
-              <small>{t("transport.settingsModal.prerenderedPitchBridgeHint")}</small>
-            </span>
-          </label>
-        </>
+        <label className="lt-settings-toggle">
+          <input
+            type="checkbox"
+            checked={appSettings.prerenderedPitchBridge}
+            disabled={disabled}
+            onChange={(event) => onPrerenderedPitchBridgeChange(event.target.checked)}
+          />
+          <span className="lt-settings-toggle-copy">
+            <span>{t("transport.settingsModal.prerenderedPitchBridge")}</span>
+            <small>{t("transport.settingsModal.prerenderedPitchBridgeHint")}</small>
+          </span>
+        </label>
       ) : null}
 
       <label className="lt-settings-toggle">

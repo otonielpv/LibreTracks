@@ -1751,8 +1751,7 @@ pub(crate) fn plan_audio_settings_change(
     // flipped between blocks: go to the engine, never reopen the stream.
     let pause_at_song_end_changed = previous.pause_at_song_end != next.pause_at_song_end
         || previous.vamp_between_songs != next.vamp_between_songs
-        || previous.track_meter_mode != next.track_meter_mode
-        || previous.pitch_backend != next.pitch_backend;
+        || previous.track_meter_mode != next.track_meter_mode;
 
     AudioSettingsChangePlan {
         apply: device_changed
@@ -2043,7 +2042,6 @@ impl DesktopSession {
         let result = self.update_audio_settings_inner(&previous_settings, next_settings, audio);
         if let Ok(next) = &result {
             if previous_settings.prerendered_pitch != next.prerendered_pitch
-                || previous_settings.prerendered_pitch_engine != next.prerendered_pitch_engine
                 || previous_settings.prerendered_pitch_bridge != next.prerendered_pitch_bridge
             {
                 self.on_prerendered_pitch_toggled(audio);

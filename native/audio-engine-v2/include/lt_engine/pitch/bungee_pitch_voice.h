@@ -16,7 +16,6 @@
 // ---------------------------------------------------------------------------
 
 #include <lt_engine/core/types.h>
-#include <lt_engine/pitch/pitch_backend.h>
 
 #include <cstdint>
 #include <memory>
@@ -56,42 +55,12 @@ public:
     bool configure(int sample_rate,
                    int channel_count,
                    int max_input_frames_per_block);
-    // Same, naming the stretcher. The overload above uses the process-wide
-    // setting (pitch_backend::current()); the offline renderer names Bungee
-    // explicitly so a render never depends on what playback is set to.
-    bool configure(int sample_rate,
-                   int channel_count,
-                   int max_input_frames_per_block,
-                   PitchBackend backend);
 
     // True when configure() succeeded and the voice is ready to render.
     bool is_ready() const noexcept;
 
-    // "bungee_basic", "rubberband_fast", "rubberband_quality" or "unavailable".
+    // Returns "bungee_basic" when active, "unavailable" otherwise.
     const char* backend_name() const noexcept;
-    PitchBackend backend() const noexcept;
-
-    // Rubber Band emits output in hops, so a call that feeds N input frames
-    // can return fewer output frames than asked. The voice hides that with a
-    // standing backlog of already-synthesised output; priming
-    // (voice_priming::align_on_source) builds it by feeding enough extra real
-    // input AFTER discarding the pre-target flush. Output frames of backlog
-    // wanted: 0 for Bungee, whose Stream always returns what is asked.
-    int backlog_output_frames() const noexcept;
-
-    // Rubber Band only: build the stretcher at the real pitch and ratio
-    // (`in_per_out` = input frames per output frame) so priming can feed real
-    // audio straight away. Its start pad already absorbs the latency, so the
-    // zero warm-up Bungee needs is wasted work for R3. No-op for Bungee.
-    void start_backend(double pitch_scale, double in_per_out) noexcept;
-    // Rubber Band only, after start_backend: how much REAL audio before the
-    // target to feed so its analysis window is full of music by the target.
-    // Starting cold on the target blurs and shifts the first transient.
-    int preroll_frames() const noexcept;
-    // Feed input and keep the output queued: nothing is delivered. Priming
-    // only; a no-op for Bungee.
-    void feed_ahead(const float* const* input, int input_frames,
-                    int output_frames, double pitch_scale) noexcept;
 
     // ── DSP (audio thread, must not allocate) ────────────────────────────
 
@@ -122,14 +91,6 @@ public:
     // FIFO.
     int queued_output_frames() const noexcept;
 
-    // Rubber Band only (returns false for Bungee): drop queued output frames
-    // from the FRONT so the next frame emitted sits exactly at input position
-    // `position` (output_position() units). False when the queue does not reach
-    // that far yet, or already starts past it. R3 emits in whole hops, so the
-    // position after a priming flush lands anywhere within one hop of the
-    // target; this is what makes it land ON it.
-    bool trim_output_to(double position) noexcept;
-
     // ── Latency / position introspection (per Bungee issue #38) ─────────
     //
     // Per the Bungee maintainer, the correct way to know the current
@@ -147,7 +108,7 @@ public:
     // Total input frames passed to the underlying Stream so far.
     long long input_position() const noexcept;
 
-    // Input-frame position of the next frame render_block() will emit.
+    // Input-frame position corresponding to the most recent output sample.
     double output_position() const noexcept;
 
     // Current algorithmic delay in input-rate frames. 0 when no Bungee voice
