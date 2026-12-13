@@ -185,6 +185,69 @@ async fn remembered_device_rejoins_without_pin() {
     assert_eq!(welcome["grants"]["role"], "editor");
 }
 
+/// The reconnection a dropped socket (iOS suspending, a Wi-Fi blip) causes:
+/// the same hello again, plus the resume token of the last welcome.
+async fn rejoin(port: u16, device_id: &str, pin: Option<&str>, resume: &str) -> Value {
+    let mut again = Guest::connect(port).await;
+    let mut hello = json!({
+        "type": "hello", "protocolVersion": PROTOCOL_VERSION, "deviceId": device_id,
+        "deviceName": "n", "platform": "ios", "appVersion": "1", "resume": resume,
+    });
+    if let Some(pin) = pin {
+        hello["pin"] = json!(pin);
+    }
+    again.send(hello).await;
+    again.next_of("welcome").await.expect("welcome")
+}
+
+#[tokio::test]
+async fn role_the_host_gave_by_hand_survives_a_reconnection_without_pin() {
+    let runtime = host().await;
+    let port = runtime.handle.port();
+    let (mut guest, welcome) = Guest::join(port, "ipad", None).await;
+    assert_eq!(welcome["grants"]["role"], "viewer");
+    let resume = welcome["resume"].as_str().expect("resume token").to_string();
+    assert!(runtime
+        .handle
+        .set_grants("ipad", Grants { role: crate::permissions::Role::Controller }));
+    guest.next_of("grantsChanged").await.unwrap();
+    drop(guest);
+
+    let welcome = rejoin(port, "ipad", None, &resume).await;
+    assert_eq!(welcome["grants"]["role"], "controller");
+}
+
+#[tokio::test]
+async fn role_the_host_gave_by_hand_beats_the_pin_resent_on_reconnection() {
+    let runtime = host().await;
+    let port = runtime.handle.port();
+    let (mut guest, welcome) = Guest::join(port, "ipad", Some("2222")).await;
+    let resume = welcome["resume"].as_str().unwrap().to_string();
+    assert!(runtime
+        .handle
+        .set_grants("ipad", Grants { role: crate::permissions::Role::Controller }));
+    guest.next_of("grantsChanged").await.unwrap();
+    drop(guest);
+
+    let welcome = rejoin(port, "ipad", Some("2222"), &resume).await;
+    assert_eq!(welcome["grants"]["role"], "controller");
+}
+
+#[tokio::test]
+async fn a_device_id_alone_does_not_resume_a_role() {
+    let runtime = host().await;
+    let port = runtime.handle.port();
+    let (guest, welcome) = Guest::join(port, "ipad", Some("2222")).await;
+    assert_eq!(welcome["grants"]["role"], "editor");
+    drop(guest);
+
+    // Same (public) device id, no secret: nothing is inherited.
+    let (_spoof, welcome) = Guest::join(port, "ipad", None).await;
+    assert_eq!(welcome["grants"]["role"], "viewer");
+    let welcome = rejoin(port, "ipad", None, "guess").await;
+    assert_eq!(welcome["grants"]["role"], "viewer");
+}
+
 #[tokio::test]
 async fn viewer_command_is_forbidden_and_never_reaches_the_app() {
     let mut runtime = host().await;

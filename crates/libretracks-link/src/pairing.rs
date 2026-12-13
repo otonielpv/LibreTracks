@@ -44,6 +44,8 @@ pub struct HelloRequest<'a> {
     pub pin: Option<&'a str>,
     pub remember: bool,
     pub token: Option<&'a str>,
+    /// Resume token of this host's own `welcome` (a reconnection).
+    pub resume: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,10 +68,19 @@ struct Failures {
     locked_until_ms: u64,
 }
 
+/// The role a connected device holds right now, behind a secret only that
+/// device was given (never the bare device id: that one is public).
+#[derive(Debug, Clone)]
+struct SessionGrant {
+    token_hash: String,
+    role: Role,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Pairing {
     control_pin: Option<String>,
     edit_pin: Option<String>,
+    sessions: HashMap<String, SessionGrant>,
     trusted: HashMap<String, TrustedDevice>,
     failures: HashMap<IpAddr, Failures>,
 }
@@ -103,6 +114,7 @@ impl Pairing {
         Self {
             control_pin: normalize_pin(control_pin),
             edit_pin: normalize_pin(edit_pin),
+            sessions: HashMap::new(),
             trusted: trusted
                 .into_iter()
                 .map(|device| (device.device_id.clone(), device))
@@ -126,16 +138,51 @@ impl Pairing {
         devices
     }
 
-    /// Forget a device. Returns whether it was trusted.
+    /// Forget a device. Returns whether it was trusted. A live session of it
+    /// drops to viewer too, so a reconnection does not bring the role back.
     pub fn revoke(&mut self, device_id: &str) -> bool {
+        if let Some(session) = self.sessions.get_mut(device_id) {
+            session.role = Role::Viewer;
+        }
         self.trusted.remove(device_id).is_some()
     }
 
     /// Keep a trusted device's stored role in step with a live role change.
+    /// The live session (trusted or not) keeps it too, for reconnections.
     pub fn update_trusted_role(&mut self, device_id: &str, role: Role) {
         if let Some(device) = self.trusted.get_mut(device_id) {
             device.role = role;
         }
+        if let Some(session) = self.sessions.get_mut(device_id) {
+            session.role = role;
+        }
+    }
+
+    /// The resume token of a device's connection: the one it presented if it
+    /// is still valid, else a fresh one. Not persisted: it only lives as long
+    /// as this host does.
+    pub fn session_token(
+        &mut self,
+        device_id: &str,
+        role: Role,
+        presented: Option<&str>,
+        new_token: impl FnOnce() -> String,
+    ) -> String {
+        if let (Some(presented), Some(session)) = (presented, self.sessions.get_mut(device_id)) {
+            if constant_time_eq(&session.token_hash, &hash_token(presented)) {
+                session.role = role;
+                return presented.to_string();
+            }
+        }
+        let token = new_token();
+        self.sessions.insert(
+            device_id.to_string(),
+            SessionGrant {
+                token_hash: hash_token(&token),
+                role,
+            },
+        );
+        token
     }
 
     fn role_for_pin(&self, pin: &str) -> Option<Role> {
@@ -174,6 +221,21 @@ impl Pairing {
                 }
             }
         };
+
+        // A reconnection of a live session: the role the host last gave this
+        // device, which beats whatever PIN the client resends (a host-side
+        // promotion or demotion must survive a dropped socket).
+        if let Some(resume) = request.resume {
+            if let Some(session) = self.sessions.get(request.device_id) {
+                if constant_time_eq(&session.token_hash, &hash_token(resume)) {
+                    return HelloOutcome::Accepted {
+                        protocol_version,
+                        grants: Grants { role: session.role },
+                        new_token: None,
+                    };
+                }
+            }
+        }
 
         if let Some(token) = request.token {
             if let Some(device) = self.trusted.get_mut(request.device_id) {
@@ -263,7 +325,75 @@ mod tests {
             pin,
             remember,
             token,
+            resume: None,
         }
+    }
+
+    fn with_resume<'a>(resume: &'a str) -> HelloRequest<'a> {
+        HelloRequest {
+            resume: Some(resume),
+            ..hello(None, false, None)
+        }
+    }
+
+    #[test]
+    fn host_promotion_of_an_untrusted_device_survives_a_reconnection() {
+        let mut p = Pairing::new(None, None, vec![]);
+        let first = p.evaluate(IP, 0, 1, &hello(None, false, None), || unreachable!());
+        assert_eq!(role(&first), Some(Role::Viewer));
+        let resume = p.session_token("ipad", Role::Viewer, None, || "r1".into());
+        p.update_trusted_role("ipad", Role::Controller);
+        let again = p.evaluate(IP, 0, 1, &with_resume(&resume), || unreachable!());
+        assert_eq!(role(&again), Some(Role::Controller));
+    }
+
+    #[test]
+    fn host_role_beats_the_pin_the_client_resends() {
+        let mut p = pairing();
+        p.evaluate(IP, 0, 1, &hello(Some("2222"), false, None), || unreachable!());
+        let resume = p.session_token("ipad", Role::Editor, None, || "r1".into());
+        p.update_trusted_role("ipad", Role::Controller);
+        let request = HelloRequest {
+            resume: Some(&resume),
+            ..hello(Some("2222"), false, None)
+        };
+        let again = p.evaluate(IP, 0, 1, &request, || unreachable!());
+        assert_eq!(role(&again), Some(Role::Controller));
+    }
+
+    #[test]
+    fn resume_token_of_another_device_or_a_wrong_one_is_ignored() {
+        let mut p = Pairing::new(None, None, vec![]);
+        let resume = p.session_token("ipad", Role::Controller, None, || "r1".into());
+        let other = HelloRequest {
+            device_id: "phone",
+            ..with_resume(&resume)
+        };
+        assert_eq!(
+            role(&p.evaluate(IP, 0, 1, &other, || unreachable!())),
+            Some(Role::Viewer)
+        );
+        assert_eq!(
+            role(&p.evaluate(IP, 0, 1, &with_resume("nope"), || unreachable!())),
+            Some(Role::Viewer)
+        );
+    }
+
+    #[test]
+    fn revoking_a_device_also_drops_its_live_session_to_viewer() {
+        let mut p = Pairing::new(None, None, vec![]);
+        let resume = p.session_token("ipad", Role::Editor, None, || "r1".into());
+        p.revoke("ipad");
+        let again = p.evaluate(IP, 0, 1, &with_resume(&resume), || unreachable!());
+        assert_eq!(role(&again), Some(Role::Viewer));
+    }
+
+    #[test]
+    fn a_valid_presented_resume_token_is_kept_not_reissued() {
+        let mut p = Pairing::new(None, None, vec![]);
+        let first = p.session_token("ipad", Role::Viewer, None, || "r1".into());
+        let second = p.session_token("ipad", Role::Viewer, Some(&first), || unreachable!());
+        assert_eq!(first, second);
     }
 
     fn role(outcome: &HelloOutcome) -> Option<Role> {

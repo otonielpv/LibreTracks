@@ -40,6 +40,11 @@ pub enum ClientMessage {
         /// Token from an earlier `welcome` (trusted device).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         token: Option<String>,
+        /// `resume` from this host's earlier `welcome`: proves this is the
+        /// same live session reconnecting, so the role the host gave it
+        /// (even by hand) is kept. Absent in old guests.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume: Option<String>,
         /// `backup` for a redundancy backup (docs/plans/completed/redundancy). Absent
         /// in old guests, which stay guests.
         #[serde(default, skip_serializing_if = "PeerKind::is_guest")]
@@ -87,6 +92,10 @@ pub enum ServerMessage {
         /// Present when the guest asked to be remembered.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         token: Option<String>,
+        /// Session-only secret for the guest's reconnections (see `Hello`).
+        /// Never persisted by the guest.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume: Option<String>,
         host_monotonic_ms: u64,
     },
     Rejected {
@@ -354,6 +363,7 @@ mod tests {
                 pin: Some("1234".into()),
                 remember: true,
                 token: None,
+                resume: None,
                 peer_kind: PeerKind::Guest,
             },
             json!({
@@ -435,6 +445,7 @@ mod tests {
                 host_name: "PC".into(),
                 grants: Grants { role: Role::Editor },
                 token: Some("tok".into()),
+                resume: None,
                 host_monotonic_ms: 10,
             },
             json!({

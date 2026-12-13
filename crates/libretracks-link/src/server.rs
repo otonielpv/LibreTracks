@@ -852,6 +852,7 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, shared: Arc<Shar
         pin,
         remember,
         token,
+        resume,
         peer_kind,
     }) = read_hello(&mut ws, shared.hello_timeout).await
     else {
@@ -903,6 +904,7 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, shared: Arc<Shar
                 pin: pin.as_deref(),
                 remember,
                 token: token.as_deref(),
+                resume: resume.as_deref(),
             },
             || random_hex(32),
         )
@@ -925,6 +927,9 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, shared: Arc<Shar
     if new_token.is_some() {
         shared.publish_trusted();
     }
+    let resume = shared.pairing.lock().ok().map(|mut pairing| {
+        pairing.session_token(&device_id, grants.role, resume.as_deref(), || random_hex(32))
+    });
 
     let conn_id = shared.next_conn.fetch_add(1, Ordering::Relaxed);
     let (control_tx, control_rx) = mpsc::channel::<Control>(64);
@@ -961,6 +966,7 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, shared: Arc<Shar
         host_name: shared.host_name.clone(),
         grants,
         token: new_token,
+        resume,
         host_monotonic_ms: shared.now_ms(),
     }) else {
         return;
@@ -1305,6 +1311,7 @@ async fn handle_backup(
                 pin: hello.pin.as_deref(),
                 remember: hello.remember,
                 token: hello.token.as_deref(),
+                resume: None,
             },
             || random_hex(32),
         )
@@ -1385,6 +1392,7 @@ async fn handle_backup(
         host_name: shared.host_name.clone(),
         grants,
         token: new_token,
+        resume: None,
         host_monotonic_ms: shared.now_ms(),
     });
     let redundancy_welcome = to_text(&ServerMessage::Redundancy {

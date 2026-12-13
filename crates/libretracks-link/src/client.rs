@@ -41,6 +41,9 @@ pub struct GuestConfig {
     pub pin: Option<String>,
     pub remember: bool,
     pub token: Option<String>,
+    /// Session-only secret from the host's last `welcome`; sent back on
+    /// every reconnection so the host keeps the role it gave this device.
+    pub resume: Option<String>,
     pub ping_interval: Duration,
     pub silence_timeout: Duration,
     pub connect_timeout: Duration,
@@ -61,6 +64,7 @@ impl GuestConfig {
             pin: None,
             remember: false,
             token: None,
+            resume: None,
             ping_interval: Duration::from_millis(CLOCK_PING_INTERVAL_MS),
             silence_timeout: Duration::from_secs(3),
             connect_timeout: Duration::from_secs(3),
@@ -490,6 +494,7 @@ async fn connect_and_serve(
         pin: config.pin.clone(),
         remember: config.remember,
         token: config.token.clone(),
+        resume: config.resume.clone(),
         peer_kind: config.peer_kind,
     };
     if sink.send(text(&hello)).await.is_err() {
@@ -515,8 +520,9 @@ async fn connect_and_serve(
             session_id,
             grants,
             token,
+            resume,
             ..
-        })) => (host_id, host_name, session_id, grants, token),
+        })) => (host_id, host_name, session_id, grants, token, resume),
         Ok(Some(ServerMessage::Rejected {
             reason,
             expected_protocol,
@@ -524,7 +530,10 @@ async fn connect_and_serve(
         })) => return Ended::Rejected(reason, expected_protocol),
         _ => return lost,
     };
-    let (host_id, host_name, session_id, grants, token) = welcome;
+    let (host_id, host_name, session_id, grants, token, resume) = welcome;
+    if resume.is_some() {
+        config.resume = resume;
+    }
     if let Some(token) = &token {
         // Reconnections use the token; the PIN has done its job.
         config.token = Some(token.clone());
