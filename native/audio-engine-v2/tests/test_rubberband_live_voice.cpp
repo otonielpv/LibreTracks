@@ -125,6 +125,10 @@ TEST_CASE("rubberband live voice: lands on the target frame, whatever backend pr
         {PitchBackend::RubberBandQuality, 1.15, 3.0},
         {PitchBackend::RubberBandFast, 1.0, -2.0},
         {PitchBackend::RubberBandFast, 0.9, 2.0},
+        // Slower tempo (ratio < 1): the priming chunks used to clamp the
+        // output and build R3 at ratio 1.0, landing jumps ~250-600 frames early.
+        {PitchBackend::RubberBandQuality, 0.85, -2.0},
+        {PitchBackend::RubberBandFast, 0.85, 0.0},
     };
     for (const auto& c : cases) {
         CAPTURE(static_cast<int>(c.backend));
@@ -174,3 +178,21 @@ TEST_CASE("rubberband live voice: reports its backend and Bungee needs no backlo
 }
 
 #endif // LT_ENGINE_HAVE_RUBBERBAND
+
+#if LT_ENGINE_HAVE_RUBBERBAND
+TEST_CASE("bench: R3 desfase del clic por ratio, tono y fase" * doctest::skip(!std::getenv("LT_BENCH"))) {
+    const Frame click = kSr * 4, target = kSr * 3;
+    const Source src = click_source(click);
+    for (PitchBackend b : {PitchBackend::RubberBandFast, PitchBackend::RubberBandQuality}) {
+        for (double ratio : {0.8, 0.9, 1.0, 1.15, 1.25}) for (double semis : {-2.0, 0.0, 3.0}) {
+            std::string line;
+            for (int k = 0; k < 3; ++k) {
+                const Run run = drive(b, src, target, ratio, std::pow(2.0, semis / 12.0), 200);
+                const double expected = (static_cast<double>(click) + kBurstCentroid - run.anchor) / ratio;
+                line += std::to_string(static_cast<int>(onset(run.out) - expected)) + "/a" + std::to_string(static_cast<long long>(run.anchor - target)) + " ";
+            }
+            MESSAGE("backend " << static_cast<int>(b) << " ratio " << ratio << " semis " << semis << ": " << line);
+        }
+    }
+}
+#endif

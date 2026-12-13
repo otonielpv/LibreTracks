@@ -44,6 +44,7 @@
 #include <lt_engine/session/session.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -149,6 +150,15 @@ public:
     // evicted. Default 16. Set via LIBRETRACKS_PREARM_MAX_TARGETS
     // env var at process start, or programmatically before prepare_all_targets.
     void set_max_prepared_targets(int max_targets) noexcept;
+
+    // Where the playhead is, read when a build starts. With it, a build
+    // prepares the targets NEAREST the playhead first (same song by distance,
+    // then the songs ahead) and stops at the cache limit, instead of building
+    // every target in the session and keeping whichever were built last. Each
+    // prepared voice costs ~0.6 MB with Bungee and ~5-7 MB with Rubber Band, so
+    // with R3 the limit also drops to kMaxPreparedTargetsRubberBand.
+    void set_playhead_provider(std::function<Frame()> provider);
+    static constexpr int kMaxPreparedTargetsRubberBand = 8;
     int  max_prepared_targets() const noexcept;
 
     // Walk the session and prearm every supported target (markers, region

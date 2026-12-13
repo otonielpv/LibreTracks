@@ -4,6 +4,7 @@
 #include <lt_engine/core/device_profile.h>
 #include <lt_engine/debug/logging.h>
 #include <lt_engine/pitch/bungee_voice_manager.h>
+#include <lt_engine/pitch/pitch_backend.h>
 #include <lt_engine/pitch/voice_priming.h>
 #include <lt_engine/render/pitch_resolution.h>
 #include <lt_engine/sources/source_manager.h>
@@ -314,6 +315,8 @@ struct PrearmedJumpManager::Impl {
         return 16;
     }();
 
+    std::function<Frame()> playhead_provider;   // set once at engine init
+
     std::atomic<std::uint64_t> prepared_total       {0};
     std::atomic<std::uint64_t> prepare_failed_total {0};
     std::atomic<std::uint64_t> take_hit_total       {0};
@@ -607,8 +610,29 @@ void PrearmedJumpManager::prepare_all_targets(const Session& session,
                           device_class == DeviceClass::Handheld ||
                           device_class == DeviceClass::RoomyHandheld;
     const std::size_t requested_target_total = tasks.size();
-    if (handheld && tasks.size() > static_cast<std::size_t>(impl_->max_prepared_targets))
+    if (impl_->playhead_provider) {
+        // Nearest first, then stop at what the cache keeps: building past the
+        // limit only evicted the near targets again (FIFO) and kept the last
+        // song's, so the jumps the user was about to make went unprepared.
+        const Frame playhead = impl_->playhead_provider();
+        const Song* current = nullptr;
+        for (const auto& song : session.songs)
+            if (playhead >= song.start_frame && playhead < song.end_frame) { current = &song; break; }
+        auto rank = [&](const BuildTask& t) {
+            const double d = static_cast<double>(t.target_frame - playhead);
+            if (t.song == current) return std::abs(d);           // this song, either way
+            return d >= 0.0 ? 1e12 + d : 1e15 - d;               // songs ahead, then behind
+        };
+        std::stable_sort(tasks.begin(), tasks.end(),
+                         [&](const BuildTask& a, const BuildTask& b) { return rank(a) < rank(b); });
+        int cap = impl_->max_prepared_targets;
+        if (pitch_backend::is_rubberband(pitch_backend::current()))
+            cap = std::min(cap, kMaxPreparedTargetsRubberBand);
+        if (cap > 0 && tasks.size() > static_cast<std::size_t>(cap))
+            tasks.resize(static_cast<std::size_t>(cap));
+    } else if (handheld && tasks.size() > static_cast<std::size_t>(impl_->max_prepared_targets)) {
         tasks.resize(static_cast<std::size_t>(impl_->max_prepared_targets));
+    }
     target_total = static_cast<std::uint64_t>(tasks.size());
     if (lt_env_flag_enabled("LIBRETRACKS_AUDIO_DIAG")) {
         lt_debug_log(
@@ -875,6 +899,12 @@ PrearmedJumpManager::diagnostics() const noexcept {
             d.worker_busy = true;
     }
     return d;
+}
+
+void PrearmedJumpManager::set_playhead_provider(std::function<Frame()> provider) {
+    if (!impl_) return;
+    std::lock_guard<std::mutex> lk(impl_->mtx);
+    impl_->playhead_provider = std::move(provider);
 }
 
 void PrearmedJumpManager::set_max_prepared_targets(int max_targets) noexcept {
