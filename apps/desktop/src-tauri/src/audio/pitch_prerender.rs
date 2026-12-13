@@ -44,9 +44,34 @@ pub fn is_enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
+/// Ajuste «Motor del audio preparado»: true = Rubber Band R3 (más calidad,
+/// más lento de preparar), false = Bungee offline.
+static USE_RUBBERBAND: AtomicBool = AtomicBool::new(true);
+
+pub fn set_use_rubberband(value: bool) {
+    USE_RUBBERBAND.store(value, Ordering::Relaxed);
+}
+
+pub fn use_rubberband() -> bool {
+    USE_RUBBERBAND.load(Ordering::Relaxed)
+}
+
+/// Ajuste «Seguir en directo mientras se prepara»: mientras falta el audio
+/// preparado, el clip suena con Bungee en directo (tono y saltos al
+/// instante) en lugar de quedarse con el tono anterior.
+static BRIDGE_LIVE: AtomicBool = AtomicBool::new(true);
+
+pub fn set_bridge_live(value: bool) {
+    BRIDGE_LIVE.store(value, Ordering::Relaxed);
+}
+
+pub fn bridge_live() -> bool {
+    BRIDGE_LIVE.load(Ordering::Relaxed)
+}
+
 /// Versión del formato del audio preparado. Súbela si cambia cómo se
 /// renderiza (otro Bungee, otra calidad) para no reutilizar ficheros viejos.
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 2;
 
 /// Margen de tolerancia, en segundos, para decidir que un clip cabe dentro de
 /// su región. Los extremos salen de conversiones en coma flotante.
@@ -78,6 +103,9 @@ pub struct BakeSpec {
     pub target_bpm: f64,
     pub source_bpm: f64,
     pub sample_rate: u32,
+    /// Motor que lo renderiza: Rubber Band R3 (true) o Bungee (false). Forma
+    /// parte de la clave: cambiar de motor no reutiliza el audio del otro.
+    pub rubberband: bool,
 }
 
 impl BakeSpec {
@@ -98,7 +126,7 @@ impl BakeSpec {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let canonical = format!(
-            "v{FORMAT_VERSION}|{}|{}|{}|{:x}|{:x}|{}|{:x}|{:x}|{}",
+            "v{FORMAT_VERSION}|{}|{}|{}|{:x}|{:x}|{}|{:x}|{:x}|{}|{}",
             self.source_path,
             meta.len(),
             mtime,
@@ -108,6 +136,7 @@ impl BakeSpec {
             self.target_bpm.to_bits(),
             self.source_bpm.to_bits(),
             self.sample_rate,
+            if self.rubberband { "rb3" } else { "bungee" },
         );
         Some(format!("{:016x}.wav", fnv1a64(canonical.as_bytes())))
     }
@@ -229,6 +258,7 @@ pub fn plan(
             target_bpm,
             source_bpm,
             sample_rate,
+            rubberband: use_rubberband(),
         };
         let Some(name) = spec.file_name() else {
             continue;
@@ -349,7 +379,7 @@ pub fn substitute(
         sent.clear();
         return (HashSet::new(), Vec::new());
     };
-    substitute_in(&dir, source_song, runtime_song, sample_rate, sent)
+    substitute_in(&dir, source_song, runtime_song, sample_rate, sent, bridge_live())
 }
 
 /// [`substitute`] con la carpeta de la caché dada (y sin mirar el ajuste).
@@ -359,6 +389,7 @@ fn substitute_in(
     runtime_song: &mut Song,
     sample_rate: u32,
     sent: &mut SentClips,
+    bridge: bool,
 ) -> (HashSet<String>, Vec<ClipBake>) {
     let bakes = plan(source_song, runtime_song, sample_rate, dir);
     let originals: std::collections::HashMap<String, (String, f64)> = runtime_song
@@ -391,8 +422,11 @@ fn substitute_in(
             );
             continue;
         }
+        // Con «seguir en directo» no hay reserva: el clip suena con Bungee en
+        // directo hasta que su audio preparado esté listo.
         let reserve = sent.get(&bake.clip_id).filter(|previous| {
-            previous.original_path == original_path
+            !bridge
+                && previous.original_path == original_path
                 && previous.original_source_start_seconds == original_start
         });
         if let Some(previous) = reserve {
@@ -528,6 +562,11 @@ fn bake_request(
         apply_mixer: false,
         dither: false,
         measure_loudness: false,
+        pitch_engine: if bake.spec.rubberband {
+            lt_audio_engine_v2::PitchEngine::RubberBand
+        } else {
+            lt_audio_engine_v2::PitchEngine::Bungee
+        },
         pans: None,
         metronome: None,
         voice_guide: None,
@@ -951,6 +990,10 @@ mod tests {
                 sample_rate: 44_100,
                 ..base.clone()
             },
+            BakeSpec {
+                rubberband: !base.rubberband,
+                ..base.clone()
+            },
         ];
         for variant in variants {
             assert_ne!(variant.file_name().unwrap(), name, "{variant:?}");
@@ -1007,8 +1050,40 @@ mod tests {
 
     fn run(dir: &Path, song: &Song, sent: &mut SentClips) -> (Song, HashSet<String>, usize) {
         let mut runtime = song.clone();
-        let (applied, missing) = substitute_in(dir, song, &mut runtime, 48_000, sent);
+        let (applied, missing) = substitute_in(dir, song, &mut runtime, 48_000, sent, false);
         (runtime, applied, missing.len())
+    }
+
+    #[test]
+    fn bridging_live_leaves_unprepared_clips_on_bungee_instead_of_the_old_tone() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        let mut sent = SentClips::new();
+
+        let plain = two_track_song(dir.path(), 0);
+        let mut runtime = plain.clone();
+        substitute_in(&cache, &plain, &mut runtime, 48_000, &mut sent, true);
+
+        // +3 with nothing prepared: no reserve, the clips stay live (not
+        // marked prerendered), and both are reported as missing so they get
+        // baked in the background.
+        let up = two_track_song(dir.path(), 3);
+        let mut runtime = up.clone();
+        let (applied, missing) = substitute_in(&cache, &up, &mut runtime, 48_000, &mut sent, true);
+        assert!(applied.is_empty(), "{applied:?}");
+        assert_eq!(missing.len(), 2);
+        assert_eq!(runtime.clips[0].file_path, up.clips[0].file_path);
+
+        // Once both are on disk they switch together.
+        for bake in &missing {
+            std::fs::write(&bake.path, b"x").unwrap();
+        }
+        let mut runtime = up.clone();
+        let (applied, missing) = substitute_in(&cache, &up, &mut runtime, 48_000, &mut sent, true);
+        assert!(missing.is_empty());
+        assert_eq!(applied.len(), 2);
+        assert!(runtime.clips[0].file_path.ends_with(".wav"));
     }
 
     #[test]

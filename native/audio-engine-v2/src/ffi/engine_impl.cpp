@@ -2488,6 +2488,35 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             }
             return Result<void>::ok();
         }
+        else if constexpr (std::is_same_v<T, CmdSetPitchBackend>) {
+            const PitchBackend next = c.backend == 1 ? PitchBackend::RubberBandFast
+                                    : c.backend == 2 ? PitchBackend::RubberBandQuality
+                                                     : PitchBackend::Bungee;
+            if (next == pitch_backend::current()) return Result<void>::ok();
+            pitch_backend::set(next);
+            // Existing voices keep the stretcher they were built with, so
+            // rebuild them at the playhead (as a seek does) and re-prearm the
+            // jump targets, which hold voices of the old backend.
+            if (session_ && bungee_voices_ && bungee_voices_->is_available()
+                && source_manager_ && clock_) {
+                const auto current = std::atomic_load(&session_);
+                const Frame frame = clock_->position().frame;
+                request_playback_audio_window(
+                    *source_manager_, *current, frame,
+                    playback_prefetch_window_frames(clock_->sample_rate()));
+                auto prepared_voice_map = bungee_voices_->build_seek_voice_map(
+                    frame, *current, *source_manager_);
+                if (prepared_voice_map)
+                    bungee_voices_->publish_prepared_voice_map_realtime(prepared_voice_map);
+                if (prearmed_jumps_) {
+                    const auto rev = prearm_revision_.fetch_add(1,
+                        std::memory_order_relaxed) + 1;
+                    prearmed_jumps_->prepare_all_targets_async(
+                        current, source_manager_.get(), rev);
+                }
+            }
+            return Result<void>::ok();
+        }
         else if constexpr (std::is_same_v<T, CmdLoadPadClip>) {
             // NOTE: prefer the dedicated FFI (lt_audio_engine_load_pad_clip),
             // which runs off the Rust engine lock. This command path is kept for

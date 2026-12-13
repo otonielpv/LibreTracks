@@ -2041,7 +2041,10 @@ impl DesktopSession {
         let previous_settings = audio.current_settings()?;
         let result = self.update_audio_settings_inner(&previous_settings, next_settings, audio);
         if let Ok(next) = &result {
-            if previous_settings.prerendered_pitch != next.prerendered_pitch {
+            if previous_settings.prerendered_pitch != next.prerendered_pitch
+                || previous_settings.prerendered_pitch_engine != next.prerendered_pitch_engine
+                || previous_settings.prerendered_pitch_bridge != next.prerendered_pitch_bridge
+            {
                 self.on_prerendered_pitch_toggled(audio);
             }
         }

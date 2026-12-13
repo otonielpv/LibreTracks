@@ -492,6 +492,7 @@ function buildInitialState(): DesktopApiMockState {
       pauseAtSongEnd: false,
       vampBetweenSongs: false,
       trackMeterMode: "postFader",
+      pitchBackend: "bungee",
       timelineNavigationScheme: "ableton",
       timelinePlayheadFollowMode: "ahead",
       importMergeMatchingTracks: true,
@@ -499,6 +500,8 @@ function buildInitialState(): DesktopApiMockState {
       defaultSongTemplate: null,
       autoColorNewTracks: true,
       prerenderedPitch: false,
+      prerenderedPitchEngine: "rubberband",
+      prerenderedPitchBridge: true,
       sessionStorageVolume: null,
       referenceImportedAudio: true,
       // Off in the mock: tests drive saving explicitly and must not race a

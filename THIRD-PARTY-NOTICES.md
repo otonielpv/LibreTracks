@@ -37,6 +37,16 @@ These ship inside the desktop application (`.app` / `.exe` / `.deb` / `.rpm` /
   Bungee's own source files; per MPL-2.0, were any made, they would be published
   under MPL-2.0.
 
+### Rubber Band Library 4.0.0
+- **License:** GNU GPL-2.0-or-later — see
+  [`licenses/GPL-2.0.txt`](./licenses/GPL-2.0.txt). Combined with this project
+  under the AGPL-3.0, as the "or later" clause allows.
+- **Copyright:** © 2007-2024 Particular Programs Ltd (Breakfast Quay).
+- **Source:** https://github.com/breakfastquay/rubberband (tag `v4.0.0`,
+  vendored unmodified under `native/audio-engine-v2/vendor/rubberband`).
+- **Notes:** Used only by the offline renderer (prepared pitch changes), through
+  its R3 engine. Not linked on iOS.
+
 ### FFmpeg 7.1.1 (libavformat, libavcodec, libavutil, libswresample)
 - **License:** GNU LGPL-2.1-or-later — see
   [`licenses/LGPL-2.1.txt`](./licenses/LGPL-2.1.txt) (which references

@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------------
 
 #include <lt_engine/core/types.h>
+#include <lt_engine/pitch/pitch_backend.h>
 
 #include <cstdint>
 #include <memory>
@@ -55,12 +56,32 @@ public:
     bool configure(int sample_rate,
                    int channel_count,
                    int max_input_frames_per_block);
+    // Same, naming the stretcher. The overload above uses the process-wide
+    // setting (pitch_backend::current()); the offline renderer names Bungee
+    // explicitly so a render never depends on what playback is set to.
+    bool configure(int sample_rate,
+                   int channel_count,
+                   int max_input_frames_per_block,
+                   PitchBackend backend);
 
     // True when configure() succeeded and the voice is ready to render.
     bool is_ready() const noexcept;
 
-    // Returns "bungee_basic" when active, "unavailable" otherwise.
+    // "bungee_basic", "rubberband_fast", "rubberband_quality" or "unavailable".
     const char* backend_name() const noexcept;
+    PitchBackend backend() const noexcept;
+
+    // Rubber Band emits output in hops, so a call that feeds N input frames
+    // can return fewer output frames than asked. The voice hides that with a
+    // standing backlog of already-synthesised output; priming
+    // (voice_priming::align_on_source) builds it by feeding enough extra real
+    // input AFTER discarding the pre-target flush. Output frames of backlog
+    // wanted: 0 for Bungee, whose Stream always returns what is asked.
+    int backlog_output_frames() const noexcept;
+    // Feed input and keep the output queued: nothing is delivered. Priming
+    // only; a no-op for Bungee.
+    void feed_ahead(const float* const* input, int input_frames,
+                    int output_frames, double pitch_scale) noexcept;
 
     // ── DSP (audio thread, must not allocate) ────────────────────────────
 

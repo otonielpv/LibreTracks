@@ -109,7 +109,10 @@ type SettingsPanelProps = {
   onDefaultSongTemplateChange: (value: string | null) => void;
   onReferenceImportedAudioChange: (value: boolean) => void;
   onAutoColorNewTracksChange: (value: boolean) => void;
+  onPitchBackendChange: (value: AppSettings["pitchBackend"]) => void;
   onPrerenderedPitchChange: (value: boolean) => void;
+  onPrerenderedPitchEngineChange: (value: AppSettings["prerenderedPitchEngine"]) => void;
+  onPrerenderedPitchBridgeChange: (value: boolean) => void;
   onAutoSaveEnabledChange: (value: boolean) => void;
   onAutoSaveIntervalMinutesChange: (value: number) => void;
 
@@ -189,7 +192,10 @@ export function SettingsPanel({
   onDefaultSongTemplateChange,
   onReferenceImportedAudioChange,
   onAutoColorNewTracksChange,
+  onPitchBackendChange,
   onPrerenderedPitchChange,
+  onPrerenderedPitchEngineChange,
+  onPrerenderedPitchBridgeChange,
   onAutoSaveEnabledChange,
   onAutoSaveIntervalMinutesChange,
   midiLearnMode,
@@ -675,7 +681,10 @@ export function SettingsPanel({
                   onDefaultSongTemplateChange={onDefaultSongTemplateChange}
                   onReferenceImportedAudioChange={onReferenceImportedAudioChange}
                   onAutoColorNewTracksChange={onAutoColorNewTracksChange}
+                  onPitchBackendChange={onPitchBackendChange}
                   onPrerenderedPitchChange={onPrerenderedPitchChange}
+                  onPrerenderedPitchEngineChange={onPrerenderedPitchEngineChange}
+                  onPrerenderedPitchBridgeChange={onPrerenderedPitchBridgeChange}
                   onAutoSaveEnabledChange={onAutoSaveEnabledChange}
                   onAutoSaveIntervalMinutesChange={onAutoSaveIntervalMinutesChange}
                 />

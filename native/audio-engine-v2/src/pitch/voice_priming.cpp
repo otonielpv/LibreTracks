@@ -170,6 +170,29 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // input-frame position of the next sample it will emit.
     const double consumed_before_output =
         voice.output_position() - static_cast<double>(input_pos_before_real);
+    const Frame anchor = real_audio_read_start
+        + static_cast<Frame>(std::llround(consumed_before_output));
+
+    // Rubber Band only: build the standing backlog of output. It is made of
+    // REAL audio from the target onward (everything before it was just
+    // discarded), so the queue starts exactly at the anchor and the renderer's
+    // constant feed lead simply includes it.
+    int backlog_left = voice.backlog_output_frames();
+    while (backlog_left > 0) {
+        // Both counts must respect max_in_frames AND keep the ratio: clamping
+        // only the input would feed R3 a different ratio than the one it runs
+        // at (2048 in for 2048 out at 1.15), and the backlog would hold the
+        // wrong span of source.
+        const double safe = time_ratio > 0.0 ? time_ratio : 1.0;
+        const int out_cap = std::max(1, static_cast<int>(
+            static_cast<double>(max_in_frames) / std::max(1.0, safe)));
+        const int chunk_out = std::min({max_in_frames, backlog_left, out_cap});
+        const int chunk_in = std::max(1, std::min(max_in_frames,
+            static_cast<int>(std::llround(static_cast<double>(chunk_out) * safe))));
+        read_source(chunk_in);
+        voice.feed_ahead(planes.in_ptrs.data(), chunk_in, chunk_out, pitch_scale);
+        backlog_left -= chunk_out;
+    }
 
     // No output priming. It used to fill the FIFO so the first realtime block
     // needed no synthesis, sized against latency_frames — which can exceed the
@@ -177,10 +200,7 @@ Alignment align_on_source(BungeePitchVoice& voice,
     // cursor has already passed it, tearing the contiguity this function exists
     // to establish. The pipeline is aligned now; the first block synthesises
     // like every other one.
-    return Alignment{
-        real_audio_read_start
-            + static_cast<Frame>(std::llround(consumed_before_output)),
-        read_cursor};
+    return Alignment{anchor, read_cursor};
 }
 
 } // namespace lt::voice_priming
