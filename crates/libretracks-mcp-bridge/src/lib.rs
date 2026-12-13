@@ -26,8 +26,6 @@ pub const NOT_RUNNING: &str =
     "LibreTracks is not reachable. Open LibreTracks and turn on the AI assistant in Settings.";
 pub const TOKEN_REJECTED: &str =
     "LibreTracks rejected the access token. Copy it again from Settings > AI assistant.";
-pub const SESSION_LOST: &str =
-    "LibreTracks was restarted, so this connection is no longer valid. Reconnect the assistant.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Endpoint {
@@ -153,9 +151,51 @@ fn error_line(id: &Value, message: &str) -> String {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": message}}).to_string()
 }
 
+/// How long the real bridge waits for the app to come back (a restart, a port
+/// change) before telling the client it is not reachable.
+pub const RESTART_GRACE: Duration = Duration::from_secs(20);
+const RETRY_EVERY: Duration = Duration::from_millis(500);
+
+/// Load the endpoint and POST, retrying until `grace` has passed while the app
+/// is not there. The port is read again on every attempt, so a restart that
+/// lands on another port is followed. Err carries the text for the client.
+fn forward(
+    source: &dyn EndpointSource,
+    session: Option<&str>,
+    line: &str,
+    grace: Duration,
+) -> Result<HttpReply, String> {
+    let deadline = std::time::Instant::now() + grace;
+    loop {
+        let failure = match source.load() {
+            Ok(endpoint) => match post(&endpoint, session, line) {
+                Ok(reply) => return Ok(reply),
+                Err(error) => {
+                    eprintln!("libretracks-mcp-bridge: {error}");
+                    NOT_RUNNING.to_string()
+                }
+            },
+            Err(text) => text,
+        };
+        if std::time::Instant::now() >= deadline {
+            return Err(failure);
+        }
+        std::thread::sleep(RETRY_EVERY);
+    }
+}
+
 /// Read messages from `input`, forward them, write answers to `output`.
-/// Returns when the input ends.
-pub fn run(input: impl BufRead, mut output: impl Write, source: &dyn EndpointSource) -> io::Result<()> {
+/// Returns when the input ends. Does not wait for a missing app.
+pub fn run(input: impl BufRead, output: impl Write, source: &dyn EndpointSource) -> io::Result<()> {
+    run_with_grace(input, output, source, Duration::ZERO)
+}
+
+pub fn run_with_grace(
+    input: impl BufRead,
+    mut output: impl Write,
+    source: &dyn EndpointSource,
+    grace: Duration,
+) -> io::Result<()> {
     let mut session: Option<String> = None;
     for line in input.lines() {
         let line = line?;
@@ -182,21 +222,25 @@ pub fn run(input: impl BufRead, mut output: impl Write, source: &dyn EndpointSou
             Ok(())
         };
 
-        let endpoint = match source.load() {
-            Ok(e) => e,
+        let mut reply = match forward(source, session.as_deref(), &line, grace) {
+            Ok(r) => r,
             Err(text) => {
                 fail(&text, &mut output)?;
                 continue;
             }
         };
-        let reply = match post(&endpoint, session.as_deref(), &line) {
-            Ok(r) => r,
-            Err(error) => {
-                eprintln!("libretracks-mcp-bridge: {error}");
-                fail(NOT_RUNNING, &mut output)?;
-                continue;
-            }
-        };
+        // The app was restarted: its sessions are gone but it accepts requests
+        // without one, so drop ours and repeat the call instead of failing it.
+        if reply.status == 404 && session.is_some() {
+            session = None;
+            reply = match forward(source, None, &line, grace) {
+                Ok(r) => r,
+                Err(text) => {
+                    fail(&text, &mut output)?;
+                    continue;
+                }
+            };
+        }
         match reply.status {
             200 => {
                 if is_initialize {
@@ -213,10 +257,6 @@ pub fn run(input: impl BufRead, mut output: impl Write, source: &dyn EndpointSou
             }
             202 => {}
             401 => fail(TOKEN_REJECTED, &mut output)?,
-            404 if session.is_some() => {
-                session = None;
-                fail(SESSION_LOST, &mut output)?;
-            }
             other => fail(&format!("LibreTracks answered HTTP {other}"), &mut output)?,
         }
     }
