@@ -1390,3 +1390,49 @@ TEST_CASE("crossfade: with overlapping songs every section is announced once") {
     CHECK(with_crossfade == announcements(plain));
     CHECK(with_crossfade == 3);
 }
+
+TEST_CASE("an intro a bar into a crossfaded song is announced from the incoming song's start") {
+    // Prev song [0, 10s) at 60 BPM with a marker at 3s; the incoming song starts
+    // at 6s (a 4 s crossfade window, so the regions overlap) at 100 BPM, with its
+    // intro one bar (2.4 s) in. Both regions contain the intro's frame; the
+    // incoming one rules: the name opens the song at 6s and the count keeps the
+    // beats that fit. Taking the outgoing one put the name before the tempo
+    // change and it never fired (only "2 3 4" was heard).
+    auto bank = make_marked_bank();
+    bank->sections[static_cast<std::size_t>(MarkerKind::Intro)]
+        .base.samples.assign(static_cast<int>(kSampleRate * 0.6), 0.6f);
+    auto session = make_session(MarkerKind::Ending, 3.0, 60.0);
+    session.songs[0].end_frame = 30 * kSampleRate;
+    Region outgoing;
+    outgoing.id = "a";
+    outgoing.start_frame = 0;
+    outgoing.end_frame = 10 * kSampleRate;
+    Region incoming;
+    incoming.id = "b";
+    incoming.start_frame = 6 * kSampleRate;
+    incoming.end_frame = 30 * kSampleRate;
+    incoming.crossfade_in_frames = 4 * kSampleRate;
+    session.songs[0].regions = {outgoing, incoming};
+    TempoMarker tempo;
+    tempo.id = "t";
+    tempo.frame = 6 * kSampleRate;
+    tempo.bpm = 100.0;
+    session.songs[0].tempo_markers.push_back(tempo);
+    Marker intro;
+    intro.id = "intro";
+    intro.kind = MarkerKind::Intro;
+    intro.frame = static_cast<Frame>(std::llround(8.4 * kSampleRate));
+    session.songs[0].markers.push_back(intro);
+
+    VoiceGuideRenderer r;
+    r.set_clip_bank(bank);
+    r.set_config({true, 1.0f, "monitor", 1, true});
+    auto ch = render_all(r, session, 10 * kSampleRate);
+    bool name_at_incoming_start = false;
+    for (Frame f = 6 * kSampleRate; f < 6 * kSampleRate + 2000; ++f)
+        if (std::abs(ch[2][static_cast<std::size_t>(f)] - 0.6f * VoiceGuideRenderer::kClipGain) < 1e-4f) {
+            name_at_incoming_start = true;
+            break;
+        }
+    CHECK(name_at_incoming_start);
+}

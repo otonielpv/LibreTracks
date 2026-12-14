@@ -742,14 +742,17 @@ void VoiceGuideRenderer::render(float** output_channels,
                 // degraded to Full if this meter can't be counted in halves.
                 auto style_for = [&](Frame anchor) {
                     VoiceGuideCountStyle style = global_style;
+                    const Region* owner = nullptr;
                     for (const auto& region : song->regions) {
                         if (anchor < region.start_frame || anchor >= region.end_frame)
                             continue;
-                        if (region.voice_guide_count_style >= 0)
-                            style = voice_guide_count_style_from_int(
-                                region.voice_guide_count_style);
-                        break;
+                        // En una ventana de crossfade, la entrante.
+                        if (!owner || region.start_frame > owner->start_frame)
+                            owner = &region;
                     }
+                    if (owner && owner->voice_guide_count_style >= 0)
+                        style = voice_guide_count_style_from_int(
+                            owner->voice_guide_count_style);
                     return effective_count_style(style, beats_per_bar, beat_unit);
                 };
                 // The frame `beats` beats before a target downbeat. Inside a
@@ -903,13 +906,21 @@ void VoiceGuideRenderer::render(float** output_channels,
                             // song's tail, which is never played when the song
                             // is started on its own. The name then opens the
                             // song and the count keeps only the beats that fit.
+                            // Dentro de una ventana de crossfade dos canciones
+                            // contienen el destino: manda la ENTRANTE (la que
+                            // empieza más tarde). Con la saliente, el nombre se
+                            // colocaba antes de que empezase la entrante y su
+                            // fotograma dependía de un tempo que aún no regía.
+                            const Region* owner = nullptr;
                             for (const auto& region : song->regions) {
                                 if (target_frame <= region.start_frame
                                     || target_frame > region.end_frame)
                                     continue;
-                                available_start = std::max(available_start, region.start_frame);
-                                break;
+                                if (!owner || region.start_frame > owner->start_frame)
+                                    owner = &region;
                             }
+                            if (owner)
+                                available_start = std::max(available_start, owner->start_frame);
                         }
                         const Frame announcement_end = std::max(
                             count_bar_start, available_start + announcement_frames);
