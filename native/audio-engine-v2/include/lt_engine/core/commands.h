@@ -170,6 +170,9 @@ struct CmdSetPauseAtSongEnd { bool enabled = false; };
 // until the next Play. CmdEndSongGapVamp silences it without playing: the
 // host sends it for a user Pause/Stop, never for its own mirror of the pause.
 struct CmdSetSongGapVamp { bool enabled = false; };
+// Crossfade reducido (plan crossfade, D14): la saliente baja en medio segundo y
+// deja de renderizarse; solo para gama baja.
+struct CmdSetCrossfadeShort { bool enabled = false; };
 struct CmdEndSongGapVamp {};
 
 // ---------------------------------------------------------------------------
@@ -521,7 +524,7 @@ using EngineCommand = std::variant<
     CmdSetMetronomeConfig,
     CmdSetVoiceGuideConfig, CmdLoadVoiceGuideBank,
     CmdSetPadConfig, CmdLoadPadClip,
-    CmdSetPauseAtSongEnd, CmdSetSongGapVamp, CmdEndSongGapVamp,
+    CmdSetPauseAtSongEnd, CmdSetSongGapVamp, CmdSetCrossfadeShort, CmdEndSongGapVamp,
     CmdSetLoopPattern, CmdSetLoopTransport, CmdSetLoopRow, CmdSetLoopAllRows,
     CmdSetLoopConfig, CmdSetRegionLoops, CmdSetOneShotBank, CmdSetOneShotConfig,
     CmdSetTrackMeterMode,

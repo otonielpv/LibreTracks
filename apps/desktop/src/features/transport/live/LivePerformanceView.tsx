@@ -57,6 +57,7 @@ import { SceneButtons } from "../scenes/SceneButtons";
 import { SceneMenuButton, usePhoneScreen } from "../scenes/SceneMenuButton";
 import { NumberInput } from "../../../shared/NumberInput";
 import { useFreeRotationWhile } from "../mobile/usePortraitWhileOpen";
+import { crossfadeLinkSuffix } from "../crossfade/crossfadeWindows";
 
 export type { LiveViewSettings };
 
@@ -468,8 +469,8 @@ function LivePerformanceViewComponent({
               <span
                 className="lt-live-medley-link"
                 role="img"
-                aria-label={`${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}`}
-                title={`${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}`}
+                aria-label={`${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}${crossfadeLinkSuffix(t, sortedRegions[index + 1])}`}
+                title={`${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}${crossfadeLinkSuffix(t, sortedRegions[index + 1])}`}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">link</span>
               </span>

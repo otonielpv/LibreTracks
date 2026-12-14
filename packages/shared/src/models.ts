@@ -1848,6 +1848,8 @@ export type AppSettings = {
   padFadeOutSeconds: number;
   /** Fundido entre canciones que propone el asistente de medley, en segundos (0 = ninguno). */
   defaultCrossfadeSeconds: number;
+  /** Crossfade reducido para gama baja: `auto` (activo en móvil), `on` u `off`. */
+  crossfadeShortMode: "auto" | "on" | "off";
   /**
    * When true the pad's key follows the song's tonic (the region under the
    * playhead) and its transpose, instead of the manual key selection.
@@ -2054,6 +2056,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   padOutput: "master",
   padFadeInSeconds: 0,
   defaultCrossfadeSeconds: 0,
+  crossfadeShortMode: "auto",
   padFadeOutSeconds: 0,
   padFollowSongKey: false,
   padStopWithTransport: false,
@@ -2380,6 +2383,10 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
       ? Math.min(AUX_MAX_GAIN, Math.max(0, settings.padVolume))
       : DEFAULT_APP_SETTINGS.padVolume,
     padOutput,
+    crossfadeShortMode:
+      settings.crossfadeShortMode === "on" || settings.crossfadeShortMode === "off"
+        ? settings.crossfadeShortMode
+        : "auto",
     defaultCrossfadeSeconds: Number.isFinite(settings.defaultCrossfadeSeconds)
       ? Math.min(30, Math.max(0, settings.defaultCrossfadeSeconds))
       : DEFAULT_APP_SETTINGS.defaultCrossfadeSeconds,

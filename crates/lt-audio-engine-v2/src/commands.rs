@@ -192,6 +192,12 @@ pub enum EngineCommand {
         enabled: bool,
     },
 
+    /// Crossfade reducido (plan crossfade, D14): la saliente baja a silencio en
+    /// medio segundo de la ventana y deja de renderizarse. Para gama baja.
+    SetCrossfadeShort {
+        enabled: bool,
+    },
+
     /// Silence a holding vamp between songs without playing: a user Pause or
     /// Stop. Never sent for the host's own mirror of the song-end pause.
     EndSongGapVamp,

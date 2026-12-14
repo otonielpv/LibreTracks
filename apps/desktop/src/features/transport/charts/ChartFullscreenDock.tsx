@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SongRegionSummary, SongView } from "@libretracks/shared/models";
+import { regionAtSeconds } from "@libretracks/shared/timelineMath";
 
 import { runRegisteredShortcut } from "../keyboard/shortcutRunnerStore";
 import { useTransportStore } from "../store";
@@ -31,7 +32,7 @@ function usePlayingRegionId(
 ): string | null {
   const find = () => {
     const seconds = positionSecondsRef.current;
-    return regions.find((region) => seconds >= region.startSeconds && seconds < region.endSeconds)?.id ?? null;
+    return regionAtSeconds(regions, seconds)?.id ?? null;
   };
   const [playingId, setPlayingId] = useState<string | null>(find);
   useEffect(() => {

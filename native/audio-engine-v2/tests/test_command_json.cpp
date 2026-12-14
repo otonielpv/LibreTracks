@@ -38,6 +38,14 @@ TEST_CASE("parse SetPauseAtSongEnd in both directions") {
     CHECK_FALSE(std::get<CmdSetPauseAtSongEnd>(off).enabled);
 }
 
+TEST_CASE("parse SetCrossfadeShort and round-trip it") {
+    auto on = command_from_json(R"({"type":"SetCrossfadeShort","enabled":true})");
+    REQUIRE(std::holds_alternative<CmdSetCrossfadeShort>(on));
+    CHECK(std::get<CmdSetCrossfadeShort>(on).enabled);
+    auto off = command_from_json(R"({"type":"SetCrossfadeShort","enabled":false})");
+    CHECK_FALSE(std::get<CmdSetCrossfadeShort>(off).enabled);
+}
+
 TEST_CASE("parse SetSongGapVamp and EndSongGapVamp") {
     auto on = command_from_json(R"({"type":"SetSongGapVamp","enabled":true})");
     REQUIRE(std::holds_alternative<CmdSetSongGapVamp>(on));

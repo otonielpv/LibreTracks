@@ -141,6 +141,23 @@ fn default_vamp_bars() -> u32 {
     4
 }
 
+fn default_crossfade_short_mode() -> String {
+    "auto".to_string()
+}
+
+impl AppSettings {
+    /// ¿Debe el motor usar el crossfade reducido? `auto` lo activa en móvil
+    /// (Android e iOS), donde el detector de gama baja de la app es la
+    /// plataforma; `on`/`off` lo fuerzan.
+    pub fn crossfade_short_enabled(&self) -> bool {
+        match self.crossfade_short_mode.as_str() {
+            "on" => true,
+            "off" => false,
+            _ => cfg!(any(target_os = "android", target_os = "ios")),
+        }
+    }
+}
+
 fn default_timeline_navigation_scheme() -> String {
     "ableton".into()
 }
@@ -363,6 +380,11 @@ pub struct AppSettings {
     /// suya en los fundidos de sus canciones.
     #[serde(default)]
     pub default_crossfade_seconds: f64,
+    /// Crossfade reducido para gama baja (plan crossfade, D14): `auto` (por
+    /// defecto: activo en móvil), `on` o `off`. La saliente baja en medio
+    /// segundo y deja de renderizarse; la posición de las canciones no cambia.
+    #[serde(default = "default_crossfade_short_mode")]
+    pub crossfade_short_mode: String,
     /// When true, the pad's key is driven by the song's tonic (the region under
     /// the playhead), following transpose changes, instead of the manual key
     /// grid. The frontend owns the mapping and pushes `pad_key`; this flag only
@@ -628,6 +650,7 @@ impl Default for AppSettings {
             pad_fade_in_seconds: 0.0,
             pad_fade_out_seconds: 0.0,
             default_crossfade_seconds: 0.0,
+            crossfade_short_mode: default_crossfade_short_mode(),
             pad_follow_song_key: false,
             pad_stop_with_transport: false,
             global_jump_mode: default_global_jump_mode(),
@@ -965,6 +988,21 @@ fn settings_file_path(app: &AppHandle) -> Result<PathBuf, io::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crossfade_short_mode_defaults_to_auto_and_on_off_force_it() {
+        let legacy: AppSettings = serde_json::from_str("{}").expect("legacy settings");
+        assert_eq!(legacy.crossfade_short_mode, "auto");
+        // Auto = plataforma: en el escritorio de las pruebas, desactivado.
+        assert_eq!(
+            legacy.crossfade_short_enabled(),
+            cfg!(any(target_os = "android", target_os = "ios"))
+        );
+        let on = AppSettings { crossfade_short_mode: "on".into(), ..AppSettings::default() };
+        let off = AppSettings { crossfade_short_mode: "off".into(), ..AppSettings::default() };
+        assert!(on.crossfade_short_enabled());
+        assert!(!off.crossfade_short_enabled());
+    }
 
     #[test]
     fn fade_out_pause_defaults_for_legacy_settings_and_round_trips() {

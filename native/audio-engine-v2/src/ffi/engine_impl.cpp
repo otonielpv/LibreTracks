@@ -2482,6 +2482,10 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             if (mixer_) mixer_->set_song_gap_vamp(c.enabled);
             return Result<void>::ok();
         }
+        else if constexpr (std::is_same_v<T, CmdSetCrossfadeShort>) {
+            if (mixer_) mixer_->set_crossfade_short(c.enabled);
+            return Result<void>::ok();
+        }
         else if constexpr (std::is_same_v<T, CmdSetLoopPattern>) {
             if (mixer_) mixer_->loop_renderer().set_pattern(loop_pattern_data_from_spec(c.pattern));
             return Result<void>::ok();

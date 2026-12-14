@@ -1051,9 +1051,28 @@ function normalizeTimelineRegions(
   return resolvedRegions;
 }
 
+/**
+ * La canción que suena en `seconds`. Con crossfade las canciones se solapan y
+ * dos contienen el instante: manda la que empezó más tarde (la entrante), la
+ * misma regla posicional que usa el motor (D9). Sin solape es la única que lo
+ * contiene, como siempre.
+ */
+export function regionAtSeconds<T extends { startSeconds: number; endSeconds: number }>(
+  regions: readonly T[],
+  seconds: number,
+): T | undefined {
+  let best: T | undefined;
+  for (const region of regions) {
+    if (seconds >= region.startSeconds && seconds < region.endSeconds) {
+      if (!best || region.startSeconds > best.startSeconds) best = region;
+    }
+  }
+  return best;
+}
+
 function resolveTimelineRegionAtSeconds(seconds: number, regions: ResolvedTimelineRegion[]) {
   return (
-    regions.find((region) => seconds >= region.startSeconds && seconds < region.endSeconds) ??
+    regionAtSeconds(regions, seconds) ??
     [...regions].reverse().find((region) => seconds >= region.endSeconds) ??
     regions[0]
   );

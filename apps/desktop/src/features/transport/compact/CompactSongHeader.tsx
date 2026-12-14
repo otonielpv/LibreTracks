@@ -38,6 +38,7 @@ import { SongMasterMeter } from "../tracks/TrackMeter";
 import { SongCover } from "../songs/SongCoverImage";
 import { useCapOnlyRange } from "./faderGrab";
 import { ReferenceChip } from "../reference/ReferenceChip";
+import { crossfadeLinkSuffix } from "../crossfade/crossfadeWindows";
 
 /** Spread onto the fader: dragging it must never start a song reorder from
  * the header surface. (The context menu already stops pointerdown.) */
@@ -267,7 +268,7 @@ export function CompactSongHeaderComponent({
             aria-label={t("transport.medley.badge", { name: region.medley })}
             title={
               region.flowsIntoNext
-                ? `${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}`
+                ? `${t("transport.medley.badge", { name: region.medley })} · ${t("transport.medley.flowsAria")}${crossfadeLinkSuffix(t, region)}`
                 : t("transport.medley.badge", { name: region.medley })
             }
           >

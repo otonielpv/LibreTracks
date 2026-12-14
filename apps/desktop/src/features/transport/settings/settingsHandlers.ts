@@ -332,6 +332,13 @@ export function createSettingsHandlers(deps: SettingsHandlerDeps) {
       );
     },
 
+    handleCrossfadeShortModeChange(nextValue: AppSettings["crossfadeShortMode"]) {
+      persistAudioPatch(
+        { crossfadeShortMode: nextValue },
+        t("transport.status.crossfadeShortModeUpdated"),
+      );
+    },
+
     handleFadeOutPauseChange(nextValue: boolean) {
       persistAudioPatch(
         { fadeOutPause: nextValue },

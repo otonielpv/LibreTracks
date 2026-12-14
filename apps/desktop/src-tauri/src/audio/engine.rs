@@ -2477,6 +2477,9 @@ impl AudioController {
             engine.send_command(&EngineCommand::SetSongGapVamp {
                 enabled: settings.vamp_between_songs,
             })?;
+            engine.send_command(&EngineCommand::SetCrossfadeShort {
+                enabled: settings.crossfade_short_enabled(),
+            })?;
             // Where the track meters measure: an atomic in the mixer, so it is
             // a pure flag like the two above.
             engine.send_command(&EngineCommand::SetTrackMeterMode {

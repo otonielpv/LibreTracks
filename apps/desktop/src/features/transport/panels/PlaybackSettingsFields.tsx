@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import { NumberInput } from "../../../shared/NumberInput";
 
 type PlaybackSettingsFieldsProps = {
-  settings: Pick<AppSettings, "pauseAtSongEnd" | "vampBetweenSongs" | "fadeOutStopSeconds" | "fadeOutPause" | "defaultCrossfadeSeconds">;
+  settings: Pick<AppSettings, "pauseAtSongEnd" | "vampBetweenSongs" | "fadeOutStopSeconds" | "fadeOutPause" | "defaultCrossfadeSeconds" | "crossfadeShortMode">;
   disabled: boolean;
   onPauseAtSongEndChange: (value: boolean) => void;
   onVampBetweenSongsChange: (value: boolean) => void;
   onFadeOutStopSecondsChange: (value: number) => void;
   onDefaultCrossfadeSecondsChange: (value: number) => void;
+  onCrossfadeShortModeChange: (value: AppSettings["crossfadeShortMode"]) => void;
   onFadeOutPauseChange: (value: boolean) => void;
 };
 
@@ -19,6 +20,7 @@ export function PlaybackSettingsFields({
   onVampBetweenSongsChange,
   onFadeOutStopSecondsChange,
   onDefaultCrossfadeSecondsChange,
+  onCrossfadeShortModeChange,
   onFadeOutPauseChange,
 }: PlaybackSettingsFieldsProps) {
   const { t } = useTranslation();
@@ -94,6 +96,21 @@ export function PlaybackSettingsFields({
           onChange={onDefaultCrossfadeSecondsChange}
         />
         <small>{t("transport.settingsModal.defaultCrossfadeHint")}</small>
+      </label>
+      <label className="lt-settings-field">
+        <span className="lt-settings-field-label">{t("transport.settingsModal.crossfadeShortMode")}</span>
+        <select
+          value={settings.crossfadeShortMode}
+          disabled={disabled}
+          onChange={(event) =>
+            onCrossfadeShortModeChange(event.target.value as AppSettings["crossfadeShortMode"])
+          }
+        >
+          <option value="auto">{t("transport.settingsModal.crossfadeShortModeAuto")}</option>
+          <option value="on">{t("transport.settingsModal.crossfadeShortModeOn")}</option>
+          <option value="off">{t("transport.settingsModal.crossfadeShortModeOff")}</option>
+        </select>
+        <small>{t("transport.settingsModal.crossfadeShortModeHint")}</small>
       </label>
     </>
   );

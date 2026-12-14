@@ -171,3 +171,17 @@ export function crossfadeWarnings(
   }
   return warnings;
 }
+
+/**
+ * Sufijo del indicador de unión en Setlist, Live y Compacta: « · Crossfade 4 s»
+ * si la entrante tiene crossfade, vacío si no.
+ */
+export function crossfadeLinkSuffix(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  incoming: Pick<SongRegionSummary, "crossfadeSeconds"> | null | undefined,
+): string {
+  const seconds = incoming?.crossfadeSeconds ?? 0;
+  if (!(seconds > 0)) return "";
+  const text = Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(2).replace(/0$/, "");
+  return ` · ${t("transport.medley.crossfadeBadge", { seconds: text })}`;
+}

@@ -711,6 +711,8 @@ EngineCommand command_from_json(const std::string& raw) {
 
     if (type == "SetSongGapVamp")
         return CmdSetSongGapVamp{ j.at("enabled").get<bool>() };
+    if (type == "SetCrossfadeShort")
+        return CmdSetCrossfadeShort{ j.at("enabled").get<bool>() };
 
     if (type == "EndSongGapVamp")
         return CmdEndSongGapVamp{};
@@ -885,6 +887,10 @@ std::string command_to_json(const EngineCommand& cmd) {
         }
         else if constexpr (std::is_same_v<T, CmdSetPauseAtSongEnd>) {
             j["type"] = "SetPauseAtSongEnd";
+            j["enabled"] = c.enabled;
+        }
+        else if constexpr (std::is_same_v<T, CmdSetCrossfadeShort>) {
+            j["type"] = "SetCrossfadeShort";
             j["enabled"] = c.enabled;
         }
         else if constexpr (std::is_same_v<T, CmdSetSongGapVamp>) {

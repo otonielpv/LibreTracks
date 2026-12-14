@@ -1062,3 +1062,11 @@ fn region_update_carries_warp_segments_only_when_present() {
     let back: RegionUpdate = serde_json::from_value(json).unwrap();
     assert_eq!(back.warp_segments, region.warp_segments);
 }
+
+#[test]
+fn crossfade_short_command_speaks_the_engines_json() {
+    let json = serde_json::to_value(EngineCommand::SetCrossfadeShort { enabled: true })
+        .expect("serialize");
+    assert_eq!(json["type"], "SetCrossfadeShort");
+    assert_eq!(json["enabled"], true);
+}

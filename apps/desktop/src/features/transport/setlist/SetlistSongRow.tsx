@@ -25,6 +25,7 @@ import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import { activateSetlistSong } from "./setlistActivation";
 import { SetlistSongTile, type SetlistSongTileActions } from "./SetlistSongTile";
 import type { SetlistLayoutClass } from "./useSetlistLayout";
+import { crossfadeLinkSuffix } from "../crossfade/crossfadeWindows";
 
 export type SetlistDragPreview = {
   targetRegionId: string | null;
@@ -230,7 +231,7 @@ function SetlistSongRowComponent({
         const previous = index > 0 ? regions[index - 1] : undefined;
         const medleyLink = previous?.flowsIntoNext ? previous.medley : null;
         const transitionTitle = medleyLink
-          ? `${t("transport.medley.badge", { name: medleyLink })} · ${t("transport.medley.flowsAria")}`
+          ? `${t("transport.medley.badge", { name: medleyLink })} · ${t("transport.medley.flowsAria")}${crossfadeLinkSuffix(t, region)}`
           : t("setlistView.songs.transitionTitle", { mode: transitionLabel });
         return (
         <Fragment key={region.id}>
