@@ -3871,9 +3871,12 @@ pub(crate) fn runtime_session_json(
 ) -> Result<(String, Song), DesktopError> {
     let resolved = song_with_resolved_audio_paths(Some(song_dir), song);
     let runtime_song = song_with_warped_timeline(&resolved);
-    let json = serde_json::to_string(&runtime_song)
+    // Paso 07 (D12): el render offline necesita lo mismo que el motor en vivo
+    // (ventanas de crossfade y dueño de cada clip) para sonar igual.
+    let mut value = serde_json::to_value(&runtime_song)
         .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;
-    Ok((json, runtime_song))
+    mark_crossfade_in_session_json(&mut value, &runtime_song);
+    Ok((value.to_string(), runtime_song))
 }
 
 /// The click as configured in Settings, for the offline render.

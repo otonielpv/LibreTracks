@@ -2,6 +2,7 @@
 #include <lt_engine/render/fade_curve.h>
 #include <lt_engine/render/pitch_resolution.h>
 #include <lt_engine/render/crossfade.h>
+#include <lt_engine/render/crossfade_clip_mix.h>
 #include <lt_engine/render/region_envelope.h>
 #include <lt_engine/pitch/bungee_voice_manager.h>
 #include <lt_engine/debug/logging.h>
@@ -647,64 +648,17 @@ void TrackRenderer::finalise_clip_block(const ClipBlock& cb,
     float* dst_l = out[0] + cb.block_offset;
     float* dst_r = (num_out_channels >= 2) ? out[1] + cb.block_offset : nullptr;
 
-    // Plan crossfade (paso 05): si el bloque toca una ventana, la ganancia del
-    // clip se multiplica por la de su DUEÑO (curva × máster × fundidos de su
-    // canción). El bus no repite el máster dentro de la ventana
+    // Plan crossfade (pasos 05-07): si el bloque toca una ventana, la ganancia
+    // del clip se multiplica por la de su DUEÑO (curva × máster × fundidos de su
+    // canción); el bus no repite el máster dentro de la ventana
     // (fill_region_envelope devuelve 1). Fuera de ventanas: la rama de siempre.
-    CrossfadeWindow window;
-    if (cb.song && crossfade_window_in_range(*cb.song, cb.timeline_frame,
-                                             cb.timeline_frame + read, window)) {
-        const Region* owner = region_of_clip(*cb.song, clip, cb.timeline_frame);
-        if (owner) {
-            // Fuera de la ventana el clip suena con su ganancia de siempre (el bus
-            // aplica el máster); dentro, rampa lineal por tramos de 32
-            // fotogramas entre valores exactos de (curva × máster × fundidos).
-            // La curva es lenta (N >= 0,5 s) y el error de interpolar es < 1e-8;
-            // los tramos se parten donde acaba la curva para no extrapolar.
-            constexpr Frame kStep = 32;
-            const Frame t0 = cb.timeline_frame;
-            const int f_lo = static_cast<int>(std::max<Frame>(0, window.start - t0));
-            const int f_hi = static_cast<int>(std::min<Frame>(
-                read, std::min(window.end(), window.out->end_frame) - t0));
-            Frame curve_end = window.end();
-            if (cb.crossfade_short && owner == window.out)
-                curve_end = std::min(curve_end, window.start + std::min(
-                    cb.crossfade_short_frames, window.length));
-            auto gain_at = [&](Frame at) {
-                return cb.effective_gain * crossfade_owner_gain(
-                    window, *owner, at, region_gain_at_frame(*owner, at),
-                    cb.crossfade_short, cb.crossfade_short_frames, cb.crossfade_solo_in);
-            };
-            auto plain = [&](int from, int to) {
-                for (int f = from; f < to; ++f) {
-                    dst_l[f] += scratch_l_[static_cast<std::size_t>(f)] * cb.effective_gain;
-                    if (dst_r)
-                        dst_r[f] += scratch_r_[static_cast<std::size_t>(f)] * cb.effective_gain;
-                }
-            };
-            plain(0, std::min(f_lo, read));
-            if (f_lo < f_hi) {
-                float g_prev = gain_at(t0 + f_lo);
-                for (int f = f_lo; f < f_hi;) {
-                    Frame n = std::min<Frame>(kStep, f_hi - f);
-                    const Frame at = t0 + f;
-                    if (at < curve_end) n = std::min(n, curve_end - at);
-                    const float g_next = gain_at(at + n);
-                    const float dg = (g_next - g_prev) / static_cast<float>(n);
-                    for (int i = 0; i < static_cast<int>(n); ++i) {
-                        const float g = g_prev + dg * static_cast<float>(i);
-                        dst_l[f + i] += scratch_l_[static_cast<std::size_t>(f + i)] * g;
-                        if (dst_r)
-                            dst_r[f + i] += scratch_r_[static_cast<std::size_t>(f + i)] * g;
-                    }
-                    g_prev = g_next;
-                    f += static_cast<int>(n);
-                }
-            }
-            plain(std::max(f_hi, f_lo), read);
-            return;
-        }
-    }
+    // La fórmula es la de crossfade_clip_mix.h, la misma del render offline.
+    if (cb.song
+        && crossfade_mix_clip(*cb.song, clip, cb.timeline_frame, read, cb.effective_gain,
+                              scratch_l_.data(), scratch_r_.data(), dst_l, dst_r,
+                              cb.crossfade_short, cb.crossfade_short_frames,
+                              cb.crossfade_solo_in))
+        return;
     for (int f = 0; f < read; ++f) {
         dst_l[f] += scratch_l_[static_cast<std::size_t>(f)] * cb.effective_gain;
         if (dst_r)

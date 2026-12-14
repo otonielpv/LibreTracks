@@ -1379,3 +1379,87 @@ TEST_CASE("offline render master eq C4: song master eq with a song fade matches 
         differs = std::max(differs, std::abs(plain.at(f, 0) - equalised.at(f, 0)));
     CHECK(differs > 0.01f);
 }
+
+// ───────────── Plan crossfade, paso 07: la ventana en el render offline ─────────────
+//
+// A [0, 3) s con 0.4 constante, B [1, 5) s con 0.2 constante, ventana de 2 s en
+// [1, 3). El render offline usa crossfade.h (la misma curva y resolución de
+// dueño que el mezclador en vivo), así que en cada punto vale
+// 0.4·cos(x·π/2) + 0.2·sin(x·π/2) con x = posición dentro de la ventana.
+namespace {
+
+json crossfade_song(double crossfade_seconds) {
+    const json a_clip = {{"id", "ca"}, {"trackId", "ta"}, {"filePath", ""},
+                         {"timelineStartSeconds", 0.0}, {"sourceStartSeconds", 0.0},
+                         {"durationSeconds", 3.0}, {"gain", 1.0}, {"ownerRegionId", "A"}};
+    const json b_clip = {{"id", "cb"}, {"trackId", "tb"}, {"filePath", ""},
+                         {"timelineStartSeconds", 1.0}, {"sourceStartSeconds", 0.0},
+                         {"durationSeconds", 4.0}, {"gain", 1.0}, {"ownerRegionId", "B"}};
+    json b_region = {{"id", "B"}, {"name", "B"}, {"startSeconds", 1.0}, {"endSeconds", 5.0}};
+    if (crossfade_seconds > 0.0) b_region["crossfadeSeconds"] = crossfade_seconds;
+    json song = song_json(json::array({track_json("ta"), track_json("tb")}),
+                          json::array({a_clip, b_clip}),
+                          json::array({json{{"id", "A"}, {"name", "A"}, {"startSeconds", 0.0},
+                                            {"endSeconds", 3.0}}, b_region}));
+    return song;
+}
+
+void fill_crossfade_files(json& song, const TempDir& dir) {
+    const std::string a = dir.file("xa.wav");
+    const std::string b = dir.file("xb.wav");
+    write_float_wav(a, constant_stereo(48000 * 3, 0.4f), 2, 48000);
+    write_float_wav(b, constant_stereo(48000 * 4, 0.2f), 2, 48000);
+    song["clips"][0]["filePath"] = a;
+    song["clips"][1]["filePath"] = b;
+}
+
+double expected_at(double seconds_in_window) {
+    const double x = seconds_in_window / 2.0;
+    const double half_pi = 1.5707963267948966;
+    return 0.4 * std::cos(x * half_pi) + 0.2 * std::sin(x * half_pi);
+}
+
+} // namespace
+
+TEST_CASE("offline render: la ventana de crossfade da la curva de potencia constante") {
+    TempDir dir;
+    json song = crossfade_song(2.0);
+    fill_crossfade_files(song, dir);
+    auto req = base_request(song, 0.0, 5.0);
+    req.outputs.push_back({dir.file("mix.wav"), {"ta", "tb"}});
+    auto result = render_offline(req);
+    REQUIRE_MESSAGE(result.is_ok(), (result.is_err() ? result.error() : ""));
+    const auto out = read_wav(dir.file("mix.wav"));
+    CHECK(out.at(24000, 0) == doctest::Approx(0.4f));                      // solo A
+    CHECK(out.at(48000 + 1, 0) == doctest::Approx(0.4f).epsilon(1e-3));    // inicio de la ventana
+    for (const double t : {0.25, 0.5, 1.0, 1.5, 1.75}) {
+        CAPTURE(t);
+        CHECK(out.at(static_cast<Frame>((1.0 + t) * 48000), 0)
+              == doctest::Approx(expected_at(t)).epsilon(2e-3));
+    }
+    CHECK(out.at(4 * 48000, 0) == doctest::Approx(0.2f));                  // solo B
+}
+
+TEST_CASE("offline render: un rango que empieza dentro de la ventana usa la curva de esa posición") {
+    TempDir dir;
+    json song = crossfade_song(2.0);
+    fill_crossfade_files(song, dir);
+    auto req = base_request(song, 2.0, 4.0);   // arranca a mitad de la ventana
+    req.outputs.push_back({dir.file("mix.wav"), {"ta", "tb"}});
+    REQUIRE(render_offline(req).is_ok());
+    const auto out = read_wav(dir.file("mix.wav"));
+    CHECK(out.at(8, 0) == doctest::Approx(expected_at(1.0)).epsilon(2e-3));
+    CHECK(out.at(24000, 0) == doctest::Approx(expected_at(1.5)).epsilon(2e-3));
+    CHECK(out.at(3 * 48000 / 1, 0) == doctest::Approx(0.2f));   // 2 s después: solo B
+}
+
+TEST_CASE("offline render: sin crossfade las regiones solapadas siguen sumando como antes") {
+    TempDir dir;
+    json song = crossfade_song(0.0);
+    fill_crossfade_files(song, dir);
+    auto req = base_request(song, 0.0, 5.0);
+    req.outputs.push_back({dir.file("mix.wav"), {"ta", "tb"}});
+    REQUIRE(render_offline(req).is_ok());
+    const auto out = read_wav(dir.file("mix.wav"));
+    CHECK(out.at(2 * 48000, 0) == doctest::Approx(0.6f));   // 0.4 + 0.2 sin curva
+}

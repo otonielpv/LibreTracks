@@ -9,6 +9,7 @@
 #include <lt_engine/render/mix_math.h>
 #include <lt_engine/render/pitch_resolution.h>
 #include <lt_engine/render/region_envelope.h>
+#include <lt_engine/render/crossfade_clip_mix.h>
 #include <lt_engine/session/session.h>
 #include <lt_engine/session/session_adapter.h>
 #include <lt_engine/sources/audio_decoder.h>
@@ -464,7 +465,8 @@ Result<void> render_stretched(ClipRuntime& cr, const ClipBlock& cb,
 // Mirror of TrackRenderer::finalise_clip_block. The mixer passes a unity track
 // gain to the renderer and applies the track's own gain downstream, so only
 // the clip gain belongs here.
-void finalise_clip_block(const Clip& clip, const ClipBlock& cb, Scratch& s) noexcept {
+void finalise_clip_block(const Song& song, const Clip& clip, Frame timeline_frame,
+                         const ClipBlock& cb, Scratch& s) noexcept {
     const int read = cb.frames_to_read;
     const Frame played = cb.source_frame - clip.source_start_frame;
     if (clip.fade_in_frames > 0) {
@@ -494,6 +496,12 @@ void finalise_clip_block(const Clip& clip, const ClipBlock& cb, Scratch& s) noex
     }
     float* dst_l = s.bus_l.data() + cb.block_offset;
     float* dst_r = s.bus_r.data() + cb.block_offset;
+    // Plan crossfade (paso 07, D12): dentro de una ventana, la misma suma por
+    // dueño que el directo (crossfade_clip_mix.h). `timeline_frame` es el
+    // inicio del BLOQUE; el clip empieza `block_offset` fotogramas después.
+    if (crossfade_mix_clip(song, clip, timeline_frame + cb.block_offset, read, clip.gain,
+                           s.clip_l.data(), s.clip_r.data(), dst_l, dst_r))
+        return;
     for (int f = 0; f < read; ++f) {
         dst_l[f] += s.clip_l[static_cast<std::size_t>(f)] * clip.gain;
         dst_r[f] += s.clip_r[static_cast<std::size_t>(f)] * clip.gain;
@@ -799,7 +807,7 @@ Result<void> render_track(RenderContext& ctx, const Song& song, const Track& tra
                     break;
                 }
             }
-            finalise_clip_block(*cr.clip, cb, s);
+            finalise_clip_block(song, *cr.clip, timeline_frame, cb, s);
             any = true;
         }
 
@@ -1182,7 +1190,9 @@ void apply_song_master_eq(const Session& session, const std::vector<FrameSegment
     for (const FrameSegment& segment : segments) {
         for (Frame timeline = segment.start; timeline < segment.end; timeline += kBlockFrames) {
             const Frame n = std::min<Frame>(kBlockFrames, segment.end - timeline);
-            const Region* region = region_at_frame(session, timeline);
+            // Paso 07 (D7): en una ventana el EQ pasa de la saliente a la entrante
+            // en el punto medio, igual que en directo.
+            const Region* region = master_eq_region_at(session, timeline);
             const TrackEqParams params =
                 region && region->master_eq ? *region->master_eq : TrackEqParams{};
             eq.set_target(params);
