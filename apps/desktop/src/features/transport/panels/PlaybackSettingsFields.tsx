@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { NumberInput } from "../../../shared/NumberInput";
 
 type PlaybackSettingsFieldsProps = {
-  settings: Pick<AppSettings, "pauseAtSongEnd" | "vampBetweenSongs" | "fadeOutStopSeconds" | "fadeOutPause">;
+  settings: Pick<AppSettings, "pauseAtSongEnd" | "vampBetweenSongs" | "fadeOutStopSeconds" | "fadeOutPause" | "defaultCrossfadeSeconds">;
   disabled: boolean;
   onPauseAtSongEndChange: (value: boolean) => void;
   onVampBetweenSongsChange: (value: boolean) => void;
   onFadeOutStopSecondsChange: (value: number) => void;
+  onDefaultCrossfadeSecondsChange: (value: number) => void;
   onFadeOutPauseChange: (value: boolean) => void;
 };
 
@@ -17,6 +18,7 @@ export function PlaybackSettingsFields({
   onPauseAtSongEndChange,
   onVampBetweenSongsChange,
   onFadeOutStopSecondsChange,
+  onDefaultCrossfadeSecondsChange,
   onFadeOutPauseChange,
 }: PlaybackSettingsFieldsProps) {
   const { t } = useTranslation();
@@ -80,6 +82,18 @@ export function PlaybackSettingsFields({
           onChange={onFadeOutStopSecondsChange}
         />
         <small>{t("transport.settingsModal.fadeOutStopSecondsHint")}</small>
+      </label>
+      <label className="lt-settings-field">
+        <span className="lt-settings-field-label">{t("transport.settingsModal.defaultCrossfade")}</span>
+        <NumberInput
+          min={0}
+          max={30}
+          step={0.5}
+          value={settings.defaultCrossfadeSeconds}
+          disabled={disabled}
+          onChange={onDefaultCrossfadeSecondsChange}
+        />
+        <small>{t("transport.settingsModal.defaultCrossfadeHint")}</small>
       </label>
     </>
   );

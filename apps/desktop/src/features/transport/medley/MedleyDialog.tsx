@@ -8,7 +8,9 @@ import {
   type StructureSectionSummary,
 } from "@libretracks/shared/models";
 
-import { createMedley, getSongSectionsPreview, getSongView } from "../desktopApi";
+import { createMedley, getSettings, getSongSectionsPreview, getSongView } from "../desktopApi";
+import { parseFadeSeconds } from "../songs/songFades";
+import { MAX_TRANSITION_FADE_SECONDS } from "../crossfade/crossfadeHandlers";
 import { usePortraitWhileOpen } from "../mobile/usePortraitWhileOpen";
 import { useSongStore } from "../songStore";
 import { formatTempoBpm } from "../tempo/tempoEnvelope";
@@ -97,6 +99,23 @@ function MedleyDialog({
   const [tempoChoice, setTempoChoice] = useState<TempoChoice>("keep");
   const [customBpm, setCustomBpm] = useState("");
   const [closeGaps, setCloseGaps] = useState(true);
+  // Fundido entre canciones: vacío = no tocar los de ahora; el ajuste global
+  // es solo lo que se propone.
+  const [crossfade, setCrossfade] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    getSettings()
+      .then((settings) => {
+        const proposed = settings?.defaultCrossfadeSeconds ?? 0;
+        if (!cancelled && proposed > 0) setCrossfade(String(proposed));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const crossfadeValue = crossfade.trim() === "" ? null : parseFadeSeconds(crossfade);
+  const crossfadeInvalid = crossfade.trim() !== "" && crossfadeValue === null;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sections, setSections] = useState<Record<string, StructureSectionSummary[]>>({});
   const [busy, setBusy] = useState(false);
@@ -139,7 +158,8 @@ function MedleyDialog({
         ? customValue
         : null;
   const tempoInvalid = tempoChoice === "custom" && targetBpm === null;
-  const canCreate = songs.length >= 2 && name.trim().length > 0 && !tempoInvalid && !busy;
+  const canCreate =
+    songs.length >= 2 && name.trim().length > 0 && !tempoInvalid && !crossfadeInvalid && !busy;
   const available = regions.filter((region) => !entries.some((entry) => entry.regionId === region.id));
 
   const move = (index: number, delta: number) =>
@@ -177,6 +197,8 @@ function MedleyDialog({
         })),
         targetBpm,
         closeGaps,
+        crossfadeSeconds:
+          crossfadeValue === null ? null : Math.min(crossfadeValue, MAX_TRANSITION_FADE_SECONDS),
       });
       useSongStore.getState().setSong(await getSongView());
       // Sin esto, creado desde la DAW parecía que no había pasado nada.
@@ -356,6 +378,20 @@ function MedleyDialog({
             {tempoChoice !== "keep" ? <small>{t("transport.medley.tempoHint")}</small> : null}
           </label>
         </div>
+
+        <label className="lt-song-info-field">
+          <span>{t("transport.medley.crossfade")}</span>
+          <input
+            className="lt-pads-select"
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            aria-label={t("transport.medley.crossfade")}
+            value={crossfade}
+            onChange={(event) => setCrossfade(event.target.value.replace(/[^\d.,]/g, ""))}
+          />
+          <small>{t("transport.medley.crossfadeHint")}</small>
+        </label>
 
         <label className="lt-song-info-never">
           <input type="checkbox" checked={closeGaps} onChange={(event) => setCloseGaps(event.target.checked)} />

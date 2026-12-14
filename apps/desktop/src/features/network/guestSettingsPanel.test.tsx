@@ -52,7 +52,7 @@ function settingsProps(activeTab: Props["activeTab"] = "general"): Props {
     selectedLocale: "es", onLocaleChange: vi.fn(),
     onTimelineNavigationSchemeChange: noop, onTimelinePlayheadFollowModeChange: noop,
     onPauseAtSongEndChange: vi.fn(), onVampBetweenSongsChange: noop,
-    onFadeOutStopSecondsChange: noop, onFadeOutPauseChange: noop, onSongTrackLayoutChange: noop,
+    onFadeOutStopSecondsChange: noop, onDefaultCrossfadeSecondsChange: noop, onFadeOutPauseChange: noop, onSongTrackLayoutChange: noop,
     onDefaultSongTemplateChange: noop, onReferenceImportedAudioChange: noop,
     onAutoColorNewTracksChange: noop, onPrerenderedPitchChange: noop, onPrerenderedPitchBridgeChange: noop, onAutoSaveEnabledChange: noop,
     onAutoSaveIntervalMinutesChange: noop, midiLearnMode: null,

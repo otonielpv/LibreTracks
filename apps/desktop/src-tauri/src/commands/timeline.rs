@@ -1870,6 +1870,24 @@ pub fn create_medley(
         .map_err(|error| error.to_string())
 }
 
+/// Fundido entre dos canciones seguidas de un medley (plan crossfade, paso 01):
+/// 0 lo quita. Un paso de deshacer.
+#[tauri::command(async)]
+pub fn set_song_transition_fade(
+    from_region_id: String,
+    to_region_id: String,
+    seconds: f64,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .set_song_transition_fade(&from_region_id, &to_region_id, seconds, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
 /// Pone o quita (`name` nulo/vacío) el medley de varias canciones.
 #[tauri::command(async)]
 pub fn set_songs_medley(

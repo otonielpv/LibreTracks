@@ -146,6 +146,7 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "set_song_click_tempo_at"
         | "create_medley"
         | "set_songs_medley"
+        | "set_song_transition_fade"
         | "set_song_region_info"
         | "delete_song_pitch_change"
         | "update_song_pitch_change"
@@ -638,6 +639,7 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "set_song_tempo_marker_ramp",
     "set_song_tempo_marker_speed",
     "set_songs_medley",
+    "set_song_transition_fade",
     "sort_tracks_by_group",
     "split_clip",
     "split_clips",
@@ -829,6 +831,7 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "set_song_click_tempo_at",
     "create_medley",
     "set_songs_medley",
+    "set_song_transition_fade",
     "set_song_region_info",
     "delete_song_pitch_change",
     "update_song_pitch_change",
@@ -1851,6 +1854,14 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value_result(crate::commands::timeline::set_songs_medley(arg(&args, "regionIds")?, arg(&args, "name")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "set_song_transition_fade" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::timeline::set_song_transition_fade(arg(&args, "fromRegionId")?, arg(&args, "toRegionId")?, arg(&args, "seconds")?, app.state()))
             })
             .await
             .map_err(|error| error.to_string())?

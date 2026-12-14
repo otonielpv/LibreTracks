@@ -1272,6 +1272,8 @@ export type MedleyInput = {
   targetBpm?: number | null;
   /** Quitar los huecos entre canciones (por defecto, sí). */
   closeGaps?: boolean;
+  /** Fundido entre canciones en segundos; ausente = no se toca, 0 = ninguno. */
+  crossfadeSeconds?: number | null;
 };
 
 /** «Tempo del clic y la rejilla desde aquí»: marca de tempo que mueve la
@@ -1313,7 +1315,22 @@ export async function createMedley(plan: MedleyInput): Promise<TransportSnapshot
       })),
       targetBpm: plan.targetBpm ?? null,
       closeGaps: plan.closeGaps ?? true,
+      crossfadeSeconds: plan.crossfadeSeconds ?? null,
     },
+  });
+}
+
+/** Fundido entre dos canciones seguidas de un medley (0 = quitarlo). Un paso
+ * de deshacer. Sin solape: baja la saliente y sube la entrante. */
+export async function setSongTransitionFade(
+  fromRegionId: string,
+  toRegionId: string,
+  seconds: number,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_transition_fade", {
+    fromRegionId,
+    toRegionId,
+    seconds,
   });
 }
 

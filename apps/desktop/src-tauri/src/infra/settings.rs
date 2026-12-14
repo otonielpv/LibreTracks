@@ -358,6 +358,11 @@ pub struct AppSettings {
     /// changes. 0 keeps the fast performance swap.
     #[serde(default)]
     pub pad_fade_out_seconds: f64,
+    /// Duración (s) que el asistente de medley propone para el fundido entre
+    /// canciones (0 = ninguno). No se lee en ejecución: cada unión guarda la
+    /// suya en los fundidos de sus canciones.
+    #[serde(default)]
+    pub default_crossfade_seconds: f64,
     /// When true, the pad's key is driven by the song's tonic (the region under
     /// the playhead), following transpose changes, instead of the manual key
     /// grid. The frontend owns the mapping and pushes `pad_key`; this flag only
@@ -622,6 +627,7 @@ impl Default for AppSettings {
             pad_output: default_pad_route(),
             pad_fade_in_seconds: 0.0,
             pad_fade_out_seconds: 0.0,
+            default_crossfade_seconds: 0.0,
             pad_follow_song_key: false,
             pad_stop_with_transport: false,
             global_jump_mode: default_global_jump_mode(),

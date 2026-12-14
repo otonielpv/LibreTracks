@@ -22,6 +22,7 @@ fn plan(songs: Vec<MedleySongPlan>, target_bpm: Option<f64>) -> MedleyPlan {
         songs,
         target_bpm,
         close_gaps: true,
+        crossfade_seconds: None,
     }
 }
 
@@ -293,4 +294,37 @@ fn medleys_of_five_songs_with_ugly_layouts_never_break_the_song() {
             }
         }
     }
+}
+
+#[test]
+fn the_medley_crossfade_sets_the_fades_of_every_junction_without_moving_songs() {
+    let audio = AudioController::default();
+    let mut baseline = session_with(base_song(), vec![]);
+    baseline
+        .create_medley(
+            plan(vec![entry("r1", None, None), entry("r2", None, None), entry("r3", None, None)], None),
+            &audio,
+        )
+        .expect("medley");
+    let laid_out = song_of(&baseline);
+
+    let mut session = session_with(base_song(), vec![]);
+    let mut with_fade =
+        plan(vec![entry("r1", None, None), entry("r2", None, None), entry("r3", None, None)], None);
+    with_fade.crossfade_seconds = Some(4.0);
+    session.create_medley(with_fade, &audio).expect("medley");
+    let song = song_of(&session);
+
+    let master = |id: &str| song.regions.iter().find(|r| r.id == id).unwrap().master.clone();
+    assert_eq!(master("r1").fade_out_seconds, 4.0);
+    assert_eq!(master("r2").fade_in_seconds, 4.0);
+    assert_eq!(master("r2").fade_out_seconds, 4.0);
+    assert_eq!(master("r3").fade_in_seconds, 4.0);
+    for (a, b) in laid_out.regions.iter().zip(song.regions.iter()) {
+        assert_eq!((a.start_seconds, a.end_seconds), (b.start_seconds, b.end_seconds), "{}", a.id);
+    }
+
+    // Sigue siendo un solo deshacer.
+    session.undo_action(&audio).expect("undo");
+    assert_eq!(song_of(&session), base_song());
 }

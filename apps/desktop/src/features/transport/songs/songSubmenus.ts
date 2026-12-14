@@ -4,6 +4,7 @@ import {
   songCountStyleMenuActions,
   type SongCountStyleMenuDeps,
 } from "./songCountStyle";
+import { crossfadeMenuActions, nextSong } from "../crossfade/crossfadeHandlers";
 import { songFadeMenuActions } from "./songFades";
 
 import type { SongRegionSummary } from "@libretracks/shared/models";
@@ -12,6 +13,8 @@ export type SongSubmenuDeps = SongCountStyleMenuDeps & {
   setContextMenu: (menu: ContextMenuState) => void;
   /** Where the submenu opens (offset from the parent menu). */
   nextPosition: () => { x: number; y: number };
+  /** Todas las canciones: para saber cuál sigue a esta en el medley. */
+  regions?: SongRegionSummary[];
 };
 
 /**
@@ -29,7 +32,15 @@ export function songSettingsSubmenus(
       const { x, y } = deps.nextPosition();
       deps.setContextMenu({ x, y, title, actions: actions() });
     });
+  const following = region.flowsIntoNext ? nextSong(region, deps.regions ?? []) : null;
   return [
+    ...(following
+      ? [
+          submenu(t("transport.menu.crossfade"), () =>
+            crossfadeMenuActions(region, following, deps),
+          ),
+        ]
+      : []),
     submenu(t("transport.menu.songFades"), () => songFadeMenuActions(region, deps)),
     submenu(t("transport.menu.songCountStyle"), () =>
       songCountStyleMenuActions(region, deps),

@@ -106,6 +106,7 @@ type SettingsPanelProps = {
   onPauseAtSongEndChange: (value: boolean) => void;
   onVampBetweenSongsChange: (value: boolean) => void;
   onFadeOutStopSecondsChange: (value: number) => void;
+  onDefaultCrossfadeSecondsChange: (value: number) => void;
   onFadeOutPauseChange: (value: boolean) => void;
   onSongTrackLayoutChange: (value: AppSettings["songTrackLayout"]) => void;
   onDefaultSongTemplateChange: (value: string | null) => void;
@@ -187,6 +188,7 @@ export function SettingsPanel({
   onPauseAtSongEndChange,
   onVampBetweenSongsChange,
   onFadeOutStopSecondsChange,
+  onDefaultCrossfadeSecondsChange,
   onFadeOutPauseChange,
   onSongTrackLayoutChange,
   onDefaultSongTemplateChange,
@@ -692,6 +694,7 @@ export function SettingsPanel({
                     onPauseAtSongEndChange={onPauseAtSongEndChange}
                     onVampBetweenSongsChange={onVampBetweenSongsChange}
                     onFadeOutStopSecondsChange={onFadeOutStopSecondsChange}
+                    onDefaultCrossfadeSecondsChange={onDefaultCrossfadeSecondsChange}
                     onFadeOutPauseChange={onFadeOutPauseChange}
                   />
                 </SettingsTabSection>

@@ -325,6 +325,13 @@ export function createSettingsHandlers(deps: SettingsHandlerDeps) {
       );
     },
 
+    handleDefaultCrossfadeSecondsChange(nextValue: number) {
+      persistAudioPatch(
+        { defaultCrossfadeSeconds: nextValue },
+        t("transport.status.defaultCrossfadeUpdated"),
+      );
+    },
+
     handleFadeOutPauseChange(nextValue: boolean) {
       persistAudioPatch(
         { fadeOutPause: nextValue },

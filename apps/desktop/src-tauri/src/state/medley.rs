@@ -56,6 +56,10 @@ pub struct MedleyPlan {
     /// Quitar los huecos entre canciones (por defecto, sí).
     #[serde(default = "default_true")]
     pub close_gaps: bool,
+    /// Fundido entre canciones, en segundos (plan crossfade, paso 01). `None`
+    /// = no se toca; `0` = quita los fundidos de las uniones.
+    #[serde(default)]
+    pub crossfade_seconds: Option<f64>,
 }
 
 fn default_true() -> bool {
@@ -341,6 +345,12 @@ impl DesktopSession {
                 }
             }
         }
+        // 6. Fundido entre canciones: la saliente baja y la entrante sube.
+        if let Some(seconds) = plan.crossfade_seconds {
+            for pair in plan.songs.windows(2) {
+                self.set_song_transition_fade(&pair[0].region_id, &pair[1].region_id, seconds, audio)?;
+            }
+        }
         Ok(())
     }
 
@@ -418,6 +428,13 @@ fn validate_plan(song: &Song, plan: &MedleyPlan) -> Result<String, DesktopError>
         {
             return Err(DesktopError::AudioCommand(
                 "una canción aparece dos veces en el medley".into(),
+            ));
+        }
+    }
+    if let Some(seconds) = plan.crossfade_seconds {
+        if !seconds.is_finite() || !(0.0..=30.0).contains(&seconds) {
+            return Err(DesktopError::AudioCommand(
+                "crossfade must be between 0 and 30 seconds".into(),
             ));
         }
     }

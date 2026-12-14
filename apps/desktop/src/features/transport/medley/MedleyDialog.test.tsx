@@ -4,6 +4,7 @@ import type { SongView } from "@libretracks/shared/models";
 
 const api = vi.hoisted(() => ({
   createMedley: vi.fn(async () => ({})),
+  getSettings: vi.fn(async () => ({ defaultCrossfadeSeconds: 0 })),
   getSongView: vi.fn(async () => null),
   getSongSectionsPreview: vi.fn(async () => [
     { markerId: "v", name: "Verso", implicit: false, bars: 8 },
@@ -81,9 +82,23 @@ describe("asistente de medley", () => {
       ],
       targetBpm: null,
       closeGaps: true,
+      crossfadeSeconds: null,
     });
     // Aviso al crearlo: desde la DAW no se veía que hubiera pasado nada.
     await waitFor(() => expect(onStatus).toHaveBeenCalledWith("transport.medley.created"));
+  });
+
+  it("propone el fundido de Ajustes y lo manda al crear", async () => {
+    api.getSettings.mockResolvedValueOnce({ defaultCrossfadeSeconds: 4 });
+    useSongStore.getState().setSong(song);
+    render(<MedleyDialogHost />);
+    act(() => openMedleyDialog(["a", "b"]));
+    await waitFor(() =>
+      expect((screen.getByLabelText("transport.medley.crossfade") as HTMLInputElement).value).toBe("4"),
+    );
+    fireEvent.click(screen.getByText("transport.medley.create"));
+    await waitFor(() => expect(api.createMedley).toHaveBeenCalled());
+    expect((api.createMedley.mock.calls as unknown[][])[0][0]).toMatchObject({ crossfadeSeconds: 4 });
   });
 
   it("si el motor rechaza la canción, explica qué pasó y guarda el detalle", async () => {

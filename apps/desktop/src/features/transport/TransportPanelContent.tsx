@@ -1814,6 +1814,7 @@ export function TransportPanelContent() {
     handleVampBetweenSongsChange,
     handleTrackMeterModeChange,
     handleFadeOutStopSecondsChange,
+    handleDefaultCrossfadeSecondsChange,
     handleFadeOutPauseChange,
     handleMidiPlatformSettingsChange,
     handleSongTrackLayoutChange,
@@ -7634,6 +7635,7 @@ export function TransportPanelContent() {
               onPauseAtSongEndChange={handlePauseAtSongEndChange}
               onVampBetweenSongsChange={handleVampBetweenSongsChange}
               onFadeOutStopSecondsChange={handleFadeOutStopSecondsChange}
+              onDefaultCrossfadeSecondsChange={handleDefaultCrossfadeSecondsChange}
               onFadeOutPauseChange={handleFadeOutPauseChange}
               onSongTrackLayoutChange={
                 handleSongTrackLayoutChange

@@ -619,6 +619,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           ...d,
           globalCountStyle: d.appSettings.voiceGuideCountStyle,
           nextPosition: bumpContextMenuPosition,
+          regions: (d.songRef.current ?? d.song)?.regions,
         }),
       ),
       ...menuSection(t("transport.menu.groups.export"), [

@@ -482,6 +482,7 @@ function buildInitialState(): DesktopApiMockState {
       songJumpBars: 4,
       songTransitionMode: "instant",
       fadeOutStopSeconds: 5,
+      defaultCrossfadeSeconds: 0,
       fadeOutPause: true,
       // The jsdom suites exercise the classic library; the folder library has
       // its own tests.
