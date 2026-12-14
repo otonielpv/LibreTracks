@@ -5,9 +5,10 @@ import {
   type SongCountStyleMenuDeps,
 } from "./songCountStyle";
 import { crossfadeMenuActions, nextSong } from "../crossfade/crossfadeHandlers";
+import { overlapMenuActions } from "../crossfade/crossfadeOverlapHandlers";
 import { songFadeMenuActions } from "./songFades";
 
-import type { SongRegionSummary } from "@libretracks/shared/models";
+import type { SongRegionSummary, SongView } from "@libretracks/shared/models";
 
 export type SongSubmenuDeps = SongCountStyleMenuDeps & {
   setContextMenu: (menu: ContextMenuState) => void;
@@ -15,6 +16,10 @@ export type SongSubmenuDeps = SongCountStyleMenuDeps & {
   nextPosition: () => { x: number; y: number };
   /** Todas las canciones: para saber cuál sigue a esta en el medley. */
   regions?: SongRegionSummary[];
+  /** La sesión actual (avisos de tempo y marcas del crossfade). */
+  song?: SongView | null;
+  /** Crossfade global de Ajustes (lo que propone «aplicar a todo el medley»). */
+  defaultCrossfadeSeconds?: number;
 };
 
 /**
@@ -37,7 +42,15 @@ export function songSettingsSubmenus(
     ...(following
       ? [
           submenu(t("transport.menu.crossfade"), () =>
-            crossfadeMenuActions(region, following, deps),
+            [
+              ...overlapMenuActions(region, following, {
+                ...deps,
+                regions: () => deps.regions ?? [],
+                song: () => deps.song,
+                defaultSeconds: () => deps.defaultCrossfadeSeconds ?? 0,
+              }),
+              ...crossfadeMenuActions(region, following, deps),
+            ],
           ),
         ]
       : []),

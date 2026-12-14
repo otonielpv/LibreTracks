@@ -14,6 +14,8 @@ import {
   keyChangeNotches,
 } from "../keyChanges/drawKeyChanges";
 import { markerCategory, markerColor } from "../markerKinds";
+import { crossfadeWindowRect, crossfadeWindows } from "../crossfade/crossfadeWindows";
+import { formatFadeSeconds } from "../songs/songFades";
 import {
   MARKER_FLAG_FONT,
   MARKER_FLAG_HEIGHT,
@@ -690,6 +692,51 @@ export function drawRulerMedleyLinks(
   context.restore();
 }
 
+/**
+ * Dibuja la ventana de cada crossfade entre dos canciones solapadas: un rayado
+ * diagonal sobre los bloques de la regla, de la salida de la entrante al final
+ * de la saliente, con la duración. Sin crossfade no pinta nada.
+ */
+export function drawRulerCrossfadeWindows(
+  context: CanvasRenderingContext2D,
+  regions: readonly SongRegionSummary[],
+  width: number,
+  cameraX: number,
+  pixelsPerSecond: number,
+) {
+  const windows = crossfadeWindows(regions);
+  if (windows.length === 0) return;
+  const blockTop = LANE_REGIONS.top + 3;
+  const blockHeight = LANE_REGIONS.height - 6;
+  context.save();
+  for (const window of windows) {
+    const rect = crossfadeWindowRect(window, cameraX, pixelsPerSecond, width);
+    if (!rect) continue;
+    context.save();
+    context.beginPath();
+    context.rect(rect.left, blockTop, rect.width, blockHeight);
+    context.clip();
+    context.fillStyle = themedRgba(255, 255, 255, 0.1);
+    context.fillRect(rect.left, blockTop, rect.width, blockHeight);
+    context.strokeStyle = accentHex();
+    context.lineWidth = 1;
+    context.beginPath();
+    for (let x = rect.left - blockHeight; x < rect.left + rect.width; x += 6) {
+      context.moveTo(x, blockTop + blockHeight);
+      context.lineTo(x + blockHeight, blockTop);
+    }
+    context.stroke();
+    context.restore();
+    if (rect.width > 28) {
+      context.font = "600 10px system-ui, sans-serif";
+      context.textBaseline = "middle";
+      context.fillStyle = accentHex();
+      context.fillText(`${formatFadeSeconds(window.seconds)} s`, rect.left + 4, blockTop + blockHeight / 2);
+    }
+  }
+  context.restore();
+}
+
 export function drawRulerMarker(
   context: CanvasRenderingContext2D,
   marker: SectionMarkerSummary,
@@ -1015,6 +1062,7 @@ export function drawRulerBackgroundLayer(
   }
 
   drawRulerMedleyLinks(context, args.regions, args.width, args.cameraX, args.pixelsPerSecond);
+  drawRulerCrossfadeWindows(context, args.regions, args.width, args.cameraX, args.pixelsPerSecond);
 
   // Last, so the live vamp range still tints the region blocks it spans — now
   // that those are opaque, painting it underneath would hide it.

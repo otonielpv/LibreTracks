@@ -620,6 +620,8 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           globalCountStyle: d.appSettings.voiceGuideCountStyle,
           nextPosition: bumpContextMenuPosition,
           regions: (d.songRef.current ?? d.song)?.regions,
+          song: d.songRef.current ?? d.song,
+          defaultCrossfadeSeconds: d.appSettings.defaultCrossfadeSeconds,
         }),
       ),
       ...menuSection(t("transport.menu.groups.export"), [
