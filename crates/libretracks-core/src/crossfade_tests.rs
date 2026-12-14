@@ -341,3 +341,28 @@ fn a_clip_filling_an_off_grid_song_still_validates_after_expand_and_collapse() {
     validate_working_song(&working).expect("la de trabajo valida");
     crate::validate_song(&collapse_crossfades(&working)).expect("al colapsar vuelve a validar");
 }
+
+/// Caso real 2 (TestLetras2): pegar las canciones (hueco cerrado a la
+/// cuadrícula) deja la entrante unos microsegundos antes del final de la
+/// saliente, y su clip de fondo la acompaña. Con el crossfade, el clip no puede
+/// caer en la cola de la saliente.
+#[test]
+fn a_clip_at_the_start_of_a_song_glued_off_grid_validates_after_expand_and_collapse() {
+    let mut full = clip("full", 1332.7904166666667);
+    full["durationSeconds"] = json!(252.92308333333327);
+    let mut file = build(
+        vec![
+            region("a", 956.5487865605181, 1332.7904192135766, None),
+            region("b", 1332.7904166666667, 1585.7135, Some(4.0)),
+        ],
+        vec![clip("a1", 960.0), full],
+    );
+    file.tempo_markers.clear();
+    file.time_signature_markers.clear();
+    file.section_markers.clear();
+    file.duration_seconds = 2000.0;
+    let mut working = file.clone();
+    expand_crossfades(&mut working);
+    validate_working_song(&working).expect("la de trabajo valida");
+    crate::validate_song(&collapse_crossfades(&working)).expect("al colapsar vuelve a validar");
+}

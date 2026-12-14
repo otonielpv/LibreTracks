@@ -127,6 +127,28 @@ fn trim_clip_rounding_overshoot(song: &mut Song) {
             .fold(f64::INFINITY, f64::min);
         if overshoot > 1e-9 && overshoot <= tolerance {
             clip.duration_seconds -= overshoot;
+            continue;
+        }
+        // El inverso: el inicio del clip se redondeó hasta un par de
+        // fotogramas ANTES del inicio de su canción (cuyo extremo no se movió
+        // por la cuadrícula) y cae en la cola de la anterior. Se lleva al
+        // inicio de su canción, conservando el final.
+        let start = clip.timeline_start_seconds;
+        let end = start + clip.duration_seconds;
+        let Some(&(_, previous_end)) = regions.iter().find(|(from, to)| start >= *from && start < *to)
+        else {
+            continue;
+        };
+        if previous_end - start > tolerance || end <= previous_end + 1e-6 {
+            continue;
+        }
+        if let Some(&(next_start, _)) = regions
+            .iter()
+            .filter(|(from, _)| *from > start && *from - start <= tolerance)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+        {
+            clip.duration_seconds -= next_start - start;
+            clip.timeline_start_seconds = next_start;
         }
     }
 }
@@ -274,6 +296,9 @@ pub fn collapse_crossfades(song: &Song) -> Song {
                 incoming.start_seconds = end;
             }
         }
+        // Igualar la región pudo dejar un clip de la entrante a un par de
+        // fotogramas antes de su inicio.
+        trim_clip_rounding_overshoot(&mut out);
     }
     for clip in &mut out.clips {
         clip.owner_region_id = None;
