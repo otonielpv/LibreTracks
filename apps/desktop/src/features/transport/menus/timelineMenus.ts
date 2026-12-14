@@ -97,7 +97,7 @@ import { createTrackFolderMenus } from "./trackFolderMenus";
 import { createChannelModeMenu } from "./channelModeMenu";
 import { colorPickerActions } from "./colorPickerMenu";
 import { clipContextMenuActions } from "./clipMenu";
-import { menuSection } from "./menuSections";
+import { menuSection, submenuAction } from "./menuSections";
 import type { ExportSongTarget } from "../panels/ExportSongModal";
 import { openRenderSong } from "../render/renderStore";
 import { isGuestMirrorMode } from "../desktopApi";
@@ -300,13 +300,10 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
 
   /** Entry that opens `actions` as a submenu (same reopen pattern as fades). */
   function songSubmenu(title: string, actions: ContextMenuAction[]): ContextMenuAction {
-    return {
-      label: `${title} ▸`,
-      onSelect: () => {
-        const next = bumpContextMenuPosition();
-        getDeps().setContextMenu({ x: next.x, y: next.y, title, actions });
-      },
-    };
+    return submenuAction(title, actions, () => {
+      const next = bumpContextMenuPosition();
+      getDeps().setContextMenu({ x: next.x, y: next.y, title, actions });
+    });
   }
 
   function openCustomColorPopover(
@@ -548,10 +545,11 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         }),
       ]),
       ...menuSection(t("transport.menu.groups.keyTempo"), [
-        {
-          label: `${t("transport.menu.songKey", { defaultValue: "Nota de la canción" })} ▸`,
-          onSelect: () => openSongRegionKeyMenu(region),
-        },
+        submenuAction(
+          t("transport.menu.songKey", { defaultValue: "Nota de la canción" }),
+          songRegionKeyActions(region),
+          () => openSongRegionKeyMenu(region),
+        ),
         keyChangeAtCursorAction(region, cursorSeconds, d),
         {
           label: t("transport.menu.changeRegionWarpSourceBpm"),
@@ -717,28 +715,33 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
   // Submenu listing the 24 keys (plus "no key") for the region's original key.
   // The region's current key is marked with a swatch dot so it reads as
   // selected, mirroring the marker-kind picker's reopen-the-menu pattern.
+  function songRegionKeyActions(region: SongRegionSummary): ContextMenuAction[] {
+    const d = getDeps();
+    const currentKey = region.key ?? null;
+    return [
+      {
+        label: d.t("transport.menu.songKeyNone", { defaultValue: "Sin nota" }),
+        swatch: currentKey === null ? "var(--lt-accent)" : undefined,
+        onSelect: () => setSongRegionKey(region, null),
+      },
+      ...SONG_KEY_OPTIONS.map((key) => ({
+        label: key,
+        swatch: currentKey === key ? "var(--lt-accent)" : undefined,
+        onSelect: () => setSongRegionKey(region, key),
+      })),
+    ];
+  }
+
   function openSongRegionKeyMenu(region: SongRegionSummary) {
     const d = getDeps();
     const next = bumpContextMenuPosition();
-    const currentKey = region.key ?? null;
     d.setContextMenu({
       x: next.x,
       y: next.y,
       title: d.t("transport.menu.songKey", {
         defaultValue: "Nota de la canción",
       }),
-      actions: [
-        {
-          label: d.t("transport.menu.songKeyNone", { defaultValue: "Sin nota" }),
-          swatch: currentKey === null ? "var(--lt-accent)" : undefined,
-          onSelect: () => setSongRegionKey(region, null),
-        },
-        ...SONG_KEY_OPTIONS.map((key) => ({
-          label: key,
-          swatch: currentKey === key ? "var(--lt-accent)" : undefined,
-          onSelect: () => setSongRegionKey(region, key),
-        })),
-      ],
+      actions: songRegionKeyActions(region),
     });
   }
 

@@ -9,6 +9,7 @@ import {
 import { clientToZoomedCoords } from "../../../shared/uiZoom";
 import { setSongRegionKeyChanges, type KeyChangeInput } from "../desktopApi";
 import { formatClock } from "../helpers";
+import { submenuAction } from "../menus/menuSections";
 import type { ContextMenuAction, ContextMenuState } from "../types";
 
 export type KeyChangeMenuDeps = {
@@ -80,10 +81,32 @@ export function keyChangeAtCursorAction(
     cursorSeconds > region.startSeconds + EDGE_SECONDS &&
     cursorSeconds < region.endSeconds - EDGE_SECONDS;
   return {
-    label: `${t("transport.keyChanges.addAtCursor")} ▸`,
+    ...submenuAction(
+      t("transport.keyChanges.addAtCursor"),
+      addKeyChangeActions(region, cursorSeconds, deps),
+      () => openAddKeyChangePicker(region, cursorSeconds, deps),
+    ),
     disabled: !inside,
-    onSelect: () => openAddKeyChangePicker(region, cursorSeconds, deps),
   };
+}
+
+/** Las 24 notas que crean un cambio en `seconds` (el contenido del submenú). */
+function addKeyChangeActions(
+  region: SongRegionSummary,
+  seconds: number,
+  deps: KeyChangeMenuDeps,
+): ContextMenuAction[] {
+  const { t } = deps;
+  return SONG_KEY_OPTIONS.map((key) => ({
+    label: key,
+    onSelect: () =>
+      commitKeyChanges(
+        region,
+        [...asInputs(region.keyChanges ?? []), { startSeconds: seconds, key }],
+        t("transport.keyChanges.added", { key, time: formatClock(seconds) }),
+        deps,
+      ),
+  }));
 }
 
 /** Las notas para un cambio nuevo en `seconds`, como submenú (un poco

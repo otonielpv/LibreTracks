@@ -73,6 +73,10 @@ export type ContextMenuAction = {
    * the same section form one group; a change of section draws a divider
    * (and the heading, when there is one). See menus/menuSections. */
   section?: string;
+  /** Entries of a flyout that opens beside this row (desktop). `onSelect`
+   * still opens the same entries as a replacement menu, which is what phones
+   * and the Setlist handlers use. See menus/menuSections `submenuAction`. */
+  submenu?: ContextMenuAction[];
   onSelect: () => void | Promise<void>;
 };
 

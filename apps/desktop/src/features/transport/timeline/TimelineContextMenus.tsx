@@ -6,6 +6,7 @@ import { useViewportClampedMenu } from "../hooks/useViewportClampedMenu";
 import { startsMenuGroup } from "../menus/menuSections";
 import { useDismissOnBack } from "../mobile/backNavigation";
 import type { ContextMenuState } from "../types";
+import { ContextSubmenuFlyout } from "./ContextSubmenuFlyout";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 
 type OpenContextMenu = NonNullable<ContextMenuState>;
@@ -92,6 +93,9 @@ export function TimelineContextMenus({
         </span>
       </button>
     ) : null;
+  // Flyout abierto junto a una fila con `submenu` (solo escritorio).
+  const [flyout, setFlyout] = useState<{ index: number; anchor: DOMRect } | null>(null);
+  useLayoutEffect(() => setFlyout(null), [contextMenu]);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const anchorX = contextMenu?.x ?? 0;
   const anchorY = contextMenu?.y ?? 0;
@@ -101,7 +105,10 @@ export function TimelineContextMenus({
     return null;
   }
 
+  const flyoutAction = flyout ? contextMenu.actions[flyout.index] : undefined;
+
   return (
+    <>
     <div
       ref={menuRef}
       // En movil NO se ancla al dedo. Anclado, un menu largo -y el de tipos de
@@ -164,7 +171,19 @@ export function TimelineContextMenus({
         <button
           type="button"
           disabled={action.disabled || !canEdit}
-          onClick={() => {
+          onMouseEnter={(event) => {
+            if (isMobileApp) return;
+            setFlyout(
+              action.submenu && !action.disabled
+                ? { index, anchor: event.currentTarget.getBoundingClientRect() }
+                : null,
+            );
+          }}
+          onClick={(event) => {
+            if (action.submenu && !isMobileApp) {
+              setFlyout({ index, anchor: event.currentTarget.getBoundingClientRect() });
+              return;
+            }
             pendingParentRef.current = contextMenu;
             onDismiss();
             void action.onSelect();
@@ -185,5 +204,17 @@ export function TimelineContextMenus({
         </Fragment>
       ))}
     </div>
+    {flyout && flyoutAction?.submenu ? (
+      <ContextSubmenuFlyout
+        actions={flyoutAction.submenu}
+        anchor={flyout.anchor}
+        disabled={!canEdit}
+        onPick={(action) => {
+          onDismiss();
+          void action.onSelect();
+        }}
+      />
+    ) : null}
+    </>
   );
 }

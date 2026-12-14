@@ -1,3 +1,4 @@
+import { submenuAction } from "../menus/menuSections";
 import type { ContextMenuAction, ContextMenuState } from "../types";
 import {
   songCountStyleMenuActions,
@@ -23,13 +24,11 @@ export function songSettingsSubmenus(
   deps: SongSubmenuDeps,
 ): ContextMenuAction[] {
   const { t } = deps;
-  const submenu = (title: string, actions: () => ContextMenuAction[]) => ({
-    label: `${title} ▸`,
-    onSelect: () => {
+  const submenu = (title: string, actions: () => ContextMenuAction[]) =>
+    submenuAction(title, actions(), () => {
       const { x, y } = deps.nextPosition();
       deps.setContextMenu({ x, y, title, actions: actions() });
-    },
-  });
+    });
   return [
     submenu(t("transport.menu.songFades"), () => songFadeMenuActions(region, deps)),
     submenu(t("transport.menu.songCountStyle"), () =>

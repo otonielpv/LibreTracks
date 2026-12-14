@@ -104,3 +104,45 @@ describe("TimelineContextMenus — atras en submenus", () => {
     expect(backButton()).toBeNull();
   });
 });
+
+describe("TimelineContextMenus — submenu lateral", () => {
+  function FlyoutHarness({ onKey, onOpen }: { onKey: () => void; onOpen: () => void }) {
+    const [menu, setMenu] = useState<ContextMenuState>({
+      x: 0,
+      y: 0,
+      title: "Canción",
+      actions: [
+        { label: "Renombrar", onSelect: vi.fn() },
+        {
+          label: "Nota ▸",
+          submenu: [{ label: "C#m", onSelect: onKey }],
+          onSelect: onOpen,
+        },
+      ],
+    });
+    return (
+      <TimelineContextMenus contextMenu={menu} onDismiss={() => setMenu(null)} onNavigate={setMenu} />
+    );
+  }
+
+  it("abre al lado sin cerrar el menu y elegir una opcion cierra todo", () => {
+    const onKey = vi.fn();
+    const onOpen = vi.fn();
+    render(<FlyoutHarness onKey={onKey} onOpen={onOpen} />);
+    fireEvent.click(screen.getByText("Nota ▸"));
+    expect(screen.getByText("Renombrar")).toBeTruthy();
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("C#m"));
+    expect(onKey).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Renombrar")).toBeNull();
+    expect(screen.queryByText("C#m")).toBeNull();
+  });
+
+  it("al pasar el raton a otra fila el flyout se cierra", () => {
+    render(<FlyoutHarness onKey={vi.fn()} onOpen={vi.fn()} />);
+    fireEvent.mouseEnter(screen.getByText("Nota ▸"));
+    expect(screen.getByText("C#m")).toBeTruthy();
+    fireEvent.mouseEnter(screen.getByText("Renombrar"));
+    expect(screen.queryByText("C#m")).toBeNull();
+  });
+});

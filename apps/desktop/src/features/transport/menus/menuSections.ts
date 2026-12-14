@@ -19,3 +19,13 @@ export function startsMenuGroup(
   if (index === 0) return Boolean(current.section);
   return (actions[index - 1].section ?? "") !== (current.section ?? "");
 }
+
+/** A row that opens `actions` as a flyout beside it. `open` shows the same
+ * entries as a replacement menu (phones, which have no room for a flyout). */
+export function submenuAction(
+  label: string,
+  actions: ContextMenuAction[],
+  open: () => void,
+): ContextMenuAction {
+  return { label: `${label} ▸`, submenu: actions, onSelect: open };
+}
