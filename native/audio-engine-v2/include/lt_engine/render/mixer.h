@@ -152,6 +152,15 @@ public:
     }
 #endif
     void trigger_crossfade() noexcept;
+    // Plan crossfade (paso 05, D14): modo reducido de la ventana entre
+    // canciones. Distinto de trigger_crossfade (el fundido de salto). Seguro
+    // desde cualquier hilo; el cableado a la interfaz es del paso 09.
+    void set_crossfade_short(bool enabled) noexcept {
+        crossfade_short_.store(enabled, std::memory_order_relaxed);
+    }
+    bool crossfade_short() const noexcept {
+        return crossfade_short_.load(std::memory_order_relaxed);
+    }
     void set_metronome_config(const MetronomeConfig& config);
     void set_metronome_enabled(bool enabled);
     void set_metronome_volume(float volume);
@@ -598,6 +607,7 @@ private:
     std::atomic<std::uint64_t> non_finite_track_blocks_{0};
     std::atomic<std::uint64_t> scheduled_jump_executed_count_{0};
     std::atomic<bool> pause_at_song_end_{false};
+    std::atomic<bool> crossfade_short_{false};
     std::atomic<std::uint64_t> song_end_pause_count_{0};
     std::atomic<bool> song_gap_vamp_enabled_{false};
     std::atomic<int> track_meter_mode_{static_cast<int>(TrackMeterMode::PostFader)};

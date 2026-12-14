@@ -1,0 +1,153 @@
+#pragma once
+
+// Plan crossfade, paso 05: la mezcla de la ventana en la que se solapan dos
+// canciones de un medley.
+//
+// Header-only, sin asignaciones ni bloqueos: lo usan el hilo de audio (mixer,
+// track_renderer) y, en el paso 07, el render offline. Una sola copia de la
+// curva y del dueño: el offline NO tiene su propia fórmula.
+//
+// Vocabulario (ver 00-DISENO.md): la región ENTRANTE `in` lleva
+// `crossfade_in_frames = N` y empieza en `in.start_frame`; la ventana es
+// [in.start, in.start + N). En ella suena también la región SALIENTE `out`
+// (la que cubre `in.start` y empezó antes). Curva de potencia igual (D5):
+// out = cos(pi/2 * x), in = sin(pi/2 * x), con x = pos / N.
+
+#include <algorithm>
+#include <cmath>
+
+#include <lt_engine/session/session.h>
+
+namespace lt {
+
+struct CrossfadeWindow {
+    const Region* out = nullptr;
+    const Region* in  = nullptr;
+    Frame start  = 0;
+    Frame length = 0;
+    Frame end() const noexcept { return start + length; }
+};
+
+/// ¿`frame` está dentro de la ventana `w` (con la saliente todavía sonando)?
+inline bool crossfade_window_contains(const CrossfadeWindow& w, Frame frame) noexcept {
+    return w.in && w.out && frame >= w.start && frame < w.end()
+        && frame < w.out->end_frame;
+}
+
+/// La primera ventana de `song` que toca [first, last). Falsa si no hay
+/// ninguna región con crossfade (el camino de siempre: un recorrido corto).
+inline bool crossfade_window_in_range(const Song& song, Frame first, Frame last,
+                                      CrossfadeWindow& w) noexcept {
+    for (const auto& in : song.regions) {
+        if (in.crossfade_in_frames <= 0) continue;
+        const Frame end = in.start_frame + in.crossfade_in_frames;
+        if (first >= end || last <= in.start_frame) continue;
+        const Region* out = nullptr;
+        for (const auto& r : song.regions) {
+            if (&r == &in || r.start_frame >= in.start_frame) continue;
+            if (in.start_frame >= r.end_frame) continue;
+            if (!out || r.start_frame > out->start_frame) out = &r;
+        }
+        if (!out) continue;
+        w = CrossfadeWindow{out, &in, in.start_frame, in.crossfade_in_frames};
+        return true;
+    }
+    return false;
+}
+
+inline bool crossfade_window_in_range(const Session& session, Frame first, Frame last,
+                                      CrossfadeWindow& w) noexcept {
+    for (const auto& song : session.songs)
+        if (crossfade_window_in_range(song, first, last, w))
+            return true;
+    return false;
+}
+
+struct CrossfadeGains {
+    float out = 1.0f;
+    float in  = 0.0f;
+};
+
+/// Curva de potencia igual: out^2 + in^2 = 1 en todo punto.
+inline CrossfadeGains crossfade_gains(Frame pos, Frame length) noexcept {
+    if (length <= 0) return {0.0f, 1.0f};
+    const double x = std::min(1.0, std::max(0.0,
+        static_cast<double>(pos) / static_cast<double>(length)));
+    const double angle = x * 1.57079632679489661923;
+    return {static_cast<float>(std::cos(angle)), static_cast<float>(std::sin(angle))};
+}
+
+/// Ganancia compuesta de un clip DUEÑO `owner` en `frame` dentro de `w`:
+/// curva × (master × fundidos de su canción, `song_gain`). Cada canción lleva
+/// SU máster y SUS fundidos (D6): la saliente no ve el máster de la entrante.
+///
+/// `short_mode` (D14): la saliente baja a silencio en `short_frames` (o la
+/// ventana si es menor) y se queda en 0; la entrante no cambia.
+inline float crossfade_owner_gain(const CrossfadeWindow& w, const Region& owner,
+                                  Frame frame, float song_gain,
+                                  bool short_mode = false,
+                                  Frame short_frames = 0) noexcept {
+    const Frame pos = frame - w.start;
+    if (&owner == w.in)
+        return crossfade_gains(pos, w.length).in * song_gain;
+    if (&owner == w.out) {
+        if (short_mode) {
+            const Frame ramp = std::min(short_frames, w.length);
+            if (ramp <= 0 || pos >= ramp) return 0.0f;
+            return crossfade_gains(pos, ramp).out * song_gain;
+        }
+        return crossfade_gains(pos, w.length).out * song_gain;
+    }
+    return song_gain;
+}
+
+/// En modo reducido, ¿la saliente ya está en silencio en `frame` (y se puede
+/// dejar de renderizar)?
+inline bool crossfade_out_is_silent(const CrossfadeWindow& w, const Region& owner,
+                                    Frame frame, bool short_mode,
+                                    Frame short_frames) noexcept {
+    if (!short_mode || &owner != w.out) return false;
+    const Frame ramp = std::min(short_frames, w.length);
+    return crossfade_window_contains(w, frame) && frame - w.start >= std::max<Frame>(0, ramp);
+}
+
+/// Modo reducido: ¿esta pista entera está muda en este bloque porque todos sus
+/// clips que suenan son de la saliente ya en silencio? Entonces ni se renderiza
+/// ni pasa por el resto del camino de pista (EQ, medidor, mezcla): es lo que
+/// hace que la ventana cueste «una canción» y no dos (C9).
+inline bool crossfade_track_is_silent(const Song& song, const Track& track, Frame frame,
+                                      int num_frames, Frame short_frames) noexcept {
+    CrossfadeWindow w;
+    if (!crossfade_window_in_range(song, frame, frame + 1, w)) return false;
+    bool any = false;
+    for (const auto& clip : track.clips) {
+        if (frame >= clip.timeline_start_frame + clip.length_frames
+            || frame + num_frames <= clip.timeline_start_frame)
+            continue;   // no suena en este bloque
+        const Region* owner = nullptr;
+        if (!clip.owner_region_id.empty())
+            for (const auto& r : song.regions)
+                if (r.id == clip.owner_region_id) { owner = &r; break; }
+        if (!owner || !crossfade_out_is_silent(w, *owner, frame, true, short_frames))
+            return false;
+        any = true;
+    }
+    return any;
+}
+
+/// La región cuyo EQ de máster manda en `frame`: la saliente hasta el punto
+/// medio de la ventana y la entrante desde ahí (D7). Fuera de ventanas, la de
+/// siempre (la primera que cubre el fotograma).
+inline const Region* master_eq_region_at(const Session& session, Frame frame) noexcept {
+    CrossfadeWindow w;
+    if (crossfade_window_in_range(session, frame, frame + 1, w)
+        && crossfade_window_contains(w, frame))
+        return (frame - w.start) < w.length / 2 ? w.out : w.in;
+    for (const auto& song : session.songs)
+        for (const auto& region : song.regions)
+            if (frame >= region.start_frame && frame < region.end_frame)
+                return &region;
+    return nullptr;
+}
+
+} // namespace lt

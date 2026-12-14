@@ -902,6 +902,14 @@ void Mixer::render_timeline_span(float** output_channels,
                 ++skipped_this_block;
                 continue;
             }
+            // Plan crossfade (paso 05, D14): modo reducido, pista de la saliente
+            // ya en silencio. Sin crossfade (`crossfade_short_` falso) no se evalúa.
+            if (crossfade_short_.load(std::memory_order_relaxed)
+                && crossfade_track_is_silent(song, track, timeline_frame, num_frames,
+                                             static_cast<Frame>(clock_->sample_rate()) / 2)) {
+                ++skipped_this_block;
+                continue;
+            }
 
             // Bus propio de esta ranura: es lo que permite que la fase A sea
             // independiente entre pistas.
@@ -920,7 +928,9 @@ void Mixer::render_timeline_span(float** output_channels,
                                    bus_channels, 2, *sources_, bungee_voices_,
                                    clock_->sample_rate(), 0, &song,
                                    /*track_is_silent=*/settled_silent,
-                                   /*track_gain_override=*/1.0f);
+                                   /*track_gain_override=*/1.0f,
+                                   crossfade_short_.load(std::memory_order_relaxed),
+                                   static_cast<Frame>(clock_->sample_rate()) / 2);
             ++rendered_this_block;
             // EQ antes de medir y del fader: es un inserto de canal (D4).
             process_track_eq(bus, track, eq_table, mix_l, mix_r, num_frames, settled_silent);
@@ -1470,7 +1480,9 @@ void Mixer::render(float** output_channels,
                                        bus_channels, 2, *sources_, bungee_voices_,
                                        clock_->sample_rate(), 0, &song,
                                        /*track_is_silent=*/settled_silent,
-                                       /*track_gain_override=*/1.0f);
+                                       /*track_gain_override=*/1.0f,
+                                       crossfade_short_.load(std::memory_order_relaxed),
+                                       static_cast<Frame>(clock_->sample_rate()) / 2);
                 rendered_atomic.fetch_add(1, std::memory_order_relaxed);
                 // EQ antes de medir y del fader: es un inserto de canal (D4).
                 // La ranura es de este hilo durante la fase A; la tabla es
@@ -1870,7 +1882,9 @@ void Mixer::apply_song_master_eq(float** output_channels, int num_channels, int 
         master_eq_read_ = false;
         snap = true;
     }
-    const Region* region = region_at_frame(*session, timeline_frame);
+    // Plan crossfade (paso 05, D7): en la ventana el EQ de máster pasa de la
+    // saliente a la entrante en el punto medio; fuera, la región de siempre.
+    const Region* region = master_eq_region_at(*session, timeline_frame);
     const TrackEqTable* table = eq_table_.acquire();
     const std::uint64_t version = table ? table->version : 0;
     if (!master_eq_read_ || region != master_eq_region_ || version != master_eq_table_version_) {
@@ -2514,6 +2528,9 @@ void Mixer::update_region_meters(int num_frames,
     // slot table cheaply per block instead of relying on rebuild_control_slots.
     int region_count = 0;
     int active_index = -1;
+    // Plan crossfade (paso 05): en una ventana suenan dos canciones; las dos
+    // medidores están activos.
+    int second_active_index = -1;
     for (const auto& song : session->songs) {
         for (const auto& region : song.regions) {
             if (region_count >= kMaxRegions) break;
@@ -2521,7 +2538,8 @@ void Mixer::update_region_meters(int num_frames,
             slot.region_id = region.id;
             if (timeline_frame >= region.start_frame
                 && timeline_frame < region.end_frame) {
-                active_index = region_count;
+                if (active_index < 0) active_index = region_count;
+                else second_active_index = region_count;
             }
             ++region_count;
         }
@@ -2559,7 +2577,7 @@ void Mixer::update_region_meters(int num_frames,
     };
     for (int i = 0; i < region_count; ++i) {
         auto& slot = region_meters_[static_cast<std::size_t>(i)];
-        const bool active = i == active_index;
+        const bool active = i == active_index || i == second_active_index;
         advance(slot.left_peak, active, block_peaks[0]);
         advance(slot.right_peak, active, block_peaks[1]);
     }

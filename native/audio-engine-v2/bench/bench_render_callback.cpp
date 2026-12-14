@@ -33,6 +33,9 @@
 //                             [--blocks B] [--warmup W] [--json <ruta>]
 //                             [--paced] [--matrix] [--label <texto>]
 //                             [--eq-bands N]   (EQ por pista, plan track-eq)
+//                             [--crossfade 0|1|2] [--crossfade-short]
+//                                 (plan crossfade, paso 05: 1 = dos canciones
+//                                 con ventana, 2 = solapadas sin ventana)
 //
 //   --paced   respeta la cadencia real del dispositivo entre bloques y mide
 //             CPU total del proceso. Es el modo que detecta workers girando
@@ -96,6 +99,12 @@ struct Config {
     // Plan track-eq (03-C9): bandas de EQ encendidas en cada pista (0 = sin EQ).
     int    eq_bands   = 0;
     int    parallel_threshold = 8;
+    // Plan crossfade (paso 05, C6/C9): 0 = una canción de siempre; 1 = DOS
+    // canciones de `tracks` pistas con ventana de crossfade durante toda la
+    // medida; 2 = las mismas dos canciones solapadas SIN ventana (aísla lo que
+    // cuesta tener el doble de pistas de lo que cuesta la ganancia por clip).
+    int    crossfade  = 0;
+    bool   crossfade_short = false;
     int    blocks     = 600;
     int    warmup     = 150;
     bool   paced      = false;
@@ -234,6 +243,17 @@ Session build_session(const Config& cfg, SourceManager& sources, Frame length) {
         region.warp_source_bpm = song.bpm / cfg.ratio;
     }
     song.regions.push_back(region);
+    if (cfg.crossfade > 0) {
+        // Entrante B: empieza un bloque después y su ventana llega hasta el
+        // final de A, así que todos los bloques medidos caen dentro.
+        Region b = region;
+        b.id          = "bench-region-b";
+        b.name        = "region-b";
+        b.start_frame = cfg.block;
+        b.end_frame   = length + cfg.block;
+        b.crossfade_in_frames = cfg.crossfade == 1 ? length - cfg.block : 0;
+        song.regions.push_back(b);
+    }
 
     // Frecuencias distintas por pista para que el mezclado no sea trivialmente
     // el mismo dato N veces y la caché de bloques trabaje de verdad.
@@ -267,6 +287,19 @@ Session build_session(const Config& cfg, SourceManager& sources, Frame length) {
         }
         track.transpose_behavior = TransposeBehavior::FollowsSongOrRegion;
         track.clips.push_back(Clip{"clip-" + std::to_string(i), src_id, 0, 0, length});
+        if (cfg.crossfade > 0) {
+            // La misma pista para la entrante B (su propia fuente y dueño).
+            Track other = track;
+            other.id   = track.id + "-b";
+            other.name = other.id;
+            other.clips.clear();
+            other.clips.push_back(Clip{"clip-b-" + std::to_string(i), src_id, cfg.block, 0, length});
+            other.clips[0].owner_region_id = "bench-region-b";
+            track.clips[0].owner_region_id = "bench-region";
+            song.tracks.push_back(std::move(track));
+            song.tracks.push_back(std::move(other));
+            continue;
+        }
         song.tracks.push_back(std::move(track));
     }
 
@@ -304,6 +337,7 @@ BenchResult run(const Config& cfg) {
     mixer.prepare_render_resources(cfg.block);
     mixer.set_render_thread_count(cfg.threads);
     mixer.set_render_parallel_threshold_for_benchmark(cfg.parallel_threshold);
+    mixer.set_crossfade_short(cfg.crossfade_short);
     clock.play();
 
     std::vector<float> left(static_cast<std::size_t>(cfg.block), 0.0f);
@@ -656,6 +690,8 @@ int main(int argc, char** argv) {
         else if (a == "--blocks")    cfg.blocks      = std::atoi(next("--blocks"));
         else if (a == "--warmup")    cfg.warmup      = std::atoi(next("--warmup"));
         else if (a == "--paced")     cfg.paced       = true;
+        else if (a == "--crossfade") cfg.crossfade   = std::atoi(next("--crossfade"));
+        else if (a == "--crossfade-short") cfg.crossfade_short = true;
         else if (a == "--label")     cfg.label       = next("--label");
         else if (a == "--json")      json_path       = next("--json");
         else if (a == "--matrix")    matrix          = true;

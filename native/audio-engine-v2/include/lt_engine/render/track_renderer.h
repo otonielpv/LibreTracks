@@ -60,6 +60,9 @@ struct TrackRendererDiagnostics {
     // delivered — compare against the requested ratio to catch drift.
     std::uint64_t stretched_source_frames_fed = 0;
     std::uint64_t stretched_output_frames_made = 0;
+    // Plan crossfade (paso 05, D14): clips de la saliente que el modo reducido
+    // ya no procesa. Siempre 0 en modo completo.
+    std::uint64_t crossfade_skipped_clip_count = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -110,7 +113,12 @@ public:
                 const Song*           active_song = nullptr,
                 bool                  track_is_silent = false,
                 float                 track_gain_override =
-                    std::numeric_limits<float>::quiet_NaN()) noexcept;
+                    std::numeric_limits<float>::quiet_NaN(),
+                // Plan crossfade (paso 05, D14): modo reducido. La saliente
+                // baja a silencio en `crossfade_short_frames` y deja de
+                // renderizarse. Falso = completo.
+                bool                  crossfade_short = false,
+                Frame                 crossfade_short_frames = 0) noexcept;
 
 private:
     struct ClipBlock {
@@ -121,6 +129,13 @@ private:
         Frame  source_frame;     // source frame the first scratch[0] sample maps to
         int    frames_to_read;   // valid frames after block_offset
         float  effective_gain;   // pre-multiplied gain (track * clip)
+        // Plan crossfade (paso 05): línea de tiempo del primer fotograma de
+        // scratch (timeline_frame + block_offset) y la canción activa, para
+        // aplicar la ganancia del dueño dentro de una ventana.
+        Frame  timeline_frame = 0;
+        const Song* song = nullptr;
+        bool   crossfade_short = false;
+        Frame  crossfade_short_frames = 0;
     };
 
     // Decide the slice of this block that overlaps `clip` and prepare the
@@ -184,6 +199,7 @@ private:
     static std::atomic<std::uint64_t> stretched_feed_gap_events_;
     static std::atomic<std::uint64_t> stretched_source_frames_fed_;
     static std::atomic<std::uint64_t> stretched_output_frames_made_;
+    static std::atomic<std::uint64_t> crossfade_skipped_clip_count_;
 
     // Where the previous stretched feed for this renderer ended, so the next
     // one can prove it abuts. Per-renderer (not static): each track owns its

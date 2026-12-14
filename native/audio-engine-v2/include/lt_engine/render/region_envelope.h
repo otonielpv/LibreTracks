@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include <lt_engine/render/crossfade.h>
 #include <lt_engine/session/session.h>
 
 namespace lt {
@@ -61,8 +62,19 @@ inline bool fill_region_envelope(const Session& session,
                                  float* gains) noexcept {
     bool unity = true;
     const Region* region = region_at_frame(session, start_frame);
+    // Plan crossfade (paso 05): dentro de una ventana el máster y los fundidos
+    // de cada canción se aplican POR CLIP (track_renderer, con la curva), así
+    // que el bus no los repite: unidad. Sin crossfades, `in_window` es siempre
+    // falso y el camino es el de antes.
+    CrossfadeWindow window;
+    const bool has_window = crossfade_window_in_range(session, start_frame,
+                                                      start_frame + count, window);
     for (int f = 0; f < count; ++f) {
         const Frame frame = start_frame + f;
+        if (has_window && crossfade_window_contains(window, frame)) {
+            gains[f] = 1.0f;
+            continue;
+        }
         // Re-resolve only on crossing a region boundary (or leaving a gap).
         if (!region || frame >= region->end_frame || frame < region->start_frame)
             region = region_at_frame(session, frame);
