@@ -60,6 +60,11 @@ pub struct MedleyPlan {
     /// = no se toca; `0` = quita los fundidos de las uniones.
     #[serde(default)]
     pub crossfade_seconds: Option<f64>,
+    /// Crossfade con solape entre canciones, en segundos (plan crossfade, paso
+    /// 03): la siguiente empieza mientras la anterior acaba. `None` = no se
+    /// toca; `0` = quita los solapes de las uniones.
+    #[serde(default)]
+    pub overlap_seconds: Option<f64>,
 }
 
 fn default_true() -> bool {
@@ -347,6 +352,13 @@ impl DesktopSession {
                 self.set_song_transition_fade(&pair[0].region_id, &pair[1].region_id, seconds, audio)?;
             }
         }
+        // 7. Crossfade con solape, después de pegar: cada unión adelanta lo
+        //    que sigue, así que se aplican en orden.
+        if let Some(seconds) = plan.overlap_seconds {
+            for pair in plan.songs.windows(2) {
+                self.set_song_crossfade(&pair[1].region_id, Some(seconds), audio)?;
+            }
+        }
         Ok(())
     }
 
@@ -430,6 +442,13 @@ fn validate_plan(song: &Song, plan: &MedleyPlan) -> Result<String, DesktopError>
         if !seconds.is_finite() || !(0.0..=30.0).contains(&seconds) {
             return Err(DesktopError::AudioCommand(
                 "crossfade must be between 0 and 30 seconds".into(),
+            ));
+        }
+    }
+    if let Some(seconds) = plan.overlap_seconds {
+        if !seconds.is_finite() || !(0.0..=30.0).contains(&seconds) {
+            return Err(DesktopError::AudioCommand(
+                "overlap must be between 0 and 30 seconds".into(),
             ));
         }
     }

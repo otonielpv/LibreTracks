@@ -1274,6 +1274,8 @@ export type MedleyInput = {
   closeGaps?: boolean;
   /** Fundido entre canciones en segundos; ausente = no se toca, 0 = ninguno. */
   crossfadeSeconds?: number | null;
+  /** Crossfade con solape en segundos; ausente = no se toca, 0 = quitarlo. */
+  overlapSeconds?: number | null;
 };
 
 /** «Tempo del clic y la rejilla desde aquí»: marca de tempo que mueve la
@@ -1316,6 +1318,7 @@ export async function createMedley(plan: MedleyInput): Promise<TransportSnapshot
       targetBpm: plan.targetBpm ?? null,
       closeGaps: plan.closeGaps ?? true,
       crossfadeSeconds: plan.crossfadeSeconds ?? null,
+      overlapSeconds: plan.overlapSeconds ?? null,
     },
   });
 }

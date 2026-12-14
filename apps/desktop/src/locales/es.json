@@ -2461,6 +2461,8 @@
       "tempoHint": "Cada canción arranca a ese tempo: el audio cambia de velocidad, no de tono. Necesita conocer el tempo de la grabación.",
       "crossfade": "Fundido entre canciones (segundos)",
       "crossfadeHint": "La saliente baja y la entrante sube. Vacío = no tocar los fundidos; 0 = quitarlos.",
+      "overlap": "Crossfade con solape (segundos)",
+      "overlapHint": "La siguiente canción empieza mientras la anterior acaba y se funden. De 0,5 a 30 s, como mucho la mitad de cualquiera de las dos. Vacío = no tocar; 0 = quitarlo.",
       "closeGaps": "Pegar las canciones (quitar el silencio entre ellas)",
       "created": "Medley «{{name}}»: {{count}} canciones suenan ahora de corrido.",
       "needTwo": "Un medley necesita al menos dos canciones.",

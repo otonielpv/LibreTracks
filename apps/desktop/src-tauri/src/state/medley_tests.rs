@@ -23,6 +23,7 @@ fn plan(songs: Vec<MedleySongPlan>, target_bpm: Option<f64>) -> MedleyPlan {
         target_bpm,
         close_gaps: true,
         crossfade_seconds: None,
+        overlap_seconds: None,
     }
 }
 
@@ -327,4 +328,34 @@ fn the_medley_crossfade_sets_the_fades_of_every_junction_without_moving_songs() 
     // Sigue siendo un solo deshacer.
     session.undo_action(&audio).expect("undo");
     assert_eq!(song_of(&session), base_song());
+}
+
+#[test]
+fn the_medley_overlap_crossfades_every_junction_in_one_undo() {
+    let audio = AudioController::default();
+    let mut session = session_with(base_song(), vec![]);
+    let mut with_overlap =
+        plan(vec![entry("r1", None, None), entry("r2", None, None), entry("r3", None, None)], None);
+    with_overlap.overlap_seconds = Some(4.0);
+    session.create_medley(with_overlap, &audio).expect("medley");
+    let song = session.engine.song().expect("song");
+    for id in ["r2", "r3"] {
+        let region = song.regions.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(region.crossfade_seconds, Some(4.0), "{id}");
+    }
+    let (r1, r2, r3) = (&song.regions[0], &song.regions[1], &song.regions[2]);
+    assert!(r2.start_seconds < r1.end_seconds, "r2 empieza antes de que acabe r1");
+    assert!(r3.start_seconds < r2.end_seconds, "r3 empieza antes de que acabe r2");
+
+    session.undo_action(&audio).expect("undo");
+    assert_eq!(song_of(&session), base_song());
+}
+
+#[test]
+fn an_overlap_out_of_range_is_rejected() {
+    let audio = AudioController::default();
+    let mut session = session_with(base_song(), vec![]);
+    let mut bad = plan(vec![entry("r1", None, None), entry("r2", None, None)], None);
+    bad.overlap_seconds = Some(31.0);
+    assert!(session.create_medley(bad, &audio).is_err());
 }

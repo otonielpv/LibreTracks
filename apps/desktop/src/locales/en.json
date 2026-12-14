@@ -2402,6 +2402,8 @@
       "tempoHint": "Each song starts at that tempo: the audio changes speed, not pitch. It needs the recording's tempo.",
       "crossfade": "Fade between songs (seconds)",
       "crossfadeHint": "The outgoing song fades out and the incoming one fades in. Empty = leave the fades alone; 0 = remove them.",
+      "overlap": "Crossfade overlap (seconds)",
+      "overlapHint": "The next song starts while the previous one ends, and they fade across. 0.5 to 30 s, at most half of either song. Empty = leave as is; 0 = remove.",
       "closeGaps": "Join the songs (remove the silence between them)",
       "created": "Medley “{{name}}”: {{count}} songs now play back to back.",
       "needTwo": "A medley needs at least two songs.",

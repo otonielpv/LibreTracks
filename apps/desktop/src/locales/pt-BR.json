@@ -2402,6 +2402,8 @@
       "tempoHint": "Cada música começa nesse andamento: o áudio muda de velocidade, não de tom. Precisa do andamento da gravação.",
       "crossfade": "Fade entre músicas (segundos)",
       "crossfadeHint": "A que sai diminui e a que entra aumenta. Vazio = não mexer nos fades; 0 = removê-los.",
+      "overlap": "Crossfade com sobreposição (segundos)",
+      "overlapHint": "A próxima música começa enquanto a anterior termina e elas se fundem. De 0,5 a 30 s, no máximo metade de qualquer uma. Vazio = não mexer; 0 = remover.",
       "closeGaps": "Juntar as músicas (remover o silêncio entre elas)",
       "created": "Medley “{{name}}”: {{count}} músicas agora tocam emendadas.",
       "needTwo": "Um medley precisa de pelo menos duas músicas.",

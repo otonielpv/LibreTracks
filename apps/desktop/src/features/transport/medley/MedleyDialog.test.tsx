@@ -83,6 +83,7 @@ describe("asistente de medley", () => {
       targetBpm: null,
       closeGaps: true,
       crossfadeSeconds: null,
+      overlapSeconds: null,
     });
     // Aviso al crearlo: desde la DAW no se veía que hubiera pasado nada.
     await waitFor(() => expect(onStatus).toHaveBeenCalledWith("transport.medley.created"));

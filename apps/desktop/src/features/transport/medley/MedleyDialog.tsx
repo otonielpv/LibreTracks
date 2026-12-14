@@ -116,6 +116,10 @@ function MedleyDialog({
   }, []);
   const crossfadeValue = crossfade.trim() === "" ? null : parseFadeSeconds(crossfade);
   const crossfadeInvalid = crossfade.trim() !== "" && crossfadeValue === null;
+  // Crossfade con solape: vacío = no tocar los de ahora.
+  const [overlap, setOverlap] = useState("");
+  const overlapValue = overlap.trim() === "" ? null : parseFadeSeconds(overlap);
+  const overlapInvalid = overlap.trim() !== "" && overlapValue === null;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sections, setSections] = useState<Record<string, StructureSectionSummary[]>>({});
   const [busy, setBusy] = useState(false);
@@ -159,7 +163,7 @@ function MedleyDialog({
         : null;
   const tempoInvalid = tempoChoice === "custom" && targetBpm === null;
   const canCreate =
-    songs.length >= 2 && name.trim().length > 0 && !tempoInvalid && !crossfadeInvalid && !busy;
+    songs.length >= 2 && name.trim().length > 0 && !tempoInvalid && !crossfadeInvalid && !overlapInvalid && !busy;
   const available = regions.filter((region) => !entries.some((entry) => entry.regionId === region.id));
 
   const move = (index: number, delta: number) =>
@@ -199,6 +203,7 @@ function MedleyDialog({
         closeGaps,
         crossfadeSeconds:
           crossfadeValue === null ? null : Math.min(crossfadeValue, MAX_TRANSITION_FADE_SECONDS),
+        overlapSeconds: overlapValue === null ? null : Math.min(overlapValue, MAX_TRANSITION_FADE_SECONDS),
       });
       useSongStore.getState().setSong(await getSongView());
       // Sin esto, creado desde la DAW parecía que no había pasado nada.
@@ -391,6 +396,20 @@ function MedleyDialog({
             onChange={(event) => setCrossfade(event.target.value.replace(/[^\d.,]/g, ""))}
           />
           <small>{t("transport.medley.crossfadeHint")}</small>
+        </label>
+
+        <label className="lt-song-info-field">
+          <span>{t("transport.medley.overlap")}</span>
+          <input
+            className="lt-pads-select"
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            aria-label={t("transport.medley.overlap")}
+            value={overlap}
+            onChange={(event) => setOverlap(event.target.value.replace(/[^\d.,]/g, ""))}
+          />
+          <small>{t("transport.medley.overlapHint")}</small>
         </label>
 
         <label className="lt-song-info-never">
