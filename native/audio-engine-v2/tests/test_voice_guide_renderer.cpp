@@ -1346,3 +1346,47 @@ TEST_CASE("with the count off a count style does not move the section name") {
     CHECK(r.diagnostics().counts_fired == 0);
     CHECK(spoken_at(ch[2], 6.0 - 0.003) == -1);   // ends one bar before, as before
 }
+
+// Plan crossfade, paso 08 (D9): con las regiones solapadas (A [0, 10 s), B
+// [6 s, 16 s), ventana [6, 10)) cada marca se anuncia UNA vez, la de B desde
+// su inicio, y la saliente no anuncia nada propio tras B.start.
+TEST_CASE("crossfade: with overlapping songs every section is announced once") {
+    auto bank = make_marked_bank();
+    auto session = make_session(MarkerKind::Verse, 1.0);   // A: un verso en 1 s
+    Region a;
+    a.id = "A";
+    a.start_frame = 0;
+    a.end_frame = 10 * kSampleRate;
+    Region b;
+    b.id = "B";
+    b.start_frame = 6 * kSampleRate;       // B.start = inicio de la ventana
+    b.end_frame = 16 * kSampleRate;
+    b.crossfade_in_frames = 4 * kSampleRate;
+    session.songs[0].regions = {a, b};
+    Marker b_intro;                        // la primera sección de B, en B.start
+    b_intro.id = "b-intro";
+    b_intro.kind = MarkerKind::Chorus;
+    b_intro.frame = 6 * kSampleRate;
+    Marker b_later;                        // y otra dentro de B, fuera de la ventana
+    b_later.id = "b-later";
+    b_later.kind = MarkerKind::Bridge;
+    b_later.frame = 12 * kSampleRate;
+    session.songs[0].markers.push_back(b_intro);
+    session.songs[0].markers.push_back(b_later);
+
+    auto announcements = [&](const Session& s) {
+        VoiceGuideRenderer r;
+        r.set_clip_bank(bank);
+        r.set_config({true, 1.0f, "monitor", 1, true});
+        (void)render_all(r, s, 14 * kSampleRate);
+        return r.diagnostics().announcements_fired;
+    };
+    const auto with_crossfade = announcements(session);
+    // Sin la ventana (mismas marcas, regiones seguidas) se anuncia lo mismo:
+    // la voz guía no sabe de crossfade y no duplica ni pierde nada.
+    auto plain = session;
+    plain.songs[0].regions[0].end_frame = 6 * kSampleRate;
+    plain.songs[0].regions[1].crossfade_in_frames = 0;
+    CHECK(with_crossfade == announcements(plain));
+    CHECK(with_crossfade == 3);
+}

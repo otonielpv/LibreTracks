@@ -410,3 +410,41 @@ describe("a section whose singing starts before its marker (pickup)", () => {
     expect(chartLinkLeadBeats({ markerId: "v", section: 0, leadBeats: -3 })).toBe(0);
   });
 });
+
+// Plan crossfade, paso 08 (D9): la letra sigue el mapa de marcas de la sesión.
+// En un crossfade la entrante empieza antes de que acabe la saliente: su primera
+// marca (b1, en `B.start`) manda desde ahí, sin esperar al final de A.
+describe("lyrics across a crossfade window", () => {
+  const sheet = parseChordPro("{section: A1}\nuno\n{section: A2}\ndos\n{section: B1}\ntres\n{section: B2}\ncuatro");
+  // A: 0–40 con marcas en 0 y 20; ventana de 4 s: B empieza en 36.
+  const song = [
+    marker("a1", 0, "verse"),
+    marker("a2", 20, "chorus"),
+    marker("b1", 36, "verse"),
+    marker("b2", 60, "chorus"),
+  ];
+  const links = (leadBeats?: number) => [
+    { markerId: "a1", section: 0 },
+    { markerId: "a2", section: 1 },
+    { markerId: "b1", section: 2, ...(leadBeats ? { leadBeats } : {}) },
+    { markerId: "b2", section: 3 },
+  ];
+  const at = (seconds: number, leadBeats?: number) =>
+    resolveChartPlayback(sheet, links(leadBeats), song, 80, seconds, () => 0.5);
+
+  it("is A until B.start and B from B.start, inside the window", () => {
+    expect(at(35.9)).toMatchObject({ markerId: "a2", section: 1 });
+    expect(at(36.0)).toMatchObject({ markerId: "b1", section: 2 });
+    expect(at(39.0)).toMatchObject({ markerId: "b1", section: 2 }); // aún suena A (hasta 40)
+  });
+
+  it("a lead on B's first section never reaches before the previous marker", () => {
+    // 2 beats = 1 s: toma el mando en 35.
+    expect(at(34.9, 2)).toMatchObject({ markerId: "a2" });
+    expect(at(35.1, 2)).toMatchObject({ markerId: "b1", line: 0 });
+    // Un adelanto enorme está acotado (8 s) y nunca pasa de la marca anterior (20 s).
+    expect(at(27.9, 400)).toMatchObject({ markerId: "a2" });
+    expect(at(28.1, 400)).toMatchObject({ markerId: "b1" });
+    expect(at(19.9, 400)).toMatchObject({ markerId: "a1" });
+  });
+});

@@ -612,3 +612,41 @@ TEST_CASE("a beat a hair before the next song is not a double click") {
     CHECK(clicks_between(renderer, session, 48100, 50000) == 1);
     CHECK(renderer.diagnostics().last_beat_frame == 48168);
 }
+
+// Plan crossfade, paso 08 (D9): el click sigue el mapa de tempo global. Con
+// crossfade la entrante (120 bpm) empieza en 54000 mientras la saliente
+// (100 bpm) aún suena hasta 150000: desde 54000 mandan los pulsos de la
+// entrante, anclados a su marcador, y el click no sabe nada de ventanas (es
+// idéntico con o sin crossfade; no hay lógica nueva).
+TEST_CASE("crossfade: the click of the incoming song rules from its start, inside the window") {
+    MetronomeRenderer renderer;
+    auto session = make_session(100.0, 4, 4);
+    session.songs[0].tempo_markers.push_back(TempoMarker{"tempo-b", 54000, 120.0});
+    renderer.set_config({true, 1.0f, "master", true});
+    std::vector<float> left(512, 0.0f), right(512, 0.0f);
+    float* out[] = { left.data(), right.data() };
+
+    // Reproduciendo de corrido hasta B.start: pulso a 100 bpm en 28800 y, al
+    // llegar al marcador de B, el pulso de B en 54000 (se vuelve a anclar).
+    for (Frame at = 28800; at < 54000 + 1024; at += 512) {
+        std::fill(left.begin(), left.end(), 0.0f);
+        std::fill(right.begin(), right.end(), 0.0f);
+        renderer.render(out, 2, 512, 48000.0, at, &session);
+    }
+    CHECK(renderer.diagnostics().last_beat_frame == 54000);
+    CHECK(renderer.diagnostics().next_beat_frame == 54000 + 24000);
+
+    // En B.start empieza su rejilla: pulso en 54000 y el siguiente a 120 bpm.
+    MetronomeRenderer in_window;
+    in_window.set_config({true, 1.0f, "master", true});
+    in_window.render(out, 2, 512, 48000.0, 54000, &session);
+    CHECK(in_window.diagnostics().last_beat_frame == 54000);
+    CHECK(in_window.diagnostics().next_beat_frame == 54000 + 24000);
+
+    // Dentro de la ventana, lejos de B.start: sigue la rejilla de B (24000).
+    MetronomeRenderer later;
+    later.set_config({true, 1.0f, "master", true});
+    later.render(out, 2, 512, 48000.0, 54000 + 24000 * 2, &session);
+    CHECK(later.diagnostics().last_beat_frame == 54000 + 24000 * 2);
+    CHECK(later.diagnostics().next_beat_frame == 54000 + 24000 * 3);
+}

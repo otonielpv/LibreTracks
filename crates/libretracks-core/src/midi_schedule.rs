@@ -870,4 +870,43 @@ mod tests {
         song.tracks.clear();
         assert!(collect_events_in_window(&song, 0.0, 5.0).messages.is_empty());
     }
+
+    // Plan crossfade, paso 08 (D9). El planificador MIDI no mira regiones: un
+    // evento se dispara donde está en la línea de tiempo de trabajo, así que el
+    // solape de dos canciones no lo duplica ni lo pierde.
+    #[test]
+    fn crossfade_a_clip_of_the_outgoing_song_inside_the_window_fires_exactly_once() {
+        // Ventana [36, 40): el clip de la saliente está en 38 s.
+        let song = song_with(
+            vec![clip("a-late", 38.0, vec![note_event("e", 0.0, 60, 100, 0.25)])],
+            false,
+        );
+        let mut fired = 0;
+        let mut previous = 35.0;
+        while previous < 41.0 {
+            let now = previous + 0.25;
+            fired += collect_events_in_window(&song, previous, now).messages.len();
+            previous = now;
+        }
+        assert_eq!(fired, 1);
+    }
+
+    #[test]
+    fn crossfade_a_cue_with_lead_on_a_marker_of_the_incoming_song_fires_inside_the_window() {
+        use crate::lead_time::{LeadGrid, LeadTime};
+
+        // Marca de la entrante dentro de la ventana [36, 40): en 38 s, con un
+        // pulso (0,5 s a 120 bpm) de adelanto: dispara en 37,5, dentro.
+        let mut cue = clip("cue", 38.0, vec![note_event("e", 0.0, 60, 100, 0.25)]);
+        cue.lead = Some(LeadTime::Beats { count: 1.0 });
+        let song = song_with(vec![cue], false);
+        let fire = LeadGrid::new(&song).fire_seconds(38.0, song.midi_clips[0].lead.as_ref());
+        assert!((fire - 37.5).abs() < 1e-9, "{fire}");
+        assert!((36.0..40.0).contains(&fire));
+        let out = collect_events_in_window_from(&song, 37.0, 38.0, |_| vec![fire]);
+        assert_eq!(out.messages.len(), 1);
+        // Y no vuelve a dispararse en la ventana siguiente.
+        assert!(collect_events_in_window_from(&song, 38.0, 39.0, |_| vec![fire]).messages.is_empty());
+    }
 }
+

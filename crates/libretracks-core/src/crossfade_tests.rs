@@ -289,3 +289,26 @@ fn only_medley_songs_expand() {
     // a B?) B y C comparten medley "M"? B ya no lo tiene, así que C tampoco.
     assert_eq!(frames_view(&song), before);
 }
+
+#[test]
+fn outgoing_markers_in_the_window_are_listed_and_empty_without_crossfade() {
+    // A 0-40, B 40-80 (crossfade 4): ventana [36, 40). Una marca de A en 37.
+    let mut song = file_song();
+    song.section_markers.push(crate::model::Marker {
+        id: "m_late".into(),
+        name: "Coda".into(),
+        start_seconds: 37.0,
+        ..song.section_markers[0].clone()
+    });
+    let found = outgoing_markers_in_windows(&song);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].marker_id, "m_late");
+    assert_eq!(found[0].incoming_region_id, "B");
+    // La marca de B en su propio inicio (40) y la de A en 0 no cuentan.
+    assert!(found.iter().all(|m| m.marker_id != "m_b" && m.marker_id != "m_a"));
+
+    // Sin crossfade, la misma marca no avisa de nada.
+    let mut plain = plain_song();
+    plain.section_markers.push(song.section_markers.last().unwrap().clone());
+    assert!(outgoing_markers_in_windows(&plain).is_empty());
+}

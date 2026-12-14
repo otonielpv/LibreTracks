@@ -358,6 +358,52 @@ pub fn reconcile_crossfades(previous: &Song, song: &mut Song) -> Vec<String> {
     drop_ids
 }
 
+/// Una marca de la saliente que cae dentro de una ventana (aviso de D9).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutgoingWindowMarker {
+    /// Región entrante cuya ventana la contiene.
+    pub incoming_region_id: String,
+    pub marker_id: String,
+    pub name: String,
+    /// Posición en la forma de FICHERO (donde la marca aún es de la saliente).
+    pub start_seconds: f64,
+}
+
+/// Las marcas de sección de la SALIENTE que quedarían dentro de cada ventana.
+///
+/// Se evalúa sobre la forma de fichero (regiones sin solape; ver
+/// [`collapse_crossfades`]), que es la única donde se sabe de quién es una
+/// marca: al solapar, las marcas de la ventana pasan a ser de la entrante
+/// (regla posicional, D9) y la saliente las pierde. Es solo informativo: no se
+/// acorta la ventana. Sin crossfade devuelve una lista vacía.
+pub fn outgoing_markers_in_windows(file_song: &Song) -> Vec<OutgoingWindowMarker> {
+    let mut found = Vec::new();
+    for junction in junctions(file_song) {
+        let (Some(outgoing), Some(incoming)) = (
+            file_song.regions.iter().find(|r| r.id == junction.outgoing_id),
+            file_song.regions.iter().find(|r| r.id == junction.incoming_id),
+        ) else {
+            continue;
+        };
+        let window_start = outgoing.end_seconds - grid_frames_to_seconds(junction.frames);
+        for marker in &file_song.section_markers {
+            let at = marker.start_seconds;
+            if at >= window_start - ANCHOR_EPS
+                && at < outgoing.end_seconds - ANCHOR_EPS
+                && at >= outgoing.start_seconds - ANCHOR_EPS
+            {
+                found.push(OutgoingWindowMarker {
+                    incoming_region_id: incoming.id.clone(),
+                    marker_id: marker.id.clone(),
+                    name: marker.name.clone(),
+                    start_seconds: at,
+                });
+            }
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 #[path = "crossfade_tests.rs"]
 mod tests;
