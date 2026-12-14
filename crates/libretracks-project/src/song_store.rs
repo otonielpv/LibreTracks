@@ -186,6 +186,16 @@ pub fn save_song_to_file(
 /// export can embed an in-memory session as a valid `session.ltsession` without
 /// writing it to the live project folder.
 pub fn serialize_song_document(song: &Song) -> Result<String, ProjectError> {
+    // Plan crossfade (R9): lo que se escribe es SIEMPRE la forma de fichero,
+    // sin solapes, que una versión vieja abre. En memoria la sesión puede
+    // llevar las canciones solapadas.
+    let file_form;
+    let song = if song.regions.iter().any(|region| region.crossfade_seconds.is_some()) {
+        file_form = libretracks_core::crossfade::collapse_crossfades(song);
+        &file_form
+    } else {
+        song
+    };
     validate_song(song)?;
     let document = SongDocument {
         version: written_format_version(song),
@@ -216,7 +226,10 @@ pub fn load_song(song_dir: impl AsRef<Path>) -> Result<Song, ProjectError> {
 
 pub fn load_song_from_file(song_file: impl AsRef<Path>) -> Result<Song, ProjectError> {
     let json = fs::read_to_string(song_file)?;
-    parse_song_document(&json, SONG_FORMAT_VERSION)
+    let mut song = parse_song_document(&json, SONG_FORMAT_VERSION)?;
+    // Forma de fichero → forma de trabajo (no-op sin crossfades).
+    libretracks_core::crossfade::expand_crossfades(&mut song);
+    Ok(song)
 }
 
 /// Parse a song document written by a version of the app whose newest format
@@ -737,6 +750,32 @@ mod tests {
         assert_eq!(loaded.regions[1].crossfade_seconds, Some(4.0));
         assert_eq!(loaded, song);
         assert!(!saved.contains("ownerRegionId"));
+    }
+
+    /// Plan crossfade, paso 03 (R9): una sesión en forma de trabajo (canciones
+    /// solapadas) se escribe SIEMPRE en forma de fichero, sin solapes, y al
+    /// cargarla vuelve a la de trabajo.
+    #[test]
+    fn a_working_form_session_is_written_without_overlaps_and_reloads_overlapped() {
+        let mut song = base_song();
+        song.duration_seconds = 200.0;
+        song.regions.push(region("r1", 0.0, 40.0));
+        song.regions.push(region("r2", 40.0, 80.0));
+        for region in &mut song.regions {
+            region.medley = Some("M".into());
+        }
+        song.regions[1].crossfade_seconds = Some(4.0);
+        let mut working = song.clone();
+        libretracks_core::crossfade::expand_crossfades(&mut working);
+        assert!(working.regions[1].start_seconds < working.regions[0].end_seconds);
+
+        let saved = serialize_song_document(&working).expect("the file form is strictly valid");
+        let raw: Value = serde_json::from_str(&saved).expect("json");
+        assert_eq!(raw["regions"][1]["startSeconds"], 40.0, "en el fichero van pegadas");
+        let mut loaded = parse_song_document(&saved, SONG_FORMAT_VERSION).expect("load");
+        assert_eq!(loaded, song, "tal cual está en el fichero");
+        libretracks_core::crossfade::expand_crossfades(&mut loaded);
+        assert_eq!(loaded, working);
     }
 
     /// Plan smart-chart-import, paso 04 (C5): el origen de una hoja importada

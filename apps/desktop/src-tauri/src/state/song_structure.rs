@@ -752,10 +752,16 @@ pub(super) fn capture_into(
 
 impl DesktopSession {
     fn structure_song(&self) -> Result<Song, DesktopError> {
-        self.engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)
+        let song = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
+        // Los arreglos recolocan canciones y mueven cues con una geometría que
+        // todavía no conoce las ventanas de crossfade: con un crossfade puesto
+        // se pide quitarlo antes, en vez de arriesgar la disposición.
+        if song.regions.iter().any(|region| region.crossfade_seconds.is_some()) {
+            return Err(DesktopError::AudioCommand(
+                "quita los crossfades de la sesión antes de editar arreglos de canción".into(),
+            ));
+        }
+        Ok(song.clone())
     }
 
     /// Persiste `song` y las cues en una sola actualización, y reubica el

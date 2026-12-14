@@ -45,6 +45,10 @@ impl DesktopSession {
             .song()
             .cloned()
             .ok_or(DesktopError::NoSongLoaded)?;
+        // Crossfades (paso 03): primero se reconcilian, para que las cues
+        // sigan a sus canciones entre dos sesiones en la MISMA forma.
+        let mut song = song;
+        libretracks_core::crossfade::reconcile_crossfades(&previous, &mut song);
         let mut automation = self.automation.clone();
         let automation =
             cues_for_song_transition(&previous, &song, &mut automation.cues).then_some(automation);

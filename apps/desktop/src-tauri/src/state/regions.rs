@@ -429,11 +429,7 @@ impl DesktopSession {
         end_seconds: f64,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self
-            .engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)?;
+        let mut song = self.structural_song()?;
         let trimmed_name = name.trim();
         if trimmed_name.is_empty() {
             return Err(DesktopError::AudioCommand(
@@ -452,7 +448,7 @@ impl DesktopSession {
         let end_seconds = source_seconds_at_view(&song, end_seconds);
         let (start_seconds, end_seconds) =
             sanitize_region_bounds(&song, start_seconds, end_seconds)?;
-        let mut updated_region = SongRegion { crossfade_seconds: None, 
+        let mut updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, 
             drum_loop: existing_region.drum_loop.clone(),
             lyrics: existing_region.lyrics.clone(),
             id: existing_region.id.clone(),
@@ -564,11 +560,7 @@ impl DesktopSession {
         delta_seconds: f64,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self
-            .engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)?;
+        let mut song = self.structural_song()?;
 
         if !delta_seconds.is_finite() {
             return Err(DesktopError::AudioCommand(
@@ -718,7 +710,7 @@ impl DesktopSession {
             }
         }
 
-        let updated_region = SongRegion { crossfade_seconds: None, 
+        let updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, 
             drum_loop: existing_region.drum_loop.clone(),
             lyrics: existing_region.lyrics.clone(),
             id: existing_region.id.clone(),
@@ -1423,11 +1415,7 @@ impl DesktopSession {
         region_id: &str,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self
-            .engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)?;
+        let mut song = self.structural_song()?;
         let region_index = song
             .regions
             .iter()
@@ -1493,11 +1481,7 @@ impl DesktopSession {
         split_seconds_view: f64,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self
-            .engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)?;
+        let mut song = self.structural_song()?;
 
         let region_index = song
             .regions

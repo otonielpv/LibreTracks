@@ -2,7 +2,7 @@
 
 use libretracks_core::tempo_ramp::{tempo_spans, TempoSpan};
 use libretracks_core::{
-    validate_song, Clip, DomainError, Marker, MarkerCategory, Song, SongRegion, Track, TrackKind,
+    validate_loaded_song, Clip, DomainError, Marker, MarkerCategory, Song, SongRegion, Track, TrackKind,
 };
 use thiserror::Error;
 
@@ -124,7 +124,7 @@ impl AudioEngine {
     }
 
     pub fn load_song(&mut self, song: Song) -> Result<(), AudioEngineError> {
-        validate_song(&song)?;
+        validate_loaded_song(&song)?;
         self.song = Some(song);
         self.playback_state = PlaybackState::Stopped;
         self.position_seconds = 0.0;
@@ -236,7 +236,7 @@ impl AudioEngine {
         trigger: JumpTrigger,
         transition: TransitionType,
     ) -> Result<Option<PendingMarkerJump>, AudioEngineError> {
-        validate_song(timeline_song)?;
+        validate_loaded_song(timeline_song)?;
         let song = timeline_song;
         let target_marker = find_marker(song, target_marker_id)?;
 
@@ -304,7 +304,7 @@ impl AudioEngine {
         trigger: JumpTrigger,
         transition: TransitionType,
     ) -> Result<Option<PendingMarkerJump>, AudioEngineError> {
-        validate_song(timeline_song)?;
+        validate_loaded_song(timeline_song)?;
         let song = timeline_song;
         let target_region = find_region(song, target_region_id)?;
 
@@ -453,7 +453,7 @@ impl AudioEngine {
             return Err(AudioEngineError::PositionOutOfRange);
         }
 
-        validate_song(timeline_song)?;
+        validate_loaded_song(timeline_song)?;
         let song = timeline_song.clone();
         let mut next_position = self.position_seconds + delta_seconds;
         let mut jump_executed = false;
@@ -590,7 +590,7 @@ impl AudioEngine {
             return Ok(None);
         }
 
-        validate_song(timeline_song)?;
+        validate_loaded_song(timeline_song)?;
         self.position_seconds =
             resolve_pending_jump_target_start_seconds(timeline_song, &pending_jump)?;
         self.pending_marker_jump = None;
@@ -616,7 +616,7 @@ impl AudioEngine {
             return Ok(None);
         }
 
-        validate_song(timeline_song)?;
+        validate_loaded_song(timeline_song)?;
         self.position_seconds =
             resolve_pending_jump_target_start_seconds(timeline_song, &pending_jump)?;
         self.pending_marker_jump = None;
@@ -637,7 +637,7 @@ impl AudioEngine {
             Some(pending_jump) => pending_jump,
             None => return Ok(None),
         };
-        validate_song(timeline_song)?;
+        validate_loaded_song(timeline_song)?;
         self.position_seconds =
             resolve_pending_jump_target_start_seconds(timeline_song, &pending_jump)?;
         self.pending_marker_jump = None;

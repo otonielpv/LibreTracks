@@ -79,6 +79,7 @@ mod midi_edit;
 mod midi_runtime;
 mod lead_runtime;
 mod medley;
+mod song_crossfade;
 mod song_transition;
 mod click_tempo;
 mod library_cleanup;
@@ -2757,6 +2758,20 @@ impl DesktopSession {
         Ok(self.snapshot())
     }
 
+    /// La canción para una edición POSICIONAL (mover, recortar, reordenar,
+    /// borrar, aplicar arreglo…): con los crossfades en forma de fichero (las
+    /// regiones pegadas, sin solapes), que es lo que esos editores saben
+    /// tratar. `persist_song_update_internal` vuelve a expandir los que
+    /// sigan valiendo. Sin crossfades es la misma que `engine.song()`.
+    pub(super) fn structural_song(&self) -> Result<Song, DesktopError> {
+        let song = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
+        Ok(if song.regions.iter().any(|region| region.crossfade_seconds.is_some()) {
+            libretracks_core::crossfade::collapse_crossfades(song)
+        } else {
+            song.clone()
+        })
+    }
+
     pub(super) fn persist_song_update(
         &mut self,
         song: Song,
@@ -2783,6 +2798,13 @@ impl DesktopSession {
         bump_revision: bool,
         phase: UpdatePhase,
     ) -> Result<(), DesktopError> {
+        // Crossfades (plan crossfade, paso 03): una edición posicional trabajó
+        // sobre la forma de fichero (`structural_song`) o sobre la de trabajo;
+        // aquí se quitan los crossfades que invalidó y se expanden el resto.
+        // Sin crossfades es un no-op.
+        if let Some(previous) = self.engine.song() {
+            libretracks_core::crossfade::reconcile_crossfades(previous, &mut song);
+        }
         // Antes de tocar nada: una edición que rompa una canción con arreglo
         // aplicado se rechaza sin persistir (ver `structure_guard`).
         if let Some(previous) = self.engine.song() {

@@ -141,11 +141,7 @@ impl DesktopSession {
         name: Option<&str>,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self
-            .engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)?;
+        let mut song = self.structural_song()?;
         let previous = song.clone();
         let name = normalized_medley_name(name);
         for id in region_ids {
@@ -355,10 +351,9 @@ impl DesktopSession {
     }
 
     fn current_song(&self) -> Result<Song, DesktopError> {
-        self.engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)
+        // Forma de fichero (crossfades cerrados): el asistente razona con
+        // canciones pegadas; persistir vuelve a abrir las ventanas vigentes.
+        self.structural_song()
     }
 
     /// `true` si la canción ya tiene aplicado un arreglo con exactamente

@@ -1320,6 +1320,12 @@ export async function createMedley(plan: MedleyInput): Promise<TransportSnapshot
   });
 }
 
+/** Crossfade real de una canción con la anterior de su medley (0/null lo quita).
+ * La entrante pasa a empezar `seconds` antes. Un paso de deshacer. */
+export async function setSongCrossfade(regionId: string, seconds: number | null): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_crossfade", { regionId, seconds });
+}
+
 /** Fundido entre dos canciones seguidas de un medley (0 = quitarlo). Un paso
  * de deshacer. Sin solape: baja la saliente y sube la entrante. */
 export async function setSongTransitionFade(

@@ -1659,6 +1659,17 @@ fn validate_block_content(content: &BlockContent) -> Result<(), String> {
     Ok(())
 }
 
+/// Valida una canción que ya está EN MEMORIA (motor, sesión): la forma de
+/// trabajo si lleva crossfades, y la estricta de siempre si no. Sin
+/// crossfades es exactamente `validate_song`.
+pub fn validate_loaded_song(song: &Song) -> Result<(), DomainError> {
+    if song.regions.iter().any(|region| region.crossfade_seconds.is_some()) {
+        validate_working_song(song)
+    } else {
+        validate_song(song)
+    }
+}
+
 /// Valida la FORMA DE TRABAJO (la entrante solapada con la saliente, plan
 /// crossfade D1/D2): permite el solape solo donde hay un crossfade que lo
 /// explica y comprueba el resto con el validador estricto sobre la forma de

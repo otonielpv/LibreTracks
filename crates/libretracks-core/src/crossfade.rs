@@ -154,6 +154,15 @@ pub fn expand_crossfades(song: &mut Song) {
         else {
             continue;
         };
+        // Ya solapada (forma de trabajo): expandir dos veces no la mueve.
+        let already_overlapping = song
+            .regions
+            .iter()
+            .find(|region| region.id == junction.outgoing_id)
+            .is_some_and(|outgoing| anchor < outgoing.end_seconds - ANCHOR_EPS);
+        if already_overlapping {
+            continue;
+        }
         // Antes de mover: los clips de la saliente quedan por debajo del
         // ancla; los de la entrante y lo posterior, en o por encima.
         let incoming_clips: Vec<String> = song
@@ -273,6 +282,80 @@ fn overlapping_junctions(song: &Song) -> Vec<(String, String, i64)> {
         }
     }
     result
+}
+
+/// Pone al día los crossfades de `song` tras una edición que partió de
+/// `previous` (plan crossfade, paso 03). `song` puede venir de un editor que
+/// trabajó sobre la forma de fichero (sin solapes, ver `collapse_crossfades`)
+/// o sobre la de trabajo. Quita el crossfade de toda unión que la edición
+/// invalidó (otra vecina, hueco, fuera del medley o fuera de los límites de
+/// D2) y expande los que siguen valiendo. Devuelve los ids de las canciones
+/// cuyo crossfade se quitó. Sin crossfades ni antes ni después no hace nada.
+pub fn reconcile_crossfades(previous: &Song, song: &mut Song) -> Vec<String> {
+    let has = |s: &Song| s.regions.iter().any(|region| region.crossfade_seconds.is_some());
+    if !has(previous) && !has(song) {
+        return Vec::new();
+    }
+    let predecessor_in = |s: &Song, id: &str| -> Option<String> {
+        let mut order: Vec<&crate::model::SongRegion> = s.regions.iter().collect();
+        order.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
+        let index = order.iter().position(|region| region.id == id)?;
+        index.checked_sub(1).map(|before| order[before].id.clone())
+    };
+    let mut order: Vec<(String, f64)> = song
+        .regions
+        .iter()
+        .map(|region| (region.id.clone(), region.start_seconds))
+        .collect();
+    order.sort_by(|a, b| a.1.total_cmp(&b.1));
+
+    let mut drop_ids = Vec::new();
+    for (index, (id, _)) in order.iter().enumerate() {
+        let Some(region) = song.regions.iter().find(|region| &region.id == id) else {
+            continue;
+        };
+        let Some(seconds) = region.crossfade_seconds else {
+            continue;
+        };
+        let Some(outgoing) = index
+            .checked_sub(1)
+            .and_then(|before| song.regions.iter().find(|r| r.id == order[before].0))
+        else {
+            drop_ids.push(id.clone());
+            continue;
+        };
+        let had_before = previous
+            .regions
+            .iter()
+            .any(|r| &r.id == id && r.crossfade_seconds.is_some());
+        let same_neighbour = !had_before || predecessor_in(previous, id).as_deref() == Some(outgoing.id.as_str());
+        let shortest = (outgoing.end_seconds - outgoing.start_seconds)
+            .min(region.end_seconds - region.start_seconds);
+        let overlap = outgoing.end_seconds - region.start_seconds;
+        let positioned = if overlap * GRID_RATE > 0.5 {
+            // Forma de trabajo: el solape tiene que ser el del crossfade.
+            (seconds_to_grid_frames(overlap) - seconds_to_grid_frames(seconds)).abs() <= 1
+        } else {
+            // Forma de fichero: pegadas, sin hueco.
+            -overlap <= 1.0 / GRID_RATE
+        };
+        let valid = seconds.is_finite()
+            && (MIN_CROSSFADE_SECONDS..=MAX_CROSSFADE_SECONDS).contains(&seconds)
+            && seconds <= 0.5 * shortest
+            && same_neighbour
+            && positioned
+            && flows_into_next(song, outgoing);
+        if !valid {
+            drop_ids.push(id.clone());
+        }
+    }
+    for region in &mut song.regions {
+        if drop_ids.contains(&region.id) {
+            region.crossfade_seconds = None;
+        }
+    }
+    expand_crossfades(song);
+    drop_ids
 }
 
 #[cfg(test)]

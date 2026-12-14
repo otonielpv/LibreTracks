@@ -41,11 +41,7 @@ impl DesktopSession {
         target_index: usize,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self
-            .engine
-            .song()
-            .cloned()
-            .ok_or(DesktopError::NoSongLoaded)?;
+        let mut song = self.structural_song()?;
 
         if !song.regions.iter().any(|region| region.id == region_id) {
             return Err(DesktopError::RegionNotFound(region_id.to_string()));

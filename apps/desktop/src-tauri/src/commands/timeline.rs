@@ -1888,6 +1888,23 @@ pub fn set_song_transition_fade(
         .map_err(|error| error.to_string())
 }
 
+/// Crossfade real de una canción con la anterior de su medley (plan crossfade,
+/// paso 03); `seconds` nulo o 0 lo quita. Un paso de deshacer.
+#[tauri::command(async)]
+pub fn set_song_crossfade(
+    region_id: String,
+    seconds: Option<f64>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .set_song_crossfade(&region_id, seconds, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
 /// Pone o quita (`name` nulo/vacío) el medley de varias canciones.
 #[tauri::command(async)]
 pub fn set_songs_medley(
