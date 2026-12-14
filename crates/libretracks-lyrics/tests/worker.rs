@@ -65,7 +65,7 @@ fn song(link: Option<LyricsLink>) -> Song {
         duration_seconds: 64.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: Some(RegionLyrics {
                 links: link.into_iter().collect(),

@@ -138,7 +138,7 @@ pub fn build_reference_song(song: &Song, audio: &[ReferenceAudio], reference_tra
         let Some(region) = song.regions.iter().find(|region| region.id == item.region_id) else {
             continue;
         };
-        clips.push(Clip {
+        clips.push(Clip { owner_region_id: None,
             id: format!("reference-clip-{}", item.region_id),
             track_id: REFERENCE_TRACK_ID.to_string(),
             file_path: item.file_path.clone(),
@@ -224,7 +224,7 @@ mod tests {
                 track("drums", TrackKind::Audio, Some("folder")),
                 track("lights", TrackKind::Midi, Some("folder")),
             ];
-            song.clips = vec![Clip {
+            song.clips = vec![Clip { owner_region_id: None,
                 id: "c1".into(),
                 track_id: "drums".into(),
                 file_path: "audio/drums.wav".into(),

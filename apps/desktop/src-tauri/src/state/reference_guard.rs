@@ -299,7 +299,7 @@ mod tests {
         }))
         .unwrap();
         song.tracks = vec![track("ref", TrackKind::Audio), track("lights", TrackKind::Midi)];
-        song.clips = vec![Clip {
+        song.clips = vec![Clip { owner_region_id: None,
             id: "c".into(), track_id: "ref".into(), file_path: "audio/reference/01.wav".into(),
             timeline_start_seconds: 0.0, source_start_seconds: 0.0, duration_seconds: 60.0, gain: 1.0,
             fade_in_seconds: None, fade_out_seconds: None, fade_in_curve: None, fade_out_curve: None, color: None,

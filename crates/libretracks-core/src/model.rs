@@ -213,6 +213,13 @@ pub struct SongRegion {
     /// resized keeps looking exactly as it did before this field existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compact_column_width_rem: Option<f64>,
+    /// Crossfade con la canción ANTERIOR del medley, en segundos (plan
+    /// crossfade). En el fichero las regiones nunca se solapan: la entrante
+    /// empieza donde acaba la saliente y este campo dice cuánto se solapan en
+    /// memoria (`crossfade::expand_crossfades`). Una versión vieja lo ignora y
+    /// abre las canciones seguidas, sin crossfade. `None` = sin crossfade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crossfade_seconds: Option<f64>,
     /// Original de la canción y sus arreglos (reordenar, repetir y quitar
     /// secciones). `None` —y lo que deserializan las sesiones de antes— es una
     /// canción sin original capturado. Se omite al guardar, así que una canción
@@ -1281,6 +1288,12 @@ pub fn default_midi_channel() -> u8 {
 #[serde(rename_all = "camelCase")]
 pub struct Clip {
     pub id: String,
+    /// Canción (región) a la que pertenece el clip DENTRO de una ventana de
+    /// crossfade, donde la posición es ambigua. Solo en memoria: no se escribe
+    /// nunca (`#[serde(skip)]`); lo calcula `crossfade::expand_crossfades` y
+    /// lo mantienen las ediciones. Fuera de una ventana vale `None`.
+    #[serde(skip)]
+    pub owner_region_id: Option<String>,
     pub track_id: String,
     pub file_path: String,
     pub timeline_start_seconds: f64,

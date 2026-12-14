@@ -983,7 +983,7 @@ mod tests {
     use libretracks_core::{Song, SongMaster, SongRegion, TimeSignatureMarker, Track, TrackKind};
 
     fn region(id: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -1398,7 +1398,7 @@ mod tests {
         let mut click = track("click", false);
         click.channel_mode = libretracks_core::ChannelMode::Right;
         song.tracks = vec![click];
-        song.clips = vec![libretracks_core::Clip {
+        song.clips = vec![libretracks_core::Clip { owner_region_id: None,
             id: "c".into(),
             track_id: "click".into(),
             file_path: "audio/lr.wav".into(),
@@ -1557,7 +1557,7 @@ mod tests {
         let mut track_cg = track("cg", false);
         track_cg.channel_mode = libretracks_core::ChannelMode::Right;
         song.tracks = vec![track_cg];
-        song.clips = vec![libretracks_core::Clip {
+        song.clips = vec![libretracks_core::Clip { owner_region_id: None,
             id: "c".into(),
             track_id: "cg".into(),
             file_path: "audio/cg.wav".into(),

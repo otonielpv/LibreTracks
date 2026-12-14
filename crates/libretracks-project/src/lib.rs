@@ -99,7 +99,7 @@ mod tests {
             duration_seconds: 240.0,
             tempo_markers: vec![],
             time_signature_markers: vec![],
-            regions: vec![SongRegion {
+            regions: vec![SongRegion { crossfade_seconds: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -144,7 +144,7 @@ mod tests {
                 guide: None,
                 song_region_id: None,
             }],
-            clips: vec![Clip {
+            clips: vec![Clip { owner_region_id: None,
                 id: "clip_click".into(),
                 track_id: "track_click".into(),
                 file_path: "audio/click.wav".into(),

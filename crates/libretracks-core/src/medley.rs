@@ -6,7 +6,7 @@
 //! dentro del medley, el final de una canción no para la reproducción («pausa
 //! al final de la canción» ni el vamp entre canciones): sigue la siguiente.
 
-use crate::model::{Song, SongRegion};
+use crate::model::{Clip, Song, SongRegion};
 
 /// Nombre de medley normalizado: sin espacios sobrantes; vacío = ninguno.
 pub fn normalized_medley_name(name: Option<&str>) -> Option<String> {
@@ -32,6 +32,42 @@ pub fn flows_into_next(song: &Song, region: &SongRegion) -> bool {
     next_region(song, region)
         .and_then(|next| normalized_medley_name(next.medley.as_deref()))
         .is_some_and(|next| next == own)
+}
+
+/// La ventana de crossfade entre `previous` y `next`, `(inicio, fin)` en
+/// segundos de la forma de trabajo: de donde empieza la entrante a donde acaba
+/// la saliente. `None` si `next` no tiene crossfade o no se solapan.
+pub fn crossfade_window(previous: &SongRegion, next: &SongRegion) -> Option<(f64, f64)> {
+    next.crossfade_seconds.filter(|n| n.is_finite() && *n > 0.0)?;
+    (next.start_seconds < previous.end_seconds).then_some((next.start_seconds, previous.end_seconds))
+}
+
+/// De qué canción es un clip, con un aviso. Es la ÚNICA función de dueño del
+/// lado Rust (R1): el dueño explícito (`Clip::owner_region_id`) si existe y
+/// apunta a una región real; si no, la posicional: la región que empieza más
+/// tarde sin pasarse del inicio del clip (dentro de una ventana, la entrante).
+/// El `bool` es `true` cuando el dueño explícito apuntaba a una región que ya
+/// no existe (se cae a la posicional y quien llama puede avisar).
+pub fn clip_owner_checked<'a>(song: &'a Song, clip: &Clip) -> (Option<&'a SongRegion>, bool) {
+    let mut stale = false;
+    if let Some(id) = clip.owner_region_id.as_deref() {
+        if let Some(region) = song.regions.iter().find(|region| region.id == id) {
+            return (Some(region), false);
+        }
+        stale = true;
+    }
+    let start = clip.timeline_start_seconds;
+    let positional = song
+        .regions
+        .iter()
+        .filter(|region| region.start_seconds <= start + 1e-9 && start < region.end_seconds)
+        .max_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
+    (positional, stale)
+}
+
+/// [`clip_owner_checked`] sin el aviso.
+pub fn clip_owner<'a>(song: &'a Song, clip: &Clip) -> Option<&'a SongRegion> {
+    clip_owner_checked(song, clip).0
 }
 
 /// Los medleys de la canción, en orden: cada uno con los ids de sus canciones

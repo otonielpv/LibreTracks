@@ -424,6 +424,8 @@ export type SongRegionSummary = {
   medley?: string;
   /** La canción sigue de corrido en la siguiente (misma medley). */
   flowsIntoNext?: boolean;
+  /** Crossfade con la canción anterior del medley, en segundos. Ausente = ninguno. */
+  crossfadeSeconds?: number;
 };
 
 /**

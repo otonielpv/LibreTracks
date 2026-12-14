@@ -35,7 +35,7 @@ fn marker(id: &str, rel: f64, kind: MarkerKind) -> Marker {
 }
 
 fn clip(id: &str, track: &str, file: &str, rel: f64, duration: f64) -> Clip {
-    Clip {
+    Clip { owner_region_id: None,
         id: id.into(),
         track_id: track.into(),
         file_path: file.into(),
@@ -79,7 +79,7 @@ fn track(id: &str, kind: TrackKind) -> Track {
 }
 
 fn region(id: &str, start: f64, end: f64) -> SongRegion {
-    SongRegion {
+    SongRegion { crossfade_seconds: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),

@@ -415,7 +415,7 @@ impl DesktopSession {
                 };
 
                 let clip_id = unique_song_entity_id("clip", &track.name, &mut used_clip_ids);
-                next_song.clips.push(Clip {
+                next_song.clips.push(Clip { owner_region_id: None, 
                     id: clip_id,
                     track_id: track_id.clone(),
                     file_path: imported_file_path,
@@ -547,7 +547,7 @@ impl DesktopSession {
         }
 
         if project.regions.is_empty() {
-            next_song.regions.push(SongRegion {
+            next_song.regions.push(SongRegion { crossfade_seconds: None, 
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -570,7 +570,7 @@ impl DesktopSession {
             });
         } else {
             for imported_region in &project.regions {
-                next_song.regions.push(SongRegion {
+                next_song.regions.push(SongRegion { crossfade_seconds: None, 
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),

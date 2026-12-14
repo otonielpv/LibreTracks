@@ -148,7 +148,7 @@ impl DesktopSession {
             Some(&audio_path),
             ui_locale(audio).as_deref(),
         )?;
-        song.clips.push(Clip {
+        song.clips.push(Clip { owner_region_id: None, 
             id: format!("clip_{}_{}", timestamp_suffix(), song.clips.len()),
             track_id,
             file_path: audio_path.clone(),
@@ -343,7 +343,7 @@ impl DesktopSession {
                     plan.abandon();
                     return Err(error);
                 }
-                song.clips.push(Clip {
+                song.clips.push(Clip { owner_region_id: None, 
                     id: format!("clip_{}_{}", timestamp_suffix(), song.clips.len()),
                     track_id,
                     file_path: plan.relative_path.clone(),

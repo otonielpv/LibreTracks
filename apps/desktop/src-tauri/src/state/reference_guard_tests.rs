@@ -16,7 +16,7 @@ use crate::infra::error::DesktopError;
 use super::DesktopSession;
 
 fn region(id: &str, start: f64, end: f64) -> SongRegion {
-    SongRegion {
+    SongRegion { crossfade_seconds: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),
@@ -92,7 +92,7 @@ fn reference_session(reference: bool) -> DesktopSession {
         time_signature_markers: vec![],
         regions: vec![region("r1", 0.0, 24.0)],
         tracks: vec![track("a1", TrackKind::Audio), track("m1", TrackKind::Midi)],
-        clips: vec![Clip {
+        clips: vec![Clip { owner_region_id: None,
             id: "c1".into(),
             track_id: "a1".into(),
             file_path: "audio/test.wav".into(),

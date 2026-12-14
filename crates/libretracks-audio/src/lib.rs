@@ -1142,7 +1142,7 @@ mod tests {
             duration_seconds: 24.0,
             tempo_markers: vec![],
             time_signature_markers: vec![],
-            regions: vec![SongRegion {
+            regions: vec![SongRegion { crossfade_seconds: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -1262,7 +1262,7 @@ mod tests {
                 },
             ],
             clips: vec![
-                Clip {
+                Clip { owner_region_id: None,
                     id: "clip_click".into(),
                     track_id: "track_click".into(),
                     file_path: "audio/click.wav".into(),
@@ -1276,7 +1276,7 @@ mod tests {
                     fade_out_curve: None,
                     color: None,
                 },
-                Clip {
+                Clip { owner_region_id: None,
                     id: "clip_drums".into(),
                     track_id: "track_drums".into(),
                     file_path: "audio/drums.wav".into(),
@@ -1358,7 +1358,7 @@ mod tests {
             ],
             time_signature_markers: vec![],
             regions: vec![
-                SongRegion {
+                SongRegion { crossfade_seconds: None,
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),
@@ -1379,7 +1379,7 @@ mod tests {
                     pitch_changes: Vec::new(),
                     medley: None,
                 },
-                SongRegion {
+                SongRegion { crossfade_seconds: None,
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),
@@ -1400,7 +1400,7 @@ mod tests {
                     pitch_changes: Vec::new(),
                     medley: None,
                 },
-                SongRegion {
+                SongRegion { crossfade_seconds: None,
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),
@@ -1450,7 +1450,7 @@ mod tests {
             // region" invariant. Together they cover the full timeline
             // exactly as the original single-clip fixture did.
             clips: vec![
-                Clip {
+                Clip { owner_region_id: None,
                     id: "clip_main_intro".into(),
                     track_id: "track_main".into(),
                     file_path: "audio/main.wav".into(),
@@ -1464,7 +1464,7 @@ mod tests {
                     fade_out_curve: None,
                     color: None,
                 },
-                Clip {
+                Clip { owner_region_id: None,
                     id: "clip_main_bridge".into(),
                     track_id: "track_main".into(),
                     file_path: "audio/main.wav".into(),
@@ -1478,7 +1478,7 @@ mod tests {
                     fade_out_curve: None,
                     color: None,
                 },
-                Clip {
+                Clip { owner_region_id: None,
                     id: "clip_main_outro".into(),
                     track_id: "track_main".into(),
                     file_path: "audio/main.wav".into(),

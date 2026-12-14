@@ -406,6 +406,10 @@ pub struct SongRegionSummary {
     /// `libretracks_core::medley`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub flows_into_next: bool,
+    /// Crossfade con la canción anterior del medley, en segundos (plan
+    /// crossfade). Se omite si no tiene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crossfade_seconds: Option<f64>,
     /// Si alguna pista de guía de la secuencia suena en la canción (ver
     /// `libretracks_core::guide_track`). Con la voz guía en «solo en saltos»
     /// el frontend avisa de las canciones que no la tienen.
@@ -1486,6 +1490,7 @@ pub(crate) fn region_to_summary(song: &Song, region: &SongRegion) -> SongRegionS
         voice_guide_count_style: region.voice_guide_count_style,
         medley: libretracks_core::medley::normalized_medley_name(region.medley.as_deref()),
         flows_into_next: libretracks_core::medley::flows_into_next(song, region),
+        crossfade_seconds: region.crossfade_seconds,
         has_guide_track: libretracks_core::guide_track::region_has_guide_track(song, region),
         key_changes: region
             .key_changes
@@ -1892,7 +1897,7 @@ mod tests {
     }
 
     fn clip(id: &str, track_id: &str, start: f64, dur: f64, file: &str) -> Clip {
-        Clip {
+        Clip { owner_region_id: None,
             id: id.into(),
             track_id: track_id.into(),
             file_path: file.into(),
@@ -1909,7 +1914,7 @@ mod tests {
     }
 
     fn region(id: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

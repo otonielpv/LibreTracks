@@ -264,7 +264,7 @@ mod tests {
     use crate::model::{Clip, Song, SongRegion, TempoMarker, Track, TrackKind};
 
     fn region(enabled: bool, source_bpm: Option<f64>) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -323,7 +323,7 @@ mod tests {
                 guide: None,
                 song_region_id: None,
             }],
-            clips: vec![Clip {
+            clips: vec![Clip { owner_region_id: None,
                 id: "c".into(),
                 track_id: "t".into(),
                 file_path: "f.wav".into(),
@@ -427,7 +427,7 @@ mod tests {
             }],
         );
         // Region starting at 5.0 inherits 140 BPM from the marker.
-        let r = SongRegion {
+        let r = SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn warp_timeline_seconds_shortens_positions_after_faster_region() {
         let mut s = song(120.0, vec![]);
-        s.regions.push(SongRegion {
+        s.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -492,7 +492,7 @@ mod tests {
         warp_source_bpm: Option<f64>,
     ) -> Song {
         let mut s = song(120.0, vec![]);
-        s.regions.push(SongRegion {
+        s.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -567,7 +567,7 @@ mod tests {
     #[test]
     fn source_seconds_at_view_is_inverse_of_warp_for_warp_region() {
         let mut s = song(120.0, vec![]);
-        s.regions.push(SongRegion {
+        s.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -604,7 +604,7 @@ mod tests {
     #[test]
     fn source_seconds_at_view_is_inverse_of_warp_for_varispeed_region() {
         let mut s = song(120.0, vec![]);
-        s.regions.push(SongRegion {
+        s.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -639,7 +639,7 @@ mod tests {
         // +12 semitones over [10, 20) halves the region's audible duration
         // (5s instead of 10s). A marker at 30s should slide left by 5s.
         let mut s = song(120.0, vec![]);
-        s.regions.push(SongRegion {
+        s.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -668,7 +668,7 @@ mod tests {
     #[test]
     fn warp_timeline_duration_expands_slower_region_span() {
         let mut s = song(90.0, vec![]);
-        s.regions.push(SongRegion {
+        s.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

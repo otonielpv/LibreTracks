@@ -1,0 +1,291 @@
+//! Paso 02 del plan crossfade: formas de fichero y de trabajo.
+
+use super::*;
+use crate::medley::{clip_owner, clip_owner_checked, crossfade_window};
+use crate::model::Song;
+use crate::validation::{validate_song, validate_working_song, DomainError};
+use serde_json::json;
+
+fn region(id: &str, start: f64, end: f64, crossfade: Option<f64>) -> serde_json::Value {
+    let mut value = json!({
+        "id": id, "name": id, "startSeconds": start, "endSeconds": end, "medley": "M",
+    });
+    if let Some(seconds) = crossfade {
+        value["crossfadeSeconds"] = json!(seconds);
+    }
+    value
+}
+
+fn clip(id: &str, start: f64) -> serde_json::Value {
+    json!({
+        "id": id, "trackId": "t", "filePath": "x.wav", "timelineStartSeconds": start,
+        "sourceStartSeconds": 0.0, "durationSeconds": 2.0, "gain": 1.0,
+        "fadeInSeconds": null, "fadeOutSeconds": null,
+    })
+}
+
+fn build(regions: Vec<serde_json::Value>, clips: Vec<serde_json::Value>) -> Song {
+    serde_json::from_value(json!({
+        "id": "s", "title": "S", "artist": null, "key": null, "bpm": 120.0,
+        "timeSignature": "4/4", "durationSeconds": 200.0,
+        "tempoMarkers": [{"id": "tm_b", "startSeconds": 40.0, "bpm": 100.0}],
+        "timeSignatureMarkers": [{"id": "ts_b", "startSeconds": 40.0, "signature": "3/4"}],
+        "regions": regions,
+        "tracks": [{"id": "t", "name": "T", "kind": "audio", "parentTrackId": null,
+            "volume": 1.0, "pan": 0.0, "muted": false, "solo": false}],
+        "clips": clips,
+        "sectionMarkers": [
+            {"id": "m_a", "name": "A", "startSeconds": 0.0, "digit": null},
+            {"id": "m_b", "name": "B", "startSeconds": 40.0, "digit": null},
+            {"id": "m_c", "name": "C", "startSeconds": 80.0, "digit": null},
+        ],
+    }))
+    .expect("song json")
+}
+
+/// Fichero: A 0–40, B 40–80 (crossfade 4), C 80–120 (crossfade 4).
+fn file_song() -> Song {
+    build(
+        vec![
+            region("A", 0.0, 40.0, None),
+            region("B", 40.0, 80.0, Some(4.0)),
+            region("C", 80.0, 120.0, Some(4.0)),
+        ],
+        vec![clip("a1", 5.0), clip("a2", 37.0), clip("b1", 41.0), clip("b2", 60.0), clip("c1", 85.0)],
+    )
+}
+
+fn plain_song() -> Song {
+    build(
+        vec![region("A", 0.0, 40.0, None), region("B", 40.0, 80.0, None)],
+        vec![clip("a1", 5.0), clip("b1", 41.0)],
+    )
+}
+
+fn frames(seconds: f64) -> i64 {
+    seconds_to_grid_frames(seconds)
+}
+
+fn start_of(song: &Song, id: &str) -> f64 {
+    song.regions.iter().find(|r| r.id == id).unwrap().start_seconds
+}
+
+fn clip_start(song: &Song, id: &str) -> f64 {
+    song.clips.iter().find(|c| c.id == id).unwrap().timeline_start_seconds
+}
+
+#[test]
+fn c1_a_session_without_the_new_fields_is_untouched() {
+    let song = plain_song();
+    let before = serde_json::to_string(&song).unwrap();
+    assert!(!before.contains("crossfadeSeconds"));
+    assert!(!before.contains("ownerRegionId"));
+    let mut expanded = song.clone();
+    expand_crossfades(&mut expanded);
+    assert_eq!(serde_json::to_string(&expanded).unwrap(), before);
+    assert_eq!(serde_json::to_string(&collapse_crossfades(&song)).unwrap(), before);
+}
+
+/// La versión vieja: una `SongRegion` sin el campo nuevo.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
+struct OldRegion {
+    id: String,
+    start_seconds: f64,
+    end_seconds: f64,
+}
+
+#[test]
+fn c2_the_file_form_validates_strictly_and_an_old_reader_ignores_the_field() {
+    let song = file_song();
+    validate_song(&song).expect("strict validation of the file form");
+    let json = serde_json::to_value(&song).unwrap();
+    assert_eq!(json["regions"][1]["crossfadeSeconds"], json!(4.0));
+    let old: Vec<OldRegion> = serde_json::from_value(json["regions"].clone()).expect("old reader");
+    assert_eq!(old.len(), 3);
+    // El dueño nunca viaja.
+    assert!(!serde_json::to_string(&song).unwrap().contains("ownerRegionId"));
+}
+
+#[test]
+fn c3_the_working_form_allows_overlap_only_as_d2_says() {
+    let mut song = file_song();
+    expand_crossfades(&mut song);
+    validate_working_song(&song).expect("valid working form");
+    // El validador estricto rechaza cualquier solape.
+    assert!(matches!(validate_song(&song), Err(DomainError::RegionsOutOfOrder { .. })));
+
+    // Solape sin crossfade.
+    let mut bad = song.clone();
+    bad.regions[1].crossfade_seconds = None;
+    assert!(validate_working_song(&bad).is_err());
+    // Valor que no coincide con el solape.
+    let mut bad = song.clone();
+    bad.regions[1].crossfade_seconds = Some(3.0);
+    assert!(matches!(validate_working_song(&bad), Err(DomainError::InvalidCrossfade { .. })));
+    // Fuera de medley.
+    let mut bad = song.clone();
+    bad.regions[1].medley = None;
+    assert!(validate_working_song(&bad).is_err());
+    // Crossfade sin solape.
+    let mut bad = plain_song();
+    bad.regions[1].crossfade_seconds = Some(4.0);
+    assert!(matches!(validate_working_song(&bad), Err(DomainError::InvalidCrossfade { .. })));
+    // Más de la mitad de la más corta.
+    let mut short = build(
+        vec![region("A", 0.0, 10.0, None), region("B", 4.0, 14.0, Some(6.0))],
+        vec![],
+    );
+    assert!(validate_working_song(&short).is_err(), "6 s > la mitad de 10 s");
+    short.regions[1].start_seconds = 6.0;
+    short.regions[1].end_seconds = 16.0;
+    short.regions[1].crossfade_seconds = Some(4.0);
+    validate_working_song(&short).expect("4 s dentro del límite");
+    // Menos del mínimo de 0,5 s.
+    let tiny = build(
+        vec![region("A", 0.0, 40.0, None), region("B", 39.75, 80.0, Some(0.25))],
+        vec![],
+    );
+    assert!(validate_working_song(&tiny).is_err());
+    // Dos ventanas que se invaden: B muy corta con las dos uniones.
+    let crossing = build(
+        vec![
+            region("A", 0.0, 40.0, None),
+            region("B", 36.0, 44.0, Some(4.0)),
+            region("C", 40.0, 80.0, Some(4.0)),
+        ],
+        vec![],
+    );
+    assert!(validate_working_song(&crossing).is_err());
+}
+
+#[test]
+fn c4_expand_moves_the_incoming_song_and_everything_after_by_n_frames() {
+    let mut song = file_song();
+    expand_crossfades(&mut song);
+    // B se adelanta 4 s; C, que iba tras B, 8 s (sus dos uniones).
+    assert_eq!(frames(start_of(&song, "A")), frames(0.0));
+    assert_eq!(frames(start_of(&song, "B")), frames(36.0));
+    assert_eq!(frames(start_of(&song, "C")), frames(72.0));
+    assert_eq!(frames(song.regions[1].end_seconds), frames(76.0));
+    assert_eq!(frames(clip_start(&song, "a1")), frames(5.0));
+    assert_eq!(frames(clip_start(&song, "a2")), frames(37.0));
+    assert_eq!(frames(clip_start(&song, "b1")), frames(37.0));
+    assert_eq!(frames(clip_start(&song, "b2")), frames(56.0));
+    assert_eq!(frames(clip_start(&song, "c1")), frames(77.0));
+    // Tempo, compás y secciones de la entrante se mueven con ella.
+    assert_eq!(frames(song.tempo_markers[0].start_seconds), frames(36.0));
+    assert_eq!(frames(song.time_signature_markers[0].start_seconds), frames(36.0));
+    let marker = |id: &str| song.section_markers.iter().find(|m| m.id == id).unwrap().start_seconds;
+    assert_eq!((frames(marker("m_a")), frames(marker("m_b")), frames(marker("m_c"))), (0, frames(36.0), frames(72.0)));
+
+    // Dueño de los clips que caen en la ventana [36, 40): a2 (saliente) y b1 (entrante).
+    let owner = |id: &str| song.clips.iter().find(|c| c.id == id).unwrap().owner_region_id.clone();
+    assert_eq!(owner("a2").as_deref(), Some("A"));
+    assert_eq!(owner("b1").as_deref(), Some("B"));
+    for id in ["a1", "b2", "c1"] {
+        assert_eq!(owner(id), None, "{id} no está en una ventana");
+    }
+}
+
+fn frames_view(song: &Song) -> String {
+    // Todo en fotogramas: lo que importa es la posición, no el decimal.
+    let mut s = String::new();
+    for r in &song.regions {
+        s += &format!("R {} {} {}\n", r.id, frames(r.start_seconds), frames(r.end_seconds));
+    }
+    for c in &song.clips {
+        s += &format!("C {} {}\n", c.id, frames(c.timeline_start_seconds));
+    }
+    for m in &song.tempo_markers {
+        s += &format!("T {} {}\n", m.id, frames(m.start_seconds));
+    }
+    for m in &song.section_markers {
+        s += &format!("S {} {}\n", m.id, frames(m.start_seconds));
+    }
+    s
+}
+
+#[test]
+fn c5_collapse_of_expand_is_the_identity_and_saving_twice_is_stable() {
+    for seconds in [4.0, 0.1 + 0.2, 3.333] {
+        let mut file = file_song();
+        file.regions[1].crossfade_seconds = Some(seconds);
+        file.regions[2].crossfade_seconds = Some(seconds);
+        let mut working = file.clone();
+        expand_crossfades(&mut working);
+        let back = collapse_crossfades(&working);
+        assert_eq!(frames_view(&back), frames_view(&file), "N = {seconds}");
+        assert_eq!(serde_json::to_string(&back).unwrap(), serde_json::to_string(&collapse_crossfades(&working)).unwrap());
+        // Un segundo ciclo (cargar lo guardado y volver a guardar) no cambia nada.
+        let mut again = back.clone();
+        expand_crossfades(&mut again);
+        assert_eq!(
+            serde_json::to_string(&collapse_crossfades(&again)).unwrap(),
+            serde_json::to_string(&back).unwrap(),
+            "N = {seconds}"
+        );
+        validate_song(&back).expect("the saved form is strictly valid");
+    }
+}
+
+#[test]
+fn c6_the_owner_decides_which_clips_move_on_collapse() {
+    let mut working = file_song();
+    expand_crossfades(&mut working);
+    // a2 (de A) y b1 (de B) empiezan los dos en 37 s: solo el dueño los distingue.
+    assert_eq!(frames(clip_start(&working, "a2")), frames(clip_start(&working, "b1")));
+    let back = collapse_crossfades(&working);
+    assert_eq!(frames(clip_start(&back, "a2")), frames(37.0), "el de la saliente no se mueve");
+    assert_eq!(frames(clip_start(&back, "b1")), frames(41.0), "el de la entrante sí");
+
+    // Sin dueño, ambos se tratarían como de la entrante: la prueba de que hace falta.
+    let mut no_owner = working.clone();
+    for clip in &mut no_owner.clips {
+        clip.owner_region_id = None;
+    }
+    let wrong = collapse_crossfades(&no_owner);
+    assert_eq!(frames(clip_start(&wrong, "a2")), frames(41.0));
+}
+
+#[test]
+fn c7_clip_owner_resolves_the_four_cases() {
+    let mut song = file_song();
+    expand_crossfades(&mut song);
+    let by_id = |id: &str| song.clips.iter().find(|c| c.id == id).unwrap().clone();
+    // 1. Posicional fuera de la ventana.
+    assert_eq!(clip_owner(&song, &by_id("a1")).unwrap().id, "A");
+    assert_eq!(clip_owner(&song, &by_id("c1")).unwrap().id, "C");
+    // 2. Explícito dentro de la ventana (mismo inicio, dueños distintos).
+    assert_eq!(clip_owner(&song, &by_id("a2")).unwrap().id, "A");
+    assert_eq!(clip_owner(&song, &by_id("b1")).unwrap().id, "B");
+    // 3. Id inexistente: posicional (la entrante, dentro de la ventana) y aviso.
+    let mut stale = by_id("a2");
+    stale.owner_region_id = Some("gone".into());
+    let (owner, warned) = clip_owner_checked(&song, &stale);
+    assert_eq!(owner.unwrap().id, "B");
+    assert!(warned);
+    // 4. Sin dueño dentro de la ventana: posicional por inicio (la entrante), sin aviso.
+    let mut none = by_id("a2");
+    none.owner_region_id = None;
+    let (owner, warned) = clip_owner_checked(&song, &none);
+    assert_eq!(owner.unwrap().id, "B");
+    assert!(!warned);
+    // La ventana misma.
+    let a = &song.regions[0];
+    let b = &song.regions[1];
+    let (start, end) = crossfade_window(a, b).unwrap();
+    assert_eq!((frames(start), frames(end)), (frames(36.0), frames(40.0)));
+}
+
+#[test]
+fn only_medley_songs_expand() {
+    let mut song = file_song();
+    song.regions[1].medley = None;
+    let before = frames_view(&song);
+    expand_crossfades(&mut song);
+    // B no es del medley de A: ese crossfade no se aplica; el de C tampoco (B ya no sigue a A... C sí sigue
+    // a B?) B y C comparten medley "M"? B ya no lo tiene, así que C tampoco.
+    assert_eq!(frames_view(&song), before);
+}

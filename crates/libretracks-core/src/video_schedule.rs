@@ -716,7 +716,7 @@ mod tests {
             duration_seconds: 20.0,
             tempo_markers: vec![],
             time_signature_markers: vec![],
-            regions: vec![SongRegion {
+            regions: vec![SongRegion { crossfade_seconds: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),

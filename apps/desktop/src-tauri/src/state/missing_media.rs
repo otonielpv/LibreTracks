@@ -238,7 +238,7 @@ mod tests {
     }
 
     fn clip(id: &str, track_id: &str, file_path: &str) -> Clip {
-        Clip {
+        Clip { owner_region_id: None,
             id: id.to_string(),
             track_id: track_id.to_string(),
             file_path: file_path.to_string(),

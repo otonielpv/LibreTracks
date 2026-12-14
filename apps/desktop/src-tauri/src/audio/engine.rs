@@ -4455,7 +4455,7 @@ mod tests {
                 guide: None,
                 song_region_id: None,
             }],
-            clips: vec![Clip {
+            clips: vec![Clip { owner_region_id: None,
                 id: "clip".into(),
                 track_id: "track".into(),
                 file_path: "audio/test.mp3".into(),

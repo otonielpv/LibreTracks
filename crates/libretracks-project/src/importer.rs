@@ -249,7 +249,7 @@ pub fn import_wav_song(
         duration_seconds,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -299,7 +299,7 @@ pub fn import_wav_song(
             .collect(),
         clips: imported_files
             .iter()
-            .map(|file| Clip {
+            .map(|file| Clip { owner_region_id: None,
                 id: file.clip_id.clone(),
                 track_id: file.track_id.clone(),
                 file_path: file.source_path.to_string_lossy().replace('\\', "/"),
@@ -393,7 +393,7 @@ pub fn append_wav_files_to_song(
             song_region_id: None,
         });
 
-        next_song.clips.push(Clip {
+        next_song.clips.push(Clip { owner_region_id: None,
             id: clip_id,
             track_id,
             file_path: analyzed_file

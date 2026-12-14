@@ -479,7 +479,7 @@ mod tests {
     }
 
     fn clip(id: &str, track_id: &str, start: f64, duration: f64) -> Clip {
-        Clip {
+        Clip { owner_region_id: None,
             id: id.into(),
             track_id: track_id.into(),
             file_path: format!("{id}.wav"),
@@ -496,7 +496,7 @@ mod tests {
     }
 
     fn region(id: &str, start: f64, end: f64, gain: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

@@ -1386,7 +1386,7 @@ mod tests {
     use libretracks_core::SongRegion;
 
     fn region(id: &str, name: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -1661,7 +1661,7 @@ mod tests {
     fn put_clips(song: &mut Song, stems: &[StemDrop<'_>], placements: &[StemPlacement]) {
         for (index, placement) in placements.iter().enumerate() {
             if let StemPlacement::Matched { track_id } = placement {
-                song.clips.push(libretracks_core::Clip {
+                song.clips.push(libretracks_core::Clip { owner_region_id: None,
                     id: format!("clip_{}_{index}", song.clips.len()),
                     track_id: track_id.clone(),
                     file_path: stems[index].file_path.to_string(),

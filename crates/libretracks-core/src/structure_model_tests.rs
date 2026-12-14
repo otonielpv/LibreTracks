@@ -27,7 +27,7 @@ fn full_structure() -> SongStructure {
             duration_seconds: 16.0,
             base_bpm: 120.0,
             base_time_signature: "4/4".into(),
-            clips: vec![Clip {
+            clips: vec![Clip { owner_region_id: None,
                 id: "c1".into(),
                 track_id: "a1".into(),
                 file_path: "audio/a.wav".into(),
@@ -141,7 +141,7 @@ fn full_structure() -> SongStructure {
 }
 
 fn region_with(structure: Option<SongStructure>) -> SongRegion {
-    SongRegion {
+    SongRegion { crossfade_seconds: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),

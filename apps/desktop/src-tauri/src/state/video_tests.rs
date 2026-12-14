@@ -15,7 +15,7 @@ use crate::audio::engine::AudioController;
 use super::{DesktopSession, VideoClipProps};
 
 fn region(id: &str, start: f64, end: f64) -> SongRegion {
-    SongRegion {
+    SongRegion { crossfade_seconds: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),
@@ -66,7 +66,7 @@ fn track(id: &str, kind: TrackKind) -> Track {
 }
 
 fn audio_clip(id: &str, start: f64) -> Clip {
-    Clip {
+    Clip { owner_region_id: None,
         id: id.into(),
         track_id: "a1".into(),
         file_path: "audio/test.wav".into(),

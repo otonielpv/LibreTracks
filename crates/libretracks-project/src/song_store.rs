@@ -314,7 +314,7 @@ fn migrate_v2_song(document: LegacySongDocumentV2) -> Result<Song, ProjectError>
         duration_seconds: document.duration_seconds,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -358,7 +358,7 @@ fn migrate_v3_song(document: LegacySongDocumentV3) -> Result<Song, ProjectError>
         duration_seconds: document.duration_seconds,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -539,7 +539,7 @@ fn fit_regions_to_clips(song: &mut Song) {
                 song.regions[pre_idx].end_seconds = clip_end;
             }
             (None, None) => {
-                song.regions.push(SongRegion {
+                song.regions.push(SongRegion { crossfade_seconds: None,
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),
@@ -591,7 +591,7 @@ fn fit_regions_to_clips(song: &mut Song) {
             }
         }
         if max_end > min_start {
-            song.regions.push(SongRegion {
+            song.regions.push(SongRegion { crossfade_seconds: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -717,6 +717,28 @@ mod tests {
         assert_eq!(tolerant, song);
     }
 
+    /// Plan crossfade, paso 02 (C8): el crossfade de una canción sobrevive a
+    /// guardar y cargar; sin crossfade el campo no se escribe, y el dueño de
+    /// clip (solo en memoria) nunca llega al fichero.
+    #[test]
+    fn a_region_crossfade_round_trips_and_is_omitted_when_absent() {
+        let mut song = base_song();
+        song.regions.push(region("r1", 0.0, 10.0));
+        song.regions.push(region("r2", 10.0, 20.0));
+        let plain = serialize_song_document(&song).expect("serialize");
+        assert!(!plain.contains("crossfadeSeconds"));
+
+        song.regions[1].crossfade_seconds = Some(4.0);
+        let saved = serialize_song_document(&song).expect("serialize");
+        let raw: Value = serde_json::from_str(&saved).expect("saved is json");
+        assert_eq!(raw["regions"][1]["crossfadeSeconds"], 4.0);
+        assert!(raw["regions"][0].get("crossfadeSeconds").is_none());
+        let loaded = parse_song_document(&saved, SONG_FORMAT_VERSION).expect("load");
+        assert_eq!(loaded.regions[1].crossfade_seconds, Some(4.0));
+        assert_eq!(loaded, song);
+        assert!(!saved.contains("ownerRegionId"));
+    }
+
     /// Plan smart-chart-import, paso 04 (C5): el origen de una hoja importada
     /// se conserva en la sesión; una hoja sin origen (todas las de antes) se
     /// vuelve a guardar sin el campo.
@@ -804,7 +826,7 @@ mod tests {
     }
 
     fn clip(id: &str, start: f64, dur: f64) -> Clip {
-        Clip {
+        Clip { owner_region_id: None,
             id: id.into(),
             track_id: "t1".into(),
             file_path: "audio/x.wav".into(),
@@ -821,7 +843,7 @@ mod tests {
     }
 
     fn region(id: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

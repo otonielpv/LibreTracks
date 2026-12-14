@@ -177,7 +177,7 @@ pub(crate) fn demo_song() -> Song {
         duration_seconds: 12.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -222,7 +222,7 @@ pub(crate) fn demo_song() -> Song {
             guide: None,
             song_region_id: None,
         }],
-        clips: vec![Clip {
+        clips: vec![Clip { owner_region_id: None,
             id: "clip_1".into(),
             track_id: "track_1".into(),
             file_path: "audio/test.wav".into(),
@@ -261,7 +261,7 @@ fn demo_song_with_section() -> Song {
 fn demo_song_with_varispeed_region() -> Song {
     let mut song = demo_song();
     song.duration_seconds = 24.0;
-    song.regions = vec![SongRegion {
+    song.regions = vec![SongRegion { crossfade_seconds: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),
@@ -397,7 +397,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
     let mut song = demo_song();
     song.duration_seconds = 18.0;
     song.regions = vec![
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -418,7 +418,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -439,7 +439,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -577,7 +577,7 @@ fn hierarchy_song() -> Song {
         duration_seconds: 12.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -1221,7 +1221,7 @@ fn song_to_view_preserves_track_ids_and_parent_ids_verbatim() {
         duration_seconds: 8.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion {
+        regions: vec![SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4196,7 +4196,7 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
     // error (Reaper region end vs. audio item length mismatch).
     let mut song = demo_song();
     song.regions = vec![
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4217,7 +4217,7 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4239,7 +4239,7 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
             medley: None,
         },
     ];
-    song.clips = vec![Clip {
+    song.clips = vec![Clip { owner_region_id: None,
         id: "c".into(),
         track_id: song.tracks[0].id.clone(),
         file_path: "audio/x.wav".into(),
@@ -4427,7 +4427,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
         },
     ];
     song.regions = vec![
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4448,7 +4448,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4469,7 +4469,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4492,7 +4492,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
         },
     ];
     song.clips = vec![
-        Clip {
+        Clip { owner_region_id: None,
             id: "clip_middle".into(),
             track_id: "track_1".into(),
             file_path: "audio/middle.wav".into(),
@@ -4506,7 +4506,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             fade_out_curve: None,
             color: None,
         },
-        Clip {
+        Clip { owner_region_id: None,
             id: "clip_following".into(),
             track_id: "track_1".into(),
             file_path: "audio/following.wav".into(),
@@ -5721,7 +5721,7 @@ fn place_bundled_audio_reuses_existing_original_and_copies_missing_one() {
     let original_path = original.to_string_lossy().to_string();
 
     let mut song = build_empty_song("song_pkg".into(), "Pkg".into());
-    song.clips.push(Clip {
+    song.clips.push(Clip { owner_region_id: None,
         id: "clip_present".into(),
         track_id: "t".into(),
         file_path: original_path.clone(),
@@ -5737,7 +5737,7 @@ fn place_bundled_audio_reuses_existing_original_and_copies_missing_one() {
     });
     // A clip whose original is GONE: it must be copied into audio/ and
     // re-pointed there.
-    song.clips.push(Clip {
+    song.clips.push(Clip { owner_region_id: None,
         id: "clip_missing".into(),
         track_id: "t".into(),
         file_path: song_dir.join("gone.wav").to_string_lossy().to_string(),

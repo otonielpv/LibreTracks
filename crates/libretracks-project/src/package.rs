@@ -1459,7 +1459,7 @@ pub fn merge_extracted_song_package(
             .ok_or_else(|| ProjectError::InvalidPackage("package track not found".into()))?;
         let clip_id = unique_id("clip", &clip.id, &mut used_clip_ids);
         clip_id_by_manifest_id.insert(clip.id.clone(), clip_id.clone());
-        next_song.clips.push(Clip {
+        next_song.clips.push(Clip { owner_region_id: None,
             id: clip_id,
             track_id: target_track_id,
             file_path: clip.file_path.clone(),
@@ -1542,7 +1542,7 @@ pub fn merge_extracted_song_package(
         .duration_seconds
         .max(furthest_clip_end_offset)
         .max(furthest_video_end_offset);
-    next_song.regions.push(SongRegion {
+    next_song.regions.push(SongRegion { crossfade_seconds: None,
         drum_loop: manifest.region_loop.clone(),
         lyrics: manifest.region_lyrics.clone(),
         id: region_id,
@@ -1723,7 +1723,7 @@ mod tests {
     }
 
     fn clip(id: &str, track_id: &str, start: f64, duration: f64) -> Clip {
-        Clip {
+        Clip { owner_region_id: None,
             id: id.into(),
             track_id: track_id.into(),
             file_path: "audio/loop.wav".into(),
@@ -1776,7 +1776,7 @@ mod tests {
     }
 
     fn region(id: &str, name: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

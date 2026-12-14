@@ -9,6 +9,7 @@ pub mod key_changes;
 pub mod lead_plan;
 pub mod lead_time;
 pub mod lyrics_config;
+pub mod crossfade;
 pub mod medley;
 pub mod lyrics_match;
 pub mod lyrics_schedule;
@@ -46,7 +47,7 @@ pub use model::{
 };
 pub use track_eq::{EqBand, EqBandKind, TrackEq, TRACK_EQ_MAX_BANDS};
 pub use validation::{
-    validate_song, validate_song_structure, DomainError, MAX_COMPACT_COLUMN_WIDTH_REM, MAX_TRANSPOSE_SEMITONES,
+    validate_song, validate_song_structure, validate_working_song, DomainError, MAX_COMPACT_COLUMN_WIDTH_REM, MAX_TRANSPOSE_SEMITONES,
     MAX_WARP_SOURCE_BPM, MIN_CLIP_DURATION_SECONDS, MIN_COMPACT_COLUMN_WIDTH_REM, MIN_TRANSPOSE_SEMITONES,
     MIN_WARP_SOURCE_BPM,
 };
@@ -75,7 +76,7 @@ mod tests {
             duration_seconds: 240.0,
             tempo_markers: vec![],
             time_signature_markers: vec![],
-            regions: vec![SongRegion {
+            regions: vec![SongRegion { crossfade_seconds: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -146,7 +147,7 @@ mod tests {
                     song_region_id: None,
                 },
             ],
-            clips: vec![Clip {
+            clips: vec![Clip { owner_region_id: None,
                 id: "clip_click".into(),
                 track_id: "track_click".into(),
                 file_path: "audio/click.wav".into(),
@@ -185,7 +186,7 @@ mod tests {
     #[test]
     fn allows_regions_beyond_song_duration() {
         let mut song = valid_song();
-        song.regions.push(SongRegion {
+        song.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -248,7 +249,7 @@ mod tests {
         // valid_song() has region [0, 240). Insert a second region [240, 360)
         // so the boundary is real, then make the clip extend across it.
         let mut song = valid_song();
-        song.regions.push(SongRegion {
+        song.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -284,7 +285,7 @@ mod tests {
     fn allows_sub_frame_clip_region_boundary_rounding() {
         let mut song = valid_song();
         song.regions[0].end_seconds = 10.0;
-        song.regions.push(SongRegion {
+        song.regions.push(SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

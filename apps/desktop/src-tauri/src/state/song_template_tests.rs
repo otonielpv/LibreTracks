@@ -794,7 +794,7 @@ fn plain_track(
 }
 
 fn clip_on(id: &str, track_id: &str, start: f64) -> Clip {
-    Clip {
+    Clip { owner_region_id: None,
         id: id.into(),
         track_id: track_id.into(),
         file_path: format!("audio/{id}.wav"),
@@ -811,7 +811,7 @@ fn clip_on(id: &str, track_id: &str, start: f64) -> Clip {
 }
 
 fn region_at(id: &str, name: &str, start: f64, end: f64) -> SongRegion {
-    SongRegion {
+    SongRegion { crossfade_seconds: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),

@@ -38,6 +38,8 @@ pub enum DomainError {
     InvalidDuration,
     #[error("region {region_id} has invalid bounds")]
     InvalidRegionBounds { region_id: String },
+    #[error("region {region_id} has an invalid crossfade")]
+    InvalidCrossfade { region_id: String },
     #[error("regions are out of order or overlap: {previous_region_id} before {region_id}")]
     RegionsOutOfOrder {
         previous_region_id: String,
@@ -186,6 +188,17 @@ pub fn validate_song(song: &Song) -> Result<(), DomainError> {
             return Err(DomainError::InvalidRegionBounds {
                 region_id: region.id.clone(),
             });
+        }
+
+        // En el fichero basta con que el valor sea razonable: sin solape ni
+        // medley el crossfade simplemente no se aplica (D2), pero no debe
+        // impedir abrir la sesión.
+        if let Some(seconds) = region.crossfade_seconds {
+            if !seconds.is_finite() || !(0.0..=crate::crossfade::MAX_CROSSFADE_SECONDS).contains(&seconds) {
+                return Err(DomainError::InvalidCrossfade {
+                    region_id: region.id.clone(),
+                });
+            }
         }
 
         if !(MIN_TRANSPOSE_SEMITONES..=MAX_TRANSPOSE_SEMITONES)
@@ -657,7 +670,7 @@ mod tests {
     };
 
     fn region(id: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion {
+        SongRegion { crossfade_seconds: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -877,7 +890,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_clip_ids() {
         let mut song = valid_song();
-        let clip = Clip {
+        let clip = Clip { owner_region_id: None,
             id: "c".into(),
             track_id: "t1".into(),
             file_path: "a.wav".into(),
@@ -1173,7 +1186,7 @@ mod tests {
     #[test]
     fn rejects_audio_clip_on_a_midi_track() {
         let mut song = song_with_midi(vec![]);
-        song.clips.push(Clip {
+        song.clips.push(Clip { owner_region_id: None,
             id: "c1".into(),
             track_id: "midi1".into(),
             file_path: "audio/a.wav".into(),
@@ -1562,7 +1575,7 @@ mod tests {
     #[test]
     fn rejects_audio_clip_on_a_video_track() {
         let mut song = song_with_video();
-        song.clips.push(Clip {
+        song.clips.push(Clip { owner_region_id: None,
             id: "c1".into(),
             track_id: "video1".into(),
             file_path: "audio/a.wav".into(),
@@ -1644,6 +1657,69 @@ fn validate_block_content(content: &BlockContent) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Valida la FORMA DE TRABAJO (la entrante solapada con la saliente, plan
+/// crossfade D1/D2): permite el solape solo donde hay un crossfade que lo
+/// explica y comprueba el resto con el validador estricto sobre la forma de
+/// fichero que saldría de guardarla. `validate_song` sigue rechazando
+/// cualquier solape.
+pub fn validate_working_song(song: &Song) -> Result<(), DomainError> {
+    use crate::crossfade::{
+        collapse_crossfades, seconds_to_grid_frames, MAX_CROSSFADE_SECONDS, MIN_CROSSFADE_SECONDS,
+    };
+    use crate::medley::flows_into_next;
+
+    let invalid = |id: &str| DomainError::InvalidCrossfade {
+        region_id: id.to_string(),
+    };
+    let mut order: Vec<&crate::model::SongRegion> = song.regions.iter().collect();
+    order.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
+
+    let mut previous_window_end: Option<f64> = None;
+    for (index, region) in order.iter().enumerate() {
+        let wanted = region.crossfade_seconds.filter(|n| *n != 0.0);
+        let overlap = index
+            .checked_sub(1)
+            .map(|before| order[before].end_seconds - region.start_seconds)
+            .filter(|overlap| *overlap * crate::crossfade::GRID_RATE > 0.5);
+        match (wanted, overlap) {
+            (None, None) => {}
+            // Solape sin un crossfade que lo explique.
+            (None, Some(_)) => {
+                let before = order[index - 1];
+                return Err(DomainError::RegionsOutOfOrder {
+                    previous_region_id: before.id.clone(),
+                    region_id: region.id.clone(),
+                });
+            }
+            // Crossfade que la disposición no refleja (sin solape o sin
+            // saliente): en la forma de trabajo cada uno explica al otro.
+            (Some(_), None) => return Err(invalid(&region.id)),
+            (Some(seconds), Some(overlap)) => {
+                let before = order[index - 1];
+                let shortest = (before.end_seconds - before.start_seconds)
+                    .min(region.end_seconds - region.start_seconds);
+                let matches = (seconds_to_grid_frames(overlap) - seconds_to_grid_frames(seconds)).abs() <= 1;
+                if !seconds.is_finite()
+                    || !matches
+                    || seconds < MIN_CROSSFADE_SECONDS
+                    || seconds > MAX_CROSSFADE_SECONDS
+                    || seconds > 0.5 * shortest
+                    || !flows_into_next(song, before)
+                {
+                    return Err(invalid(&region.id));
+                }
+                // Las ventanas de dos uniones consecutivas no se tocan (D2): la
+                // anterior acaba donde acaba SU saliente y esta empieza aquí.
+                if previous_window_end.is_some_and(|end| region.start_seconds <= end) {
+                    return Err(invalid(&region.id));
+                }
+                previous_window_end = Some(before.end_seconds);
+            }
+        }
+    }
+    validate_song(&collapse_crossfades(song))
 }
 
 /// Reglas del original y de los arreglos de una región.
