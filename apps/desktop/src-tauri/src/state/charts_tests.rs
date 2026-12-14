@@ -89,6 +89,7 @@ fn link(marker_id: &str, line_beats: Vec<f64>) -> ChartLink {
         section: 0,
         line_beats,
         repeat: None,
+        lead_beats: None,
     }
 }
 

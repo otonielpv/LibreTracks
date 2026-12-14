@@ -6,6 +6,7 @@ fn link(marker_id: &str, section: u32, line_beats: Vec<f64>) -> ChartLink {
         section,
         line_beats,
         repeat: None,
+        lead_beats: None,
     }
 }
 
@@ -111,4 +112,29 @@ fn chart_follow_round_trips_and_unknown_values_read_as_absent() {
         serde_json::to_value(&section).unwrap()["follow"],
         serde_json::json!({ "focus": "section" })
     );
+}
+
+#[test]
+fn normalizing_keeps_a_sane_lead_and_drops_the_rest() {
+    let mut chart = chart(vec![
+        ChartLink { lead_beats: Some(2.0), ..link("a", 0, vec![]) },
+        ChartLink { lead_beats: Some(-1.0), ..link("b", 0, vec![]) },
+        ChartLink { lead_beats: Some(f64::NAN), ..link("c", 0, vec![]) },
+        ChartLink { lead_beats: Some(999.0), ..link("d", 0, vec![]) },
+    ]);
+    chart.normalize(|_| true);
+    let lead = |id: &str| chart.links.iter().find(|l| l.marker_id == id).unwrap().lead_beats;
+    assert_eq!(lead("a"), Some(2.0));
+    assert_eq!(lead("b"), None);
+    assert_eq!(lead("c"), None);
+    assert_eq!(lead("d"), Some(ChartLink::MAX_LEAD_BEATS));
+}
+
+#[test]
+fn a_link_without_lead_round_trips_without_the_field() {
+    let old: ChartLink = serde_json::from_str(r#"{"markerId":"m","section":0}"#).expect("old link parses");
+    assert_eq!(old.lead_beats, None);
+    assert!(!serde_json::to_string(&old).unwrap().contains("leadBeats"));
+    let new: ChartLink = serde_json::from_str(r#"{"markerId":"m","section":0,"leadBeats":2}"#).unwrap();
+    assert_eq!(new.lead_beats, Some(2.0));
 }

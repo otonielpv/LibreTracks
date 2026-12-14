@@ -683,6 +683,16 @@ pub struct ChartLink {
     /// pasadas cuando no hay tiempos grabados.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<u32>,
+    /// Pulsos ANTES de la marca en que ya se muestra la letra de la sección
+    /// (anacrusa: se empieza a cantar en el compás anterior). Ausente = en la
+    /// marca. Una versión vieja lo ignora.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_beats: Option<f64>,
+}
+
+impl ChartLink {
+    /// Mayor adelanto aceptado, en pulsos.
+    pub const MAX_LEAD_BEATS: f64 = 16.0;
 }
 
 impl SongChart {
@@ -715,6 +725,10 @@ impl SongChart {
             beats.sort_by(|left, right| left.total_cmp(right));
             link.line_beats = beats;
             link.repeat = link.repeat.filter(|times| (2..=16).contains(times));
+            link.lead_beats = link
+                .lead_beats
+                .filter(|beats| beats.is_finite() && *beats > 0.0)
+                .map(|beats| beats.min(ChartLink::MAX_LEAD_BEATS));
             normalized.retain(|existing| existing.marker_id != link.marker_id);
             normalized.push(link);
         }

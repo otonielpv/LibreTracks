@@ -2534,6 +2534,7 @@ mod tests {
                 section: 0,
                 line_beats: vec![0.0, 8.0],
                 repeat: Some(2),
+                lead_beats: Some(2.0),
             }],
             source: Some(libretracks_core::ChartSource {
                 provider: "planningCenter".into(),

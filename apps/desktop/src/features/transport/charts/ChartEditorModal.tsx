@@ -183,6 +183,7 @@ export function ChartEditorModal({
           section,
           ...(same && previous.lineBeats ? { lineBeats: previous.lineBeats } : {}),
           ...(same && previous.repeat ? { repeat: previous.repeat } : {}),
+          ...(same && previous.leadBeats ? { leadBeats: previous.leadBeats } : {}),
         },
       ];
     });
@@ -198,7 +199,7 @@ export function ChartEditorModal({
     if (!link) return;
     const next = links.map((candidate) =>
       candidate.section === link.section
-        ? { markerId: candidate.markerId, section: candidate.section, ...(candidate.repeat ? { repeat: candidate.repeat } : {}) }
+        ? { markerId: candidate.markerId, section: candidate.section, ...(candidate.repeat ? { repeat: candidate.repeat } : {}), ...(candidate.leadBeats ? { leadBeats: candidate.leadBeats } : {}) }
         : candidate,
     );
     const spread = chartLineTimeFor(doc, next, timing);

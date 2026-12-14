@@ -110,6 +110,38 @@ export function withChartLinkPasses(links: readonly ChartLink[], markerId: strin
   });
 }
 
+/** Longest lead a section can take, in beats (two bars of 4/4 and more). */
+export const MAX_CHART_LEAD_BEATS = 16;
+
+/** Beats a link shows its section ahead of its marker (0 = on the marker). */
+export function chartLinkLeadBeats(link: ChartLink | null | undefined): number {
+  const beats = link?.leadBeats;
+  if (typeof beats !== "number" || !Number.isFinite(beats) || beats <= 0) return 0;
+  return Math.min(MAX_CHART_LEAD_BEATS, beats);
+}
+
+/** Seconds ahead of `marker` its section shows: the pickup of the singing. */
+export function chartLeadSeconds(
+  links: readonly ChartLink[],
+  marker: SectionMarkerSummary,
+  secondsPerBeatAt: (seconds: number) => number,
+): number {
+  const beats = chartLinkLeadBeats(chartLinkFor(links, marker.id));
+  return beats > 0 ? beats * secondsPerBeatAt(marker.startSeconds) : 0;
+}
+
+/** The links with `markerId`'s section shown `beats` ahead of its marker
+ * (0 or less drops the field). */
+export function withChartLinkLead(links: readonly ChartLink[], markerId: string, beats: number): ChartLink[] {
+  const base = chartLinkMarkerId(markerId);
+  return links.map((link) => {
+    if (link.markerId !== base) return link;
+    const { leadBeats: _previous, ...rest } = link;
+    const clean = Number.isFinite(beats) ? Math.min(MAX_CHART_LEAD_BEATS, beats) : 0;
+    return clean > 0 ? { ...rest, leadBeats: clean } : rest;
+  });
+}
+
 export const NO_CHART_PLAYBACK: ChartPlayback = {
   markerId: null,
   section: null,
@@ -127,9 +159,13 @@ export function resolveChartPlayback(
   positionSeconds: number,
   secondsPerBeatAt: (seconds: number) => number,
 ): ChartPlayback {
+  // A marker takes over `leadBeats` before its start (a pickup: the singing
+  // begins in the bar before the section), never before the previous marker.
   let active = -1;
   for (let index = 0; index < markers.length; index += 1) {
-    if (markers[index].startSeconds <= positionSeconds + 0.001) active = index;
+    const floor = index > 0 ? markers[index - 1].startSeconds : -Infinity;
+    const takesOver = Math.max(floor, markers[index].startSeconds - chartLeadSeconds(links, markers[index], secondsPerBeatAt));
+    if (takesOver <= positionSeconds + 0.001) active = index;
     else break;
   }
   if (active < 0) return NO_CHART_PLAYBACK;
@@ -163,7 +199,8 @@ export function resolveChartPlayback(
     secondsPerBeatAt(marker.startSeconds),
     link.lineBeats,
   );
-  const elapsedInMarker = positionSeconds - marker.startSeconds;
+  // Inside the lead (before the marker's own start) the first line shows.
+  const elapsedInMarker = Math.max(0, positionSeconds - marker.startSeconds);
   const pass = passes > 1 ? Math.min(passes - 1, Math.max(0, Math.floor((elapsedInMarker + 0.001) / passSeconds))) : 0;
   const elapsed = elapsedInMarker - pass * passSeconds;
   let line: number | null = null;

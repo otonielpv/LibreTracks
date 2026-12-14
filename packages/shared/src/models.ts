@@ -485,6 +485,10 @@ export type ChartLink = {
   /** Times the section plays in a row inside this marker (a long chorus sung
    * twice). Absent = once. Mirrors Rust `ChartLink.repeat`. */
   repeat?: number;
+  /** Beats BEFORE the marker this section's lyrics are already shown (a
+   * pickup: the singing starts in the bar before the section). Absent = on
+   * the marker. Mirrors Rust `ChartLink.lead_beats`. */
+  leadBeats?: number;
 };
 
 /** A song's lyrics and chords (ChordPro text) and how they follow its markers.

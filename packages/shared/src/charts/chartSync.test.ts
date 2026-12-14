@@ -18,6 +18,8 @@ import {
   applyLineRecording,
   lineStartSeconds,
   recordLineTap,
+  chartLinkLeadBeats,
+  withChartLinkLead,
   resolveChartPlayback,
 } from "./chartSync";
 
@@ -362,5 +364,49 @@ describe("a song without section markers", () => {
       ["Puente", 2],
     ]);
     expect(current).toBe(-1);
+  });
+});
+
+describe("a section whose singing starts before its marker (pickup)", () => {
+  const sheet = parseChordPro("{section: Verso}\nuno\ndos\n{section: Coro}\ncoro a\ncoro b");
+  const song = [marker("v", 8, "verse"), marker("c", 16, "chorus")];
+  // 0.5 s per beat: 2 beats = 1 s early.
+  const at = (seconds: number, leadBeats?: number) =>
+    resolveChartPlayback(
+      sheet,
+      [
+        { markerId: "v", section: 0, ...(leadBeats ? { leadBeats } : {}) },
+        { markerId: "c", section: 1, ...(leadBeats ? { leadBeats } : {}) },
+      ],
+      song,
+      24,
+      seconds,
+      () => 0.5,
+    );
+
+  it("changes on the marker without a lead", () => {
+    expect(at(7.5)).toMatchObject({ markerId: null });
+    expect(at(15.5)).toMatchObject({ markerId: "v", section: 0 });
+  });
+
+  it("shows the section, first line, before the marker with a lead", () => {
+    expect(at(6.9, 2)).toMatchObject({ markerId: null });
+    expect(at(7.1, 2)).toMatchObject({ markerId: "v", section: 0, line: 0 });
+    expect(at(14.9, 2)).toMatchObject({ markerId: "v" });
+    expect(at(15.1, 2)).toMatchObject({ markerId: "c", section: 1, line: 0 });
+  });
+
+  it("never reaches before the previous marker", () => {
+    // The chorus lead (clamped to 8 s) cannot take over while the verse plays.
+    expect(at(7.9, 100)).toMatchObject({ markerId: "v" });
+    expect(at(8.1, 100)).toMatchObject({ markerId: "c" });
+  });
+
+  it("the helpers write and read the lead", () => {
+    const links = withChartLinkLead([{ markerId: "v", section: 0 }], "v~2", 2);
+    expect(links[0].leadBeats).toBe(2);
+    expect(chartLinkLeadBeats(links[0])).toBe(2);
+    expect(withChartLinkLead(links, "v", 0)[0]).not.toHaveProperty("leadBeats");
+    expect(chartLinkLeadBeats({ markerId: "v", section: 0, leadBeats: -3 })).toBe(0);
   });
 });
