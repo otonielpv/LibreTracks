@@ -86,7 +86,14 @@ inline CrossfadeGains crossfade_gains(Frame pos, Frame length) noexcept {
 inline float crossfade_owner_gain(const CrossfadeWindow& w, const Region& owner,
                                   Frame frame, float song_gain,
                                   bool short_mode = false,
-                                  Frame short_frames = 0) noexcept {
+                                  Frame short_frames = 0,
+                                  bool solo_in = false) noexcept {
+    // Paso 06 (D10): tras un salto a la entrante, la saliente no suena y la
+    // entrante va a ganancia plena (sin su curva de entrada).
+    if (solo_in) {
+        if (&owner == w.out) return 0.0f;
+        if (&owner == w.in) return song_gain;
+    }
     const Frame pos = frame - w.start;
     if (&owner == w.in)
         return crossfade_gains(pos, w.length).in * song_gain;
@@ -105,8 +112,11 @@ inline float crossfade_owner_gain(const CrossfadeWindow& w, const Region& owner,
 /// dejar de renderizar)?
 inline bool crossfade_out_is_silent(const CrossfadeWindow& w, const Region& owner,
                                     Frame frame, bool short_mode,
-                                    Frame short_frames) noexcept {
-    if (!short_mode || &owner != w.out) return false;
+                                    Frame short_frames,
+                                    bool solo_in = false) noexcept {
+    if (&owner != w.out) return false;
+    if (solo_in) return crossfade_window_contains(w, frame);
+    if (!short_mode) return false;
     const Frame ramp = std::min(short_frames, w.length);
     return crossfade_window_contains(w, frame) && frame - w.start >= std::max<Frame>(0, ramp);
 }
@@ -116,7 +126,9 @@ inline bool crossfade_out_is_silent(const CrossfadeWindow& w, const Region& owne
 /// ni pasa por el resto del camino de pista (EQ, medidor, mezcla): es lo que
 /// hace que la ventana cueste «una canción» y no dos (C9).
 inline bool crossfade_track_is_silent(const Song& song, const Track& track, Frame frame,
-                                      int num_frames, Frame short_frames) noexcept {
+                                      int num_frames, Frame short_frames,
+                                      bool short_mode = true,
+                                      bool solo_in = false) noexcept {
     CrossfadeWindow w;
     if (!crossfade_window_in_range(song, frame, frame + 1, w)) return false;
     bool any = false;
@@ -128,11 +140,29 @@ inline bool crossfade_track_is_silent(const Song& song, const Track& track, Fram
         if (!clip.owner_region_id.empty())
             for (const auto& r : song.regions)
                 if (r.id == clip.owner_region_id) { owner = &r; break; }
-        if (!owner || !crossfade_out_is_silent(w, *owner, frame, true, short_frames))
+        if (!owner || !crossfade_out_is_silent(w, *owner, frame, short_mode, short_frames, solo_in))
             return false;
         any = true;
     }
     return any;
+}
+
+/// Paso 06 (D10): ¿una discontinuidad que aterriza en `landing` activa el estado
+/// «solo entrante»? Sí si cae dentro de una ventana y es el inicio de la
+/// entrante o una marca de la sesión (un salto a una marca de la entrante). Un
+/// clic de seek en cualquier otro punto de la parte saliente usa la curva
+/// posicional. Una marca de la saliente dentro de la ventana también lo
+/// activaría: no hay dueño en las marcas (limitación documentada).
+inline bool crossfade_landing_is_solo_in(const Session& session, Frame landing) noexcept {
+    CrossfadeWindow w;
+    if (!crossfade_window_in_range(session, landing, landing + 1, w)
+        || !crossfade_window_contains(w, landing))
+        return false;
+    if (landing == w.start) return true;
+    for (const auto& song : session.songs)
+        for (const auto& marker : song.markers)
+            if (marker.frame == landing) return true;
+    return false;
 }
 
 /// La región cuyo EQ de máster manda en `frame`: la saliente hasta el punto

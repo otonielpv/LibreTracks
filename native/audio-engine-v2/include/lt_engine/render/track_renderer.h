@@ -118,7 +118,9 @@ public:
                 // baja a silencio en `crossfade_short_frames` y deja de
                 // renderizarse. Falso = completo.
                 bool                  crossfade_short = false,
-                Frame                 crossfade_short_frames = 0) noexcept;
+                Frame                 crossfade_short_frames = 0,
+                // Paso 06 (D10): tras un salto a la entrante.
+                bool                  crossfade_solo_in = false) noexcept;
 
 private:
     struct ClipBlock {
@@ -136,6 +138,7 @@ private:
         const Song* song = nullptr;
         bool   crossfade_short = false;
         Frame  crossfade_short_frames = 0;
+        bool   crossfade_solo_in = false;
     };
 
     // Decide the slice of this block that overlaps `clip` and prepare the

@@ -323,3 +323,187 @@ TEST_CASE("crossfade 05: rendering across the whole window allocates nothing") {
     CHECK(found.allocations == found.deallocations);
 #endif
 }
+
+// ───────────────────────── Paso 06: saltos, seeks y vamps ─────────────────────────
+
+namespace {
+
+// Nivel de una pista suelta (B o A) en régimen, medido en una ejecución normal.
+float steady_level(bool b_track) {
+    if (b_track) return level_of(render_only(only_b(), kBEnd), 160000, 200000);
+    return level_of(render_only(only_a(), kAEnd), 20000, 50000);
+}
+
+// Renderiza hasta `frame` (múltiplo de bloque) y salta: seek del usuario.
+void seek_to(Rig& rig, Frame frame) {
+    rig.clock.seek(frame);
+    rig.clock.clear_pending_start();
+}
+
+std::vector<float> after_seek(const Options& o, Frame play_until, Frame seek_target, Frame frames) {
+    Rig rig(make_session(o), false);
+    (void)rig.render(play_until);
+    seek_to(rig, seek_target);
+    return rig.render(frames);
+}
+
+} // namespace
+
+// C1 -- un salto a B.start desde fuera de la ventana: la saliente aporta 0 desde el
+// primer fotograma y la entrante entra a ganancia plena (sin su curva de entrada).
+TEST_CASE("crossfade 06: a jump to the incoming song gives only the incoming song at full gain") {
+    const float level_b = steady_level(true);
+    const auto a = after_seek(only_a(), 10240, kBStart, 4096);
+    const auto b = after_seek(only_b(), 10240, kBStart, 4096);
+    for (std::size_t i = 0; i < a.size(); i += 7)
+        CHECK(a[i] == 0.0f);
+    CHECK(b[16] / level_b == doctest::Approx(1.0).epsilon(3e-3));
+    CHECK(b[2000] / level_b == doctest::Approx(1.0).epsilon(3e-3));
+    // Y el estado está armado hasta salir de la ventana.
+    Rig rig(make_session(Options{}), false);
+    (void)rig.render(10240);
+    seek_to(rig, kBStart);
+    (void)rig.render(2048);
+    CHECK(rig.mixer->crossfade_solo_in());
+    seek_to(rig, kAEnd + 4096);
+    (void)rig.render(1024);
+    CHECK_FALSE(rig.mixer->crossfade_solo_in());
+}
+
+// C2 -- reproducir de corrido a través de la ventana nunca activa el estado.
+TEST_CASE("crossfade 06: playing through the window never arms the incoming-only state") {
+    Rig rig(make_session(Options{}), false);
+    bool ever = false;
+    for (Frame done = 0; done < kAEnd + 2048; done += kBlock) {
+        (void)rig.render(kBlock);
+        ever = ever || rig.mixer->crossfade_solo_in();
+    }
+    CHECK_FALSE(ever);
+}
+
+// C3 -- un salto a una marca anterior a la ventana es reproducción normal: al
+// llegar a la ventana la curva suena completa.
+TEST_CASE("crossfade 06: a jump before the window plays the full curve on arrival") {
+    const float level_a = steady_level(false);
+    const Frame mid = kBStart + kWindow / 2;
+    const auto a = after_seek(only_a(), 5120, 20000, mid - 20000 + 1024);
+    CHECK(a[static_cast<std::size_t>(mid - 20000)] / level_a == doctest::Approx(0.7071).epsilon(2e-3));
+}
+
+// C4 -- un seek a mitad de la parte saliente usa la curva de esa posición, hacia
+// delante y hacia atrás.
+TEST_CASE("crossfade 06: a seek inside the outgoing half follows the curve there, both ways") {
+    const float level_a = steady_level(false);
+    const float level_b = steady_level(true);
+    const Frame target = kBStart + 30000;
+    const double x = 30000.0 / static_cast<double>(kWindow);
+    const double want_a = std::cos(x * kPi / 2.0);
+    const double want_b = std::sin(x * kPi / 2.0);
+
+    // Hacia delante: desde antes de la ventana.
+    const auto fa = after_seek(only_a(), 10240, target, 2048);
+    const auto fb = after_seek(only_b(), 10240, target, 2048);
+    CHECK(fa[64] / level_a == doctest::Approx(want_a).epsilon(3e-3));
+    CHECK(fb[64] / level_b == doctest::Approx(want_b).epsilon(3e-3));
+    // Hacia atrás: desde dentro de la ventana, más adelante.
+    const auto ba = after_seek(only_a(), kBStart + 80000, target, 2048);
+    const auto bb = after_seek(only_b(), kBStart + 80000, target, 2048);
+    CHECK(ba[64] / level_a == doctest::Approx(want_a).epsilon(3e-3));
+    CHECK(bb[64] / level_b == doctest::Approx(want_b).epsilon(3e-3));
+}
+
+// C5 -- un salto programado a la entrante, partiendo el bloque: la saliente se
+// calla exactamente en el salto, la entrante entra a plena y no hay tramos mudos.
+TEST_CASE("crossfade 06: a scheduled jump into the window splits the block cleanly") {
+    const float level_b = steady_level(true);
+    constexpr Frame kTrigger = 10000 + 100;   // dentro de un bloque
+    auto run = [&](const Options& o) {
+        Rig rig(make_session(o), false);
+        ScheduledJump jump;
+        jump.jump_id = "to-b";
+        jump.target.kind = JumpTarget::Kind::Frame;
+        jump.target.frame = kBStart;
+        jump.trigger = JumpTrigger::AtFrame;
+        jump.status = JumpStatus::Pending;
+        jump.trigger_frame = kTrigger;
+        jump.suppress_seek_fade = true;
+        REQUIRE(rig.scheduler.schedule(jump).is_ok());
+        return rig.render(12288);
+    };
+    const auto a = run(only_a());
+    const auto b = run(only_b());
+    // La parte de A antes del salto suena; desde el salto, nada.
+    CHECK(std::abs(a[static_cast<std::size_t>(kTrigger - 200)]) > 0.0f);
+    for (Frame t = kTrigger + 1; t < 12288; t += 13)
+        CHECK(a[static_cast<std::size_t>(t)] == 0.0f);
+    // B entra al nivel pleno justo tras el salto y no se queda muda.
+    for (Frame t = kTrigger + 64; t < 12288; t += 211)
+        CHECK(b[static_cast<std::size_t>(t)] / level_b == doctest::Approx(1.0).epsilon(5e-3));
+}
+
+// C6 -- pausa y reanudar dentro de la ventana conserva posición, estado y curva.
+TEST_CASE("crossfade 06: pause and resume inside the window keep position, state and curve") {
+    const float level_a = steady_level(false);
+    // Con la curva posicional.
+    {
+        Rig rig(make_session(only_a()), false);
+        (void)rig.render(kBStart + 30000);
+        const Frame at = rig.clock.position().frame;
+        rig.clock.pause();
+        (void)rig.render(2048);
+        CHECK(rig.clock.position().frame == at);
+        rig.clock.play();
+        rig.clock.clear_pending_start();
+        const auto out = rig.render(1024);
+        const double x = static_cast<double>(at - kBStart) / static_cast<double>(kWindow);
+        CHECK(out[32] / level_a == doctest::Approx(std::cos((x + 32.0 / kWindow) * kPi / 2.0)).epsilon(3e-3));
+        CHECK_FALSE(rig.mixer->crossfade_solo_in());
+    }
+    // Con «solo entrante»: sigue armado y la saliente sigue muda.
+    {
+        Rig rig(make_session(Options{}), false);
+        (void)rig.render(10240);
+        seek_to(rig, kBStart);
+        (void)rig.render(4096);
+        rig.clock.pause();
+        (void)rig.render(2048);
+        rig.clock.play();
+        rig.clock.clear_pending_start();
+        (void)rig.render(2048);
+        CHECK(rig.mixer->crossfade_solo_in());
+    }
+}
+
+// C7 -- un salto a la ventana no aloja memoria en el hilo de audio. En MSVC el
+// contador cuenta la contabilidad interna de atomic<shared_ptr> al programar y
+// ejecutar un salto, así que allí se compara con el mismo salto SIN crossfade:
+// el crossfade no debe añadir ni un alojamiento. En el resto, cero absoluto.
+TEST_CASE("crossfade 06: a jump into the window allocates nothing") {
+    auto run = [](bool crossfade) {
+        Options o;
+        o.crossfade = crossfade;
+        Rig rig(make_session(o), false);
+        (void)rig.render(10240);
+        ScheduledJump jump;
+        jump.jump_id = "to-b";
+        jump.target.kind = JumpTarget::Kind::Frame;
+        jump.target.frame = kBStart;
+        jump.trigger = JumpTrigger::AtFrame;
+        jump.status = JumpStatus::Pending;
+        jump.trigger_frame = 10240 + 600;
+        jump.suppress_seek_fade = true;
+        REQUIRE(rig.scheduler.schedule(jump).is_ok());
+        lt::rt::reset_violations();
+        (void)rig.render(8192);
+        seek_to(rig, kBStart + 20000);
+        (void)rig.render(4096);
+        return lt::rt::violations();
+    };
+    const auto with = run(true);
+    const auto without = run(false);
+#if !defined(_MSC_VER)
+    CHECK(with.allocations == 0);
+#endif
+    CHECK(with.allocations == without.allocations);
+    CHECK(with.deallocations == without.deallocations);
+}

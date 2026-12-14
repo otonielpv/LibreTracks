@@ -794,6 +794,7 @@ void Mixer::render_timeline_span(float** output_channels,
         return;
 
     const Frame timeline_frame = clock_->position().frame;
+    note_crossfade_span(session.get(), timeline_frame, num_frames);
     push_loop_span(output_offset, num_frames, timeline_frame, LoopSpanKind::Playing);
     std::uint64_t rendered_this_block = 0;
     std::uint64_t skipped_this_block = 0;
@@ -904,9 +905,12 @@ void Mixer::render_timeline_span(float** output_channels,
             }
             // Plan crossfade (paso 05, D14): modo reducido, pista de la saliente
             // ya en silencio. Sin crossfade (`crossfade_short_` falso) no se evalúa.
-            if (crossfade_short_.load(std::memory_order_relaxed)
+            const bool xf_short = crossfade_short_.load(std::memory_order_relaxed);
+            const bool xf_solo = crossfade_solo_in_.load(std::memory_order_relaxed);
+            if ((xf_short || xf_solo)
                 && crossfade_track_is_silent(song, track, timeline_frame, num_frames,
-                                             static_cast<Frame>(clock_->sample_rate()) / 2)) {
+                                             static_cast<Frame>(clock_->sample_rate()) / 2,
+                                             xf_short, xf_solo)) {
                 ++skipped_this_block;
                 continue;
             }
@@ -930,7 +934,8 @@ void Mixer::render_timeline_span(float** output_channels,
                                    /*track_is_silent=*/settled_silent,
                                    /*track_gain_override=*/1.0f,
                                    crossfade_short_.load(std::memory_order_relaxed),
-                                   static_cast<Frame>(clock_->sample_rate()) / 2);
+                                   static_cast<Frame>(clock_->sample_rate()) / 2,
+                                   crossfade_solo_in_.load(std::memory_order_relaxed));
             ++rendered_this_block;
             // EQ antes de medir y del fader: es un inserto de canal (D4).
             process_track_eq(bus, track, eq_table, mix_l, mix_r, num_frames, settled_silent);
@@ -1337,6 +1342,7 @@ void Mixer::render(float** output_channels,
         fade_.process(fade_channels, num_channels, post_frames);
         fade_processed_in_split = true;
     } else if (clock_->position().state == TransportState::Playing && session) {
+        note_crossfade_span(session.get(), timeline_frame, num_frames);
         push_loop_span(0, num_frames, timeline_frame, LoopSpanKind::Playing);
         std::uint64_t rendered_this_block = 0;
         std::uint64_t skipped_this_block = 0;
@@ -1482,7 +1488,8 @@ void Mixer::render(float** output_channels,
                                        /*track_is_silent=*/settled_silent,
                                        /*track_gain_override=*/1.0f,
                                        crossfade_short_.load(std::memory_order_relaxed),
-                                       static_cast<Frame>(clock_->sample_rate()) / 2);
+                                       static_cast<Frame>(clock_->sample_rate()) / 2,
+                                       crossfade_solo_in_.load(std::memory_order_relaxed));
                 rendered_atomic.fetch_add(1, std::memory_order_relaxed);
                 // EQ antes de medir y del fader: es un inserto de canal (D4).
                 // La ranura es de este hilo durante la fase A; la tabla es
@@ -1867,6 +1874,25 @@ Id master_eq_key(const Id& region_id) {
 
 void Mixer::set_song_master_eq(const Id& region_id, const std::optional<TrackEqParams>& eq) {
     set_track_eq(master_eq_key(region_id), eq);
+}
+
+void Mixer::note_crossfade_span(const Session* session, Frame start, int frames) noexcept {
+    // Un tramo que no empieza donde acabó el anterior es una discontinuidad
+    // (salto programado, seek del usuario, vamp, parada y arranque): todos
+    // pasan por aquí, así que el estado no depende de quién la provoca.
+    if (session) {
+        if (crossfade_expected_frame_ >= 0 && start != crossfade_expected_frame_) {
+            crossfade_solo_in_.store(crossfade_landing_is_solo_in(*session, start),
+                                     std::memory_order_relaxed);
+        } else if (crossfade_solo_in_.load(std::memory_order_relaxed)) {
+            // Se desarma al salir de la ventana.
+            CrossfadeWindow w;
+            if (!crossfade_window_in_range(*session, start, start + 1, w)
+                || !crossfade_window_contains(w, start))
+                crossfade_solo_in_.store(false, std::memory_order_relaxed);
+        }
+    }
+    crossfade_expected_frame_ = start + frames;
 }
 
 void Mixer::apply_song_master_eq(float** output_channels, int num_channels, int num_frames,

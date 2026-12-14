@@ -161,6 +161,9 @@ public:
     bool crossfade_short() const noexcept {
         return crossfade_short_.load(std::memory_order_relaxed);
     }
+    bool crossfade_solo_in() const noexcept {
+        return crossfade_solo_in_.load(std::memory_order_relaxed);
+    }
     void set_metronome_config(const MetronomeConfig& config);
     void set_metronome_enabled(bool enabled);
     void set_metronome_volume(float volume);
@@ -515,6 +518,7 @@ private:
     // fundidos de canción y el fundido de salto. Un solo TrackEq que cambia de
     // objetivo al cambiar de canción (sin reiniciar filtros). Sin EQ de máster
     // no toca nada.
+    void note_crossfade_span(const Session* session, Frame start, int frames) noexcept;
     void apply_song_master_eq(float** output_channels, int num_channels, int num_frames,
                               int output_offset, const Session* session,
                               Frame timeline_frame) noexcept;
@@ -608,6 +612,13 @@ private:
     std::atomic<std::uint64_t> scheduled_jump_executed_count_{0};
     std::atomic<bool> pause_at_song_end_{false};
     std::atomic<bool> crossfade_short_{false};
+    // Paso 06 (D10): una discontinuidad aterrizó en la ventana sobre la
+    // entrante; la saliente calla y la entrante va a ganancia plena hasta que
+    // la reproducción salga de la ventana o haya otra discontinuidad.
+    std::atomic<bool> crossfade_solo_in_{false};
+    // Fotograma en el que debería empezar el siguiente tramo si no hay salto.
+    // -1 = aún no se ha renderizado nada. Solo lo toca el hilo de audio.
+    Frame crossfade_expected_frame_ = -1;
     std::atomic<std::uint64_t> song_end_pause_count_{0};
     std::atomic<bool> song_gap_vamp_enabled_{false};
     std::atomic<int> track_meter_mode_{static_cast<int>(TrackMeterMode::PostFader)};

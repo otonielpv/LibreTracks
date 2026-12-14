@@ -160,7 +160,8 @@ void TrackRenderer::render(const Track&         track,
                             bool                 track_is_silent,
                             float                track_gain_override,
                             bool                 crossfade_short,
-                            Frame                crossfade_short_frames) noexcept {
+                            Frame                crossfade_short_frames,
+                            bool                 crossfade_solo_in) noexcept {
     // When the caller supplies a gain override it also owns mute handling (the
     // mixer applies mute via its own gain ramp and still wants the renderer to
     // run so the source cursor / Bungee voice stay aligned). Only honour the
@@ -202,13 +203,14 @@ void TrackRenderer::render(const Track&         track,
         // Plan crossfade (paso 05, D14): en modo reducido la saliente, ya en
         // silencio, ni se decodifica ni se mezcla. Sin crossfade esto no se
         // evalúa (`crossfade_short` falso).
-        if (crossfade_short && active_song) {
+        if ((crossfade_short || crossfade_solo_in) && active_song) {
             CrossfadeWindow window;
             if (crossfade_window_in_range(*active_song, timeline_frame,
                                           timeline_frame + 1, window)) {
                 const Region* owner = region_of_clip(*active_song, clip, timeline_frame);
                 if (owner && crossfade_out_is_silent(window, *owner, timeline_frame,
-                                                     true, crossfade_short_frames)) {
+                                                     crossfade_short, crossfade_short_frames,
+                                                     crossfade_solo_in)) {
                     crossfade_skipped_clip_count_.fetch_add(1, std::memory_order_relaxed);
                     continue;
                 }
@@ -224,6 +226,7 @@ void TrackRenderer::render(const Track&         track,
         cb.song = active_song;
         cb.crossfade_short = crossfade_short;
         cb.crossfade_short_frames = crossfade_short_frames;
+        cb.crossfade_solo_in = crossfade_solo_in;
 
         int written = 0;
         switch (path) {
@@ -670,7 +673,7 @@ void TrackRenderer::finalise_clip_block(const ClipBlock& cb,
             auto gain_at = [&](Frame at) {
                 return cb.effective_gain * crossfade_owner_gain(
                     window, *owner, at, region_gain_at_frame(*owner, at),
-                    cb.crossfade_short, cb.crossfade_short_frames);
+                    cb.crossfade_short, cb.crossfade_short_frames, cb.crossfade_solo_in);
             };
             auto plain = [&](int from, int to) {
                 for (int f = from; f < to; ++f) {
