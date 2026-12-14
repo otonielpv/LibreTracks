@@ -102,8 +102,7 @@ import type { ExportSongTarget } from "../panels/ExportSongModal";
 import { openRenderSong } from "../render/renderStore";
 import { isGuestMirrorMode } from "../desktopApi";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
-import { openApplyCues } from "../cues/applyCuesStore";
-import { exportSongCues, saveSongCuesAsPack } from "../cues/applyCuesActions";
+import { songCuesMenuItems } from "../cues/songCuesMenu";
 import { openSongInfo } from "../songInfo/songInfoStore";
 import { openStructureEditor } from "../structure/structureEditor";
 import { tempoRampAction } from "../tempo/tempoRampAction";
@@ -111,8 +110,8 @@ import { createKeyChangeCallbacks, keyChangeAtCursorAction } from "../keyChanges
 import type { ShortcutActionId } from "../keyboard/actions";
 import { createVideoMenus } from "./videoMenus";
 import { matchAliasesAction } from "../templates/matchAliases";
-import { normalizeCoverImage, pickCoverFile } from "../songs/songCover";
-import { commitTrackEqChange, commitTrackEqsChange, setSongRegionCover } from "../desktopApi";
+import { songCoverMenuItems } from "../songs/songCoverMenu";
+import { commitTrackEqChange, commitTrackEqsChange } from "../desktopApi";
 import { setSong } from "../songStore";
 import { commitTrackEqs, trackTakesEq } from "../tracks/trackEqHandlers";
 
@@ -297,6 +296,17 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
     const next = { x: position.x + 12, y: position.y + 12 };
     d.contextMenuPositionRef.current = next;
     return next;
+  }
+
+  /** Entry that opens `actions` as a submenu (same reopen pattern as fades). */
+  function songSubmenu(title: string, actions: ContextMenuAction[]): ContextMenuAction {
+    return {
+      label: `${title} ▸`,
+      onSelect: () => {
+        const next = bumpContextMenuPosition();
+        getDeps().setContextMenu({ x: next.x, y: next.y, title, actions });
+      },
+    };
   }
 
   function openCustomColorPopover(
@@ -521,27 +531,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
             });
           },
         },
-        {
-          label: t("songCover.choose"),
-          disabled: isGuestMirrorMode(),
-          onSelect: () => pickCoverFile((file) => {
-            void d.runAction(async () => {
-              let image: string;
-              try { image = await normalizeCoverImage(file); }
-              catch { await alertDialog(t("songCover.error")); return; }
-              d.applyPlaybackSnapshot(await setSongRegionCover(region.id, image));
-              await d.refreshSongView({ sync: true });
-            });
-          }),
-        },
-        ...(region.coverImage ? [{
-          label: t("songCover.remove"),
-          disabled: isGuestMirrorMode(),
-          onSelect: () => d.runAction(async () => {
-            d.applyPlaybackSnapshot(await setSongRegionCover(region.id, null));
-            await d.refreshSongView({ sync: true });
-          }),
-        }] : []),
+        ...songCoverMenuItems(region, t, d),
         ...([-1, 1] as const).map((step) => {
           const regions = (d.songRef.current ?? d.song)?.regions ?? [];
           const targetIndex = songStepReorderIndex(regions, region.id, step);
@@ -606,8 +596,10 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
           onSelect: () => openStructureEditor(region.id),
         },
         ...medleyMenuItems(region, (d.songRef.current ?? d.song)?.regions ?? [], t),
-        ...lyricsSongMenuItems(region, t),
-        ...chartSourceSongMenuItems(region, t),
+        songSubmenu(
+          t("transport.menu.groups.lyricsCharts", { defaultValue: "Letra y acordes" }),
+          [...lyricsSongMenuItems(region, t), ...chartSourceSongMenuItems(region, t)],
+        ),
         {
           label: t("transport.menu.splitSongAtCursor", {
             defaultValue: "Partir canción en el cursor",
@@ -632,6 +624,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         }),
       ),
       ...menuSection(t("transport.menu.groups.export"), [
+        songSubmenu(t("transport.menu.groups.exportSubmenu", { defaultValue: "Exportar" }), [
         {
           label: t("transport.menu.exportSong", {
             defaultValue: "Exportar Cancion",
@@ -663,6 +656,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
             openRenderSong({ regionId: region.id, regionName: region.name });
           },
         },
+        ]),
         ...(FEATURE_FLAGS.songAnalysis
           ? [
               {
@@ -675,9 +669,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
             ]
           : []),
         { label: t("transport.songInfo.menu"), onSelect: () => openSongInfo(region.id) },
-        { label: t("cues.apply.menu"), onSelect: () => openApplyCues({ regionIds: [region.id] }) },
-        { label: t("cues.apply.saveSongPack"), onSelect: () => void saveSongCuesAsPack(region.id) },
-        { label: t("cues.export.song"), onSelect: () => void exportSongCues(region.id) },
+        songSubmenu(t("transport.menu.groups.cues", { defaultValue: "Cues" }), songCuesMenuItems(region, t)),
       ]),
       {
         label: t("transport.menu.deleteSong"),

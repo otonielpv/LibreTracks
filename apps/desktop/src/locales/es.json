@@ -719,6 +719,7 @@
       "pressAgainToExit": "Se está reproduciendo. Pulsa atrás otra vez para salir."
     },
     "settingsModal": {
+      "search": "Buscar en ajustes…",
       "tabMidiLearn": "MIDI Learn",
       "tabMidi": "MIDI",
       "tabGeneral": "General",
@@ -1420,6 +1421,9 @@
     },
     "menu": {
       "groups": {
+        "lyricsCharts": "Letra y acordes",
+        "exportSubmenu": "Exportar",
+        "cues": "Cues",
         "song": "Canción",
         "keyTempo": "Tono y tempo",
         "structure": "Estructura",

@@ -715,6 +715,7 @@
       "pressAgainToExit": "Playing. Press back again to exit."
     },
     "settingsModal": {
+      "search": "Search settings…",
       "tabMidiLearn": "MIDI Learn",
       "tabMidi": "MIDI",
       "tabGeneral": "General",
@@ -1392,6 +1393,9 @@
     },
     "menu": {
       "groups": {
+        "lyricsCharts": "Lyrics and charts",
+        "exportSubmenu": "Export",
+        "cues": "Cues",
         "song": "Song",
         "keyTempo": "Key & tempo",
         "structure": "Structure",

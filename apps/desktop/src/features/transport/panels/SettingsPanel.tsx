@@ -1,4 +1,6 @@
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSettingsSearch } from "./useSettingsSearch";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import type { AppSettings, AudioDeviceDescriptor, MidiBinding } from "@libretracks/shared/models";
 import { isAndroidApp, isMobileApp } from "@libretracks/shared/desktopApi";
@@ -221,6 +223,18 @@ export function SettingsPanel({
     : allTabs;
   const activeTab = settingsTabs.some((tab) => tab.id === requestedTab) ? requestedTab : "general";
   const activeTabMeta = settingsTabs.find((tab) => tab.id === activeTab);
+  // Search: with text typed, every tab mounts and the DOM is filtered (see
+  // useSettingsSearch); otherwise only the active tab renders.
+  const [searchQuery, setSearchQuery] = useState("");
+  const panelsRef = useRef<HTMLDivElement>(null);
+  const searching = searchQuery.trim().length > 0;
+  const tabLabels = useMemo(
+    () => Object.fromEntries(settingsTabs.map((tab) => [tab.id, tab.label])),
+    [settingsTabs],
+  );
+  useSettingsSearch(panelsRef, searchQuery, tabLabels);
+  const isShown = (id: SettingsTab) =>
+    searching ? settingsTabs.some((tab) => tab.id === id) : activeTab === id;
 
   if (!isOpen) {
     return null;
@@ -271,8 +285,22 @@ export function SettingsPanel({
               onTabChange={onTabChange}
             />
 
-            <div className="lt-settings-tab-panels">
-              {activeTab === "audio" ? (
+            <div className="lt-settings-tab-panels" ref={panelsRef}>
+              <input
+                type="search"
+                className="lt-settings-search"
+                value={searchQuery}
+                placeholder={t("transport.settingsModal.search", { defaultValue: "Buscar en ajustes…" })}
+                aria-label={t("transport.settingsModal.search", { defaultValue: "Buscar en ajustes…" })}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && searchQuery) {
+                    event.stopPropagation();
+                    setSearchQuery("");
+                  }
+                }}
+              />
+              {isShown("audio") ? (
                 <section
                   className="lt-settings-tab-panel"
                   role="tabpanel"
@@ -623,7 +651,7 @@ export function SettingsPanel({
                 </section>
               ) : null}
 
-              {activeTab === "midi" ? (
+              {isShown("midi") ? (
                 <MidiSettingsTab
                   isLoading={isLoading}
                   isSaving={isSaving}
@@ -637,7 +665,7 @@ export function SettingsPanel({
                 />
               ) : null}
 
-              {activeTab === "general" ? (
+              {isShown("general") ? (
                 <GeneralSettingsTab
                   selectedLocale={selectedLocale}
                   onLocaleChange={onLocaleChange}
@@ -645,9 +673,9 @@ export function SettingsPanel({
                 />
               ) : null}
 
-              {activeTab === "theme" ? <ThemeSettingsTab /> : null}
+              {isShown("theme") ? <ThemeSettingsTab /> : null}
 
-              {activeTab === "timeline" ? (
+              {isShown("timeline") ? (
                 <TimelineSettingsTab
                   settings={appSettings}
                   disabled={isLoading || isSaving}
@@ -656,7 +684,7 @@ export function SettingsPanel({
                 />
               ) : null}
 
-              {activeTab === "playback" ? (
+              {isShown("playback") ? (
                 <SettingsTabSection id="playback">
                   <PlaybackSettingsFields
                     settings={appSettings}
@@ -669,7 +697,7 @@ export function SettingsPanel({
                 </SettingsTabSection>
               ) : null}
 
-              {activeTab === "editing" ? (
+              {isShown("editing") ? (
                 <EditingSettingsTab
                   appSettings={appSettings}
                   disabled={isLoading || isSaving}
@@ -684,17 +712,17 @@ export function SettingsPanel({
                 />
               ) : null}
 
-              {activeTab === "storage" ? <StorageSettingsTab isGuest={isGuest} /> : null}
+              {isShown("storage") ? <StorageSettingsTab isGuest={isGuest} /> : null}
 
-              {activeTab === "system" ? <SystemSettingsTab /> : null}
+              {isShown("system") ? <SystemSettingsTab /> : null}
 
-              {activeTab === "shortcuts" ? <ShortcutsSettingsTab /> : null}
-              {activeTab === "video" ? <VideoSettingsTab /> : null}
-              {activeTab === "redundancy" ? <RedundancySettingsTab /> : null}
-              {activeTab === "lyrics" ? <LyricsSettingsTab /> : null}
-              {activeTab === "mcp" ? <McpSettingsTab /> : null}
+              {isShown("shortcuts") ? <ShortcutsSettingsTab /> : null}
+              {isShown("video") ? <VideoSettingsTab /> : null}
+              {isShown("redundancy") ? <RedundancySettingsTab /> : null}
+              {isShown("lyrics") ? <LyricsSettingsTab /> : null}
+              {isShown("mcp") ? <McpSettingsTab /> : null}
 
-              {activeTab === "diagnostics" ? (
+              {isShown("diagnostics") ? (
                 <section
                   className="lt-settings-tab-panel"
                   role="tabpanel"
@@ -705,7 +733,7 @@ export function SettingsPanel({
                 </section>
               ) : null}
 
-              {activeTab === "midiLearn" ? (
+              {isShown("midiLearn") ? (
                 <MidiLearnSettingsTab
                   layout={isMobileApp ? "list" : "table"}
                   isLoading={isLoading}

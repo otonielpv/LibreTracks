@@ -715,6 +715,7 @@
       "pressAgainToExit": "Tocando. Pressione voltar de novo para sair."
     },
     "settingsModal": {
+      "search": "Buscar nos ajustes…",
       "tabMidiLearn": "MIDI Learn",
       "tabMidi": "MIDI",
       "tabGeneral": "Geral",
@@ -1392,6 +1393,9 @@
     },
     "menu": {
       "groups": {
+        "lyricsCharts": "Letra e cifras",
+        "exportSubmenu": "Exportar",
+        "cues": "Cues",
         "song": "Música",
         "keyTempo": "Tom e andamento",
         "structure": "Estrutura",

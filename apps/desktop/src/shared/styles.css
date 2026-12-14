@@ -16047,3 +16047,26 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   font-size: 12px;
   cursor: pointer;
 }
+
+/* Settings search (useSettingsSearch): hidden = no match; the title heads each
+   panel while every tab is shown at once. */
+.lt-settings-search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 100%;
+  margin-bottom: 0.75rem;
+  box-sizing: border-box;
+}
+.lt-settings-tab-panels [data-lt-search-hidden] {
+  display: none !important;
+}
+.lt-settings-tab-panels [data-lt-search-title]::before {
+  content: attr(data-lt-search-title);
+  display: block;
+  margin-bottom: 0.5rem;
+  color: rgb(var(--lt-accent-rgb) / 0.82);
+  font: 700 10px/1 "Space Grotesk", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
