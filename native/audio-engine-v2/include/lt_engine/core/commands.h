@@ -293,6 +293,7 @@ struct CmdSetSongRegions {
         Frame       fade_out_frames = 0;
         int         voice_guide_count_style = -1;   // -1 = follow global
         bool        flows_into_next = false;        // medley: no pause at its end
+        Frame       crossfade_in_frames = 0;        // ver Region::crossfade_in_frames
     };
     Id song_id;
     std::vector<RegionUpdate> regions;
@@ -315,6 +316,7 @@ struct CmdSetSongClips {
         float fade_out_curve_y = 0.5f;
         Semitones semitones = 0;
         bool prerendered = false;   // ver Clip::prerendered
+        Id   owner_region_id;       // ver Clip::owner_region_id
     };
     Id song_id;
     std::vector<ClipUpdate> clips;
@@ -407,6 +409,7 @@ struct CmdUpsertSongTracks {
         float fade_out_curve_y = 0.5f;
         Semitones semitones = 0;
         bool prerendered = false;   // ver Clip::prerendered
+        Id   owner_region_id;       // ver Clip::owner_region_id
     };
     struct TrackUpdate {
         Id          id;

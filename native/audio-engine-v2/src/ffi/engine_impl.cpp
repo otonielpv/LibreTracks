@@ -3456,6 +3456,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         region.fade_out_frames = update.fade_out_frames;
                         region.voice_guide_count_style = update.voice_guide_count_style;
                         region.flows_into_next = update.flows_into_next;
+                        region.crossfade_in_frames = update.crossfade_in_frames;
                         song.regions.push_back(std::move(region));
                     }
                     changed = true;
@@ -3511,6 +3512,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         clip.fade_out_curve_y = update.fade_out_curve_y;
                         clip.semitones = update.semitones;
                         clip.prerendered = update.prerendered;
+                        clip.owner_region_id = update.owner_region_id;
                         by_track[update.track_id].push_back(std::move(clip));
                     }
 
@@ -3697,6 +3699,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         clip.fade_out_curve_y = update.fade_out_curve_y;
                         clip.semitones = update.semitones;
                         clip.prerendered = update.prerendered;
+                        clip.owner_region_id = update.owner_region_id;
                         by_track[update.track_id].push_back(std::move(clip));
                     }
                     for (auto& track : song.tracks) {
@@ -3741,6 +3744,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         region.fade_out_frames = update.fade_out_frames;
                         region.voice_guide_count_style = update.voice_guide_count_style;
                         region.flows_into_next = update.flows_into_next;
+                        region.crossfade_in_frames = update.crossfade_in_frames;
                         song.regions.push_back(std::move(region));
                     }
 
@@ -3880,6 +3884,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         clip.fade_out_curve_y = cu.fade_out_curve_y;
                         clip.semitones = cu.semitones;
                         clip.prerendered = cu.prerendered;
+                        clip.owner_region_id = cu.owner_region_id;
                         track.clips.push_back(std::move(clip));
                     }
                     std::sort(track.clips.begin(), track.clips.end(),
@@ -3917,6 +3922,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     region.fade_out_frames = update.fade_out_frames;
                     region.voice_guide_count_style = update.voice_guide_count_style;
                     region.flows_into_next = update.flows_into_next;
+                    region.crossfade_in_frames = update.crossfade_in_frames;
                     song.regions.push_back(std::move(region));
                 }
 

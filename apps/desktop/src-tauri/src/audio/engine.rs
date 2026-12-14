@@ -1109,6 +1109,7 @@ impl AudioController {
                     ),
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
+                    crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
                 })
                 .collect();
             engine.send_command(&EngineCommand::SetSongRegions {
@@ -1216,6 +1217,7 @@ impl AudioController {
                     fade_out_curve_y: FadeCurve::y_or_linear(clip.fade_out_curve) as f32,
                     semitones: 0,
                     prerendered: prerendered.contains(&clip.id),
+                    owner_region_id: clip.owner_region_id.clone(),
                 })
                 .collect();
             let regions = song
@@ -1247,6 +1249,7 @@ impl AudioController {
                     ),
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
+                    crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
                 })
                 .collect();
             let markers = song
@@ -1371,6 +1374,7 @@ impl AudioController {
                         fade_out_curve_y: FadeCurve::y_or_linear(clip.fade_out_curve) as f32,
                         semitones: 0,
                         prerendered: prerendered.contains(&clip.id),
+                        owner_region_id: clip.owner_region_id.clone(),
                     });
             }
 
@@ -1440,6 +1444,7 @@ impl AudioController {
                     ),
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
+                    crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
                 })
                 .collect();
             let markers = song
@@ -3799,6 +3804,7 @@ fn load_resolved_song(
     pitch_prerender::mark_prerendered_in_session_json(&mut project_value, &prerendered);
     mark_track_roles_in_session_json(&mut project_value, &runtime_song);
     mark_warp_segments_in_session_json(&mut project_value, song);
+    mark_crossfade_in_session_json(&mut project_value, &runtime_song);
     let project_json = project_value.to_string();
     if audio_debug_logging_enabled() {
         eprintln!(
@@ -4240,6 +4246,59 @@ fn region_voice_guide_count_style(region: &libretracks_core::SongRegion) -> i32 
 /// A song fade, in engine frames. The fade is set in the song's own seconds;
 /// with warp the runtime region is stretched, so the fade is stretched by the
 /// same ratio to keep covering the same music. Non-finite or negative = none.
+/// Longitud, en segundos de la línea de tiempo del motor, de la ventana de
+/// crossfade que abre `runtime.regions[index]` con la anterior. `None` si no
+/// tiene crossfade (o no se solapan).
+fn runtime_crossfade_window_seconds(runtime: &Song, index: usize) -> Option<f64> {
+    let previous = runtime.regions.get(index.checked_sub(1)?)?;
+    let (start, end) = libretracks_core::medley::crossfade_window(previous, runtime.regions.get(index)?)?;
+    Some(end - start)
+}
+
+/// `RegionUpdate::crossfade_in_frames` de la región con id `region.id` (plan
+/// crossfade, paso 04). Se calcula sobre la forma de trabajo YA con el tiempo
+/// del motor, que es lo que ve C++.
+fn region_crossfade_in_frames(
+    frame_rate: f64,
+    runtime: &Song,
+    region: &libretracks_core::SongRegion,
+) -> i64 {
+    runtime
+        .regions
+        .iter()
+        .position(|candidate| candidate.id == region.id)
+        .and_then(|index| runtime_crossfade_window_seconds(runtime, index))
+        .map_or(0, |seconds| seconds_to_frames(frame_rate, seconds))
+}
+
+/// Lo que el motor necesita saber de los crossfades en la sesión completa
+/// (`LoadSession`): la ventana de cada región entrante, en segundos del motor
+/// (sustituye al `crossfadeSeconds` en segundos de fuente, que no sigue el
+/// warp), y el dueño explícito de cada clip. Ver `Region::crossfade_in_frames`
+/// y `Clip::owner_region_id` en session.h.
+fn mark_crossfade_in_session_json(project: &mut serde_json::Value, runtime: &Song) {
+    if let Some(regions) = project.get_mut("regions").and_then(|value| value.as_array_mut()) {
+        for (index, value) in regions.iter_mut().enumerate() {
+            let Some(object) = value.as_object_mut() else { continue };
+            match runtime_crossfade_window_seconds(runtime, index) {
+                Some(seconds) => {
+                    object.insert("crossfadeSeconds".to_string(), serde_json::json!(seconds));
+                }
+                None => {
+                    object.remove("crossfadeSeconds");
+                }
+            }
+        }
+    }
+    if let Some(clips) = project.get_mut("clips").and_then(|value| value.as_array_mut()) {
+        for (value, clip) in clips.iter_mut().zip(&runtime.clips) {
+            if let (Some(owner), Some(object)) = (clip.owner_region_id.as_ref(), value.as_object_mut()) {
+                object.insert("ownerRegionId".to_string(), serde_json::Value::String(owner.clone()));
+            }
+        }
+    }
+}
+
 fn region_fade_frames(
     frame_rate: f64,
     region: &libretracks_core::SongRegion,
@@ -4473,6 +4532,53 @@ mod tests {
             video_clips: vec![],
             section_markers: vec![],
         }
+    }
+
+    fn crossfaded_song() -> Song {
+        let region = |id: &str, start: f64, end: f64, crossfade: Option<f64>| {
+            let mut value = serde_json::json!({
+                "id": id, "name": id, "startSeconds": start, "endSeconds": end,
+            });
+            if let Some(seconds) = crossfade {
+                value["crossfadeSeconds"] = serde_json::json!(seconds);
+            }
+            serde_json::from_value::<libretracks_core::SongRegion>(value)
+                .expect("a minimal region deserializes")
+        };
+        let mut song = song_for_signature();
+        song.duration_seconds = 10.0;
+        // Forma de trabajo: B empieza 2 s antes de que acabe A.
+        song.regions = vec![region("A", 0.0, 6.0, None), region("B", 4.0, 10.0, Some(2.0))];
+        song.clips[0].owner_region_id = Some("B".into());
+        song
+    }
+
+    // Plan crossfade, paso 04 (C4): lo que el motor lee de los crossfades.
+    #[test]
+    fn the_engine_receives_the_window_and_the_clip_owner() {
+        let song = crossfaded_song();
+        let runtime = song_with_warped_timeline(&song);
+        assert_eq!(region_crossfade_in_frames(48_000.0, &runtime, &song.regions[0]), 0);
+        assert_eq!(region_crossfade_in_frames(48_000.0, &runtime, &song.regions[1]), 96_000);
+
+        let mut value = serde_json::to_value(&runtime).expect("json");
+        mark_crossfade_in_session_json(&mut value, &runtime);
+        assert!(value["regions"][0].get("crossfadeSeconds").is_none());
+        assert_eq!(value["regions"][1]["crossfadeSeconds"], 2.0);
+        assert_eq!(value["clips"][0]["ownerRegionId"], "B");
+    }
+
+    // Sin crossfade el JSON que ve el motor no cambia (R2).
+    #[test]
+    fn a_session_without_crossfades_sends_no_new_fields() {
+        let mut song = crossfaded_song();
+        song.regions[1].crossfade_seconds = None;
+        song.clips[0].owner_region_id = None;
+        let runtime = song_with_warped_timeline(&song);
+        let before = serde_json::to_value(&runtime).expect("json");
+        let mut after = before.clone();
+        mark_crossfade_in_session_json(&mut after, &runtime);
+        assert_eq!(before, after);
     }
 
     #[test]

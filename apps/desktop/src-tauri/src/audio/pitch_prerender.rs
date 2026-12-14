@@ -201,7 +201,12 @@ pub fn plan(
             .iter()
             .zip(source_song.regions.iter())
             .find(|(runtime_region, _)| {
-                clip_start >= runtime_region.start_seconds - REGION_EDGE_EPSILON
+                // Plan crossfade (paso 04): dentro de una ventana dos regiones
+                // contienen al clip; el dueño explícito decide cuál.
+                clip.owner_region_id
+                    .as_deref()
+                    .map_or(true, |owner| owner == runtime_region.id)
+                    && clip_start >= runtime_region.start_seconds - REGION_EDGE_EPSILON
                     && clip_end <= runtime_region.end_seconds + REGION_EDGE_EPSILON
             });
         let Some((runtime_region, source_region)) = region else {

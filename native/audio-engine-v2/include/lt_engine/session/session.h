@@ -66,6 +66,11 @@ struct Clip {
     // lo manda por Direct y Bungee no le crea voz. Lo pone Rust solo en clips
     // que caben enteros en una región con warp.
     bool prerendered = false;
+    // Plan crossfade (paso 04): id de la región dueña del clip cuando está
+    // dentro de la ventana de un crossfade, donde la posición es ambigua
+    // (las dos canciones suenan a la vez). Vacío = el dueño es la región que
+    // cubre su posición, como siempre. Lo calcula Rust (Clip::owner_region_id).
+    Id owner_region_id;
 };
 
 // ---------------------------------------------------------------------------
@@ -306,6 +311,13 @@ struct Region {
     // La canción sigue de corrido en la siguiente (forma un medley con ella):
     // «pausa al final de la canción» y el vamp entre canciones no paran aquí.
     bool flows_into_next = false;
+
+    // Plan crossfade (paso 04): longitud en fotogramas de la ventana en la que
+    // esta región (la ENTRANTE) se solapa con la anterior; empieza en
+    // start_frame. 0 = sin crossfade. El motor ve siempre la forma de trabajo
+    // (regiones solapadas), nunca la de fichero. Va al final para no mover los
+    // inicializadores posicionales de Region.
+    Frame crossfade_in_frames = 0;
 };
 
 // ---------------------------------------------------------------------------

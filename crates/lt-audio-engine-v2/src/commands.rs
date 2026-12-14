@@ -470,6 +470,11 @@ pub struct RegionUpdate {
     /// al final de la canción ni el vamp entre canciones se paran aquí.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flows_into_next: bool,
+    /// Plan crossfade (paso 04): longitud en fotogramas de la ventana que abre
+    /// esta región al solaparse con la anterior (0 = sin crossfade). Ver
+    /// `Region::crossfade_in_frames` en session.h.
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub crossfade_in_frames: i64,
 }
 
 /// Un cambio de tono audible: desde `frame`, la región suena a `semitones`.
@@ -496,6 +501,10 @@ pub struct WarpSegmentUpdate {
 
 fn default_region_voice_guide_count_style() -> i32 {
     -1
+}
+
+fn is_zero_i64(value: &i64) -> bool {
+    *value == 0
 }
 
 fn is_false(value: &bool) -> bool {
@@ -533,6 +542,10 @@ pub struct ClipUpdate {
     /// en session.h.
     #[serde(default, skip_serializing_if = "is_false")]
     pub prerendered: bool,
+    /// Plan crossfade (paso 04): id de la región dueña del clip dentro de la
+    /// ventana de un crossfade. Ver `Clip::owner_region_id` en session.h.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_region_id: Option<String>,
 }
 
 /// A track in a `CmdUpsertSongTracks` command — full metadata plus its clips.
@@ -605,6 +618,10 @@ pub struct TrackClipUpdate {
     /// en session.h.
     #[serde(default, skip_serializing_if = "is_false")]
     pub prerendered: bool,
+    /// Plan crossfade (paso 04): id de la región dueña del clip dentro de la
+    /// ventana de un crossfade. Ver `Clip::owner_region_id` en session.h.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_region_id: Option<String>,
 }
 
 /// A source file referenced by an upsert. The engine registers + enqueues it

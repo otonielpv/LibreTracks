@@ -46,6 +46,19 @@ namespace {
 
 // Tramos de automatización de tempo de una región (ver session/warp_map.h).
 // Ausentes en sesiones y llamantes de antes: región con un solo ritmo.
+// Plan crossfade (paso 04): lectores tolerantes para los campos nuevos. Ausente,
+// `null` o de otro tipo = el valor neutro; un campo que una versión posterior
+// añada y esta no entienda nunca debe tumbar el comando.
+static std::string tolerant_string(const json& item, const char* key) {
+    const auto it = item.find(key);
+    return (it != item.end() && it->is_string()) ? it->get<std::string>() : std::string{};
+}
+
+static Frame tolerant_frame(const json& item, const char* key) {
+    const auto it = item.find(key);
+    return (it != item.end() && it->is_number()) ? it->get<Frame>() : static_cast<Frame>(0);
+}
+
 std::vector<PitchChangePoint> parse_pitch_changes(const json& item) {
     std::vector<PitchChangePoint> changes;
     auto it = item.find("pitch_changes");
@@ -390,6 +403,7 @@ EngineCommand command_from_json(const std::string& raw) {
             region.fade_out_frames = item.value("fade_out_frames", static_cast<Frame>(0));
             region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
             region.flows_into_next = item.value("flows_into_next", false);
+            region.crossfade_in_frames = tolerant_frame(item, "crossfade_in_frames");
             cmd.regions.push_back(std::move(region));
         }
         return cmd;
@@ -415,6 +429,7 @@ EngineCommand command_from_json(const std::string& raw) {
             clip.fade_out_curve_y = item.value("fade_out_curve_y", 0.5f);
             clip.semitones = item.value("semitones", static_cast<Semitones>(0));
             clip.prerendered = item.value("prerendered", false);
+            clip.owner_region_id = tolerant_string(item, "owner_region_id");
             cmd.clips.push_back(std::move(clip));
         }
         return cmd;
@@ -486,6 +501,7 @@ EngineCommand command_from_json(const std::string& raw) {
             clip.fade_out_curve_y = item.value("fade_out_curve_y", 0.5f);
             clip.semitones = item.value("semitones", static_cast<Semitones>(0));
             clip.prerendered = item.value("prerendered", false);
+            clip.owner_region_id = tolerant_string(item, "owner_region_id");
             cmd.clips.push_back(std::move(clip));
         }
         for (const auto& item : j.at("regions")) {
@@ -505,6 +521,7 @@ EngineCommand command_from_json(const std::string& raw) {
             region.fade_out_frames = item.value("fade_out_frames", static_cast<Frame>(0));
             region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
             region.flows_into_next = item.value("flows_into_next", false);
+            region.crossfade_in_frames = tolerant_frame(item, "crossfade_in_frames");
             cmd.regions.push_back(std::move(region));
         }
         for (const auto& item : j.at("markers")) {
@@ -580,6 +597,7 @@ EngineCommand command_from_json(const std::string& raw) {
                     clip.fade_out_curve_y = item.value("fade_out_curve_y", 0.5f);
                     clip.semitones = item.value("semitones", static_cast<Semitones>(0));
                     clip.prerendered = item.value("prerendered", false);
+                    clip.owner_region_id = tolerant_string(item, "owner_region_id");
                     track.clips.push_back(std::move(clip));
                 }
             }
@@ -610,6 +628,7 @@ EngineCommand command_from_json(const std::string& raw) {
                 region.fade_out_frames = item.value("fade_out_frames", static_cast<Frame>(0));
                 region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
                 region.flows_into_next = item.value("flows_into_next", false);
+                region.crossfade_in_frames = tolerant_frame(item, "crossfade_in_frames");
                 cmd.regions.push_back(std::move(region));
             }
         }

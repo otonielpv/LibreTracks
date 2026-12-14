@@ -104,6 +104,7 @@ fn upsert_song_tracks_json_shape_matches_cpp_parser() {
                 fade_out_curve_y: 0.5,
                 semitones: 0,
                 prerendered: false,
+                owner_region_id: None,
             }],
         }],
         sources: vec![SourceRef {
@@ -279,6 +280,7 @@ fn set_song_clips_round_trip() {
             fade_out_curve_y: 0.5,
             semitones: 0,
             prerendered: false,
+            owner_region_id: None,
         }],
     };
     let json = serde_json::to_string(&cmd).unwrap();
@@ -357,6 +359,7 @@ fn set_song_timeline_window_round_trip() {
             fade_out_curve_y: 0.5,
             semitones: 0,
             prerendered: false,
+            owner_region_id: None,
         }],
         regions: vec![RegionUpdate {
             id: "region_a".into(),
@@ -373,6 +376,7 @@ fn set_song_timeline_window_round_trip() {
             fade_out_frames: 0,
             voice_guide_count_style: -1,
             flows_into_next: false,
+            crossfade_in_frames: 0,
         }],
         markers: vec![MarkerUpdate {
             id: "section_a".into(),
@@ -836,6 +840,7 @@ fn set_song_regions_round_trips_region_updates() {
             fade_out_frames: 9_600,
             voice_guide_count_style: 1,
             flows_into_next: false,
+            crossfade_in_frames: 0,
         }],
     };
     assert_eq!(round_trip_type(&cmd), "SetSongRegions");
@@ -1033,6 +1038,7 @@ fn region_update_carries_warp_segments_only_when_present() {
         fade_out_frames: 0,
         voice_guide_count_style: -1,
         flows_into_next: false,
+        crossfade_in_frames: 0,
     };
     // Sin automatización no se escribe: el motor sigue con su ritmo único.
     let json = serde_json::to_value(&region).unwrap();

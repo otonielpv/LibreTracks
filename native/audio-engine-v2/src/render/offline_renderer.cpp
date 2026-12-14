@@ -309,7 +309,7 @@ SourceWindow clip_source_window(const Track& track,
     double lo = off0 * k_min;
     double hi = off1 * k_max;
     // Automatización de tempo: el mapa da los extremos exactos.
-    if (warp_map_region_at(song, overlap_start) || warp_map_region_at(song, overlap_end - 1)) {
+    if (warp_map_region_at(song, clip, overlap_start) || warp_map_region_at(song, clip, overlap_end - 1)) {
         const double m0 = clip_source_offset_frames(song, clip, overlap_start, 1.0);
         const double m1 = clip_source_offset_frames(song, clip, overlap_end, 1.0);
         lo = std::min(lo, std::min(m0, m1));

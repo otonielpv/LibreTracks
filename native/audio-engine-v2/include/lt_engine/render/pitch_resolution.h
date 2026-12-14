@@ -10,6 +10,11 @@ constexpr Semitones kMaxSupportedPitchSemitones = 12;
 
 Semitones clamp_supported_semitones(Semitones semitones) noexcept;
 Semitones resolve_region_transpose(const Song& song, Frame timeline_frame) noexcept;
+// Igual, pero la región es la DUEÑA del clip (region_of_clip): dentro de la
+// ventana de un crossfade el clip de la entrante usa la transposición de la
+// entrante aunque `region_at_frame` devuelva la saliente.
+Semitones resolve_region_transpose(const Song& song, const Clip& clip,
+                                   Frame timeline_frame) noexcept;
 Semitones resolve_effective_semitones(const Track& track,
                                       const Clip& clip,
                                       const Song& song,
@@ -93,6 +98,9 @@ bool is_neutral_warp(const Track& track,
 // region start. Returns 1.0 (= no warp) when warp is disabled, when the
 // source BPM is missing/invalid, or when no region covers `timeline_frame`.
 double resolve_warp_time_ratio(const Song& song, Frame timeline_frame) noexcept;
+// Por dueño del clip (region_of_clip). Sin owner_region_id es idéntica.
+double resolve_warp_time_ratio(const Song& song, const Clip& clip,
+                               Frame timeline_frame) noexcept;
 
 // First region in `song` whose [start_frame, end_frame) contains `frame`,
 // or nullptr if no region covers it. Linear scan — regions are typically a
@@ -101,9 +109,20 @@ double resolve_warp_time_ratio(const Song& song, Frame timeline_frame) noexcept;
 // region as the playhead.
 const Region* region_at_frame(const Song& song, Frame frame) noexcept;
 
+// Plan crossfade (paso 04). Hasta dos regiones que contienen `frame`
+// (saliente primero, entrante después); devuelve cuántas (0, 1 o 2). Sin
+// asignaciones: `out` es del llamador.
+int regions_at_frame(const Song& song, Frame frame, const Region* out[2]) noexcept;
+
+// La región DUEÑA de `clip` en `frame`: la de `clip.owner_region_id` si la
+// lleva y existe, y si no la que cubre la posición (`region_at_frame`). Fuera
+// de una ventana de crossfade es siempre la posicional.
+const Region* region_of_clip(const Song& song, const Clip& clip, Frame frame) noexcept;
+
 // ── Automatización de tempo (session/warp_map.h) ─────────────────────────
 // Región con warp y tramos de automatización que cubre `frame`, o nullptr.
 const Region* warp_map_region_at(const Song& song, Frame frame) noexcept;
+const Region* warp_map_region_at(const Song& song, const Clip& clip, Frame frame) noexcept;
 
 // Fotogramas de fuente que el clip consume desde su arranque hasta
 // `timeline_frame`. Con automatización, por el mapa de su región (el ritmo
@@ -118,5 +137,7 @@ double clip_source_offset_frames(const Song& song, const Clip& clip,
 // varía con el cabezal; aquí se usa el del inicio de la región para que mover
 // el cabezal no parezca un cambio de mapeo (y no rehaga las voces).
 double stable_warp_ratio(const Song& song, Frame timeline_frame, double ratio) noexcept;
+double stable_warp_ratio(const Song& song, const Clip& clip, Frame timeline_frame,
+                         double ratio) noexcept;
 
 } // namespace lt

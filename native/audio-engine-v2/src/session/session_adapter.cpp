@@ -248,6 +248,7 @@ Result<Session> session_from_project_json(const std::string& project_json,
                         read_fade_curve(jclip, "fade_out_curve", "fadeOutCurve", clip.fade_out_curve_x, clip.fade_out_curve_y);
                         clip.semitones = value_any<Semitones>(jclip, "semitones", "transposeSemitones", 0);
                         clip.prerendered = value_any<bool>(jclip, "prerendered", "prerendered", false);
+                        clip.owner_region_id = value_any<std::string>(jclip, "owner_region_id", "ownerRegionId", std::string{});
 
                         if (!clip.id.empty() && !clip.source_id.empty()) {
                             ensure_source(session, clip.source_id, file_path.empty() ? clip.source_id : file_path);
@@ -385,6 +386,11 @@ Result<Session> session_from_project_json(const std::string& project_json,
                                 + seconds_to_frames(duration_s, engine_sample_rate);
                     }
                     region.transpose_semitones = value_any<Semitones>(jr, "transpose_semitones", "transposeSemitones", 0);
+                    // Crossfade con la anterior (SongRegion.crossfadeSeconds, forma
+                    // de trabajo): longitud de la ventana que abre esta región.
+                    region.crossfade_in_frames = std::max<Frame>(0, seconds_to_frames(
+                        value_any<double>(jr, "crossfade_seconds", "crossfadeSeconds", 0.0),
+                        engine_sample_rate));
                     region.warp_enabled = value_any<bool>(jr, "warp_enabled", "warpEnabled", false);
                     region.warp_source_bpm = value_any<double>(jr, "warp_source_bpm", "warpSourceBpm", 0.0);
                     // Cambios de tono audibles: Rust los añade en segundos de la
