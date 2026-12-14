@@ -103,6 +103,32 @@ pub fn shift_timeline_from(
             marker.start_seconds = shifted(marker.start_seconds, delta_frames);
         }
     }
+    trim_clip_rounding_overshoot(song);
+}
+
+/// Mover redondea el inicio de los clips y los dos extremos de las regiones a
+/// la cuadrícula, pero no la duración de los clips: un clip que llegaba justo
+/// al final de su canción puede acabar hasta un par de fotogramas (~40 µs)
+/// pasado el final, y el validador estricto lo rechaza («un clip no puede
+/// atravesar el límite entre dos canciones»). Se recorta ese sobrante, nunca
+/// más de `MAX_ROUNDING_FRAMES`.
+fn trim_clip_rounding_overshoot(song: &mut Song) {
+    const MAX_ROUNDING_FRAMES: f64 = 2.0;
+    let tolerance = MAX_ROUNDING_FRAMES / GRID_RATE;
+    let regions: Vec<(f64, f64)> =
+        song.regions.iter().map(|r| (r.start_seconds, r.end_seconds)).collect();
+    for clip in &mut song.clips {
+        let start = clip.timeline_start_seconds;
+        let end = start + clip.duration_seconds;
+        let overshoot = regions
+            .iter()
+            .filter(|(from, to)| start >= *from && start < *to)
+            .map(|(_, to)| end - to)
+            .fold(f64::INFINITY, f64::min);
+        if overshoot > 1e-9 && overshoot <= tolerance {
+            clip.duration_seconds -= overshoot;
+        }
+    }
 }
 
 /// Un crossfade con su unión resuelta: la entrante, la saliente y los

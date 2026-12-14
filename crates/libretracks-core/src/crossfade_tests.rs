@@ -312,3 +312,32 @@ fn outgoing_markers_in_the_window_are_listed_and_empty_without_crossfade() {
     plain.section_markers.push(song.section_markers.last().unwrap().clone());
     assert!(outgoing_markers_in_windows(&plain).is_empty());
 }
+
+/// Caso real (TestLetras2): regiones y clips con extremos fuera de la
+/// cuadrícula, un clip que ocupa su canción entera. Mover redondea el inicio
+/// del clip y el final de la región por separado: el clip no puede acabar
+/// pasado el final de su canción ni en la forma de trabajo ni al colapsar.
+#[test]
+fn a_clip_filling_an_off_grid_song_still_validates_after_expand_and_collapse() {
+    let mut full = clip("full", 1591.3302059130874);
+    full["durationSeconds"] = json!(322.2857142857143);
+    let file = build(
+        vec![
+            region("a", 957.3325446120472, 1333.5741772651054, None),
+            region("b", 1333.5741772651054, 1589.4840590440836, Some(4.0)),
+            region("c", 1591.3302059130874, 1913.615920198812, None),
+        ],
+        vec![clip("a1", 960.0), clip("b1", 1334.0), full],
+    );
+    let mut file = file;
+    file.regions[2].medley = None;
+    file.tempo_markers.clear();
+    file.time_signature_markers.clear();
+    file.section_markers.clear();
+    file.duration_seconds = 2000.0;
+    crate::validate_song(&file).expect("la forma de fichero valida");
+    let mut working = file.clone();
+    expand_crossfades(&mut working);
+    validate_working_song(&working).expect("la de trabajo valida");
+    crate::validate_song(&collapse_crossfades(&working)).expect("al colapsar vuelve a validar");
+}
