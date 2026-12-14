@@ -434,6 +434,19 @@ A medley is several songs that play **straight through**: inside the medley, "Pa
 
 It is all one undo step. Medley songs show a "Medley: name" tag in the Setlist and compact views. On a phone the assistant turns to portrait while it is open. From the menu of any of them: **Edit medley** (reopens the assistant with its songs) or **Undo medley** (they stop playing straight through; their sections, keys and tempos stay).
 
+### Crossfade between medley songs
+
+Inside a medley, the next song can start **while the previous one is still ending**, so both play at once and fade across (equal-power curve, no dip in level).
+
+1. Right-click a medley song → **Overlap with next: N s** (0.5 to 30 s, never more than half of either song). Use **Apply to the whole medley** to set every join at once.
+2. The window shows on the ruler as a shaded band. The songs after it move earlier by N seconds; it is one undo step. **Remove the overlap** puts them back.
+3. Everything follows the incoming song inside the window: click, voice guide, markers, MIDI, cues and lyrics. The outgoing song only contributes its audio and its master fade. A jump or "next song" inside the window lands on the incoming song and silences the outgoing one.
+4. You get a heads-up (never a block) if the tempos differ by more than 8%, if outgoing markers fall in the window, or if the window is longer than the outgoing song's last section.
+5. **Render audio** sounds the same as live.
+6. On phones and tablets the overlap is reduced automatically to save CPU; change it in Settings → Playback → *Crossfade on low-end devices*.
+
+**Older versions:** a session with crossfades opens in a previous version without error and plays gapless (no overlap). If it is saved there, LibreTracks restores the crossfades the next time it opens it, from the `.ltcrossfade.json` file next to the session, and tells you how many; if songs were moved in between, it lists the joins that could not be restored. Keep that file with the session when copying it.
+
 ### The song map
 
 Each block is a section, with its colour and bar count. The playing block fills as it goes and the next one is marked. Cues show as labels at the bottom of the waveform and key changes as a lilac mark. Right-clicking a block opens the DAW's section menu, and the arrangement picker sits over the waveform.

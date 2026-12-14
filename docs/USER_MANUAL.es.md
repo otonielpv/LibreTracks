@@ -436,6 +436,19 @@ Un medley son varias canciones que suenan **de corrido**: dentro del medley, «P
 
 Todo es un solo paso de deshacer. Las canciones del medley llevan la etiqueta «Medley: nombre» en la Vista Setlist y en la compacta. En el teléfono el asistente se pone en vertical mientras está abierto. Desde el menú de una de ellas: **Editar medley** (vuelve a abrir el asistente con sus canciones) o **Deshacer medley** (dejan de sonar de corrido; las secciones, tonos y tempos que tengan se quedan).
 
+### Crossfade entre canciones de un medley
+
+Dentro de un medley, la siguiente canción puede empezar **mientras la anterior aún acaba**: suenan a la vez y se funden (curva de potencia constante, sin bajón de nivel).
+
+1. Clic derecho en una canción del medley → **Solapar con la siguiente: N s** (de 0,5 a 30 s, nunca más de la mitad de cualquiera de las dos). **Aplicar a todo el medley** fija todas las uniones de golpe.
+2. La ventana se ve en la regla como una banda sombreada. Las canciones posteriores se adelantan N segundos; es un solo paso de deshacer. **Quitar el solape** las devuelve a su sitio.
+3. Dentro de la ventana todo sigue a la canción entrante: click, voz guía, marcas, MIDI, cues y letra. La saliente solo aporta su audio y su fundido de máster. Un salto o «siguiente canción» dentro de la ventana aterriza en la entrante y silencia la saliente.
+4. Recibes un aviso (nunca un bloqueo) si los tempos difieren más de un 8 %, si hay marcas de la saliente en la ventana o si la ventana es más larga que la última sección de la saliente.
+5. **Renderizar audio** suena igual que en directo.
+6. En teléfonos y tablets el solape se reduce solo para ahorrar CPU; se cambia en Ajustes → Reproducción → *Crossfade en gama baja*.
+
+**Versiones anteriores:** una sesión con crossfades abre en una versión anterior sin error y suena seguida (sin solape). Si se guarda allí, LibreTracks restaura los crossfades la próxima vez que la abra, desde el fichero `.ltcrossfade.json` junto a la sesión, y te dice cuántos; si entre medias se movieron canciones, lista las uniones que no se pudieron restaurar. Al copiar la sesión, lleva ese fichero con ella.
+
 ### El mapa de la canción
 
 Cada bloque es una sección, con su color y sus compases. El bloque que suena se rellena según avanza y el siguiente queda marcado. Los avisos se ven como etiquetas en la parte baja de la onda y los cambios de nota como una marca lila. El clic derecho en un bloque abre el menú de sección de la DAW, y sobre la onda puedes elegir el arreglo de la canción.
