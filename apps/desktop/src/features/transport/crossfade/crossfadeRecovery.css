@@ -1,0 +1,26 @@
+.lt-crossfade-recovery {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(640px, 92vw);
+  padding: 10px 14px;
+  border-radius: 6px;
+  color: rgb(var(--lt-c-ffffff, 255 255 255));
+  background: rgb(var(--lt-c-2b6cb0, 43 108 176));
+  font-size: 13px;
+}
+.lt-crossfade-recovery p { margin: 0; }
+.lt-crossfade-recovery button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}

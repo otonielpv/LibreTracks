@@ -472,6 +472,17 @@ fn write_region_package(
 ) -> Result<SongPackageExport, ProjectError> {
     let include_audio = !matches!(audio_mode, crate::SessionPackageAudio::Referenced);
     let mut prepared_sample_rate: Option<u32> = None;
+    // Plan crossfade (paso 10): se exporta desde la forma de FICHERO, sin
+    // solapes, para que los clips de la saliente que caen en la ventana no
+    // viajen con la entrante. El manifiesto nunca lleva el crossfade (una
+    // canción suelta no tiene saliente).
+    let file_form;
+    let song = if song.regions.iter().any(|region| region.crossfade_seconds.is_some()) {
+        file_form = libretracks_core::crossfade::collapse_crossfades(song);
+        &file_form
+    } else {
+        song
+    };
     let region = song
         .regions
         .iter()
@@ -1881,6 +1892,51 @@ mod tests {
         }];
         assert_eq!(song_time_signature_at(&s, 4.0), "4/4");
         assert_eq!(song_time_signature_at(&s, 10.0), "3/4");
+    }
+
+    /// Plan crossfade, paso 10 (C6): una canción suelta de un medley con
+    /// crossfade se exporta sin él, con SUS clips y sin los de la saliente que
+    /// caen en la ventana, y se importa limpia.
+    #[test]
+    fn a_song_package_of_a_crossfaded_song_carries_no_crossfade_and_no_outgoing_clips() {
+        let dir = tempdir().expect("tempdir");
+        let mut file_form = song();
+        file_form.duration_seconds = 100.0;
+        file_form.regions = vec![region("a", "A", 0.0, 40.0), region("b", "B", 40.0, 80.0)];
+        for r in &mut file_form.regions {
+            r.medley = Some("M".into());
+        }
+        file_form.regions[1].crossfade_seconds = Some(4.0);
+        // Un clip de A dentro de lo que será la ventana (37 s) y uno de B (45 s).
+        file_form.clips = vec![clip("a-late", "t1", 37.0, 2.0), clip("b-1", "t1", 45.0, 4.0)];
+        file_form.section_markers.clear();
+        let mut working = file_form.clone();
+        libretracks_core::crossfade::expand_crossfades(&mut working);
+        assert!(working.regions[1].start_seconds < working.regions[0].end_seconds);
+
+        let package_path = dir.path().join("b.ltpkg");
+        export_region_as_package(dir.path(), dir.path(), &working, "b", &package_path, false)
+            .expect("export B");
+        let empty = Song {
+            tracks: vec![],
+            clips: vec![],
+            regions: vec![],
+            section_markers: vec![],
+            ..song()
+        };
+        let result = import_song_package(
+            dir.path(),
+            &empty,
+            &package_path,
+            0.0,
+            SongImportTrackMode::default(),
+        )
+        .expect("import B");
+        assert_eq!(result.song.regions.len(), 1);
+        assert_eq!(result.song.regions[0].crossfade_seconds, None);
+        let ids: Vec<&str> = result.song.clips.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(result.song.clips.len(), 1, "solo el clip de B: {ids:?}");
+        assert!(validate_song(&result.song).is_ok());
     }
 
     #[test]

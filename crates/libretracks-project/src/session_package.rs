@@ -1633,6 +1633,45 @@ mod tests {
     }
 
     /// A two-song session so we can prove every region survives the round trip.
+    /// Plan crossfade, paso 10 (C6): un `.ltset` de un medley con crossfade lo
+    /// conserva y, al reimportarlo, la sesión es idéntica (forma de trabajo).
+    #[test]
+    fn a_set_package_keeps_the_crossfade_of_its_internal_joins() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut song = session();
+        song.regions[0].medley = Some("M".into());
+        song.regions[1].medley = Some("M".into());
+        song.regions[1].crossfade_seconds = Some(4.0);
+        libretracks_core::crossfade::expand_crossfades(&mut song);
+        assert!(song.regions[1].start_seconds < song.regions[0].end_seconds);
+
+        let package_path = dir.path().join("set.ltset");
+        export_session_as_package_with_audio(
+            dir.path(),
+            dir.path(),
+            &song,
+            &[],
+            &package_path,
+            SessionPackageAudio::Referenced,
+            |_, _| {},
+        )
+        .expect("export");
+        let target = tempfile::tempdir().expect("target");
+        let extracted =
+            extract_session_package(&target.path().join("Set"), &package_path, |_, _| {})
+                .expect("extract");
+        let json = fs::read_to_string(&extracted.song_file).expect("session file");
+        assert!(json.contains("crossfadeSeconds"), "la unión viaja");
+        let loaded = crate::load_song_from_file(&extracted.song_file).expect("load");
+        let spans = |s: &Song| {
+            s.regions
+                .iter()
+                .map(|r| (r.id.clone(), r.start_seconds, r.end_seconds, r.crossfade_seconds))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(spans(&loaded), spans(&song));
+    }
+
     fn session() -> Song {
         Song {
             id: "set".into(),

@@ -793,8 +793,14 @@ impl DesktopSession {
         let folder_access = crate::platform::macos_bookmarks::acquire_folder(app, &song_dir);
 
         emit_project_load_progress(app, 5, "Leyendo archivo de proyecto...".into(), 0, 0, 0, 0);
-        let mut song = load_song_from_file(&song_file)?;
+        let (mut song, crossfade_recovery) =
+            libretracks_project::load_song_from_file_with_recovery(&song_file)?;
         heal_song_duration_for_regions(&mut song);
+        // Plan crossfade, paso 10: lo que una versión vieja descartó y se pudo
+        // (o no) recuperar del libro. El frontend lo muestra con «Entendido».
+        if !crossfade_recovery.is_empty() {
+            let _ = tauri::Emitter::emit(app, "session:crossfade-recovery", &crossfade_recovery);
+        }
 
         emit_project_load_progress(app, 10, "Proyecto leido.".into(), 0, 0, 0, 0);
         // Align the engine rate with this session's audio BEFORE registering

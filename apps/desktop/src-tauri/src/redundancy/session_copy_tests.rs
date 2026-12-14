@@ -340,3 +340,41 @@ fn the_details_read_the_main_song_document() {
     let lines = explain(&served.song_document, &other);
     assert!(lines.iter().any(|line| line.contains("durationSeconds")), "{lines:?}");
 }
+
+/// Plan crossfade, paso 10 (C8): el principal sirve la forma de FICHERO (sin
+/// solapes) aunque tenga un medley con crossfade en memoria, y el respaldo, al
+/// abrirla, vuelve a la misma forma de trabajo: no hay divergencia.
+#[test]
+fn a_crossfaded_medley_is_served_as_file_form_and_reopens_identical() {
+    let main = main_session();
+    let mut song = main.song.clone();
+    let mut a = song.regions[0].clone();
+    a.id = "a".into();
+    a.end_seconds = 40.0;
+    let mut b = a.clone();
+    b.id = "b".into();
+    b.start_seconds = 40.0;
+    b.end_seconds = 80.0;
+    b.crossfade_seconds = Some(4.0);
+    a.medley = Some("M".into());
+    b.medley = Some("M".into());
+    song.regions = vec![a, b];
+    song.clips.clear();
+    libretracks_core::crossfade::expand_crossfades(&mut song);
+    assert!(song.regions[1].start_seconds < song.regions[0].end_seconds);
+
+    let served = build_manifest("Domingo", &song, &main.dir, "session.ltsession").unwrap();
+    let raw: serde_json::Value = serde_json::from_str(&served.song_document).unwrap();
+    assert_eq!(raw["regions"][1]["startSeconds"], 40.0, "en el fichero van pegadas");
+    assert_eq!(raw["regions"][1]["crossfadeSeconds"], 4.0);
+
+    // El seguidor guarda el documento tal cual y lo abre como cualquier sesión.
+    let follower = tempfile::tempdir().unwrap();
+    let file = follower.path().join("session.ltsession");
+    fs::write(&file, &served.song_document).unwrap();
+    let reopened = libretracks_project::load_song_from_file(&file).unwrap();
+    assert_eq!(
+        reopened.regions.iter().map(|r| (r.start_seconds, r.end_seconds, r.crossfade_seconds)).collect::<Vec<_>>(),
+        song.regions.iter().map(|r| (r.start_seconds, r.end_seconds, r.crossfade_seconds)).collect::<Vec<_>>(),
+    );
+}

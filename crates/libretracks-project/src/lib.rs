@@ -1,6 +1,7 @@
 //! Persistencia y operaciones de proyecto.
 
 pub mod cover;
+pub mod crossfade_book;
 pub mod cue_library;
 pub mod eq_presets;
 pub mod rhythm_library;
@@ -60,8 +61,9 @@ pub use session_sample_rate::{
     plan_sample_rate, profile_sample_rates, read_sample_rate, SampleRatePlan,
     SessionSampleRateProfile,
 };
+pub use crossfade_book::{CrossfadeBook, CrossfadeJunction, CrossfadeRecovery};
 pub use song_store::{
-    create_song_folder, load_song, load_song_from_file, save_song, save_song_to_file,
+    create_song_folder, load_song, load_song_from_file, load_song_from_file_with_recovery, save_song, save_song_to_file,
     serialize_song_document, song_file_path, ProjectError, SONG_FILE_NAME,
 };
 pub use waveform::{

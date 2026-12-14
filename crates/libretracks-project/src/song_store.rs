@@ -16,7 +16,7 @@ pub const SONG_FILE_NAME: &str = "song.ltsession";
 /// field defaults to empty) but to make an older app REFUSE a v8 document:
 /// otherwise it would open a session with video and save it back without
 /// the clips.
-const SONG_FORMAT_VERSION: u32 = 8;
+pub(crate) const SONG_FORMAT_VERSION: u32 = 8;
 
 /// A song without video is written as v7 so that 1.12.x still opens it: a
 /// session made in 1.13 and moved to a device one release behind was refused
@@ -177,6 +177,11 @@ pub fn save_song_to_file(
     // Todo o nada: `fs::write` vacia el fichero antes de escribir, y un
     // pendrive quitado justo despues de guardar dejo una sesion de 0 bytes.
     crate::atomic_write::write_file_atomically(song_file, json.as_bytes())?;
+    // Libro de crossfades (D13): defensa contra una versión vieja que guarde
+    // encima sin conocer el campo. Es best-effort: no impide guardar.
+    if let Err(error) = crate::crossfade_book::write_book(song_file, song) {
+        eprintln!("[crossfade] no se pudo escribir el libro: {error}");
+    }
 
     Ok(song_file.to_path_buf())
 }
@@ -225,11 +230,41 @@ pub fn load_song(song_dir: impl AsRef<Path>) -> Result<Song, ProjectError> {
 }
 
 pub fn load_song_from_file(song_file: impl AsRef<Path>) -> Result<Song, ProjectError> {
+    load_song_from_file_with_recovery(song_file).map(|(song, _)| song)
+}
+
+/// [`load_song_from_file`] devolviendo también qué crossfades se recuperaron del
+/// libro (`.ltcrossfade.json`) y cuáles no pudieron recuperarse (D13).
+pub fn load_song_from_file_with_recovery(
+    song_file: impl AsRef<Path>,
+) -> Result<(Song, crate::crossfade_book::CrossfadeRecovery), ProjectError> {
+    let song_file = song_file.as_ref();
     let json = fs::read_to_string(song_file)?;
     let mut song = parse_song_document(&json, SONG_FORMAT_VERSION)?;
+    // Lo que una versión vieja descartó al guardar se restaura del libro, en
+    // forma de fichero y antes de expandir. Nunca impide abrir la sesión.
+    let recovery = match crate::crossfade_book::read_book(song_file) {
+        Some(book) => {
+            let mut candidate = song.clone();
+            let report = crate::crossfade_book::recover_from_book(&mut candidate, &book);
+            if !report.recovered.is_empty()
+                && libretracks_core::validate_song(&candidate).is_ok()
+            {
+                song = candidate;
+                report
+            } else {
+                // Nada restaurable, o la restauración no valida: se abre tal cual.
+                crate::crossfade_book::CrossfadeRecovery {
+                    recovered: Vec::new(),
+                    dropped: report.dropped,
+                }
+            }
+        }
+        None => Default::default(),
+    };
     // Forma de fichero → forma de trabajo (no-op sin crossfades).
     libretracks_core::crossfade::expand_crossfades(&mut song);
-    Ok(song)
+    Ok((song, recovery))
 }
 
 /// Parse a song document written by a version of the app whose newest format

@@ -307,6 +307,15 @@ mod tests {
         assert_eq!(access("whatever"), None);
     }
 
+    /// Plan crossfade, paso 10 (C7): el comando está clasificado como edición.
+    #[test]
+    fn set_song_crossfade_is_an_edit_a_guest_without_permission_cannot_run() {
+        assert_eq!(access("set_song_crossfade"), Some(ProxyAccess::Edit));
+        assert!(gate(Role::Viewer, "set_song_crossfade").is_err());
+        assert!(gate(Role::Controller, "set_song_crossfade").is_err());
+        assert!(gate(Role::Editor, "set_song_crossfade").is_ok());
+    }
+
     #[test]
     fn every_dispatched_command_has_a_role() {
         for command in PROXIED_COMMANDS {
