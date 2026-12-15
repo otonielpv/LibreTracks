@@ -6,6 +6,7 @@
   "description": "Editor y reproductor multitrack con escritorio Tauri y control remoto web.",
   "workspaces": [
     "apps/*",
+    "!apps/ig-autoreply",
     "packages/*"
   ],
   "scripts": {
