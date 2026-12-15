@@ -1,0 +1,26 @@
+name = "libretracks-ig-autoreply"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Rellena database_id con el que imprime `wrangler d1 create libretracks-ig-autoreply`.
+[[d1_databases]]
+binding = "DB"
+database_name = "libretracks-ig-autoreply"
+database_id = "6c7a1cd3-51ae-4265-b341-65ba7e956383"
+migrations_dir = "migrations"
+
+[vars]
+# ID de tu cuenta profesional de Instagram (el "Instagram account ID" de API Setup).
+IG_ACCOUNT_ID = "17841441574245365"
+GRAPH_VERSION = "v27.0"
+# Unified login (lo que da Meta a las apps nuevas): graph.facebook.com y token de usuario del sistema.
+# Con Instagram Login clásico sería "https://graph.instagram.com" (y entonces el cron renueva el token).
+GRAPH_HOST = "https://graph.facebook.com"
+
+# Renueva el token de larga duración cada lunes (caduca a los 60 días; solo
+# se puede renovar con más de 24 h de antigüedad).
+[triggers]
+crons = ["17 5 * * 1"]
+
+# Secretos (wrangler secret put ...): IG_APP_SECRET, IG_VERIFY_TOKEN,
+# IG_ACCESS_TOKEN, STATS_SECRET
