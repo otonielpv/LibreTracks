@@ -169,7 +169,7 @@
     {
       "name": "set_track_mix",
       "title": "Set mix",
-      "description": "Volume in dB (db absolute, deltaDb relative to now; up to +10, -90 or less = silent), pan -1..1, mute and solo for one or many tracks at once, as ONE undo step. Output routing is not available.",
+      "description": "Volume in dB (db absolute, deltaDb relative to now; up to +10, -90 or less = silent), pan -1..1, mute, solo and output routing (audioTo) for one or many tracks at once, as ONE undo step. audioTo: 'master', 'monitor', 'inherit' (tracks inside a folder) or physical outputs counted from 0: 'ext:0' (mono, output 1) or 'ext:2-3' (stereo pair, outputs 3/4).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -203,6 +203,10 @@
                 },
                 "solo": {
                   "type": "boolean"
+                },
+                "audioTo": {
+                  "type": "string",
+                  "description": "Output route: master, monitor, inherit, ext:N or ext:N-M (0-based)."
                 }
               },
               "required": [

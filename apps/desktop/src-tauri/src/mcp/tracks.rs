@@ -1,7 +1,8 @@
 //! Tracks and mix for the assistant (plan mcp-server, step 06): pure
 //! planners like `plans.rs`. Volumes come in dB and leave as the gain the
 //! command takes; names are resolved before anything runs, so a bad name in
-//! a batch changes nothing. Output routing and audio devices are not here.
+//! a batch changes nothing. Track output routing (`audioTo`) is in
+//! `set_track_mix`; audio devices are not here.
 
 use libretracks_core::model::{Song, SongRegion, Track, TrackKind};
 use libretracks_core::track_eq::{
@@ -78,6 +79,29 @@ fn fader_db(db: f64) -> Result<f64, ToolResult> {
         return fail(format!("A track volume goes up to +{:.0} dB (got {db})", top));
     }
     Ok(db.max(MIN_FADER_DB))
+}
+
+/// Output route: `master`, `monitor`, `inherit` (only inside a folder),
+/// `ext:N` (mono output, 0-based) or `ext:N-M` (stereo pair, M = N + 1).
+fn parse_route(raw: &Value, track: &Track) -> Result<String, String> {
+    let route = raw.as_str().map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+    let channel = |s: &str| s.parse::<u32>().ok().filter(|n| *n < 64);
+    let valid = match route.as_str() {
+        "master" | "monitor" => true,
+        "inherit" => track.parent_track_id.is_some(),
+        _ => match route.strip_prefix("ext:") {
+            Some(rest) => match rest.split_once('-') {
+                Some((a, b)) => matches!((channel(a), channel(b)), (Some(a), Some(b)) if b == a + 1),
+                None => channel(rest).is_some(),
+            },
+            None => false,
+        },
+    };
+    if valid {
+        Ok(route)
+    } else {
+        Err("audioTo must be 'master', 'monitor', 'inherit' (tracks inside a folder only), 'ext:N' (mono output, counting from 0) or 'ext:N-M' (consecutive pair, e.g. 'ext:2-3' = outputs 3/4)".into())
+    }
 }
 
 // ---- tracks ----------------------------------------------------------------------
@@ -276,9 +300,6 @@ pub fn set_track_mix(song: &Song, args: &Value) -> Planned {
     let mut shown = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for item in list {
-        if item.get("audioTo").is_some() || item.get("output").is_some() {
-            return fail("Output routing is not available to the assistant: change it in the app");
-        }
         let name = text(item, "track")?;
         let track = track_of(song, region, name)?;
         if seen.contains(&track.id) {
@@ -315,8 +336,13 @@ pub fn set_track_mix(song: &Song, args: &Value) -> Planned {
                 row[key] = json!(flag);
             }
         }
+        if let Some(route) = item.get("audioTo") {
+            let route = parse_route(route, track).map_err(|m| ToolResult::error(format!("'{name}': {m}")))?;
+            command["audioTo"] = json!(route);
+            row["audioTo"] = json!(route);
+        }
         if command.as_object().is_some_and(|o| o.len() == 1) {
-            return fail(format!("'{name}': nothing to change (give db, deltaDb, pan, mute or solo)"));
+            return fail(format!("'{name}': nothing to change (give db, deltaDb, pan, mute, solo or audioTo)"));
         }
         steps.push(("commit_track_mix_change", command));
         shown.push(row);
@@ -699,16 +725,25 @@ mod tests {
         }
     }
 
-    // C5: no output routing from the assistant, in any form.
+    // Track output routing goes through the mix command; audio devices stay out.
     #[test]
-    fn output_routing_cannot_be_changed() {
-        let result = set_track_mix(&song(), &json!({"song": "Uno", "changes": [{"track": "Kick", "audioTo": "ch:3"}]}));
-        assert!(result.err().unwrap().value.to_string().contains("Output routing"));
+    fn output_routing_is_validated_and_devices_stay_out() {
+        let route = |track: &str, to: &str| {
+            set_track_mix(&song(), &json!({"song": "Uno", "changes": [{"track": track, "audioTo": to}]}))
+        };
+        let ok = route("Bass", "EXT:2-3").unwrap();
+        assert_eq!(cmds(&ok)[0].0, "commit_track_mix_change");
+        assert_eq!(cmds(&ok)[0].1["audioTo"], "ext:2-3");
+        assert!(route("Bass", "ext:4").is_ok());
+        assert!(route("Bass", "monitor").is_ok());
+        assert!(route("Kick", "inherit").is_ok());
+        for bad in ["ch:3", "ext:1-3", "ext:3-2", "ext:x", "ext:99", "inherit", ""] {
+            assert!(route("Bass", bad).is_err(), "{bad}");
+        }
         for tool in libretracks_mcp::builtin::builtin_tools().unwrap() {
             for command in &tool.commands {
                 assert!(
-                    !command.contains("audio_output") && !command.contains("audio_device") && !command.contains("route")
-                        && !command.contains("multichannel") && command != "commit_track_audio_to",
+                    !command.contains("audio_output") && !command.contains("audio_device") && !command.contains("multichannel"),
                     "{} reaches {command}",
                     tool.name
                 );
