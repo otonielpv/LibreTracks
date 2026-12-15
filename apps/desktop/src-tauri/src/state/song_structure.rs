@@ -751,17 +751,21 @@ pub(super) fn capture_into(
 }
 
 impl DesktopSession {
+    /// La canción en forma de fichero (uniones pegadas, sin solapes de
+    /// crossfade): los arreglos recolocan canciones con esa geometría y
+    /// `persist_song_update_internal` vuelve a solapar los crossfades vigentes.
     fn structure_song(&self) -> Result<Song, DesktopError> {
-        let song = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
-        // Los arreglos recolocan canciones y mueven cues con una geometría que
-        // todavía no conoce las ventanas de crossfade: con un crossfade puesto
-        // se pide quitarlo antes, en vez de arriesgar la disposición.
-        if song.regions.iter().any(|region| region.crossfade_seconds.is_some()) {
-            return Err(DesktopError::AudioCommand(
-                "quita los crossfades de la sesión antes de editar arreglos de canción".into(),
-            ));
+        self.structural_song()
+    }
+
+    /// Las cues en la misma forma que `structure_song`: viajan con sus
+    /// canciones al pegar las uniones.
+    fn structure_cues(&self, structural: &Song) -> Vec<AutomationCue> {
+        let mut cues = self.automation.cues.clone();
+        if let Some(working) = self.engine.song() {
+            carry_cues_with_regions(working, structural, &mut cues);
         }
-        Ok(song.clone())
+        cues
     }
 
     /// Persiste `song` y las cues en una sola actualización, y reubica el
@@ -776,7 +780,18 @@ impl DesktopSession {
         dropped: Vec<DroppedArrangementBlocksSummary>,
     ) -> Result<SongStructureResult, DesktopError> {
         self.sync_position(audio)?;
-        let before = self.structure_song()?;
+        let before = self
+            .engine
+            .song()
+            .cloned()
+            .ok_or(DesktopError::NoSongLoaded)?;
+        // `song` y `cues` están en forma de fichero: se vuelven a solapar los
+        // crossfades vigentes y las cues siguen a sus canciones.
+        let mut song = song;
+        let mut cues = cues;
+        let structural = song.clone();
+        libretracks_core::crossfade::reconcile_crossfades(&before, &mut song);
+        carry_cues_with_regions(&structural, &song, &mut cues);
         let position = self.engine.position_seconds();
         let relocated = change
             .as_ref()
@@ -820,7 +835,7 @@ impl DesktopSession {
     ) -> Result<SongStructureResult, DesktopError> {
         let mut song = self.structure_song()?;
         let (warnings, dropped) = capture_into(&mut song, &self.automation.cues, region_id)?;
-        let cues = self.automation.cues.clone();
+        let cues = self.structure_cues(&song);
         self.commit_structure_change(song, cues, None, audio, warnings, dropped)
     }
 
@@ -836,7 +851,7 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<SongStructureResult, DesktopError> {
         let mut song = self.structure_song()?;
-        let mut cues = self.automation.cues.clone();
+        let mut cues = self.structure_cues(&song);
         let region = song
             .regions
             .iter()
@@ -932,7 +947,7 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<SongStructureResult, DesktopError> {
         let mut song = self.structure_song()?;
-        let mut cues = self.automation.cues.clone();
+        let mut cues = self.structure_cues(&song);
         let structure = song
             .regions
             .iter_mut()
@@ -965,7 +980,7 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<SongStructureResult, DesktopError> {
         let mut song = self.structure_song()?;
-        let mut cues = self.automation.cues.clone();
+        let mut cues = self.structure_cues(&song);
         let applied = song
             .regions
             .iter()
@@ -997,7 +1012,7 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<SongStructureResult, DesktopError> {
         let mut song = self.structure_song()?;
-        let mut cues = self.automation.cues.clone();
+        let mut cues = self.structure_cues(&song);
         let applied = song
             .regions
             .iter()
@@ -1029,7 +1044,7 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<SongStructureResult, DesktopError> {
         let mut song = self.structure_song()?;
-        let mut cues = self.automation.cues.clone();
+        let mut cues = self.structure_cues(&song);
         let applied = song
             .regions
             .iter()

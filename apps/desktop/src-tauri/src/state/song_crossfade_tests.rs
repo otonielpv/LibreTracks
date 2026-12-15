@@ -189,11 +189,31 @@ fn c5_a_session_without_crossfades_is_edited_exactly_as_before() {
 }
 
 #[test]
-fn arrangements_ask_to_remove_crossfades_first() {
+fn arrangements_keep_the_crossfades_of_the_session() {
+    use crate::state::song_structure::tests::arrangement;
     let audio = AudioController::default();
     let mut s = session();
     s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
     let before = song_of(&s);
-    assert!(s.apply_song_arrangement("r2", None, &audio).is_err());
-    assert_eq!(song_of(&s), before);
+    s.capture_song_structure("r2", &audio).expect("capture");
+    s.save_song_arrangement("r2", arrangement("largo", &["a", "b", "b", "c"]), true, &audio)
+        .expect("apply with a crossfade in the session");
+    let after = song_of(&s);
+    assert_saveable(&s, "arrangement with crossfade");
+    let r3 = after.regions.iter().find(|r| r.id == "r3").unwrap();
+    assert_eq!(r3.crossfade_seconds, Some(4.0), "el crossfade se conserva");
+    let r2 = after.regions.iter().find(|r| r.id == "r2").unwrap();
+    assert!((r2.end_seconds - r2.start_seconds - 48.0).abs() < 1e-6, "r2 se alargó 16 s");
+    assert!(
+        (start(&after, "r3") - (start(&before, "r3") + 16.0)).abs() < 1e-6,
+        "r3 se desplazó lo mismo, con su solape"
+    );
+    // Un solo paso de deshacer.
+    s.undo_action(&audio).unwrap();
+    let undone = song_of(&s);
+    assert_eq!(start(&undone, "r3"), start(&before, "r3"));
+    assert_eq!(
+        undone.regions.iter().find(|r| r.id == "r3").unwrap().crossfade_seconds,
+        Some(4.0)
+    );
 }
