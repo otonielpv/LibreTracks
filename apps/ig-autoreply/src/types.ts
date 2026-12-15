@@ -19,6 +19,8 @@ export interface Store {
   releaseComment(commentId: string): Promise<void>;
   /** Fecha del primer envío del Worker (ms), o null. */
   firstSendAt(): Promise<number | null>;
+  /** Borra el historial antiguo (envíos y comentarios ya procesados) para que la base no crezca sin límite. */
+  prune(now: number): Promise<void>;
   getRule(mediaId: string): Promise<Rule | null>;
   listRules(): Promise<Rule[]>;
   upsertRule(rule: Rule, now: number): Promise<void>;

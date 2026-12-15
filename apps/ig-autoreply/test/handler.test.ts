@@ -25,6 +25,7 @@ function memStore(): Store & { kv: Map<string, string>; sends: any[]; rules: Map
     async recentSends(n) { return sends.slice(-n).map((s) => ({ comment_id: s.commentId, media_id: s.mediaId, sent_at: s.now, ok: s.ok ? 1 : 0, error: s.error ?? null, public_reply_ok: null })); },
     async claimComment(id) { if (claimed.has(id)) return false; claimed.add(id); return true; },
     async firstSendAt() { return sends.length ? Math.min(...sends.map((x) => x.now)) : null; },
+    async prune() {},
     async releaseComment(id) { claimed.delete(id); },
     async sendStatus(ids) {
       const out: Record<string, "ok" | "failed"> = {};

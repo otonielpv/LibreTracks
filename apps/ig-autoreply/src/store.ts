@@ -40,8 +40,18 @@ export function d1Store(db: D1Database): Store {
       return out;
     },
     async firstSendAt() {
+      const kept = await db.prepare("SELECT value FROM kv WHERE key = 'first_send_at'").first<{ value: string }>();
+      if (kept) return Number(kept.value);
       const row = await db.prepare("SELECT MIN(sent_at) AS t FROM sends").first<{ t: number | null }>();
       return row?.t ?? null;
+    },
+    async prune(now) {
+      // Guardar la fecha del primer envío antes de borrar: es el corte por defecto del escaneo.
+      const first = await db.prepare("SELECT MIN(sent_at) AS t FROM sends").first<{ t: number | null }>();
+      if (first?.t != null) await db.prepare("INSERT OR IGNORE INTO kv (key, value, updated_at) VALUES ('first_send_at', ?, ?)").bind(String(first.t), now).run();
+      const DAY = 24 * 3600_000;
+      await db.prepare("DELETE FROM sends WHERE sent_at < ?").bind(now - 90 * DAY).run();
+      await db.prepare("DELETE FROM processed_comments WHERE created_at < ?").bind(now - 30 * DAY).run();
     },
     async releaseComment(commentId) {
       await db.prepare("DELETE FROM processed_comments WHERE comment_id = ?").bind(commentId).run();

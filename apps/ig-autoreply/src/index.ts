@@ -21,6 +21,8 @@ export default {
   },
 
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(refreshStoredToken(deps(env, (p) => ctx.waitUntil(p))));
+    const d = deps(env, (p) => ctx.waitUntil(p));
+    ctx.waitUntil(refreshStoredToken(d));
+    ctx.waitUntil(d.store.prune(d.now()));
   },
 };
