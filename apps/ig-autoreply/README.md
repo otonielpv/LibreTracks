@@ -10,7 +10,7 @@ Worker de Cloudflare que contesta por mensaje privado a quien comenta «LINK» e
 - **Comentarios sin respuesta:** el botón «Revisar todos los reels» de `/` lee los comentarios reales de cada reel (hasta 100 de primer nivel por reel) y los compara con los respondidos; marca los que la propia cuenta ya respondió en público (p. ej. ManyChat) y descarta los anteriores a una fecha de corte editable (por defecto, el primer envío del Worker). Permite responder a los pendientes si no han pasado 7 días, con confirmación.
 - Cron semanal (lunes 05:17 UTC): renueva el token de larga duración y lo guarda en D1.
 
-Textos en `src/texts.ts`. Tests: `npm test --workspace @libretracks/ig-autoreply` (Meta simulado, sin red).
+Textos en `src/texts.ts`. Tests: `npm install && npm test` dentro de `apps/ig-autoreply` (ya no es workspace de npm) (Meta simulado, sin red).
 
 ## Qué dice la documentación de Meta (leída el 2026-12-15) y qué es dudoso
 
