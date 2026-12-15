@@ -58,6 +58,11 @@ tauri-plugin-dialog = "2.7.0"
 tauri-plugin-opener = "2"
 tauri-plugin-fs = "2.5.1"
 
+# Remote web server: on every platform. On mobile it is off until the user
+# turns it on (phone as host of the browser remote).
+[dependencies.libretracks-remote]
+path = "../../../crates/libretracks-remote"
+
 [dependencies.libretracks-core]
 path = "../../../crates/libretracks-core"
 
@@ -66,7 +71,6 @@ path = "../../../crates/libretracks-core"
 path = "../../../crates/libretracks-link"
 
 # Desktop-only dependencies. Mobile builds exclude:
-# - libretracks-remote: the app IS the device on mobile; no remote-control server.
 # - rfd: desktop-style native file dialogs don't exist on Android/iOS (see
 #   src/file_dialog.rs for the stub; mobile flows will use tauri-plugin-dialog).
 # - tauri-plugin-single-instance: no hay segundo proceso que reenviar en movil.
@@ -81,7 +85,6 @@ libretracks-link = { path = "../../../crates/libretracks-link", features = ["mdn
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-libretracks-remote = { path = "../../../crates/libretracks-remote" }
 rfd = "0.15"
 tauri-plugin-single-instance = "2"
 

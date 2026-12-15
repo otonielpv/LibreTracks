@@ -121,6 +121,12 @@ fn default_library_mode() -> String {
     "folders".into()
 }
 
+/// Desktop keeps it on (so nobody loses it on update). A phone or tablet opens
+/// no port until the user asks: there is no password on the remote.
+fn default_remote_enabled() -> bool {
+    !cfg!(any(target_os = "android", target_os = "ios"))
+}
+
 fn default_fade_out_stop_seconds() -> f64 {
     DEFAULT_FADE_OUT_STOP_SECONDS
 }
@@ -422,6 +428,10 @@ pub struct AppSettings {
     /// remote, so it lives in its own file (`mcp/mod.rs`).
     #[serde(default)]
     pub mcp_enabled: bool,
+    /// Remote web server (port 3030). On by default so nobody loses it on
+    /// update; turning it off stops the listener and the session polling.
+    #[serde(default = "default_remote_enabled")]
+    pub remote_enabled: bool,
     /// "viewer", "controller" or "editor": the same roles as a network guest.
     #[serde(default = "default_mcp_role")]
     pub mcp_role: String,
@@ -663,6 +673,7 @@ impl Default for AppSettings {
             library_mode: default_library_mode(),
             library_places: Vec::new(),
             mcp_enabled: false,
+            remote_enabled: default_remote_enabled(),
             mcp_role: default_mcp_role(),
             mcp_allow_edit_while_playing: false,
             mcp_disabled_sets: default_mcp_disabled_sets(),

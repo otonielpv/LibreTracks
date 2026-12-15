@@ -389,6 +389,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "mcp_regenerate_token",
     "mcp_set_allow_edit_playing",
     "mcp_set_enabled",
+    "set_remote_enabled",
     "mcp_set_extra_roots",
     "mcp_set_role",
     "mcp_set_tool_sets",

@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteServerInfo } from "@libretracks/shared/models";
+import { getRemoteServerInfo, setRemoteEnabled } from "../desktopApi";
 import { RemoteAccessCard } from "./RemoteAccessCard";
 import { RemoteFirewallNotice } from "./RemoteFirewallNotice";
 import { recordProductEvent } from "../../telemetry/telemetry";
@@ -9,10 +10,13 @@ import { useDismissOnBack } from "../mobile/backNavigation";
 type RemotePanelProps = {
   isOpen: boolean;
   onClose: () => void;
-  remoteServerInfo: RemoteServerInfo | null;
 };
 
-export function RemotePanel({ isOpen, onClose, remoteServerInfo }: RemotePanelProps) {
+export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
+  // The server can be switched off, so the panel reads its own state each time
+  // it opens. `undefined` = not read yet.
+  const [info, setLiveInfo] = useState<RemoteServerInfo | null | undefined>(undefined);
+  const [isBusy, setIsBusy] = useState(false);
   // En Android, atras cierra este overlay en vez de salir de la aplicacion.
   useDismissOnBack(onClose, isOpen);
   const { t } = useTranslation();
@@ -20,6 +24,27 @@ export function RemotePanel({ isOpen, onClose, remoteServerInfo }: RemotePanelPr
   useEffect(() => {
     if (isOpen) recordProductEvent("feature_remote_panel");
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void getRemoteServerInfo()
+      .then((next) => {
+        if (!cancelled) setLiveInfo(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const toggleRemote = (enabled: boolean) => {
+    setIsBusy(true);
+    void setRemoteEnabled(enabled)
+      .then(setLiveInfo)
+      .catch(() => {})
+      .finally(() => setIsBusy(false));
+  };
 
   if (!isOpen) {
     return null;
@@ -55,8 +80,24 @@ export function RemotePanel({ isOpen, onClose, remoteServerInfo }: RemotePanelPr
           {/* Antes del QR a proposito: de nada sirve escanearlo si Windows
               va a tirar la conexion del movil. No renderiza nada cuando no hay
               problema que arreglar. */}
-          <RemoteFirewallNotice />
-          <RemoteAccessCard remoteServerInfo={remoteServerInfo} />
+          <label className="lt-remote-toggle">
+            <input
+              type="checkbox"
+              checked={Boolean(info)}
+              disabled={isBusy || info === undefined}
+              onChange={(event) => toggleRemote(event.target.checked)}
+            />
+            <span>
+              <strong>{t("remoteAccess.enable")}</strong>
+              <small>{t("remoteAccess.enableHint")}</small>
+            </span>
+          </label>
+          {info ? (
+            <>
+              <RemoteFirewallNotice />
+              <RemoteAccessCard remoteServerInfo={info} />
+            </>
+          ) : null}
         </div>
       </section>
     </div>

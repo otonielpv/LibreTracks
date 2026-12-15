@@ -28,10 +28,8 @@ use crate::infra::error::DesktopError;
 use crate::midi::{get_midi_input_names, MidiCapabilities};
 use crate::midi::output::{get_midi_output_names, OutboundMidiMessage};
 use crate::models::{DesktopPerformanceSnapshot, SystemResourceSnapshot};
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::remote;
 use crate::state::DesktopState;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use libretracks_remote::RemoteServerInfo;
 #[tauri::command(async)]
 pub fn healthcheck() -> &'static str {
@@ -386,10 +384,19 @@ pub fn report_ui_render_metric(
     Ok(())
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command(async)]
-pub fn get_remote_server_info(app: AppHandle) -> Result<RemoteServerInfo, String> {
+pub fn get_remote_server_info(app: AppHandle) -> Result<Option<RemoteServerInfo>, String> {
     Ok(remote::remote_server_info(&app))
+}
+
+/// Turns the Remote server on or off (and persists it). Returns its address,
+/// or `None` once it is off.
+#[tauri::command(async)]
+pub fn set_remote_enabled(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<Option<RemoteServerInfo>, String> {
+    remote::set_remote_enabled(&app, enabled)
 }
 
 /// Si el cortafuegos de Windows deja que el movil llegue al Remote.
@@ -410,15 +417,6 @@ pub fn get_remote_firewall_status() -> crate::platform::windows_firewall::Firewa
 pub fn allow_remote_through_firewall(
 ) -> Result<crate::platform::windows_firewall::FirewallStatus, String> {
     crate::platform::windows_firewall::allow()
-}
-
-/// Mobile build: there is no embedded remote-control server (the app itself
-/// is the handheld device), so the command exists for API parity but always
-/// errors. The frontend hides the remote UI on mobile and never calls this.
-#[cfg(any(target_os = "android", target_os = "ios"))]
-#[tauri::command(async)]
-pub fn get_remote_server_info() -> Result<serde_json::Value, String> {
-    Err("remote control server is not available on mobile".to_string())
 }
 
 #[tauri::command(async)]

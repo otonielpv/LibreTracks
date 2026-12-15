@@ -121,7 +121,7 @@ export function SideNav({
           {t("cues.nav")}
         </button>
       ) : null}
-      {canUseFiles && !isMobileApp && (
+      {canUseFiles && (
         <button
           type="button"
           className={isRemoteModalOpen ? "is-active" : ""}

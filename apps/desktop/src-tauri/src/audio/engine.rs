@@ -14,7 +14,6 @@ use libretracks_core::{FadeCurve,
     audible_clip_duration_seconds, effective_bpm_at, warp_timeline_seconds_at, MarkerCategory, Song,
     TempoMarker, TrackKind,
 };
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use libretracks_remote::RemoteServerHandle;
 use lt_audio_engine_v2::{
     ClipUpdate, DeviceInfo, Engine, EngineCommand, EngineError, EngineSnapshot, JumpTarget,
@@ -442,7 +441,6 @@ pub struct AudioController {
     rhythm_trigger: Mutex<Option<lt_audio_engine_v2::EngineTrigger>>,
     rhythm_dropped_triggers: AtomicU64,
     sender: mpsc::Sender<AudioCommand>,
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     remote_handle: Mutex<Option<RemoteServerHandle>>,
     /// Kept so realtime paths that mutate the cached settings behind the UI's
     /// back (automation cues) can emit `settings:updated` and keep the
@@ -558,7 +556,6 @@ impl AudioController {
             rhythm_trigger: Mutex::new(None),
             rhythm_dropped_triggers: AtomicU64::new(0),
             sender,
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             remote_handle: Mutex::new(None),
             app_handle: Mutex::new(None),
             meter_thread_started: AtomicBool::new(false),
@@ -626,7 +623,6 @@ impl AudioController {
             const ACTIVE_INTERVAL: Duration = Duration::from_millis(33);
             const IDLE_INTERVAL: Duration = Duration::from_millis(200);
             const WATCHDOG_INTERVAL: Duration = Duration::from_millis(500);
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             const REMOTE_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
 
             // With the stream suspended nothing can change until a command
@@ -641,7 +637,6 @@ impl AudioController {
             let mut last_region_levels: Option<Vec<RegionMeterLevel>> = None;
             let mut last_rhythm: Option<crate::rhythm::meters::RhythmMeterPayload> = None;
             let mut eq_spectrum = crate::audio::eq_spectrum::EqSpectrumEmitter::default();
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             let mut last_remote_publish_at: Option<Instant> = None;
             while !stop.load(Ordering::Relaxed) {
                 let controller = unsafe { &*(controller_addr as *const AudioController) };
@@ -691,7 +686,6 @@ impl AudioController {
                     // The remote throttles its own sends and would drop the
                     // last frame of a decay, freezing its meters above zero,
                     // so it also gets a slow refresh while nothing changes.
-                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
                     if !frame.tracks.is_empty()
                         && (tracks_changed
                             || last_remote_publish_at
@@ -717,7 +711,6 @@ impl AudioController {
                     eq_spectrum.next(analyzer.as_deref(), || controller.read_track_spectrum())
                 {
                     let _ = app_handle.emit(crate::audio::eq_spectrum::EQ_SPECTRUM_EVENT, &event);
-                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
                     if let Ok(remote_handle) = controller.remote_handle.lock() {
                         if let Some(remote_handle) = remote_handle.as_ref() {
                             remote_handle.publish_eq_spectrum(&event);
@@ -742,7 +735,12 @@ impl AudioController {
         }
     }
 
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    pub fn detach_remote_handle(&self) {
+        if let Ok(mut slot) = self.remote_handle.lock() {
+            *slot = None;
+        }
+    }
+
     pub fn attach_remote_handle(&self, remote_handle: RemoteServerHandle) {
         if let Ok(mut slot) = self.remote_handle.lock() {
             *slot = Some(remote_handle);
@@ -2180,7 +2178,6 @@ impl AudioController {
                 let _ = app_handle.emit("settings:updated", settings.clone());
             }
         }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         if let Ok(remote_handle) = self.remote_handle.lock() {
             if let Some(remote_handle) = remote_handle.as_ref() {
                 remote_handle.publish_settings(settings);

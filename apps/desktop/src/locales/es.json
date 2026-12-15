@@ -3387,6 +3387,8 @@
     "importing": "Importando..."
   },
   "remoteAccess": {
+    "enable": "Activar el Remote",
+    "enableHint": "Mientras esta activo, cualquiera en tu red que abra la direccion puede controlar la reproduccion. Apagalo cuando no lo necesites; ademas ahorra algo de CPU.",
     "eyebrow": "Control remoto",
     "title": "Conectar remote movil",
     "description": "Escanea el codigo QR o abre una de las URLs desde tu movil o tablet.",

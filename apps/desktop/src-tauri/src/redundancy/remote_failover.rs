@@ -16,16 +16,14 @@ pub struct RemoteRedundancyInfo {
     pub handover: bool,
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn publish(app: &AppHandle, info: &RemoteRedundancyInfo) {
     use tauri::Manager;
     if let Some(state) = app.try_state::<crate::remote::RemoteServiceState>() {
-        state.handle.publish_redundancy(info);
+        if let Some(handle) = state.handle() {
+            handle.publish_redundancy(info);
+        }
     }
 }
-
-#[cfg(any(target_os = "android", target_os = "ios"))]
-fn publish(_app: &AppHandle, _info: &RemoteRedundancyInfo) {}
 
 /// The backup's remote address is known (or gone).
 pub fn backup_remote(app: &AppHandle, url: Option<String>) {

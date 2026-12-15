@@ -3318,6 +3318,8 @@
     "importing": "Importing..."
   },
   "remoteAccess": {
+    "enable": "Enable the Remote",
+    "enableHint": "While on, anyone on your network who opens the address can control playback. Turn it off when you do not need it; it also saves a little CPU.",
     "eyebrow": "Remote Control",
     "title": "Connect mobile remote",
     "description": "Scan the QR code or open one of the URLs below from your phone or tablet.",

@@ -49,6 +49,8 @@ pub fn keep_awake(reason: &str, on: bool) {
 /// The WebView's visibility (`set_app_hidden`), for the host's lifecycle.
 pub fn app_visibility_changed(app: &tauri::AppHandle, hidden: bool) {
     host::visibility_changed(app, hidden);
+    // The browser remote has the same iOS suspension problem.
+    crate::remote::visibility_changed(app, hidden);
 }
 
 pub fn initialize_link(app: &App) {

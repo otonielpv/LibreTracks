@@ -3318,6 +3318,8 @@
     "importing": "Importando..."
   },
   "remoteAccess": {
+    "enable": "Ativar o Remote",
+    "enableHint": "Enquanto estiver ativo, qualquer pessoa na sua rede que abrir o endereço pode controlar a reprodução. Desative quando não precisar; também poupa um pouco de CPU.",
     "eyebrow": "Controle remoto",
     "title": "Conectar o controle remoto móvel",
     "description": "Escaneie o QR code ou abra uma das URLs abaixo no seu celular ou tablet.",

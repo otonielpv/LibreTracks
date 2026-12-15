@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
-import type { RemoteServerInfo } from "../desktopApi";
+import { isMobileApp, type RemoteServerInfo } from "../desktopApi";
 
 type RemoteAccessCardProps = {
   remoteServerInfo: RemoteServerInfo | null;
@@ -71,19 +71,21 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
               {ipUrl}
             </a>
           </div>
-          <div className="lt-remote-link-row">
-            <span>{t("remoteAccess.hostnameUrl")}</span>
-            <a
-              className="lt-remote-link"
-              href={hostnameUrl}
-              onClick={(event) => {
-                event.preventDefault();
-                void openUrl(hostnameUrl);
-              }}
-            >
-              {hostnameUrl}
-            </a>
-          </div>
+          {!isMobileApp ? (
+            <div className="lt-remote-link-row">
+              <span>{t("remoteAccess.hostnameUrl")}</span>
+              <a
+                className="lt-remote-link"
+                href={hostnameUrl}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void openUrl(hostnameUrl);
+                }}
+              >
+                {hostnameUrl}
+              </a>
+            </div>
+          ) : null}
         </div>
       </div>
 

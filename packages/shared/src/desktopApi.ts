@@ -837,8 +837,14 @@ export async function getMidiInputs(): Promise<string[]> {
   return invokeCommand<string[]>("get_midi_inputs");
 }
 
-export async function getRemoteServerInfo(): Promise<RemoteServerInfo> {
-  return invokeCommand<RemoteServerInfo>("get_remote_server_info");
+/** `null` while the Remote server is off. */
+export async function getRemoteServerInfo(): Promise<RemoteServerInfo | null> {
+  return invokeCommand<RemoteServerInfo | null>("get_remote_server_info");
+}
+
+/** Turns the Remote server on or off; resolves to its address, or `null` once off. */
+export async function setRemoteEnabled(enabled: boolean): Promise<RemoteServerInfo | null> {
+  return invokeCommand<RemoteServerInfo | null>("set_remote_enabled", { enabled });
 }
 
 export async function reportUiRenderMetric(renderMillis: number): Promise<void> {

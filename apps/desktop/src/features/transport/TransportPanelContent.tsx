@@ -29,7 +29,6 @@ import {
   type JumpTriggerLabel,
   type PendingJumpSummary,
   type PitchPrepareSummary,
-  type RemoteServerInfo,
   type SectionMarkerSummary,
   type SongView,
   type SourceReadinessSummary,
@@ -60,7 +59,6 @@ import {
   getMidiInputs,
   getMidiOutputs,
   sendMidiTestNote,
-  getRemoteServerInfo,
   getSongView,
   importLibraryAssetsFromDialog,
   isMobileApp,
@@ -805,8 +803,6 @@ export function TransportPanelContent() {
     percent?: number;
     detail?: string;
   } | null>(null);
-  const [remoteServerInfo, setRemoteServerInfo] =
-    useState<RemoteServerInfo | null>(null);
   const [tempoDraft, setTempoDraft] = useState("120");
   const [timeSignatureDraft, setTimeSignatureDraft] = useState("4/4");
   // Re-render trigger when the playhead crosses into a different tempo region.
@@ -1140,23 +1136,6 @@ export function TransportPanelContent() {
       );
     }
   }, [isSettingsModalOpen]);
-
-  // One-shot: fetch the remote-server address for the Remote panel.
-  useEffect(() => {
-    // No remote server on Android — the command exists but always errors, so
-    // skip the call instead of logging a guaranteed failure on every boot.
-    if (!isTauriApp || isMobileApp) {
-      return;
-    }
-
-    void getRemoteServerInfo()
-      .then((info) => {
-        setRemoteServerInfo(info);
-      })
-      .catch(() => {
-        setRemoteServerInfo(null);
-      });
-  }, []);
 
   // Mirrored so the native-drop listener effect (below) always calls the
   // latest handler. Seeded null and filled by the sync effect after the first
@@ -7674,7 +7653,6 @@ export function TransportPanelContent() {
             <RemotePanel
               isOpen={isRemoteModalOpen}
               onClose={() => setIsRemoteModalOpen(false)}
-              remoteServerInfo={remoteServerInfo}
             />
             <NetworkSessionRoot />
             <RedundancyRoot />

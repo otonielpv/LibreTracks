@@ -375,18 +375,10 @@ pub fn handover_message(app: &AppHandle) -> RedundancyMessage {
 
 /// This machine's remote (browser) address, when it runs one.
 pub fn local_remote_url(app: &AppHandle) -> Option<String> {
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    {
-        use tauri::Manager;
-        let state = app.try_state::<crate::remote::RemoteServiceState>()?;
-        let origin = state.handle.info().origin.clone();
-        return (!origin.is_empty()).then_some(origin);
-    }
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    {
-        let _ = app;
-        None
-    }
+    use tauri::Manager;
+    let state = app.try_state::<crate::remote::RemoteServiceState>()?;
+    let origin = state.handle()?.info().origin.clone();
+    (!origin.is_empty()).then_some(origin)
 }
 
 /// `ip:port` other machines can reach this one at, best effort.

@@ -984,6 +984,28 @@ html.lt-ios body {
   font: 500 0.84rem/1.45 "Space Grotesk", sans-serif;
 }
 
+.lt-remote-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  max-width: 34rem;
+  margin-bottom: 0.9rem;
+  cursor: pointer;
+}
+
+.lt-remote-toggle input {
+  margin-top: 0.2rem;
+}
+
+.lt-remote-toggle span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.lt-remote-toggle small {
+  opacity: 0.7;
+}
+
 .lt-remote-link-list {
   display: flex;
   flex-direction: column;

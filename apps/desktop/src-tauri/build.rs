@@ -6,7 +6,53 @@ fn main() {
     embed_common_controls_manifest_in_tests();
     copy_native_engine_runtime();
     embed_ui_locales();
+    embed_remote_dist();
     tauri_build::build()
+}
+
+/// On Android and iOS the remote's web app (`apps/remote/dist`) travels inside
+/// the binary: Android keeps resources inside the APK, where no file path can
+/// reach them, so the server could not serve from there. Desktop keeps using
+/// the bundled `remote-dist` folder and embeds nothing. A missing `dist`
+/// (nobody ran `build:remote`) leaves the list empty: the server then answers
+/// its placeholder page instead of breaking the build.
+fn embed_remote_dist() {
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let dist = manifest_dir.join("..").join("..").join("remote").join("dist");
+    println!("cargo:rerun-if-changed={}", dist.display());
+    let mobile = matches!(
+        env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("android") | Ok("ios")
+    );
+
+    let mut files: Vec<(String, PathBuf)> = Vec::new();
+    if mobile {
+        fn walk(dir: &std::path::Path, prefix: &str, files: &mut Vec<(String, PathBuf)>) {
+            let Ok(entries) = fs::read_dir(dir) else { return };
+            for entry in entries.filter_map(Result::ok) {
+                let path = entry.path();
+                let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
+                if path.is_dir() {
+                    walk(&path, &format!("{name}/"), files);
+                } else if let Ok(absolute) = fs::canonicalize(&path) {
+                    files.push((name, absolute));
+                }
+            }
+        }
+        walk(&dist, "", &mut files);
+        files.sort();
+    }
+
+    let mut source = String::from("pub(crate) static REMOTE_DIST: &[(&str, &[u8])] = &[\n");
+    for (name, path) in &files {
+        source.push_str(&format!(
+            "    ({name:?}, include_bytes!({path:?})),\n",
+            path = path.to_string_lossy()
+        ));
+    }
+    source.push_str("];\n");
+    let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("remote_dist.rs");
+    fs::write(out, source).expect("write remote_dist.rs");
 }
 
 /// Embeds the frontend's translation files (`src/locales/*.json`, the ones

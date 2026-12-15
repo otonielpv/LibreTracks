@@ -25,10 +25,6 @@ mod video;
 
 mod midi;
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-mod remote;
-#[cfg(any(target_os = "android", target_os = "ios"))]
-#[path = "remote/android.rs"]
 mod remote;
 
 use tauri::Manager;
@@ -422,6 +418,7 @@ pub fn run() {
             link::commands::link_stop_discovery,
             link::join_link::link_take_join_link,
             commands::system::get_remote_server_info,
+            commands::system::set_remote_enabled,
             commands::system::get_remote_firewall_status,
             commands::system::allow_remote_through_firewall,
             commands::system::get_midi_inputs,

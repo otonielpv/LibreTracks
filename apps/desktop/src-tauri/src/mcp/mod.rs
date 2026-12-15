@@ -195,7 +195,7 @@ fn write_port_file(app: &AppHandle, port: Option<u16>) {
 /// Tauri commands run on the async runtime, where `block_on` panics ("Cannot
 /// start a runtime from within a runtime"). A scratch thread has no runtime
 /// context, so it can drive the future and hand the result back.
-fn block_off_runtime<F>(future: F) -> F::Output
+pub(crate) fn block_off_runtime<F>(future: F) -> F::Output
 where
     F: std::future::Future + Send,
     F::Output: Send,

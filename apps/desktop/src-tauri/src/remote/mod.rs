@@ -16,8 +16,29 @@ use crate::{
 
 const DEFAULT_REMOTE_PORT: u16 = 3030;
 
+struct RunningRemote {
+    handle: RemoteServerHandle,
+    tasks: Vec<tauri::async_runtime::JoinHandle<()>>,
+}
+
+/// Managed from startup; the server inside comes and goes with the
+/// `remote_enabled` setting.
 pub struct RemoteServiceState {
-    pub handle: RemoteServerHandle,
+    running: std::sync::Mutex<Option<RunningRemote>>,
+    /// Port the server had when iOS suspended it in the background, so it
+    /// comes back on the same address (the QR a browser already has).
+    resume_port: std::sync::Mutex<Option<u16>>,
+}
+
+impl RemoteServiceState {
+    /// The live server's handle, or `None` while the remote is off.
+    pub fn handle(&self) -> Option<RemoteServerHandle> {
+        self.running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|running| running.handle.clone())
+    }
 }
 
 /// Ports tried in order: the usual one, a few neighbours, then any free port
@@ -38,6 +59,93 @@ fn port_unavailable(error: &std::io::Error) -> bool {
 }
 
 pub fn initialize_remote(app: &App) -> Result<(), String> {
+    app.manage(RemoteServiceState {
+        running: std::sync::Mutex::new(None),
+        resume_port: std::sync::Mutex::new(None),
+    });
+    // A remote that fails to start must not stop the app from opening.
+    apply_settings(app.handle());
+    Ok(())
+}
+
+/// Brings the server in line with `remote_enabled`.
+pub fn apply_settings(app: &AppHandle) {
+    let Some(service) = app.try_state::<RemoteServiceState>() else {
+        return;
+    };
+    let want = app
+        .state::<AppSettingsStore>()
+        .current()
+        .map(|settings| settings.remote_enabled)
+        .unwrap_or(true);
+    let mut running = service.running.lock().unwrap_or_else(|e| e.into_inner());
+    match (want, running.is_some()) {
+        (true, false) => {
+            let preferred = service
+                .resume_port
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take();
+            match crate::mcp::block_off_runtime(start_remote(app, preferred)) {
+                Ok(started) => {
+                    crate::link::keep_awake("remote", true);
+                    *running = Some(started);
+                }
+                Err(error) => crate::infra::error_log::write_error(&format!("remote: {error}")),
+            }
+        }
+        (false, true) => {
+            if let Some(stopped) = running.take() {
+                stop_remote(app, stopped);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// iOS freezes an app's sockets in the background and the listener does not
+/// survive it. Like the network-session host (`link::lifecycle`), close in
+/// order when the app is hidden and reopen on the same port when it is back.
+/// Android keeps its foreground service alive and desktop is never suspended.
+pub fn visibility_changed(app: &AppHandle, hidden: bool) {
+    if !cfg!(target_os = "ios") {
+        return;
+    }
+    let Some(service) = app.try_state::<RemoteServiceState>() else {
+        return;
+    };
+    if hidden {
+        let mut running = service.running.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(stopped) = running.take() {
+            *service.resume_port.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(stopped.handle.info().port);
+            stop_remote(app, stopped);
+        }
+    } else {
+        // Starts it again only when the setting is still on and a port is
+        // waiting: a remote the user left off stays off.
+        let waiting = service
+            .resume_port
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some();
+        if waiting {
+            apply_settings(app);
+        }
+    }
+}
+
+fn stop_remote(app: &AppHandle, stopped: RunningRemote) {
+    crate::link::keep_awake("remote", false);
+    stopped.handle.shutdown();
+    for task in stopped.tasks {
+        task.abort();
+    }
+    // The engine keeps publishing meters to whatever handle it holds.
+    app.state::<DesktopState>().audio.detach_remote_handle();
+}
+
+async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<RunningRemote, String> {
     let static_dir = resolve_remote_static_dir(app);
     // A busy 3030 used to abort the whole setup: the app panicked on launch and
     // could not be opened at all. A field log showed seven launches in a row
@@ -45,8 +153,8 @@ pub fn initialize_remote(app: &App) -> Result<(), String> {
     // the port. Falling back keeps the app usable; only the remote moves.
     let mut last_error = None;
     let mut runtime = None;
-    for port in remote_port_candidates() {
-        match tauri::async_runtime::block_on(spawn_remote_server(port, static_dir.clone())) {
+    for port in preferred.into_iter().chain(remote_port_candidates()) {
+        match spawn_remote_server(port, static_dir.clone()).await {
             Ok(started) => {
                 runtime = Some(started);
                 break;
@@ -71,30 +179,69 @@ pub fn initialize_remote(app: &App) -> Result<(), String> {
     }
     let handle = runtime.handle.clone();
 
-    app.manage(RemoteServiceState {
-        handle: handle.clone(),
-    });
-
     let desktop_state = app.state::<DesktopState>();
     desktop_state.audio.attach_remote_handle(handle.clone());
 
-    let app_handle = app.handle().clone();
-    tauri::async_runtime::spawn(run_remote_command_bridge(
-        app_handle.clone(),
-        runtime.command_rx,
-        handle.clone(),
-    ));
-    tauri::async_runtime::spawn(run_remote_sync_forwarder(app_handle, handle));
+    let tasks = vec![
+        tauri::async_runtime::spawn(run_remote_command_bridge(
+            app.clone(),
+            runtime.command_rx,
+            handle.clone(),
+        )),
+        tauri::async_runtime::spawn(run_remote_sync_forwarder(app.clone(), handle.clone())),
+    ];
 
-    Ok(())
+    Ok(RunningRemote { handle, tasks })
 }
 
-pub fn remote_server_info(app: &AppHandle) -> RemoteServerInfo {
-    app.state::<RemoteServiceState>().handle.info().clone()
+/// `None` while the remote is off.
+pub fn remote_server_info(app: &AppHandle) -> Option<RemoteServerInfo> {
+    app.try_state::<RemoteServiceState>()?
+        .handle()
+        .map(|handle| handle.info().clone())
 }
 
-fn resolve_remote_static_dir(app: &App) -> Option<PathBuf> {
-    #[cfg(not(debug_assertions))]
+pub fn set_remote_enabled(app: &AppHandle, enabled: bool) -> Result<Option<RemoteServerInfo>, String> {
+    let store = app.state::<AppSettingsStore>();
+    let mut settings = store.current().map_err(|error| error.to_string())?;
+    settings.remote_enabled = enabled;
+    save_app_settings(app, &settings).map_err(|error| error.to_string())?;
+    store.set(settings).map_err(|error| error.to_string())?;
+    apply_settings(app);
+    Ok(remote_server_info(app))
+}
+
+// Generated by build.rs: the remote's web app, embedded on mobile only.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+mod embedded {
+    include!(concat!(env!("OUT_DIR"), "/remote_dist.rs"));
+}
+
+/// Writes the embedded web app to the app cache and returns that folder.
+/// Rewritten on every start: it is 1.5 MB and a stale copy after an update
+/// would serve the old remote.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn extract_embedded_remote(app: &AppHandle) -> Option<PathBuf> {
+    if embedded::REMOTE_DIST.is_empty() {
+        return None;
+    }
+    let root = app.path().app_cache_dir().ok()?.join("remote-dist");
+    let _ = std::fs::remove_dir_all(&root);
+    for (name, bytes) in embedded::REMOTE_DIST {
+        let target = root.join(name);
+        std::fs::create_dir_all(target.parent()?).ok()?;
+        std::fs::write(&target, bytes).ok()?;
+    }
+    root.join("index.html").exists().then_some(root)
+}
+
+fn resolve_remote_static_dir(app: &AppHandle) -> Option<PathBuf> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        return extract_embedded_remote(app);
+    }
+
+    #[cfg(all(not(debug_assertions), not(any(target_os = "android", target_os = "ios"))))]
     {
         if let Ok(resource_dir) = app.path().resource_dir() {
             let remote_dist = resource_dir.join("remote-dist");
@@ -104,7 +251,7 @@ fn resolve_remote_static_dir(app: &App) -> Option<PathBuf> {
         }
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(any(target_os = "android", target_os = "ios"))))]
     {
         let _ = app; // unused in dev
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -136,7 +283,10 @@ fn resolve_remote_static_dir(app: &App) -> Option<PathBuf> {
         }
     }
 
-    None
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        None
+    }
 }
 
 /// Forwards the shared session feed to the remote's clients. The reading
