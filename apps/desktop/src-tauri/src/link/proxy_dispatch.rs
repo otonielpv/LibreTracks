@@ -390,6 +390,8 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "mcp_set_allow_edit_playing",
     "mcp_set_enabled",
     "set_remote_enabled",
+    "get_remote_start_on_launch",
+    "set_remote_start_on_launch",
     "mcp_set_extra_roots",
     "mcp_set_role",
     "mcp_set_tool_sets",

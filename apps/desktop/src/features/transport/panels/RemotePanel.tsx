@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteServerInfo } from "@libretracks/shared/models";
-import { getRemoteServerInfo, setRemoteEnabled } from "../desktopApi";
+import {
+  getRemoteServerInfo,
+  getRemoteStartOnLaunch,
+  setRemoteEnabled,
+  setRemoteStartOnLaunch,
+} from "../desktopApi";
 import { RemoteAccessCard } from "./RemoteAccessCard";
 import { RemoteFirewallNotice } from "./RemoteFirewallNotice";
 import { recordProductEvent } from "../../telemetry/telemetry";
@@ -17,6 +22,7 @@ export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
   // it opens. `undefined` = not read yet.
   const [info, setLiveInfo] = useState<RemoteServerInfo | null | undefined>(undefined);
   const [isBusy, setIsBusy] = useState(false);
+  const [startOnLaunch, setStartOnLaunch] = useState(false);
   // En Android, atras cierra este overlay en vez de salir de la aplicacion.
   useDismissOnBack(onClose, isOpen);
   const { t } = useTranslation();
@@ -31,6 +37,11 @@ export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
     void getRemoteServerInfo()
       .then((next) => {
         if (!cancelled) setLiveInfo(next);
+      })
+      .catch(() => {});
+    void getRemoteStartOnLaunch()
+      .then((value) => {
+        if (!cancelled) setStartOnLaunch(value);
       })
       .catch(() => {});
     return () => {
@@ -90,6 +101,21 @@ export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
             <span>
               <strong>{t("remoteAccess.enable")}</strong>
               <small>{t("remoteAccess.enableHint")}</small>
+            </span>
+          </label>
+          <label className="lt-remote-toggle">
+            <input
+              type="checkbox"
+              checked={startOnLaunch}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setStartOnLaunch(next);
+                void setRemoteStartOnLaunch(next).catch(() => setStartOnLaunch(!next));
+              }}
+            />
+            <span>
+              <strong>{t("remoteAccess.startOnLaunch")}</strong>
+              <small>{t("remoteAccess.startOnLaunchHint")}</small>
             </span>
           </label>
           {info ? (

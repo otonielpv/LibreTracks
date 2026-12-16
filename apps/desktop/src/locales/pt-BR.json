@@ -3320,7 +3320,9 @@
   },
   "remoteAccess": {
     "enable": "Ativar o Remote",
-    "enableHint": "Fica lembrado: se você deixar ligado, ele inicia sozinho toda vez que abrir o app. Ligado e sem uso gasta um pouco de CPU (e bateria no celular), então desligue quando não precisar. Qualquer pessoa na sua rede que abrir o endereço pode controlar a reprodução.",
+    "enableHint": "Liga o servidor agora. Enquanto estiver ativo, qualquer pessoa na sua rede que abrir o endereço pode controlar a reprodução.",
+    "startOnLaunch": "Manter ativo depois que o app reiniciar",
+    "startOnLaunchHint": "Liga o Remote sozinho toda vez que o LibreTracks abre. A opção acima só vale para esta sessão. Ligado e sem uso gasta um pouco de CPU; deixe desligado se quase não usa o Remote.",
     "eyebrow": "Controle remoto",
     "title": "Conectar o controle remoto móvel",
     "description": "Escaneie o QR code ou abra uma das URLs abaixo no seu celular ou tablet.",

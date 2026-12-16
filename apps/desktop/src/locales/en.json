@@ -3320,7 +3320,9 @@
   },
   "remoteAccess": {
     "enable": "Enable the Remote",
-    "enableHint": "Remembered: if you leave it on, it starts by itself every time you open the app. Left on and unused it keeps using a little CPU (and battery on a phone), so switch it off when you do not need it. Anyone on your network who opens the address can control playback.",
+    "enableHint": "Starts the server now. While on, anyone on your network who opens the address can control playback.",
+    "startOnLaunch": "Keep active after the app restarts",
+    "startOnLaunchHint": "Turns the Remote on by itself every time LibreTracks opens. The switch above only affects this run. Left on and unused it keeps using a little CPU, so leave this off if you rarely use the Remote.",
     "eyebrow": "Remote Control",
     "title": "Connect mobile remote",
     "description": "Scan the QR code or open one of the URLs below from your phone or tablet.",

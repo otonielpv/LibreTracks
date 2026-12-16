@@ -3389,7 +3389,9 @@
   },
   "remoteAccess": {
     "enable": "Activar el Remote",
-    "enableHint": "Se recuerda: si lo dejas activado, arranca solo cada vez que abres la app. Dejado activado y sin uso gasta algo de CPU (y bateria en un movil), asi que apagalo cuando no lo necesites. Cualquiera en tu red que abra la direccion puede controlar la reproduccion.",
+    "enableHint": "Enciende el servidor ahora. Mientras esta activo, cualquiera en tu red que abra la direccion puede controlar la reproduccion.",
+    "startOnLaunch": "Dejar activo tras reiniciar la app",
+    "startOnLaunchHint": "Enciende el Remote solo cada vez que abres LibreTracks. La casilla de arriba solo afecta a esta sesion. Dejado activado y sin uso gasta algo de CPU; dejalo apagado si casi no usas el Remote.",
     "eyebrow": "Control remoto",
     "title": "Conectar remote movil",
     "description": "Escanea el codigo QR o abre una de las URLs desde tu movil o tablet.",

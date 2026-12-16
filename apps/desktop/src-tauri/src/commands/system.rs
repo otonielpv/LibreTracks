@@ -389,6 +389,17 @@ pub fn get_remote_server_info(app: AppHandle) -> Result<Option<RemoteServerInfo>
     Ok(remote::remote_server_info(&app))
 }
 
+/// Whether the Remote starts by itself when the app opens.
+#[tauri::command(async)]
+pub fn get_remote_start_on_launch(app: AppHandle) -> bool {
+    remote::remote_start_on_launch(&app)
+}
+
+#[tauri::command(async)]
+pub fn set_remote_start_on_launch(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    remote::set_remote_start_on_launch(&app, enabled)
+}
+
 /// Turns the Remote server on or off (and persists it). Returns its address,
 /// or `None` once it is off.
 #[tauri::command(async)]

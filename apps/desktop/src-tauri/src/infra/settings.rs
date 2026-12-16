@@ -432,6 +432,11 @@ pub struct AppSettings {
     /// update; turning it off stops the listener and the session polling.
     #[serde(default = "default_remote_enabled")]
     pub remote_enabled: bool,
+    /// Whether the Remote starts by itself when the app opens. `remote_enabled`
+    /// (running now) is set from this at launch; the switch in the panel only
+    /// changes the current run.
+    #[serde(default = "default_remote_enabled")]
+    pub remote_start_on_launch: bool,
     /// "viewer", "controller" or "editor": the same roles as a network guest.
     #[serde(default = "default_mcp_role")]
     pub mcp_role: String,
@@ -674,6 +679,7 @@ impl Default for AppSettings {
             library_places: Vec::new(),
             mcp_enabled: false,
             remote_enabled: default_remote_enabled(),
+            remote_start_on_launch: default_remote_enabled(),
             mcp_role: default_mcp_role(),
             mcp_allow_edit_while_playing: false,
             mcp_disabled_sets: default_mcp_disabled_sets(),

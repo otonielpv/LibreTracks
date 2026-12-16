@@ -842,6 +842,15 @@ export async function getRemoteServerInfo(): Promise<RemoteServerInfo | null> {
   return invokeCommand<RemoteServerInfo | null>("get_remote_server_info");
 }
 
+/** Whether the Remote starts by itself when the app opens. */
+export async function getRemoteStartOnLaunch(): Promise<boolean> {
+  return invokeCommand<boolean>("get_remote_start_on_launch");
+}
+
+export async function setRemoteStartOnLaunch(enabled: boolean): Promise<boolean> {
+  return invokeCommand<boolean>("set_remote_start_on_launch", { enabled });
+}
+
 /** Turns the Remote server on or off; resolves to its address, or `null` once off. */
 export async function setRemoteEnabled(enabled: boolean): Promise<RemoteServerInfo | null> {
   return invokeCommand<RemoteServerInfo | null>("set_remote_enabled", { enabled });

@@ -419,6 +419,8 @@ pub fn run() {
             link::join_link::link_take_join_link,
             commands::system::get_remote_server_info,
             commands::system::set_remote_enabled,
+            commands::system::get_remote_start_on_launch,
+            commands::system::set_remote_start_on_launch,
             commands::system::get_remote_firewall_status,
             commands::system::allow_remote_through_firewall,
             commands::system::get_midi_inputs,
