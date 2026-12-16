@@ -41,6 +41,7 @@ label.chk{display:flex;align-items:center;gap:.6rem;min-height:44px}label.chk in
 .cm .t{overflow-wrap:anywhere}
 .list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .act li{display:grid;grid-template-columns:auto 1fr;gap:.2rem .75rem;padding:.4rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.act li:first-child{border-top:0}
+.act .list{max-height:14rem;overflow-y:auto;overscroll-behavior:contain;padding-right:.4rem}
 dialog{max-width:100vw;margin:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--tx);padding:0;width:min(680px,100vw);max-height:100dvh;overflow:auto}
 dialog::backdrop{background:#000a}.f{display:grid;gap:12px;padding:clamp(14px,3vw,22px)}
 @media(max-width:600px){dialog{width:100vw;height:100dvh;max-height:none;border-radius:0;border:0}.stack button{flex:1 1 100%}}
