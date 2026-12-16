@@ -203,6 +203,7 @@
       "editPin": "PIN de edição",
       "editPinHint": "Tudo do Controlar mais letra, cifras, tom e mixagem. Vazio = desativado.",
       "keepHosting": "Continuar hospedando depois que o app reiniciar",
+      "keepHostingHint": "Volta a hospedar sozinho toda vez que você abre o app. Se ficar ligado sem uso, continua gastando CPU, memória e bateria; desligue quando terminar de tocar.",
       "saveSettings": "Salvar alterações",
       "start": "Hospedar",
       "stop": "Parar de hospedar",
@@ -3319,7 +3320,7 @@
   },
   "remoteAccess": {
     "enable": "Ativar o Remote",
-    "enableHint": "Enquanto estiver ativo, qualquer pessoa na sua rede que abrir o endereço pode controlar a reprodução. Desative quando não precisar; também poupa um pouco de CPU.",
+    "enableHint": "Fica lembrado: se você deixar ligado, ele inicia sozinho toda vez que abrir o app. Ligado e sem uso gasta um pouco de CPU (e bateria no celular), então desligue quando não precisar. Qualquer pessoa na sua rede que abrir o endereço pode controlar a reprodução.",
     "eyebrow": "Controle remoto",
     "title": "Conectar o controle remoto móvel",
     "description": "Escaneie o QR code ou abra uma das URLs abaixo no seu celular ou tablet.",

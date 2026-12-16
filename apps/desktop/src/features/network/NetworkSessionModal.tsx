@@ -528,6 +528,7 @@ function HostSettingsForm({
         />
         <span className="lt-settings-toggle-copy">
           <span>{t("networkSession.host.keepHosting")}</span>
+          <span className="lt-settings-field-hint">{t("networkSession.host.keepHostingHint")}</span>
         </span>
       </label>
       {dirty ? (

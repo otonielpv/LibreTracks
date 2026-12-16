@@ -203,6 +203,7 @@
       "editPin": "Edit PIN",
       "editPinHint": "Everything in Control plus lyrics, chords, key and mix. Empty = disabled.",
       "keepHosting": "Keep hosting after the app restarts",
+      "keepHostingHint": "Starts hosting again by itself every time you open the app. Left on and unused it keeps using CPU, memory and battery, so switch it off when you stop playing live.",
       "saveSettings": "Save changes",
       "start": "Host",
       "stop": "Stop hosting",
@@ -3319,7 +3320,7 @@
   },
   "remoteAccess": {
     "enable": "Enable the Remote",
-    "enableHint": "While on, anyone on your network who opens the address can control playback. Turn it off when you do not need it; it also saves a little CPU.",
+    "enableHint": "Remembered: if you leave it on, it starts by itself every time you open the app. Left on and unused it keeps using a little CPU (and battery on a phone), so switch it off when you do not need it. Anyone on your network who opens the address can control playback.",
     "eyebrow": "Remote Control",
     "title": "Connect mobile remote",
     "description": "Scan the QR code or open one of the URLs below from your phone or tablet.",
