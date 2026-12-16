@@ -13,14 +13,12 @@ export const CARD_HEIGHT_VAR = "--lt-setlist-card-h";
 export const CARD_MIN_HEIGHT_PX = 112;
 /** …nor taller than this: past it a row only wastes space. */
 export const CARD_MAX_HEIGHT_PX = 176;
+/** Keep in step with `--lt-setlist-card-h` in setlist.css (a CSS clamp of the
+ * songs height: the drag only writes one variable, no per-move JS on cards). */
 const LIST_PADDING_PX = 14;
 
 export function songCardHeight(preferredHeightPx: number) {
   return Math.round(Math.max(CARD_MIN_HEIGHT_PX, Math.min(CARD_MAX_HEIGHT_PX, preferredHeightPx - LIST_PADDING_PX)));
-}
-
-function fitSongCards(root: HTMLElement, preferredHeightPx: number) {
-  root.style.setProperty(CARD_HEIGHT_VAR, `${songCardHeight(preferredHeightPx)}px`);
 }
 
 export function clampSongsHeight(heightPx: number, viewHeightPx: number) {
@@ -58,21 +56,6 @@ export function useSongsRowResize(
   songsRef: RefObject<HTMLElement | null>,
 ) {
   const setSongsHeightPx = useSetlistStore((state) => state.setSongsHeightPx);
-  const songsHeightPx = useSetlistStore((state) => state.songsHeightPx);
-
-  useEffect(() => {
-    const root = rootRef.current;
-    const list = songsRef.current?.querySelector<HTMLElement>(".lt-setlist-songs");
-    if (!root || !list || songsHeightPx === null || typeof ResizeObserver === "undefined") {
-      root?.style.removeProperty(CARD_HEIGHT_VAR);
-      return;
-    }
-    const apply = () => fitSongCards(root, songsHeightPx);
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [rootRef, songsRef, songsHeightPx]);
 
   useEffect(() => {
     if (useSetlistStore.getState().songsHeightPx !== null) return;
@@ -96,7 +79,6 @@ export function useSongsRowResize(
         if (moveEvent.pointerId !== pointerId) return;
         current = clampSongsHeight(startHeight + (moveEvent.clientY - startY), viewHeight);
         root.style.setProperty(SONGS_HEIGHT_VAR, `${current}px`);
-        fitSongCards(root, current);
       };
       const onUp = (upEvent: PointerEvent) => {
         if (upEvent.pointerId !== pointerId) return;

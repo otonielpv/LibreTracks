@@ -40,6 +40,7 @@ import { openMixSceneEditor } from "../panels/mixScenes/mixSceneEditorStore";
 import { openRenderSong } from "../render/renderStore";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import { NetworkControls } from "../../network/NetworkControls";
+import { PlanImportMenuItem } from "../../chartSources/PlanImportButton";
 import { NavigationToggle } from "../shell/NavigationToggle";
 import { MidiMappable } from "../midi/MidiMappable";
 
@@ -472,6 +473,7 @@ export function TimelineTopbar({
                   <span>{t("timelineTopbar.importExternalProject")}</span>
                 </button>
                 </MidiMappable>
+                <PlanImportMenuItem onAfter={() => onTopMenuAction(() => {})} />
                 <div className="lt-top-menu-separator" aria-hidden="true" />
                 <div className="lt-top-menu-section" role="presentation">
                   {t("timelineTopbar.groups.export", { defaultValue: "Exportar" })}

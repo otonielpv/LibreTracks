@@ -38,3 +38,34 @@ function Button({ className }: { className?: string }) {
     </button>
   );
 }
+
+/**
+ * The same entry for the DAW's File > Import menu. `onAfter` closes the menu.
+ * Hidden unless Planning Center is connected, like the Setlist button.
+ */
+export function PlanImportMenuItem({ onAfter }: { onAfter: () => void }) {
+  const available = useChartSourcesAvailable();
+  if (!available) return null;
+  return <MenuItem onAfter={onAfter} />;
+}
+
+function MenuItem({ onAfter }: { onAfter: () => void }) {
+  const { t } = useTranslation();
+  const status = useChartSourceStore((state) => state.status);
+  useEffect(() => {
+    if (useChartSourceStore.getState().status === null) void chartSourceHandlers.refreshStatus();
+  }, []);
+  if (status?.state !== "connected") return null;
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        onAfter();
+        usePlanImportStore.getState().show();
+      }}
+    >
+      <span>{t("chartSources.plan.open")}</span>
+    </button>
+  );
+}

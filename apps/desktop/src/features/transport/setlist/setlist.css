@@ -4888,6 +4888,10 @@ html.lt-mobile .lt-setlist-video-item .lt-setlist-song-button {
   overflow-y: hidden;
 }
 
+.lt-setlist-view.is-wide.has-songs-height {
+  --lt-setlist-card-h: clamp(112px, calc(var(--lt-setlist-songs-height, 142px) - 14px), 176px);
+}
+
 .lt-setlist-view.is-wide.has-songs-height .lt-setlist-song-item,
 .lt-setlist-view.is-wide.has-songs-height .lt-setlist-add-song,
 .lt-setlist-view.is-wide.has-songs-height .lt-setlist-transition {
