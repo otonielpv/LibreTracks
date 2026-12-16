@@ -244,7 +244,7 @@ impl InnerWebView {
               });
 
             (custom_protocol_handler)(webview_id, request, RequestAsyncResponder { responder });
-            return Some(rx.recv_timeout(MAIN_PIPE_TIMEOUT).unwrap());
+            return rx.recv_timeout(MAIN_PIPE_TIMEOUT).ok();
           }
           None
         },

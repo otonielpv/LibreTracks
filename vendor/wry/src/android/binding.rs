@@ -341,8 +341,17 @@ pub unsafe fn ipc(mut env: JNIEnv, _: JClass, url: JString, body: JString) {
 
       let url = url.to_string_lossy().to_string();
       let body = body.to_string_lossy().to_string();
-      if let Some(ipc) = IPC.lock().unwrap().as_ref() {
-        (ipc.handler)(Request::builder().uri(url).body(body).unwrap())
+      // Un pánico aquí cruza la frontera JNI (extern "C", sin unwind) y aborta
+      // el proceso entero (SIGABRT en Play Console). Nunca debe escapar: una URL
+      // inválida o un handler que falle pierde ese mensaje, no la app. Tampoco
+      // se propaga un mutex envenenado por un fallo anterior.
+      let request = match Request::builder().uri(url).body(body) {
+        Ok(request) => request,
+        Err(_) => return,
+      };
+      let guard = IPC.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+      if let Some(ipc) = guard.as_ref() {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (ipc.handler)(request)));
       }
     }
     (Err(e), _) | (_, Err(e)) => {
