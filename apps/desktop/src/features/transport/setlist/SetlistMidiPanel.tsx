@@ -2,6 +2,7 @@ import { memo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { MidiClipSummary, SongRegionSummary, SongView, TrackSummary, WaveformSummaryDto } from "@libretracks/shared/models";
 
+import { openApplyCues } from "../cues/applyCuesStore";
 import { formatMusicalPosition } from "../helpers";
 import type { ShortcutActionId } from "../keyboard/actions";
 import type { TimelineMenus } from "../menus/timelineMenus";
@@ -87,8 +88,18 @@ function SetlistMidiPanelComponent({
       {midiTracks.length === 0 ? addMidiTrack.label : null}
     </button>
   ) : null;
+  const applyCuesButton = (
+    <button
+      type="button"
+      className="lt-setlist-settings-button"
+      onClick={() => openApplyCues({ regionIds: [region.id] })}
+    >
+      <span className="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+      {t("cues.apply.menu")}
+    </button>
+  );
 
-  const chip = (clip: MidiClipSummary, x: number) => (
+  const chip =(clip: MidiClipSummary, x: number) => (
     <button
       key={clip.id}
       type="button"
@@ -113,6 +124,7 @@ function SetlistMidiPanelComponent({
         <div className="lt-setlist-sections-bar">
           <p className="lt-setlist-sections-hint">{t("setlistView.midi.noTracks")}</p>
           {addTrackButton}
+          {applyCuesButton}
         </div>
       ) : (
         <>
@@ -159,6 +171,7 @@ function SetlistMidiPanelComponent({
             );
           })}
           {addTrackButton}
+          {applyCuesButton}
         </div>
         <SongScrubView
           song={song}

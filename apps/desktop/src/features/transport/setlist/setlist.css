@@ -1377,6 +1377,8 @@ html.lt-mobile .lt-setlist-edit-button {
   border: 1px solid var(--lt-setlist-border);
   border-radius: 999px;
   background: var(--lt-setlist-surface-raised);
+  /* Sobre la onda su contenedor ignora el puntero; el selector no. */
+  pointer-events: auto;
 }
 
 .lt-setlist-arrangement-picker select {

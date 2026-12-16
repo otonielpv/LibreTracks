@@ -72,14 +72,17 @@ export function ApplyCuesDialog({ tracks, scenes }: { tracks: TrackSummary[]; sc
     <div className="lt-cue-assign-backdrop" role="presentation">
       <div className="lt-cue-assign" role="dialog" aria-modal="true" aria-label={t("cues.apply.title")}>
         <h2>{t("cues.apply.title")}</h2>
-        <select aria-label={t("cues.apply.pack")} value={packId} onChange={(event) => setPackId(event.target.value)}>
-          <option value="">{t("cues.apply.choosePack")}</option>
-          {packs.map((pack) => (
-            <option key={pack.id} value={pack.id}>
-              {pack.name}
-            </option>
-          ))}
-        </select>
+        <label className="lt-cue-field">
+          <span>{t("cues.apply.pack")}</span>
+          <select value={packId} onChange={(event) => setPackId(event.target.value)}>
+            <option value="">{t("cues.apply.choosePack")}</option>
+            {packs.map((pack) => (
+              <option key={pack.id} value={pack.id}>
+                {pack.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="lt-cue-field">
           <span>{t("cues.apply.targetTrack")}</span>
           <select value={targetTrack} onChange={(event) => setTargetTrack(event.target.value)}>
