@@ -1239,6 +1239,17 @@ button {
   text-transform: none;
 }
 
+.remote-shell .jump-to-song-button:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #06201c;
+  font-weight: 800;
+}
+
+.remote-shell .jump-to-song-button:not(:disabled) .jump-to-song-target {
+  color: #06201c;
+}
+
 .jump-to-song-button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -3478,6 +3489,18 @@ button {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The widget body scrolls (overflow: auto), so anything that spills past its box
+   on click shows a scrollbar: the 1px press nudge and the focus ring's outside
+   offset. Press feedback stays inside the button instead. */
+.layout-widget-body .pill-button:active {
+  transform: none;
+  filter: brightness(0.92);
+}
+
+.layout-widget-body .pill-button:focus-visible {
+  outline-offset: -3px;
 }
 
 .layout-widget-body {

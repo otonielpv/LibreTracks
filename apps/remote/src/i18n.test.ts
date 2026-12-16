@@ -29,8 +29,8 @@ describe("remote i18n", () => {
     expect(getRemoteStrings().play).toBe("Play");
   });
 
-  it("selects Spanish when the document lang is es", () => {
-    setLanguageSignals({ documentLang: "es" });
+  it("ignores the hardcoded document lang in favour of the browser", () => {
+    setLanguageSignals({ documentLang: "en", languages: ["es-ES"], language: "es-ES" });
     expect(getRemoteStrings().play).toBe("Reproducir");
   });
 
@@ -50,9 +50,9 @@ describe("remote i18n", () => {
   });
 
   it("exposes a matching key set for both languages", () => {
-    setLanguageSignals({ documentLang: "en" });
+    setLanguageSignals({ languages: ["en"], language: "en" });
     const en = getRemoteStrings();
-    setLanguageSignals({ documentLang: "es" });
+    setLanguageSignals({ languages: ["es"], language: "es" });
     const es = getRemoteStrings();
     expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
   });

@@ -24,14 +24,9 @@ const TRANSLATIONS = collectLocales<RemoteStrings>(
 export const REMOTE_LANGUAGES: readonly string[] = sortLanguages(Object.keys(TRANSLATIONS));
 
 function detectLanguage(): RemoteLanguage {
-  const candidates: string[] = [];
-
-  if (typeof document !== "undefined" && document.documentElement.lang) {
-    candidates.push(document.documentElement.lang);
-  }
-  candidates.push(...browserLanguagePreferences());
-
-  return pickLanguage(candidates, REMOTE_LANGUAGES);
+  // Not `document.documentElement.lang`: index.html hardcodes lang="en", which
+  // would always win and pin the remote to English.
+  return pickLanguage(browserLanguagePreferences(), REMOTE_LANGUAGES);
 }
 
 export function getRemoteStrings(): RemoteStrings {
