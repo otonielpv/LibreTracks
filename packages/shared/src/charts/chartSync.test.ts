@@ -448,3 +448,29 @@ describe("lyrics across a crossfade window", () => {
     expect(at(19.9, 400)).toMatchObject({ markerId: "a1" });
   });
 });
+
+describe("a pickup before a jump lands", () => {
+  const sheet = parseChordPro("{section: Verso}\nuno\n{section: Coro}\ncoro a\ncoro b\n{section: Puente}\ncanto otra vez");
+  const song = [marker("v", 0, "verse"), marker("c", 8, "chorus"), marker("p", 16, "bridge")];
+  const links = [
+    { markerId: "v", section: 0 },
+    { markerId: "c", section: 1 },
+    { markerId: "p", section: 2, leadBeats: 2 },
+  ];
+  // 0.5 s per beat: the bridge shows 1 s before the jump at 12 s.
+  const at = (seconds: number) =>
+    resolveChartPlayback(sheet, links, song, 24, seconds, () => 0.5, { markerId: "p", atSeconds: 12 });
+
+  it("keeps the part playing until the lead", () => {
+    expect(at(10.9)).toMatchObject({ markerId: "c" });
+  });
+
+  it("shows the target's first line during the lead, wherever it is on the timeline", () => {
+    expect(at(11.1)).toMatchObject({ markerId: "p", section: 2, line: 0 });
+  });
+
+  it("does nothing without a lead", () => {
+    const plain = resolveChartPlayback(sheet, links, song, 24, 11.1, () => 0.5, { markerId: "c", atSeconds: 12 });
+    expect(plain).toMatchObject({ markerId: "c" });
+  });
+});

@@ -306,6 +306,9 @@ export const LiveChartPanel = memo(function LiveChartPanel({
     markers,
     region?.endSeconds ?? 0,
     positionSecondsRef,
+    pendingMarkerId !== null && pendingJumpAtSeconds !== null
+      ? { markerId: pendingMarkerId, atSeconds: pendingJumpAtSeconds }
+      : null,
   );
 
   // While recording, the line moves only with the taps: the time-based spread

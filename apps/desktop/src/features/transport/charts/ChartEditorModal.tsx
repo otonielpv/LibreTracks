@@ -13,7 +13,7 @@ import { useDismissOnBack } from "../mobile/backNavigation";
 import { usePortraitWhileOpen } from "../mobile/usePortraitWhileOpen";
 import { useVisibleViewportHeight } from "./useVisibleViewportHeight";
 import { parseChordPro } from "@libretracks/shared/charts/chordChart";
-import { autoLinkChart, chartLinkFor, remapChartLinks } from "@libretracks/shared/charts/chartSync";
+import { autoLinkChart, chartLinkFor, chartLinkLeadBeats, remapChartLinks, withChartLinkLead } from "@libretracks/shared/charts/chartSync";
 import { chartTextHash } from "@libretracks/shared/charts/importedChart";
 import {
   addChartTimes,
@@ -191,6 +191,9 @@ export function ChartEditorModal({
 
   /** Times the section plays inside the marker (a long chorus sung twice):
    * its lines run once per pass. */
+
+  /** Beats ahead of the marker the section's lyrics show (a pickup). */
+  const setLead = (markerId: string, beats: number) => setLinks((current) => withChartLinkLead(current, markerId, beats));
 
   /** Back to the even spread: the section's links lose their times and the
    * text shows the spread times for it (what is typed elsewhere stays). */
@@ -503,6 +506,20 @@ export function ChartEditorModal({
                       </select>
                       {link ? (
                         <span className="lt-chart-editor-extra">
+                        <select
+                          value={chartLinkLeadBeats(link)}
+                          onChange={(event) => setLead(marker.id, Number(event.target.value))}
+                          aria-label={t("simpleLyrics.leadFor", { marker: marker.name })}
+                          title={t("simpleLyrics.leadHelp")}
+                        >
+                          {[...new Set([0, 1, 2, 3, 4, 6, 8, chartLinkLeadBeats(link)])]
+                            .sort((left, right) => left - right)
+                            .map((beats) => (
+                              <option key={beats} value={beats}>
+                                {beats === 0 ? t("simpleLyrics.leadNone") : t("simpleLyrics.leadBeats", { count: beats })}
+                              </option>
+                            ))}
+                        </select>
                         {recorded ? (
                           <button type="button" className="lt-chart-editor-times" onClick={() => resetTimes(marker.id)} title={t("liveChart.resetTimes")}>
                             {t("liveChart.recordedTimes")}

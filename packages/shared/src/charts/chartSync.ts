@@ -158,6 +158,9 @@ export function resolveChartPlayback(
   regionEndSeconds: number,
   positionSeconds: number,
   secondsPerBeatAt: (seconds: number) => number,
+  /** A jump scheduled to land on `markerId` at `atSeconds`: its section shows
+   * (first line) from its lead before the landing, like a pickup. */
+  jump: { markerId: string; atSeconds: number } | null = null,
 ): ChartPlayback {
   // A marker takes over `leadBeats` before its start (a pickup: the singing
   // begins in the bar before the section), never before the previous marker.
@@ -167,6 +170,17 @@ export function resolveChartPlayback(
     const takesOver = Math.max(floor, markers[index].startSeconds - chartLeadSeconds(links, markers[index], secondsPerBeatAt));
     if (takesOver <= positionSeconds + 0.001) active = index;
     else break;
+  }
+  // A pickup before a jump lands: the target shows ahead of the landing, from
+  // the start (the playhead is somewhere else in the song).
+  let jumping = false;
+  if (jump && positionSeconds < jump.atSeconds) {
+    const target = markers.findIndex((candidate) => candidate.id === jump.markerId);
+    const leadSeconds = target >= 0 ? chartLeadSeconds(links, markers[target], secondsPerBeatAt) : 0;
+    if (target >= 0 && target !== active && leadSeconds > 0 && positionSeconds >= jump.atSeconds - leadSeconds - 0.001) {
+      active = target;
+      jumping = true;
+    }
   }
   if (active < 0) return NO_CHART_PLAYBACK;
   const marker = markers[active];
@@ -200,7 +214,7 @@ export function resolveChartPlayback(
     link.lineBeats,
   );
   // Inside the lead (before the marker's own start) the first line shows.
-  const elapsedInMarker = Math.max(0, positionSeconds - marker.startSeconds);
+  const elapsedInMarker = jumping ? 0 : Math.max(0, positionSeconds - marker.startSeconds);
   const pass = passes > 1 ? Math.min(passes - 1, Math.max(0, Math.floor((elapsedInMarker + 0.001) / passSeconds))) : 0;
   const elapsed = elapsedInMarker - pass * passSeconds;
   let line: number | null = null;

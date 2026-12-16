@@ -34,9 +34,11 @@ export function useChartPlayback(
   markers: readonly SectionMarkerSummary[],
   regionEndSeconds: number,
   positionSecondsRef: { readonly current: number },
+  /** The jump scheduled, if any: its target shows ahead of the landing. */
+  pendingJump: { markerId: string; atSeconds: number } | null = null,
 ): { playback: ChartPlayback; positionSecondsRef: { readonly current: number } } {
-  const sources = useRef({ song, doc, links, markers, regionEndSeconds });
-  sources.current = { song, doc, links, markers, regionEndSeconds };
+  const sources = useRef({ song, doc, links, markers, regionEndSeconds, pendingJump });
+  sources.current = { song, doc, links, markers, regionEndSeconds, pendingJump };
   const resolve = (): ChartPlayback => {
     const current = sources.current;
     if (!current.doc) return NO_CHART_PLAYBACK;
@@ -47,6 +49,7 @@ export function useChartPlayback(
       current.regionEndSeconds,
       positionSecondsRef.current,
       (seconds) => 60 / Math.max(1, getEffectiveBpmAt(current.song, seconds)),
+      current.pendingJump,
     );
   };
   const [playback, setPlayback] = useState<ChartPlayback>(resolve);
