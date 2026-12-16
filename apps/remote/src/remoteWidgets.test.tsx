@@ -198,7 +198,7 @@ describe("compact control deck", () => {
 
     // No pending jump: no cancel key taking space, the jump key opens its settings.
     expect(screen.queryByRole("button", { name: /cancel jump/i })).toBeNull();
-    expect(screen.getByRole("button", { name: /^jump config:/i }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("button", { name: /^marker jump:/i }).getAttribute("aria-expanded")).toBe("false");
 
     act(() =>
       socket!.message("transportSnapshot", {

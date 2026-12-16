@@ -6859,3 +6859,25 @@ button {
   background: rgb(255 180 84 / 0.16);
   color: #ffb454;
 }
+
+/* Tap feedback: a short accent flash on any pressed button (see usePressFlash). */
+@keyframes press-flash {
+  0% {
+    box-shadow: 0 0 0 2px var(--accent), 0 0 22px 4px rgb(87 241 219 / 0.7);
+    filter: brightness(1.45);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(87 241 219 / 0), 0 0 0 0 rgb(87 241 219 / 0);
+    filter: brightness(1);
+  }
+}
+
+button.press-flash {
+  animation: press-flash 0.45s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.press-flash {
+    animation-duration: 0.01s;
+  }
+}

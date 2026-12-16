@@ -55,16 +55,16 @@ describe("layout editor", () => {
 
   it("opens control configuration in a floating layer outside the widget", () => {
     render(<App />);
-    const configButtons = screen.getAllByRole("button", { name: /settings|config/i });
+    const configButtons = screen.getAllByRole("button", { name: /settings|config|jump/i });
     fireEvent.click(configButtons[0]);
 
-    expect(screen.getByRole("dialog", { name: /settings|config/i })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /settings|config|jump/i })).toBeTruthy();
     const layer = document.querySelector(".remote-floating-panel-layer");
     expect(layer).not.toBeNull();
     expect(layer?.querySelector(".remote-inline-panel.is-floating")).not.toBeNull();
 
     fireEvent.pointerDown(layer!);
-    expect(screen.queryByRole("dialog", { name: /settings|config/i })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /settings|config|jump/i })).toBeNull();
   });
 
   it("toggles edit mode and shows the palette", () => {

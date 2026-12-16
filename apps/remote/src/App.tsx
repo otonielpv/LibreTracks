@@ -5679,7 +5679,33 @@ function ImmersivePill({
   );
 }
 
+/** Brief flash on any tapped button of the remote, so a tap always answers
+    visibly (jump, guide, click, play...) even when the state change is slow. */
+function usePressFlash() {
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const button = (event.target as Element | null)?.closest?.("button");
+      if (!button || button.disabled || button.closest(".is-editing-layout")) return;
+      button.classList.remove("press-flash");
+      void button.offsetWidth;
+      button.classList.add("press-flash");
+    };
+    const onEnd = (event: AnimationEvent) => {
+      if (event.animationName === "press-flash") {
+        (event.target as Element).classList.remove("press-flash");
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("animationend", onEnd, true);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("animationend", onEnd, true);
+    };
+  }, []);
+}
+
 export function App() {
+  usePressFlash();
   useRemoteBridge();
   const [sizeLevel, setSizeLevel] = useState(readRemoteSizeLevel);
   const { showRotateGuard, dismissRotateGuard } = useRotateGuard();
