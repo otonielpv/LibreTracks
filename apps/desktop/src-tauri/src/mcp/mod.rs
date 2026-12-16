@@ -5,6 +5,7 @@
 pub mod bridge;
 pub mod charts;
 pub mod cues;
+pub mod lyrics_timing;
 pub mod exec;
 pub mod musical;
 pub mod plans;

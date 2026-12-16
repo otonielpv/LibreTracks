@@ -287,6 +287,282 @@
       "commands": [
         "lyrics_set_region_lyrics"
       ]
+    },
+    {
+      "name": "get_lyrics_settings",
+      "title": "Lyrics settings",
+      "description": "Everything set by hand besides the text: per section pickup (leadBeats), repeats and line times; how the lyrics follow; and the projection state (enabled, slide timing per section, leads, recorded steps, targets, chosen slides, start). Read it before changing anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "lyrics",
+      "commands": []
+    },
+    {
+      "name": "set_section_timing",
+      "title": "Section pickup and repeats",
+      "description": "Pickup (anacrusa), repeats and line times of ONE chart section. leadBeats: beats BEFORE the mark where its lyrics already show (0-16, 0 or null = on the mark). repeat: times the section is sung in a row (2-16, null = once). lineBeats: beat of each line from the mark (null = even spread). Keys left out are untouched. The section must be linked (fit_chart_to_markers).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "section": {
+            "type": "string",
+            "description": "Section mark name (Coro 2, Verso...) or its position."
+          },
+          "leadBeats": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "repeat": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lineBeats": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "section"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "lyrics",
+      "commands": [
+        "set_song_region_chart"
+      ]
+    },
+    {
+      "name": "set_lyrics_follow",
+      "title": "Lyrics follow",
+      "description": "What the lyrics highlight and keep in view while the song plays: 1, 2 or 3 lines, the whole \"section\", or \"off\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "focus": {
+            "description": "1, 2, 3, \"section\" or \"off\"."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "focus"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "lyrics",
+      "commands": [
+        "set_song_region_chart"
+      ]
+    },
+    {
+      "name": "set_projection_settings",
+      "title": "Projection settings",
+      "description": "Song-wide projection: enabled on/off, stepMode (auto = slides spread over whole bars, manual = recorded steps, off = first slide only) and the song's lead (adelanto). Keys left out are untouched; lead null = the global one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "stepMode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "off"
+            ]
+          },
+          "lead": {
+            "description": "Lead (adelanto): {unit:'beats'|'bars',count} or {unit:'seconds',seconds}. null = default.",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "lyrics",
+      "commands": [
+        "lyrics_set_region_lyrics"
+      ]
+    },
+    {
+      "name": "set_section_projection",
+      "title": "Section projection",
+      "description": "How the projection moves in ONE section: timing ({type:'auto'|'recorded'|'firstOnly'} or {type:'everyBars',bars}), its own lead, and recorded slide steps (beats from the section start, where the slide changes). Keys left out are untouched; null returns that setting to the song default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "section": {
+            "type": "string",
+            "description": "Section mark name (Coro 2, Verso...) or its position."
+          },
+          "timing": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "lead": {
+            "description": "Lead (adelanto): {unit:'beats'|'bars',count} or {unit:'seconds',seconds}. null = default.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "section"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "lyrics",
+      "commands": [
+        "lyrics_set_region_lyrics"
+      ]
+    },
+    {
+      "name": "set_projection_link",
+      "title": "Projection link details",
+      "description": "What a projection program shows. For a section: target ({type:'group',label}|{type:'clear'}|{type:'clearText'}|{type:'skip'}, null = automatic) and/or slides (slide numbers of the presentation, null = its group). start: what is on screen before the first mark ({type:'clear'}|{type:'clearText'}|{type:'slide',index}, null = automatic). The song must be linked first (link_lyrics_presentation).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song name, number in the set or id."
+          },
+          "software": {
+            "type": "string",
+            "enum": [
+              "proPresenter",
+              "freeShow",
+              "holyrics",
+              "openLp"
+            ]
+          },
+          "section": {
+            "type": "string",
+            "description": "Section mark name (Coro 2, Verso...) or its position."
+          },
+          "target": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "slides": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer"
+            }
+          },
+          "start": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song",
+          "software"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "editor",
+      "set": "lyrics",
+      "commands": [
+        "lyrics_set_region_lyrics"
+      ]
     }
   ]
 }

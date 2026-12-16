@@ -466,10 +466,40 @@ async fn chart_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> Op
         "get_song_chart", "set_song_chart", "set_section_lyrics", "transpose_chart", "fit_chart_to_markers",
         "search_planning_center", "import_chart_from_planning_center", "link_lyrics_presentation",
     ];
+    if super::lyrics_timing::NAMES.contains(&name) {
+        return Some(lyrics_timing_tool(app, role, name, args).await);
+    }
     if !NAMES.contains(&name) {
         return None;
     }
     Some(chart_tool_inner(app, role, name, args, app.state::<UiBridge>().inner(), &ch::TEXT_PREVIEW_CHARS).await)
+}
+
+/// Manual lyrics programming (pickup, repeats, follow, projection settings).
+/// Pure planning in `lyrics_timing.rs`; each tool is one command.
+async fn lyrics_timing_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -> ToolResult {
+    use super::lyrics_timing as lt;
+    let (song, _) = match load_song(app) {
+        Ok(v) => v,
+        Err(e) => return ToolResult::error(e),
+    };
+    let planned = match name {
+        "get_lyrics_settings" => {
+            return match lt::get_lyrics_settings(&song, args) {
+                Ok(value) => ToolResult::ok(value),
+                Err(result) => result,
+            }
+        }
+        "set_section_timing" => lt::set_section_timing(&song, args),
+        "set_lyrics_follow" => lt::set_lyrics_follow(&song, args),
+        "set_projection_settings" => lt::set_projection_settings(&song, args),
+        "set_section_projection" => lt::set_section_projection(&song, args),
+        _ => lt::set_projection_link(&song, args),
+    };
+    match planned {
+        Ok(plan) => run_plan(app, role, plan, None).await,
+        Err(result) => result,
+    }
 }
 
 async fn chart_tool_inner(
