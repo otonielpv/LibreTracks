@@ -99,3 +99,22 @@ fn stdout_is_only_json_rpc_lines() {
     assert_eq!(parsed[1]["error"]["message"], TOKEN_REJECTED);
     assert!(parsed.iter().all(|v| v["jsonrpc"] == "2.0"));
 }
+
+// The handshake succeeds even with the app closed, so the client does not mark
+// the connector as disconnected; real calls still get the readable error.
+#[test]
+fn initialize_succeeds_while_the_app_is_closed() {
+    let source = Fixed(Err(NOT_RUNNING.to_string()));
+    let replies = lines(feed(
+        &[
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
+        ],
+        &source,
+    ));
+    assert_eq!(replies.len(), 2);
+    assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
+    assert!(replies[0]["error"].is_null());
+    assert_eq!(replies[1]["error"]["message"], NOT_RUNNING);
+}

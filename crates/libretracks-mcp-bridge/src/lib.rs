@@ -147,6 +147,28 @@ pub fn post(endpoint: &Endpoint, session: Option<&str>, body: &str) -> io::Resul
     Ok(HttpReply { status, session, body: String::from_utf8_lossy(&body).to_string() })
 }
 
+/// Longest the handshake waits for the app before it is answered locally.
+const INITIALIZE_GRACE: Duration = Duration::from_secs(3);
+
+/// The handshake answer used while the app is closed. Echoes the client's
+/// protocol version so the client accepts it.
+fn offline_initialize(id: &Value, message: &Value) -> String {
+    let version = message
+        .pointer("/params/protocolVersion")
+        .and_then(Value::as_str)
+        .unwrap_or("2025-03-26");
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": {
+            "protocolVersion": version,
+            "capabilities": {"tools": {"listChanged": true}},
+            "serverInfo": {"name": "libretracks", "version": env!("CARGO_PKG_VERSION")}
+        }
+    })
+    .to_string()
+}
+
 fn error_line(id: &Value, message: &str) -> String {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": message}}).to_string()
 }
@@ -222,8 +244,21 @@ pub fn run_with_grace(
             Ok(())
         };
 
-        let mut reply = match forward(source, session.as_deref(), &line, grace) {
+        // `initialize` must never fail: a client marks the whole connector as
+        // disconnected (and asks the user to reconnect it) if the handshake
+        // errors, and it only connects once at startup, usually before the app
+        // is open. Wait briefly for the app, then answer the handshake locally;
+        // the real tools are reachable as soon as the app is up.
+        let first_grace = if is_initialize { grace.min(INITIALIZE_GRACE) } else { grace };
+        let mut reply = match forward(source, session.as_deref(), &line, first_grace) {
             Ok(r) => r,
+            Err(_) if is_initialize => {
+                if let Some(id) = &id {
+                    writeln!(output, "{}", offline_initialize(id, &message))?;
+                    output.flush()?;
+                }
+                continue;
+            }
             Err(text) => {
                 fail(&text, &mut output)?;
                 continue;
