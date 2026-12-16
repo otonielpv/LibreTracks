@@ -1,3 +1,4 @@
+import { TopMenuSubmenu } from "./TopMenuSubmenu";
 import { useTimelineUIStore } from "../uiStore";
 import { VideoOutputBadge } from "../video/VideoOutputBadge";
 import { useReferenceExportStore } from "../reference/referenceExportStore";
@@ -429,9 +430,7 @@ export function TimelineTopbar({
                   </span>
                 </button>
                 <div className="lt-top-menu-separator" aria-hidden="true" />
-                <div className="lt-top-menu-section" role="presentation">
-                  {t("timelineTopbar.groups.import", { defaultValue: "Importar" })}
-                </div>
+                <TopMenuSubmenu label={t("timelineTopbar.groups.import", { defaultValue: "Importar" })}>
                 <MidiMappable target="action:open_project">
                 <button
                   type="button"
@@ -474,10 +473,8 @@ export function TimelineTopbar({
                 </button>
                 </MidiMappable>
                 <PlanImportMenuItem onAfter={() => onTopMenuAction(() => {})} />
-                <div className="lt-top-menu-separator" aria-hidden="true" />
-                <div className="lt-top-menu-section" role="presentation">
-                  {t("timelineTopbar.groups.export", { defaultValue: "Exportar" })}
-                </div>
+                </TopMenuSubmenu>
+                <TopMenuSubmenu label={t("timelineTopbar.groups.export", { defaultValue: "Exportar" })}>
                 <button
                   type="button"
                   role="menuitem"
@@ -519,10 +516,8 @@ export function TimelineTopbar({
                     })}
                   </span>
                 </button>
-                <div className="lt-top-menu-separator" aria-hidden="true" />
-                <div className="lt-top-menu-section" role="presentation">
-                  {t("timelineTopbar.groups.tools", { defaultValue: "Herramientas" })}
-                </div>
+                </TopMenuSubmenu>
+                <TopMenuSubmenu label={t("timelineTopbar.groups.tools", { defaultValue: "Herramientas" })}>
                 {/* Whole-setlist action, so it lives here and not only in each
                     song's menu, where it read as "this song". */}
                 {/* Escritorio: importar no copia el audio, así que una sesión
@@ -585,6 +580,7 @@ export function TimelineTopbar({
                 >
                   <span>{t("timelineTopbar.hideBars")}</span>
                 </button>
+                </TopMenuSubmenu>
                 <div className="lt-top-menu-separator" aria-hidden="true" />
                 {/* Salir desde ARCHIVO: guarda, avisa de que esta guardado y
                     cierra. Es lo que se espera de una app de escritorio; la X
