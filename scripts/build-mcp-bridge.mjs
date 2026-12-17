@@ -23,10 +23,10 @@ const targetDir = meta.status === 0 ? JSON.parse(meta.stdout).target_directory :
 
 if (process.platform === "darwin") {
   const targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
-  for (const t of targets) run("cargo", ["build", "--release", "-p", "libretracks-mcp-bridge", "--target", t]);
+  for (const t of targets) run("cargo", ["build", "--release", "-p", "libretracks-mcp-stdio", "--target", t]);
   run("lipo", ["-create", ...targets.map((t) => join(targetDir, t, "release", name)), "-output", join(out, name)]);
 } else {
-  run("cargo", ["build", "--release", "-p", "libretracks-mcp-bridge"]);
+  run("cargo", ["build", "--release", "-p", "libretracks-mcp-stdio"]);
   copyFileSync(join(targetDir, "release", name), join(out, name));
 }
 console.log(`bridge -> ${join(out, name)}`);

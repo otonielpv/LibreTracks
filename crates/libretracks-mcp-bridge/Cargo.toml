@@ -1,10 +1,16 @@
 [package]
-name = "libretracks-mcp-bridge"
+name = "libretracks-mcp-stdio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "stdio to HTTP bridge for the LibreTracks MCP server (for clients that only speak stdio)"
 
+[lib]
+name = "libretracks_mcp_bridge"
+
+# El paquete NO se llama como el binario: tauri-build copia el recurso
+# vendor/bin/native/libretracks-mcp-bridge a release/build/, donde cada paquete
+# tiene su directorio, y en Linux/macOS (sin .exe) chocaba con él.
 [[bin]]
 name = "libretracks-mcp-bridge"
 path = "src/main.rs"

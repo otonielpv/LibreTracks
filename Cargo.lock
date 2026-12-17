@@ -2800,7 +2800,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "libretracks-mcp-bridge"
+name = "libretracks-mcp-stdio"
 version = "0.0.1"
 dependencies = [
  "dirs",
