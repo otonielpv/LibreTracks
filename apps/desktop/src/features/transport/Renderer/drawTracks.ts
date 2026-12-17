@@ -3,6 +3,12 @@ import type { SongView, VideoAssetSummary, WaveformSummaryDto } from "../desktop
 import { getPendingClipLabel, type TimelineClipSummary, type TimelineTrackSummary } from "../library/pendingAudioImports";
 import { clipDisplayName } from "../helpers";
 import { drawClipFades } from "../clipFades/drawClipFades";
+import {
+  crossfadeOverlapMarks,
+  crossfadeScreenWindows,
+  type ScreenSpan,
+} from "../crossfade/crossfadeClipMarks";
+import { drawCrossfadeOverlapMarks } from "../crossfade/drawCrossfadeClipMarks";
 // The canvas renderer is not a React component, so it reads from the i18n
 // singleton directly (whose .t always reflects the current language) rather
 // than threading `t` through every snapshot construction site.
@@ -793,6 +799,14 @@ export function drawTrackClipsLayer(
   const sketchColumnPx = sketchDensity.columnPx(screenColumns);
   const directWaveforms = sketchDensity.prefersDirect(screenColumns);
   const songDrawIndex = getSongDrawIndex(snapshot.song);
+  // Ventanas de crossfade en pantalla (ya recortadas a la vista): la X de cada
+  // clip que cae dentro se dibuja más abajo. Vacío si no hay medley.
+  const crossfadeSpans = crossfadeScreenWindows(
+    snapshot.song.regions,
+    snapshot.cameraX,
+    snapshot.zoomLevel,
+    snapshot.width,
+  );
   // `includes` por clip es O(seleccionados) dentro del bucle; el Set se
   // construye una vez por pintado.
   const selectedClipIdSet = new Set(snapshot.selectedClipIds);
@@ -966,6 +980,8 @@ export function drawTrackClipsLayer(
     }
 
     const trackClips = snapshot.clipsByTrack[track.id] ?? [];
+    // Clips de audio visibles de ESTA pista: la X sale solo entre clips de la misma.
+    const trackCrossfadeSpans: ScreenSpan[] = [];
     for (const storedClip of trackClips) {
       // Un borde que se está arrastrando (clipTrim): el clip ya recortado.
       const clip = clipWithTrimPreview(storedClip);
@@ -1328,6 +1344,7 @@ export function drawTrackClipsLayer(
           snapshot.zoomLevel,
           isSelected,
         );
+        trackCrossfadeSpans.push({ left, right });
         // Asas de recorte en los bordes del clip seleccionado (todas las
         // plataformas; con el dedo es donde más falta hacen).
         if (isSelected) {
@@ -1339,6 +1356,13 @@ export function drawTrackClipsLayer(
         }
       }
     }
+    // Una X por solape de dos clips de esta pista, dentro de una ventana.
+    drawCrossfadeOverlapMarks(
+      context,
+      crossfadeOverlapMarks(crossfadeSpans, trackCrossfadeSpans),
+      trackTop,
+      rowHeight,
+    );
   }
 
   context.strokeStyle = themedRgba(229, 226, 225, 0.05);
