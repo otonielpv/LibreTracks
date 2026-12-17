@@ -1275,8 +1275,6 @@ TEST_CASE("PrearmedJumpManager prepare_target_now waits for streaming target blo
     CHECK(source->is_range_ready(marker_frame, kSR / 4));
 }
 
-#endif // LT_ENGINE_HAVE_BUNGEE
-
 // Wall time of the two things a click / scheduled jump waits on, per backend,
 // with a song shaped like a real multitrack (24 transposed + warped stems).
 TEST_CASE("bench: tiempo de armar un salto" * doctest::skip(!std::getenv("LT_BENCH"))) {
@@ -1323,3 +1321,5 @@ TEST_CASE("bench: tiempo de armar un salto" * doctest::skip(!std::getenv("LT_BEN
     MESSAGE("clic/play (seek map) "
         << seek_ms << " ms, salto programado sin precarga " << now_ms << " ms");
 }
+
+#endif // LT_ENGINE_HAVE_BUNGEE
