@@ -12,6 +12,8 @@ import {
   type SongAnalysisProgress,
   type SpeechModelStatus,
   seekTransport,
+  playTransport,
+  pauseTransport,
   SONG_KEY_OPTIONS,
   transposeKey,
   type AnalyzeSongResult,
@@ -29,6 +31,9 @@ import { usePortraitWhileOpen } from "../mobile/usePortraitWhileOpen";
 import "../render/reviewModalsPortrait.css";
 import { formatTransportError } from "../errors/formatTransportError";
 import { useSongStore } from "../songStore";
+
+/** How long a click on a position in the review plays before pausing. */
+const PREVIEW_SECONDS = 8;
 import { useTransportStore } from "../store";
 import {
   DEFAULT_TEMPO_DETAIL,
@@ -325,9 +330,35 @@ export function SongAnalysisDialog({
     }
   };
 
+  // Auditions a spot: jump there, play PREVIEW_SECONDS and pause again. A new
+  // audition (or closing the modal) cancels the pending pause.
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (previewTimer.current !== null) {
+        clearTimeout(previewTimer.current);
+        previewTimer.current = null;
+      }
+    },
+    [],
+  );
+
   const seekTo = async (absoluteSeconds: number) => {
+    if (previewTimer.current !== null) {
+      clearTimeout(previewTimer.current);
+      previewTimer.current = null;
+    }
     try {
-      onApplied(await seekTransport(absoluteSeconds));
+      await seekTransport(absoluteSeconds);
+      onApplied(await playTransport());
+      previewTimer.current = setTimeout(() => {
+        previewTimer.current = null;
+        void pauseTransport()
+          .then(onApplied)
+          .catch(() => {
+            // Already paused or stopped elsewhere; nothing to report.
+          });
+      }, PREVIEW_SECONDS * 1000);
     } catch {
       // A failed seek leaves the playhead where it was; nothing to report.
     }
