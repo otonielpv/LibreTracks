@@ -5,7 +5,7 @@ use crate::model::*;
 use crate::validation::{validate_song_structure, DomainError};
 
 fn marker(id: &str, start: f64, kind: MarkerKind) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: id.into(),
         start_seconds: start,

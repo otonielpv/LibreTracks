@@ -934,7 +934,7 @@ fn append_imported_section_marker(song: &mut Song, start_seconds: f64, name: &st
         })
         .unwrap_or((MarkerKind::Custom, None));
 
-    song.section_markers.push(Marker {
+    song.section_markers.push(Marker { owner_region_id: None,
         id: format!("marker_import_{}", timestamp_suffix()),
         name: name.trim().to_string(),
         start_seconds,

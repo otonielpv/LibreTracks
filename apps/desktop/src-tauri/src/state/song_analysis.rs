@@ -162,7 +162,7 @@ pub(super) fn apply_sections_to_song(
             continue;
         }
         let name = section.name.trim();
-        let marker = Marker {
+        let marker = Marker { owner_region_id: None,
             id: format!("section_{suffix}_{index}"),
             name: if name.is_empty() {
                 format!("{:?}", section.kind)

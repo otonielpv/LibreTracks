@@ -26,7 +26,7 @@
 //! mueve quien llama, con el mismo `delta_frames` (ver el paso 03).
 
 use crate::medley::{flows_into_next, next_region};
-use crate::model::{Clip, Song};
+use crate::model::{Clip, Marker, Song};
 
 /// Frecuencia de la cuadrícula de desplazamiento, en Hz.
 pub const GRID_RATE: f64 = 48_000.0;
@@ -62,6 +62,7 @@ pub fn shift_timeline_from(
     anchor_seconds: f64,
     delta_frames: i64,
     keep: &dyn Fn(&Clip) -> bool,
+    keep_marker: &dyn Fn(&Marker) -> bool,
 ) {
     if delta_frames == 0 {
         return;
@@ -99,7 +100,7 @@ pub fn shift_timeline_from(
         }
     }
     for marker in &mut song.section_markers {
-        if from_anchor(marker.start_seconds) {
+        if from_anchor(marker.start_seconds) && !keep_marker(marker) {
             marker.start_seconds = shifted(marker.start_seconds, delta_frames);
         }
     }
@@ -225,7 +226,14 @@ pub fn expand_crossfades(song: &mut Song) {
             .filter(|clip| clip.timeline_start_seconds < anchor - ANCHOR_EPS)
             .map(|clip| clip.id.clone())
             .collect();
-        shift_timeline_from(song, anchor, -junction.frames, &|_| false);
+        // Las marcas, igual: las de la saliente quedan por debajo del ancla.
+        let incoming_markers: Vec<String> = song
+            .section_markers
+            .iter()
+            .filter(|marker| marker.start_seconds >= anchor - ANCHOR_EPS)
+            .map(|marker| marker.id.clone())
+            .collect();
+        shift_timeline_from(song, anchor, -junction.frames, &|_| false, &|_| false);
         let Some(window) = song
             .regions
             .iter()
@@ -235,6 +243,17 @@ pub fn expand_crossfades(song: &mut Song) {
         else {
             continue;
         };
+        for marker in &mut song.section_markers {
+            let start = marker.start_seconds;
+            if start < window.0 - ANCHOR_EPS || start >= window.1 - ANCHOR_EPS {
+                continue;
+            }
+            marker.owner_region_id = Some(if incoming_markers.contains(&marker.id) {
+                junction.incoming_id.clone()
+            } else {
+                junction.outgoing_id.clone()
+            });
+        }
         for clip in &mut song.clips {
             let start = clip.timeline_start_seconds;
             if start < window.0 - ANCHOR_EPS || start >= window.1 - ANCHOR_EPS {
@@ -279,7 +298,11 @@ pub fn collapse_crossfades(song: &Song) -> Song {
             clip.owner_region_id.as_deref() == Some(outgoing_id.as_str())
                 && clip.timeline_start_seconds < outgoing_end - ANCHOR_EPS
         };
-        shift_timeline_from(&mut out, anchor, frames, &keep);
+        let keep_marker = |marker: &Marker| {
+            marker.owner_region_id.as_deref() == Some(outgoing_id.as_str())
+                && marker.start_seconds < outgoing_end - ANCHOR_EPS
+        };
+        shift_timeline_from(&mut out, anchor, frames, &keep, &keep_marker);
         // Pegadas de verdad: si la entrante quedó a menos de un fotograma de
         // donde acaba la saliente (posiciones fuera de la cuadrícula), se
         // iguala, para que el validador estricto nunca vea un solape de 1e-9.
@@ -302,6 +325,9 @@ pub fn collapse_crossfades(song: &Song) -> Song {
     }
     for clip in &mut out.clips {
         clip.owner_region_id = None;
+    }
+    for marker in &mut out.section_markers {
+        marker.owner_region_id = None;
     }
     out
 }

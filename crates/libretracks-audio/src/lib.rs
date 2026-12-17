@@ -1294,7 +1294,7 @@ mod tests {
             midi_clips: vec![],
             video_clips: vec![],
             section_markers: vec![
-                Marker {
+                Marker { owner_region_id: None,
                     id: "section_intro".into(),
                     name: "Intro".into(),
                     start_seconds: 0.0,
@@ -1305,7 +1305,7 @@ mod tests {
                     category_override: None,
                     cue_name: None,
                 },
-                Marker {
+                Marker { owner_region_id: None,
                     id: "section_break".into(),
                     name: "Break".into(),
                     start_seconds: 8.0,
@@ -1316,7 +1316,7 @@ mod tests {
                     category_override: None,
                     cue_name: None,
                 },
-                Marker {
+                Marker { owner_region_id: None,
                     id: "section_outro".into(),
                     name: "Outro".into(),
                     start_seconds: 12.0,
@@ -1496,7 +1496,7 @@ mod tests {
             midi_clips: vec![],
             video_clips: vec![],
             section_markers: vec![
-                Marker {
+                Marker { owner_region_id: None,
                     id: "section_intro".into(),
                     name: "Intro".into(),
                     digit: Some(1),
@@ -1507,7 +1507,7 @@ mod tests {
                     category_override: None,
                     cue_name: None,
                 },
-                Marker {
+                Marker { owner_region_id: None,
                     id: "section_outro".into(),
                     name: "Outro".into(),
                     digit: Some(2),
@@ -1849,7 +1849,7 @@ mod tests {
             ramp: false,
             source_bpm: None,
         }];
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "section_target".into(),
             name: "Target".into(),
             start_seconds: 6.0,
@@ -1901,7 +1901,7 @@ mod tests {
                 source_bpm: None,
             },
         ];
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "section_target".into(),
             name: "Target".into(),
             start_seconds: 15.0,
@@ -1945,7 +1945,7 @@ mod tests {
             start_seconds: 4.0,
             signature: "3/4".into(),
         }];
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "section_target".into(),
             name: "Target".into(),
             start_seconds: 10.0,
@@ -1988,7 +1988,7 @@ mod tests {
             start_seconds: 5.0,
             signature: "4/4".into(),
         }];
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "section_target".into(),
             name: "Target".into(),
             start_seconds: 12.0,
@@ -2238,7 +2238,7 @@ mod tests {
             ramp: false,
             source_bpm: None,
         }];
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "section_target".into(),
             name: "Target".into(),
             start_seconds: 20.0,

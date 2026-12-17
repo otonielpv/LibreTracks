@@ -133,7 +133,7 @@ fn look_alike_titles_are_suggested_best_first() {
 }
 
 fn marker(id: &str, kind: MarkerKind, start: f64) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: String::new(),
         start_seconds: start,

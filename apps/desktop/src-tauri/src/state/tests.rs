@@ -244,7 +244,7 @@ pub(crate) fn demo_song() -> Song {
 
 fn demo_song_with_section() -> Song {
     let mut song = demo_song();
-    song.section_markers.push(Marker {
+    song.section_markers.push(Marker { owner_region_id: None,
         id: "section_1".into(),
         name: "Intro".into(),
         start_seconds: 1.0,
@@ -363,7 +363,7 @@ fn musical_position_summary_restarts_the_bar_at_a_time_signature_marker_off_the_
 
 pub(crate) fn demo_song_with_two_sections() -> Song {
     let mut song = demo_song_with_section();
-    song.section_markers.push(Marker {
+    song.section_markers.push(Marker { owner_region_id: None,
         id: "section_2".into(),
         name: "Verse".into(),
         start_seconds: 4.0,
@@ -379,7 +379,7 @@ pub(crate) fn demo_song_with_two_sections() -> Song {
 
 fn demo_song_with_three_sections() -> Song {
     let mut song = demo_song_with_two_sections();
-    song.section_markers.push(Marker {
+    song.section_markers.push(Marker { owner_region_id: None,
         id: "section_3".into(),
         name: "Bridge".into(),
         start_seconds: 8.0,
@@ -468,7 +468,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
     song.clips[0].timeline_start_seconds = 1.0;
     song.clips[0].duration_seconds = 4.0;
     song.section_markers = vec![
-        Marker {
+        Marker { owner_region_id: None,
             id: "section_1".into(),
             name: "Intro".into(),
             start_seconds: 1.0,
@@ -479,7 +479,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             category_override: None,
             cue_name: None,
         },
-        Marker {
+        Marker { owner_region_id: None,
             id: "section_2".into(),
             name: "Outro".into(),
             start_seconds: 15.0,
@@ -867,7 +867,7 @@ fn snapshot_reports_seek_position_in_view_seconds_for_varispeed_region() {
 #[test]
 fn scheduled_jump_snapshot_reports_execute_time_in_view_seconds_for_varispeed_region() {
     let mut song = demo_song_with_varispeed_region();
-    song.section_markers.push(Marker {
+    song.section_markers.push(Marker { owner_region_id: None,
         id: "section_target".into(),
         name: "Target".into(),
         start_seconds: 18.0,
@@ -3315,7 +3315,7 @@ fn deleting_the_last_clip_shrinks_song_duration_even_if_markers_remain() {
     fs::create_dir_all(song_dir.join("audio")).expect("audio dir should exist");
 
     let mut song = demo_song();
-    song.section_markers.push(Marker {
+    song.section_markers.push(Marker { owner_region_id: None,
         id: "section_far".into(),
         name: "Far".into(),
         start_seconds: 6.0,
@@ -6241,7 +6241,7 @@ fn song_with_intro_chorus_bridge() -> Song {
         ("chorus", "Coro", 4.0, 2),
         ("bridge", "Puente", 8.0, 3),
     ] {
-        song.section_markers.push(Marker {
+        song.section_markers.push(Marker { owner_region_id: None,
             id: id.into(),
             name: name.into(),
             start_seconds,

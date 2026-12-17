@@ -1826,7 +1826,7 @@ mod tests {
             clips: vec![clip("c1", "t1", 4.0, 8.0)],
             midi_clips: vec![],
             video_clips: vec![],
-            section_markers: vec![libretracks_core::Marker {
+            section_markers: vec![libretracks_core::Marker { owner_region_id: None,
                 id: "m1".into(),
                 name: "Drop".into(),
                 start_seconds: 5.0,
@@ -2177,7 +2177,7 @@ mod tests {
                 base_bpm: 120.0,
                 base_time_signature: "4/4".into(),
                 clips: vec![clip("c1", "t1", 4.0, 8.0)],
-                section_markers: vec![libretracks_core::Marker {
+                section_markers: vec![libretracks_core::Marker { owner_region_id: None,
                     start_seconds: 0.0,
                     kind: MarkerKind::Chorus,
                     ..marker

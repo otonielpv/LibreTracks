@@ -337,7 +337,7 @@ mod tests {
             ("clips", Box::new(|s| s.clips[0].gain = 0.5)),
             ("clips", Box::new(|s| s.clips.clear())),
             ("regions", Box::new(|s| s.regions[0].end_seconds = 30.0)),
-            ("markers", Box::new(|s| s.section_markers.push(libretracks_core::Marker {
+            ("markers", Box::new(|s| s.section_markers.push(libretracks_core::Marker { owner_region_id: None,
                 id: "m".into(), name: "x".into(), start_seconds: 1.0, digit: None,
                 kind: libretracks_core::MarkerKind::Custom, variant: None, color: None,
                 category_override: None, cue_name: None,
@@ -374,7 +374,7 @@ mod tests {
     }
 
     fn marker(id: &str, at: f64) -> libretracks_core::Marker {
-        libretracks_core::Marker {
+        libretracks_core::Marker { owner_region_id: None,
             id: id.into(), name: id.into(), start_seconds: at, digit: None,
             kind: libretracks_core::MarkerKind::Custom, variant: None, color: None,
             category_override: None, cue_name: None,

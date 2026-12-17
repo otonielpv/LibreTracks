@@ -117,7 +117,7 @@ impl DesktopSession {
             .map(|n| n.trim().to_string())
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| song.next_marker_name());
-        song.section_markers.push(Marker {
+        song.section_markers.push(Marker { owner_region_id: None,
             id: format!("section_{}", timestamp_suffix()),
             name: marker_name,
             start_seconds,

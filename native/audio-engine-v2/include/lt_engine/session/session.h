@@ -233,6 +233,10 @@ struct Marker {
     MarkerCategoryOverride category_override = MarkerCategoryOverride::Inherit;
     // Solo con kind == CustomCue: el nombre del WAV (sin extensión) que dice.
     std::string custom_cue;
+    // Plan crossfade: region duena cuando la marca cae en la ventana de un
+    // crossfade (vacio = posicional: la entrante). La voz guia no dice las de
+    // la saliente mientras dura la ventana.
+    Id owner_region_id;
 
     // Whether this marker behaves as a dynamic cue: the lane the user dragged it
     // into wins, falling back to what its kind implies. Every count-in /

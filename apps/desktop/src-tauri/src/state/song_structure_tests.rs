@@ -64,7 +64,7 @@ pub(crate) fn clip(id: &str, start: f64, duration: f64) -> Clip {
 }
 
 pub(crate) fn marker(id: &str, start: f64, kind: MarkerKind) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: id.into(),
         start_seconds: start,

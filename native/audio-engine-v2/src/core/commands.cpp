@@ -446,6 +446,7 @@ EngineCommand command_from_json(const std::string& raw) {
             marker.kind = item.value("kind", std::string{});
             marker.variant = item.value("variant", 0);
             marker.custom_cue = item.value("custom_cue", std::string{});
+            marker.owner_region_id = item.value("owner_region_id", std::string{});
             marker.category_override = item.value("category_override", std::string{});
             cmd.markers.push_back(std::move(marker));
         }
@@ -532,6 +533,7 @@ EngineCommand command_from_json(const std::string& raw) {
             marker.kind = item.value("kind", std::string{});
             marker.variant = item.value("variant", 0);
             marker.custom_cue = item.value("custom_cue", std::string{});
+            marker.owner_region_id = item.value("owner_region_id", std::string{});
             marker.category_override = item.value("category_override", std::string{});
             cmd.markers.push_back(std::move(marker));
         }
@@ -641,6 +643,7 @@ EngineCommand command_from_json(const std::string& raw) {
                 marker.kind = item.value("kind", std::string{});
                 marker.variant = item.value("variant", 0);
                 marker.custom_cue = item.value("custom_cue", std::string{});
+                marker.owner_region_id = item.value("owner_region_id", std::string{});
                 // Must mirror the other two marker parsers above. Omitting this
                 // silently reset a dragged marker's lane: SetSongMarkers
                 // delivered the override, then the reload that follows every

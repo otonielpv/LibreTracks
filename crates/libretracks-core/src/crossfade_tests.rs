@@ -294,7 +294,7 @@ fn only_medley_songs_expand() {
 fn outgoing_markers_in_the_window_are_listed_and_empty_without_crossfade() {
     // A 0-40, B 40-80 (crossfade 4): ventana [36, 40). Una marca de A en 37.
     let mut song = file_song();
-    song.section_markers.push(crate::model::Marker {
+    song.section_markers.push(crate::model::Marker { owner_region_id: None,
         id: "m_late".into(),
         name: "Coda".into(),
         start_seconds: 37.0,
@@ -365,4 +365,48 @@ fn a_clip_at_the_start_of_a_song_glued_off_grid_validates_after_expand_and_colla
     expand_crossfades(&mut working);
     validate_working_song(&working).expect("la de trabajo valida");
     crate::validate_song(&collapse_crossfades(&working)).expect("al colapsar vuelve a validar");
+}
+
+#[test]
+fn markers_in_the_window_remember_their_owner_and_survive_a_round_trip() {
+    let mut file = file_song();
+    let marker = |id: &str, at: f64| {
+        let mut m = file.section_markers[0].clone();
+        m.id = id.to_string();
+        m.start_seconds = at;
+        m
+    };
+    // A termina en 40 y B (crossfade 4) pasa a empezar en 36: ventana [36, 40).
+    let out_marker = marker("m_out", 38.0); // de A, dentro de la ventana
+    let in_marker = marker("m_in", 41.0); // de B, cae en 37 al solapar
+    file.section_markers.push(out_marker);
+    file.section_markers.push(in_marker);
+    file.section_markers.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
+    let original = file.clone();
+
+    let mut working = file.clone();
+    expand_crossfades(&mut working);
+    let owner = |id: &str| {
+        working
+            .section_markers
+            .iter()
+            .find(|m| m.id == id)
+            .and_then(|m| m.owner_region_id.clone())
+    };
+    assert_eq!(owner("m_out").as_deref(), Some("A"));
+    assert_eq!(owner("m_in").as_deref(), Some("B"));
+    // Fuera de la ventana no hay dueño: nada cambia.
+    assert_eq!(owner("m_a"), None);
+    assert_eq!(owner("m_c").as_deref(), Some("C")); // arranca en el inicio de su propia ventana
+    let start = |id: &str| working.section_markers.iter().find(|m| m.id == id).unwrap().start_seconds;
+    assert!((start("m_out") - 38.0).abs() < 1e-6);
+    assert!((start("m_in") - 37.0).abs() < 1e-6);
+
+    // La vuelta a fichero devuelve cada marca a su sitio y no escribe dueños.
+    let collapsed = collapse_crossfades(&working);
+    for m in &collapsed.section_markers {
+        assert_eq!(m.owner_region_id, None);
+        let before = original.section_markers.iter().find(|o| o.id == m.id).unwrap();
+        assert!((m.start_seconds - before.start_seconds).abs() < 1e-6, "{}", m.id);
+    }
 }

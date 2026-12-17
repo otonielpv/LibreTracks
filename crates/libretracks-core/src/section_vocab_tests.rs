@@ -68,7 +68,7 @@ fn real_group_names_read_as_their_section() {
 
 #[test]
 fn markers_read_kind_and_variant_not_the_label() {
-    let marker = |kind, variant, name: &str| Marker {
+    let marker = |kind, variant, name: &str| Marker { owner_region_id: None,
         id: "m".into(),
         name: name.into(),
         start_seconds: 0.0,

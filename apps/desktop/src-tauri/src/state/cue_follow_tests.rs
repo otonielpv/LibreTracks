@@ -262,7 +262,7 @@ fn pushing_a_neighbour_moves_the_moved_song_s_content_once() {
     // Contenido al final de r2: tras moverla 4 s cae pasado el inicio de r3.
     song.clips[1] = clip("c2", 14.0);
     song.section_markers = vec![
-        libretracks_core::Marker {
+        libretracks_core::Marker { owner_region_id: None,
             id: "m2".into(),
             name: "m2".into(),
             start_seconds: 14.0,
@@ -273,7 +273,7 @@ fn pushing_a_neighbour_moves_the_moved_song_s_content_once() {
             category_override: None,
             cue_name: None,
         },
-        libretracks_core::Marker {
+        libretracks_core::Marker { owner_region_id: None,
             id: "m3".into(),
             name: "m3".into(),
             start_seconds: 17.0,

@@ -103,6 +103,28 @@ const Song* active_song(const Session* session, Frame frame) noexcept {
     return fallback;
 }
 
+// Plan crossfade: una marca que la region SALIENTE de un crossfade tiene dentro
+// de la ventana de solape [in.start, in.start + N) no se anuncia (ni nombre ni
+// cuenta atras): la voz guia solo dice las de la entrante, que son las que el
+// musico debe seguir. El dueno lo fija Rust al expandir el crossfade; una marca
+// sin dueno es posicional (de la entrante) y suena siempre. Fuera de la ventana
+// nada cambia. Sin asignaciones: un recorrido corto de las regiones.
+bool silenced_by_crossfade(const Song* song, const Marker& marker) noexcept {
+    if (!song || marker.owner_region_id.empty()) return false;
+    for (const auto& in : song->regions) {
+        if (in.crossfade_in_frames <= 0) continue;
+        if (marker.frame < in.start_frame
+            || marker.frame >= in.start_frame + in.crossfade_in_frames)
+            continue;
+        if (in.id == marker.owner_region_id) continue;   // es de la entrante
+        for (const auto& out : song->regions) {
+            if (out.id == marker.owner_region_id && out.start_frame < in.start_frame)
+                return true;
+        }
+    }
+    return false;
+}
+
 std::string kind_token(MarkerKind kind) noexcept {
     switch (kind) {
         case MarkerKind::Intro: return "intro";
@@ -620,6 +642,7 @@ const Marker* VoiceGuideRenderer::upcoming_marker(const Song* song, Frame frame)
         if (marker.kind == MarkerKind::Custom) continue;       // no recording
         if (marker.is_cue()) continue;                         // cues aren't downbeat targets
         if (marker.frame < frame) continue;
+        if (silenced_by_crossfade(song, marker)) continue;     // de la saliente
         if (!best || marker.frame < best->frame) best = &marker;
     }
     return best;
@@ -631,6 +654,7 @@ const Marker* VoiceGuideRenderer::upcoming_cue(const Song* song, Frame frame) no
     for (const auto& marker : song->markers) {
         if (!marker.is_cue()) continue;
         if (marker.frame < frame) continue;
+        if (silenced_by_crossfade(song, marker)) continue;     // de la saliente
         if (!best || marker.frame < best->frame) best = &marker;
     }
     return best;
@@ -864,6 +888,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                             if (cue.kind == MarkerKind::Count) continue;
                             if (cue.frame < cue_window_start || cue.frame > cue_anchor_frame)
                                 continue;
+                            if (silenced_by_crossfade(song, cue)) continue;
                             const VoiceGuideClip* clip = bank->cue_for_marker(cue);
                             if (!clip) continue;            // no recording in this lang
                             if (chained_count >= kMaxChainedCues) break;
@@ -899,6 +924,8 @@ void VoiceGuideRenderer::render(float** output_channels,
                             for (const auto& previous : song->markers) {
                                 if (previous.is_cue() || previous.frame >= target_frame) continue;
                                 if (previous.kind == MarkerKind::Custom) continue;
+                                // Una marca muda de la saliente no limita el hueco.
+                                if (silenced_by_crossfade(song, previous)) continue;
                                 available_start = std::max(available_start, previous.frame + 1);
                             }
                             // Nor before the song the marker belongs to: an intro

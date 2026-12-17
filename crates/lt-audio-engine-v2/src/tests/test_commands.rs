@@ -235,7 +235,7 @@ fn replace_jump_round_trip() {
 fn set_song_markers_round_trip() {
     let cmd = EngineCommand::SetSongMarkers {
         song_id: "song1".into(),
-        markers: vec![MarkerUpdate {
+        markers: vec![MarkerUpdate { owner_region_id: None,
             id: "section_a".into(),
             name: "Verse".into(),
             frame: 2025472,
@@ -378,7 +378,7 @@ fn set_song_timeline_window_round_trip() {
             flows_into_next: false,
             crossfade_in_frames: 0,
         }],
-        markers: vec![MarkerUpdate {
+        markers: vec![MarkerUpdate { owner_region_id: None,
             id: "section_a".into(),
             name: "Verse".into(),
             frame: 1024,

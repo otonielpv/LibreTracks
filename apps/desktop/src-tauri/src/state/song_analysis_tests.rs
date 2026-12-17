@@ -176,7 +176,7 @@ fn the_key_is_written_or_cleared_on_its_song_only() {
 }
 
 fn marker(id: &str, start: f64) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: id.into(),
         start_seconds: start,

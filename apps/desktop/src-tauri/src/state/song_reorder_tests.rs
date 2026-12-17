@@ -55,7 +55,7 @@ fn clip(id: &str, start: f64) -> Clip {
 }
 
 fn section(id: &str, start: f64) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: id.into(),
         start_seconds: start,

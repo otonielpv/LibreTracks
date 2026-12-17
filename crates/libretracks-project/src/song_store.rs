@@ -330,7 +330,7 @@ fn migrate_v2_song(document: LegacySongDocumentV2) -> Result<Song, ProjectError>
     let mut section_markers = document
         .sections
         .into_iter()
-        .map(|section| Marker {
+        .map(|section| Marker { owner_region_id: None,
             id: section.id,
             name: section.name,
             start_seconds: section.start_seconds,

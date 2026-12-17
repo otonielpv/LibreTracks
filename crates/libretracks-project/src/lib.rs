@@ -162,7 +162,7 @@ mod tests {
             }],
             midi_clips: vec![],
             video_clips: vec![],
-            section_markers: vec![Marker {
+            section_markers: vec![Marker { owner_region_id: None,
                 id: "section_intro".into(),
                 name: "Intro".into(),
                 start_seconds: 0.0,

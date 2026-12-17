@@ -757,7 +757,7 @@ pub fn build_arrangement(
                 // marcas con el mismo atajo no son válidas y el atajo saltaría
                 // a una de las dos al azar.
                 let digit = if id == marker.id { marker.digit } else { None };
-                built.section_markers.push(Marker {
+                built.section_markers.push(Marker { owner_region_id: None,
                     id,
                     start_seconds: marker.start_seconds + span.shift(),
                     digit,
@@ -778,7 +778,7 @@ pub fn build_arrangement(
                 let base = base_copy_id(&marker.id).to_string();
                 marker_copy_in_span.insert((span_index, base.clone()), id.clone());
                 first_marker_copy.entry(base).or_insert_with(|| id.clone());
-                built.section_markers.push(Marker {
+                built.section_markers.push(Marker { owner_region_id: None,
                     id,
                     start_seconds: origin + span.destination + marker.start_seconds,
                     ..marker.clone()
@@ -1065,7 +1065,7 @@ pub fn extract_block_content(
     }
     for marker in markers {
         if marker.category() == MarkerCategory::Cue && span.contains(marker.start_seconds) {
-            content.cue_markers.push(Marker {
+            content.cue_markers.push(Marker { owner_region_id: None,
                 start_seconds: marker.start_seconds - span.start,
                 ..marker.clone()
             });

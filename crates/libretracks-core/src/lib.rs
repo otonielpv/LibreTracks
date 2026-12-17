@@ -163,7 +163,7 @@ mod tests {
             }],
             midi_clips: vec![],
             video_clips: vec![],
-            section_markers: vec![Marker {
+            section_markers: vec![Marker { owner_region_id: None,
                 id: "section_intro".into(),
                 name: "Intro".into(),
                 start_seconds: 0.0,
@@ -467,7 +467,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_marker_digits() {
         let mut song = valid_song();
-        song.section_markers.push(Marker {
+        song.section_markers.push(Marker { owner_region_id: None,
             id: "section_verse".into(),
             name: "Verse".into(),
             start_seconds: 32.0,
@@ -486,7 +486,7 @@ mod tests {
     #[test]
     fn allows_section_markers_beyond_song_duration() {
         let mut song = valid_song();
-        song.section_markers.push(Marker {
+        song.section_markers.push(Marker { owner_region_id: None,
             id: "section_outro".into(),
             name: "Outro".into(),
             start_seconds: 360.0,
@@ -505,7 +505,7 @@ mod tests {
     fn resolves_the_current_marker_at_a_position() {
         let mut song = valid_song();
         song.section_markers = vec![
-            Marker {
+            Marker { owner_region_id: None,
                 id: "section_verse".into(),
                 name: "Verse".into(),
                 start_seconds: 16.0,
@@ -516,7 +516,7 @@ mod tests {
                 category_override: None,
                 cue_name: None,
             },
-            Marker {
+            Marker { owner_region_id: None,
                 id: "section_outro".into(),
                 name: "Outro".into(),
                 start_seconds: 48.0,
@@ -542,7 +542,7 @@ mod tests {
         let mut song = valid_song();
         song.duration_seconds = 8.0;
         song.section_markers = vec![
-            Marker {
+            Marker { owner_region_id: None,
                 id: "section_verse".into(),
                 name: "Verse".into(),
                 start_seconds: 4.0,
@@ -553,7 +553,7 @@ mod tests {
                 category_override: None,
                 cue_name: None,
             },
-            Marker {
+            Marker { owner_region_id: None,
                 id: "section_outro".into(),
                 name: "Outro".into(),
                 start_seconds: 12.0,
@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn auto_names_the_next_marker() {
         let mut song = valid_song();
-        song.section_markers.push(Marker {
+        song.section_markers.push(Marker { owner_region_id: None,
             id: "section_verse".into(),
             name: "Verse".into(),
             start_seconds: 32.0,

@@ -41,7 +41,7 @@ impl WorkerHost for Recorder {
 }
 
 fn marker(id: &str, kind: MarkerKind, variant: Option<u8>, start: f64) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: id.into(),
         start_seconds: start,

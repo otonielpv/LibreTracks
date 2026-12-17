@@ -336,6 +336,9 @@ struct CmdSetSongMarkers {
         int variant = 0;   // numbered section variant; 0 = base
         // Anuncio personalizado (kind "custom_cue"): el nombre de su WAV.
         std::string custom_cue;
+        // Plan crossfade: region duena de la marca dentro de una ventana de
+        // crossfade (vacio = posicional, la entrante).
+        Id owner_region_id;
         // Lane the user dragged the marker into: "section", "cue", or empty to
         // derive the category from `kind` (the default for every older caller).
         std::string category_override;

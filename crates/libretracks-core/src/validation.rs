@@ -914,7 +914,7 @@ mod tests {
     #[test]
     fn rejects_negative_marker_position() {
         let mut song = valid_song();
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "m".into(),
             name: "M".into(),
             start_seconds: -1.0,
@@ -935,7 +935,7 @@ mod tests {
     fn rejects_out_of_order_markers() {
         let mut song = valid_song();
         song.section_markers = vec![
-            Marker {
+            Marker { owner_region_id: None,
                 id: "m1".into(),
                 name: "M1".into(),
                 start_seconds: 10.0,
@@ -946,7 +946,7 @@ mod tests {
                 category_override: None,
                 cue_name: None,
             },
-            Marker {
+            Marker { owner_region_id: None,
                 id: "m2".into(),
                 name: "M2".into(),
                 start_seconds: 5.0,
@@ -970,7 +970,7 @@ mod tests {
         // validated per category, so sharing a start time is allowed.
         let mut song = valid_song();
         song.section_markers = vec![
-            Marker {
+            Marker { owner_region_id: None,
                 id: "sec".into(),
                 name: "Chorus".into(),
                 start_seconds: 8.0,
@@ -981,7 +981,7 @@ mod tests {
                 category_override: None,
                 cue_name: None,
             },
-            Marker {
+            Marker { owner_region_id: None,
                 id: "cue".into(),
                 name: "Build".into(),
                 start_seconds: 8.0,
@@ -1001,7 +1001,7 @@ mod tests {
         // Same category (two sections) still requires strictly increasing time.
         let mut song = valid_song();
         song.section_markers = vec![
-            Marker {
+            Marker { owner_region_id: None,
                 id: "s1".into(),
                 name: "Verse".into(),
                 start_seconds: 8.0,
@@ -1012,7 +1012,7 @@ mod tests {
                 category_override: None,
                 cue_name: None,
             },
-            Marker {
+            Marker { owner_region_id: None,
                 id: "s2".into(),
                 name: "Chorus".into(),
                 start_seconds: 8.0,
@@ -1033,7 +1033,7 @@ mod tests {
     #[test]
     fn rejects_marker_digit_above_nine() {
         let mut song = valid_song();
-        song.section_markers = vec![Marker {
+        song.section_markers = vec![Marker { owner_region_id: None,
             id: "m".into(),
             name: "M".into(),
             start_seconds: 0.0,

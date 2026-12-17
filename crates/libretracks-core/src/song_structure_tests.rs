@@ -21,7 +21,7 @@ use crate::model::{MarkerKind, MidiEvent, SongMaster, SongRegion, Track, TrackKi
 const ORIGIN: f64 = 10.0;
 
 fn marker(id: &str, rel: f64, kind: MarkerKind) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: id.into(),
         start_seconds: ORIGIN + rel,
@@ -1296,7 +1296,7 @@ fn second_chorus_edits(mut content: BlockContent) -> BlockContent {
         fit: None,
         color: None,
     });
-    content.cue_markers.push(Marker {
+    content.cue_markers.push(Marker { owner_region_id: None,
         id: "aviso_propio".into(),
         name: "Todos".into(),
         start_seconds: 6.0,

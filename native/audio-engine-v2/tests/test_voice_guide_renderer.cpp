@@ -1436,3 +1436,121 @@ TEST_CASE("an intro a bar into a crossfaded song is announced from the incoming 
         }
     CHECK(name_at_incoming_start);
 }
+
+// Crossfade de medley: la saliente calla dentro de la ventana de solape
+
+namespace {
+
+// Cancion A [0, 16s) y B [12s, 28s) con crossfade de 4 s: ventana [12s, 16s).
+// 120 BPM 4/4 (compas = 2 s). Las marcas las pone cada test.
+Session make_crossfade_session() {
+    Session session;
+    session.sample_rate = kSampleRate;
+    Song song;
+    song.id = "medley";
+    song.start_frame = 0;
+    song.end_frame = static_cast<Frame>(kSampleRate) * 28;
+    song.bpm = 120.0;
+    Region a;
+    a.id = "A";
+    a.start_frame = 0;
+    a.end_frame = static_cast<Frame>(kSampleRate) * 16;
+    a.flows_into_next = true;
+    Region b;
+    b.id = "B";
+    b.start_frame = static_cast<Frame>(kSampleRate) * 12;
+    b.end_frame = static_cast<Frame>(kSampleRate) * 28;
+    b.crossfade_in_frames = static_cast<Frame>(kSampleRate) * 4;
+    song.regions = {a, b};
+    session.songs.push_back(song);
+    return session;
+}
+
+void add_marker(Session& session, const char* id, MarkerKind kind, double seconds,
+                const char* owner) {
+    Marker m;
+    m.id = id;
+    m.name = id;
+    m.kind = kind;
+    m.frame = static_cast<Frame>(std::llround(seconds * kSampleRate));
+    m.owner_region_id = owner;
+    session.songs[0].markers.push_back(m);
+}
+
+VoiceGuideDiagnostics run_guide(const Session& session, double seconds) {
+    VoiceGuideRenderer r;
+    r.set_clip_bank(make_marked_bank());
+    r.set_config({true, 1.0f, "monitor", 1, true});
+    render_all(r, session, static_cast<Frame>(seconds * kSampleRate));
+    return r.diagnostics();
+}
+
+} // namespace
+
+TEST_CASE("crossfade: an outgoing marker inside the window is not announced") {
+    auto session = make_crossfade_session();
+    add_marker(session, "out", MarkerKind::Chorus, 14.0, "A");   // dentro de la ventana
+    auto diag = run_guide(session, 17.0);
+    CHECK(diag.announcements_fired == 0);
+    CHECK(diag.counts_fired == 0);
+}
+
+TEST_CASE("crossfade: only the incoming markers sound when both overlap") {
+    auto session = make_crossfade_session();
+    add_marker(session, "out", MarkerKind::Chorus, 14.0, "A");
+    add_marker(session, "in", MarkerKind::Bridge, 16.0, "B");    // cuenta 14-16 s, en la ventana
+    auto both = run_guide(session, 17.0);
+
+    auto only_incoming = make_crossfade_session();
+    add_marker(only_incoming, "in", MarkerKind::Bridge, 16.0, "B");
+    auto expected = run_guide(only_incoming, 17.0);
+
+    CHECK(expected.announcements_fired == 1);
+    CHECK(expected.counts_fired == 4);
+    CHECK(both.announcements_fired == expected.announcements_fired);
+    CHECK(both.counts_fired == expected.counts_fired);
+}
+
+TEST_CASE("crossfade: a marker without owner is positional and still sounds") {
+    auto session = make_crossfade_session();
+    add_marker(session, "m", MarkerKind::Chorus, 15.0, "");
+    auto diag = run_guide(session, 16.0);
+    CHECK(diag.announcements_fired == 1);
+    CHECK(diag.counts_fired == 4);
+}
+
+TEST_CASE("crossfade: outside the window the outgoing owner changes nothing") {
+    auto session = make_crossfade_session();
+    add_marker(session, "early", MarkerKind::Chorus, 8.0, "A");   // antes de la ventana
+    add_marker(session, "late", MarkerKind::Bridge, 20.0, "A");   // despues de la ventana
+    auto with_owner = run_guide(session, 21.0);
+
+    auto plain = make_crossfade_session();
+    add_marker(plain, "early", MarkerKind::Chorus, 8.0, "");
+    add_marker(plain, "late", MarkerKind::Bridge, 20.0, "");
+    auto expected = run_guide(plain, 21.0);
+
+    CHECK(expected.announcements_fired == 2);
+    CHECK(with_owner.announcements_fired == expected.announcements_fired);
+    CHECK(with_owner.counts_fired == expected.counts_fired);
+}
+
+TEST_CASE("crossfade: an outgoing cue inside the window is silent too") {
+    auto session = make_crossfade_session();
+    auto bank = make_marked_bank();
+    bank->cues[static_cast<std::size_t>(MarkerKind::Hits)].samples.assign(240, 0.4f);
+    add_marker(session, "cue", MarkerKind::Hits, 13.0, "A");
+    VoiceGuideRenderer r;
+    r.set_clip_bank(bank);
+    r.set_config({true, 1.0f, "monitor", 1, true});
+    render_all(r, session, static_cast<Frame>(14 * kSampleRate));
+    CHECK(r.diagnostics().announcements_fired == 0);
+
+    auto audible = make_crossfade_session();
+    add_marker(audible, "cue", MarkerKind::Hits, 13.0, "B");
+    VoiceGuideRenderer r2;
+    r2.set_clip_bank(bank);
+    r2.set_config({true, 1.0f, "monitor", 1, true});
+    render_all(r2, audible, static_cast<Frame>(14 * kSampleRate));
+    CHECK(r2.diagnostics().announcements_fired == 1);
+}

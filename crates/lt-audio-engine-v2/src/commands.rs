@@ -671,6 +671,11 @@ pub struct MarkerUpdate {
     /// Anuncio personalizado (kind `"custom_cue"`): el nombre de su WAV.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_cue: Option<String>,
+    /// Plan crossfade: región dueña de la marca dentro de la ventana de un
+    /// crossfade (la saliente o la entrante). La voz guía no dice las marcas
+    /// de la saliente mientras dura la ventana. Ausente = posicional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_region_id: Option<String>,
 }
 
 /// Un anuncio personalizado para el banco de voces: su nombre y su archivo.

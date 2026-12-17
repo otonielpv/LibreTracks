@@ -1144,6 +1144,7 @@ impl AudioController {
                     variant: marker.0.variant.unwrap_or(0) as i32,
                     category_override: marker.0.category_override.map(marker_category_token),
                     custom_cue: engine_custom_cue(marker.0),
+                    owner_region_id: marker.0.owner_region_id.clone(),
                 })
                 .collect();
             engine.send_command(&EngineCommand::SetSongMarkers {
@@ -1262,6 +1263,7 @@ impl AudioController {
                     variant: marker.0.variant.unwrap_or(0) as i32,
                     category_override: marker.0.category_override.map(marker_category_token),
                     custom_cue: engine_custom_cue(marker.0),
+                    owner_region_id: marker.0.owner_region_id.clone(),
                 })
                 .collect();
             let (beats_per_bar, beat_unit) = parse_engine_time_signature(&song.time_signature)?;
@@ -1457,6 +1459,7 @@ impl AudioController {
                     variant: marker.0.variant.unwrap_or(0) as i32,
                     category_override: marker.0.category_override.map(marker_category_token),
                     custom_cue: engine_custom_cue(marker.0),
+                    owner_region_id: marker.0.owner_region_id.clone(),
                 })
                 .collect();
             let (beats_per_bar, beat_unit) = parse_engine_time_signature(&song.time_signature)?;

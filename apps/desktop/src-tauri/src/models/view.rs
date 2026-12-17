@@ -1953,7 +1953,7 @@ mod tests {
             clips: vec![clip("c1", "t1", 1.0, 4.0, "audio/a.wav")],
             midi_clips: vec![],
             video_clips: vec![],
-            section_markers: vec![Marker {
+            section_markers: vec![Marker { owner_region_id: None,
                 id: "m1".into(),
                 name: "Intro".into(),
                 start_seconds: 2.0,
@@ -1986,7 +1986,7 @@ mod tests {
         // r2 grabada a 100 BPM y estirada a los 120 del timeline.
         song.regions[1].warp_enabled = true;
         song.regions[1].warp_source_bpm = Some(100.0);
-        let section_marker = |id: &str, start: f64, kind: MarkerKind| Marker {
+        let section_marker = |id: &str, start: f64, kind: MarkerKind| Marker { owner_region_id: None,
             id: id.into(),
             name: id.into(),
             start_seconds: start,

@@ -56,7 +56,7 @@ fn session() -> DesktopSession {
         clips: vec![],
         midi_clips: vec![],
         video_clips: vec![],
-        section_markers: vec![Marker {
+        section_markers: vec![Marker { owner_region_id: None,
             id: "chorus".into(),
             name: "Chorus".into(),
             start_seconds: 4.0,

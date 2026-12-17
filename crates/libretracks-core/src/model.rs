@@ -1879,6 +1879,14 @@ pub struct Marker {
     /// otra marca, y lo que deserializan las sesiones de antes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cue_name: Option<String>,
+    /// Plan crossfade: región dueña de la marca cuando está dentro de la
+    /// ventana de un crossfade, donde la posición es ambigua (las marcas de la
+    /// saliente y de la entrante comparten el mismo tramo). La calcula
+    /// `expand_crossfades` desde la forma de fichero y solo la lee la voz guía
+    /// y `collapse_crossfades`. Nunca se escribe. `None` = posicional (la
+    /// entrante).
+    #[serde(skip)]
+    pub owner_region_id: Option<String>,
 }
 
 impl Marker {
@@ -2156,7 +2164,7 @@ mod tests {
     }
 
     fn marker(id: &str, start_seconds: f64, digit: Option<u8>) -> Marker {
-        Marker {
+        Marker { owner_region_id: None,
             id: id.into(),
             name: id.into(),
             start_seconds,
@@ -2296,7 +2304,7 @@ mod tests {
 
     #[test]
     fn marker_kind_round_trips_through_json() {
-        let marker = Marker {
+        let marker = Marker { owner_region_id: None,
             id: "section_chorus".into(),
             name: "Coro final".into(),
             start_seconds: 32.0,
@@ -2316,7 +2324,7 @@ mod tests {
 
     #[test]
     fn pre_chorus_kind_uses_snake_case_token() {
-        let marker = Marker {
+        let marker = Marker { owner_region_id: None,
             id: "m".into(),
             name: "PC".into(),
             start_seconds: 0.0,

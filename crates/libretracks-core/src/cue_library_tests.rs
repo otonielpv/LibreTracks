@@ -8,7 +8,7 @@ use crate::mix_scene::{SceneRule, TrackChange};
 use crate::model::{Marker, MarkerKind, Song, SongRegion, TempoMarker};
 
 fn marker(id: &str, kind: MarkerKind, variant: Option<u8>, start: f64) -> Marker {
-    Marker {
+    Marker { owner_region_id: None,
         id: id.into(),
         name: format!("Sección {}", id.trim_start_matches("m-")),
         start_seconds: start,
