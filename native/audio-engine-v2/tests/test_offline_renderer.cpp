@@ -1450,7 +1450,8 @@ TEST_CASE("offline render: un rango que empieza dentro de la ventana usa la curv
     const auto out = read_wav(dir.file("mix.wav"));
     CHECK(out.at(8, 0) == doctest::Approx(expected_at(1.0)).epsilon(2e-3));
     CHECK(out.at(24000, 0) == doctest::Approx(expected_at(1.5)).epsilon(2e-3));
-    CHECK(out.at(3 * 48000 / 1, 0) == doctest::Approx(0.2f));   // 2 s después: solo B
+    // El rango dura 2 s (96000 frames): a 1,5 s ya pasó la ventana, solo B.
+    CHECK(out.at(72000, 0) == doctest::Approx(0.2f));
 }
 
 TEST_CASE("offline render: sin crossfade las regiones solapadas siguen sumando como antes") {

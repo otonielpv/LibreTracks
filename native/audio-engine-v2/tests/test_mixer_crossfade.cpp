@@ -501,9 +501,9 @@ TEST_CASE("crossfade 06: a jump into the window allocates nothing") {
     };
     const auto with = run(true);
     const auto without = run(false);
-#if !defined(_MSC_VER)
-    CHECK(with.allocations == 0);
-#endif
+    // Valor absoluto no: drenar un salto programado hace un push_back en el
+    // vector de saltos del planificador (pasa igual sin crossfade y libstdc++
+    // lo cuenta). Lo que se prueba es que el crossfade no añade ninguna.
     CHECK(with.allocations == without.allocations);
     CHECK(with.deallocations == without.deallocations);
 }
