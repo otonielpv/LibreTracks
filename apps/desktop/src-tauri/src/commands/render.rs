@@ -1113,6 +1113,9 @@ mod tests {
 
     #[test]
     fn flac_and_mp3_renders_encode_the_engine_wavs() {
+        // El flag de cancelar es global: otro test lo deja a true.
+        let _serial = RENDER_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        RENDER_CANCEL.store(false, Ordering::Release);
         let song: libretracks_core::Song = serde_json::from_value(serde_json::json!({
             "id": "session", "title": "Set", "durationSeconds": 12.0,
             "regions": [
