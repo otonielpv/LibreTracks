@@ -220,11 +220,15 @@ pub(super) fn ensure_region_covers_clip_for_file(
     // Pre-sort so neighbour lookups are deterministic.
     sort_song_regions(&mut song.regions);
 
-    // Case 1 / 2: clip starts inside an existing region.
+    // Case 1 / 2: clip starts inside an existing region. En la ventana de un
+    // crossfade dos regiones contienen el inicio: manda la ENTRANTE (la que
+    // empieza más tarde, igual que en el resto del motor). Con la saliente, un
+    // clip de la entrante soltado en su ventana se rechazaba por "invadir" a
+    // la propia canción a la que pertenece.
     if let Some(idx) = song
         .regions
         .iter()
-        .position(|region| clip_start >= region.start_seconds && clip_start < region.end_seconds)
+        .rposition(|region| clip_start >= region.start_seconds && clip_start < region.end_seconds)
     {
         let region_end = song.regions[idx].end_seconds;
         if clip_end <= region_end {

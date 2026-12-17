@@ -4303,6 +4303,15 @@ fn mark_crossfade_in_session_json(project: &mut serde_json::Value, runtime: &Son
             }
         }
     }
+    // Y el de cada marca (`owner_region_id` es `serde(skip)`): la voz guía no
+    // dice las de la saliente dentro de la ventana.
+    if let Some(markers) = project.get_mut("sectionMarkers").and_then(|value| value.as_array_mut()) {
+        for (value, marker) in markers.iter_mut().zip(&runtime.section_markers) {
+            if let (Some(owner), Some(object)) = (marker.owner_region_id.as_ref(), value.as_object_mut()) {
+                object.insert("ownerRegionId".to_string(), serde_json::Value::String(owner.clone()));
+            }
+        }
+    }
 }
 
 fn region_fade_frames(
@@ -4585,6 +4594,23 @@ mod tests {
         let mut after = before.clone();
         mark_crossfade_in_session_json(&mut after, &runtime);
         assert_eq!(before, after);
+    }
+
+    // El dueño de las marcas viaja en el JSON de LoadSession (es `serde(skip)`).
+    #[test]
+    fn marker_owner_travels_in_the_session_json() {
+        let mut song = crossfaded_song();
+        let mut marker = song.section_markers[0].clone();
+        marker.id = "m_owned".into();
+        marker.owner_region_id = Some("A".into());
+        song.section_markers.push(marker);
+        let runtime = song_with_warped_timeline(&song);
+        let mut value = serde_json::to_value(&runtime).expect("json");
+        mark_crossfade_in_session_json(&mut value, &runtime);
+        let markers = value["sectionMarkers"].as_array().expect("markers");
+        let owned = markers.iter().find(|m| m["id"] == "m_owned").expect("m_owned");
+        assert_eq!(owned["ownerRegionId"], "A");
+        assert!(markers.iter().filter(|m| m["id"] != "m_owned").all(|m| m.get("ownerRegionId").is_none()));
     }
 
     #[test]
