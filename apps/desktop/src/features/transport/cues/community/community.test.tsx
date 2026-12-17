@@ -124,6 +124,11 @@ describe("community cue library", () => {
     fireEvent.click(screen.getByRole("button", { name: /Publicar|Publish/ }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/palabra|word/);
     api.communityUpload.mockResolvedValueOnce({ remoteId: "22222222-aaaa-4bbb-8ccc-000000000002", name: "Mi pack", status: "published", uploadedAt: 1 });
+    // El aviso sale antes de que el botón vuelva a estar libre: hay que esperar
+    // a que se habilite o, en un equipo lento, el segundo clic se pierde.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Publicar|Publish/ })).not.toBeDisabled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Publicar|Publish/ }));
     await waitFor(() => expect(useCommunityStore.getState().uploads).toHaveLength(1));
     expect(useCommunityStore.getState().shareTarget).toBeNull();
