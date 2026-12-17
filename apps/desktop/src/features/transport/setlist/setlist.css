@@ -134,7 +134,8 @@
 .lt-setlist-view:not(.is-short) > .lt-setlist-zone.is-songs > .lt-setlist-song-toolbar {
   position: absolute;
   top: 0;
-  right: 0;
+  /* Out from under the top bar's status badges (LIB-13). */
+  right: var(--lt-device-status-reserve, 0px);
   z-index: 3;
   padding-left: 1.25rem;
   padding-bottom: 0.45rem;
@@ -143,7 +144,7 @@
 
 .lt-setlist-view:not(.is-short) > .lt-setlist-zone.is-songs .lt-setlist-songs.is-horizontal::after {
   content: "";
-  flex: 0 0 var(--lt-setlist-song-toolbar-width);
+  flex: 0 0 calc(var(--lt-setlist-song-toolbar-width) + var(--lt-device-status-reserve, 0px));
 }
 
 .lt-setlist-song-toolbar {

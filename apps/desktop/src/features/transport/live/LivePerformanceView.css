@@ -629,6 +629,9 @@ html[data-lt-light="1"] .lt-live-cue-row.is-active {
 
 .lt-live-header-tools {
   flex: 0 0 auto;
+  /* Out from under the top bar's status badges (projection, audio...):
+     they float over this corner and hid the "Letra" button (LIB-13). */
+  margin-right: var(--lt-device-status-reserve, 0px);
 }
 
 /* Eslabón entre dos fichas del mismo medley. Se come el hueco de la fila

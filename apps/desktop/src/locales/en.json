@@ -3827,6 +3827,7 @@
       "nowPlaying": "Now playing"
     },
     "edit": "Edit lyrics and sync",
+    "editFromSongMenu": "Edit lyrics and chords…",
     "expand": "Lyrics only",
     "collapse": "Back to markers and lyrics",
     "noSong": "Select a song.",

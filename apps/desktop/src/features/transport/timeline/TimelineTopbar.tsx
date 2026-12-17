@@ -32,6 +32,7 @@ import { LyricsStatusPill } from "../../lyrics/LyricsStatusPill";
 import { useTransportGuard } from "../../redundancy/useTransportGuard";
 import { requestAppClose } from "../../appClose/appCloseService";
 import { FadeStopButton } from "./FadeStopButton";
+import { DeviceStatusSlot } from "./DeviceStatusSlot";
 import { openLevelSongs } from "../levelSongs/levelSongsStore";
 import { openCollectFiles } from "../collectFiles/collectFilesStore";
 import { openBatchSongAnalysis } from "../songAnalysis/songAnalysisStore";
@@ -972,14 +973,14 @@ export function TimelineTopbar({
             </div>
             <span className={`transport-pill is-${playbackState}`}>{playbackStateLabel}</span>
           </div>
-          <div className="lt-device-status-slot">
+          <DeviceStatusSlot>
             <AudioDeviceStatusBadge />
             <MidiDeviceStatusBadge />
             <NetworkSessionBadge />
             <RedundancyBadge />
             <LyricsStatusPill />
             {isMobileApp ? null : <VideoOutputBadge />}
-          </div>
+          </DeviceStatusSlot>
         </div>
       </div>
     </header>

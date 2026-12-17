@@ -26,6 +26,7 @@ import { songSettingsSubmenus } from "../songs/songSubmenus";
 import { lyricsSongMenuItems } from "../../lyrics/lyricsSongMenu";
 import { medleyMenuItems } from "../medley/medleyMenus";
 import { chartSourceSongMenuItems } from "../../chartSources/chartSourceSongMenu";
+import { chartEditSongMenuItems } from "../charts/chartEditSongMenu";
 import { createAutomationMenus } from "./automationMenus";
 import { createTempoLaneMenus } from "./tempoLaneMenus";
 import { songStepReorderIndex } from "../timeline/songDropReorder";
@@ -596,7 +597,11 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
         ...medleyMenuItems(region, (d.songRef.current ?? d.song)?.regions ?? [], t),
         songSubmenu(
           t("transport.menu.groups.lyricsCharts", { defaultValue: "Letra y acordes" }),
-          [...lyricsSongMenuItems(region, t), ...chartSourceSongMenuItems(region, t)],
+          [
+            ...chartEditSongMenuItems(region, t, d.applyPlaybackSnapshot),
+            ...lyricsSongMenuItems(region, t),
+            ...chartSourceSongMenuItems(region, t),
+          ],
         ),
         {
           label: t("transport.menu.splitSongAtCursor", {
