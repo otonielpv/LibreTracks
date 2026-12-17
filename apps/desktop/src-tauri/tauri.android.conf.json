@@ -7,7 +7,7 @@
   "bundle": {
     "resources": null,
     "android": {
-      "versionCode": 1020000
+      "versionCode": 1020001
     }
   }
 }
