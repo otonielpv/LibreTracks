@@ -375,6 +375,7 @@
     "pick_library_audio_documents",
     "pick_library_files",
     "pick_library_place",
+    "pick_external_project_path",
     "pick_session_folder",
     "place_video_clips",
     "preview_midi_clip",

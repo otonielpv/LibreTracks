@@ -368,6 +368,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   pick_library_audio_documents: "blocked",
   pick_library_files: "blocked",
   pick_library_place: "blocked",
+  pick_external_project_path: "blocked",
   pick_session_folder: "blocked",
   place_video_clips: "blocked",
   preview_midi_clip: "blocked",

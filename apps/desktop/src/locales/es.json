@@ -3776,6 +3776,7 @@
     "leadHelp": "La letra de esta parte aparece estos pulsos antes de su marca, para canciones que empiezan a cantar en el compás anterior (anacrusa).",
     "leadNone": "En la marca",
     "leadBeats_one": "{{count}} pulso antes",
+    "leadBeats_many": "{{count}} pulsos antes",
     "leadBeats_other": "{{count}} pulsos antes",
     "leadNote": "Úsalo cuando se empieza a cantar antes de la marca (anacrusa): la letra y los acordes cambian antes.",
     "passesNote_one": "En esta marca la letra se canta una vez. Cámbialo si se repite seguida.",
