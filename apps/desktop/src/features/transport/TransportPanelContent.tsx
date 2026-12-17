@@ -2112,14 +2112,20 @@ export function TransportPanelContent() {
   });
 
   const missingFilePaths = useMemo(() => {
+    // Mismo criterio que la pantalla «Archivos que faltan» (el backend solo
+    // lista lo que usa algún clip): un audio de la biblioteca que falta pero
+    // que ningún clip usa dejaba el aviso fijo y el modal vacío.
+    const norm = (path: string) => path.replace(/\\/g, "/");
     const paths = new Set<string>();
+    const usedByClips = new Set<string>();
     for (const clip of song?.clips ?? []) {
+      usedByClips.add(norm(clip.filePath));
       if (clip.isMissing) {
         paths.add(clip.filePath);
       }
     }
     for (const asset of libraryAssets) {
-      if (asset.isMissing) {
+      if (asset.isMissing && usedByClips.has(norm(asset.filePath))) {
         paths.add(asset.filePath);
       }
     }
