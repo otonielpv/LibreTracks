@@ -88,7 +88,8 @@ export function crossfadeWindowRect(
   pixelsPerSecond: number,
   viewportWidth: number,
 ): { left: number; width: number } | null {
-  const left = (window.startSeconds - cameraX) * pixelsPerSecond;
+  // cameraX está en píxeles (como en secondsToScreenX), no en segundos.
+  const left = window.startSeconds * pixelsPerSecond - cameraX;
   const width = (window.endSeconds - window.startSeconds) * pixelsPerSecond;
   if (width <= 0 || left + width < 0 || left > viewportWidth) return null;
   return { left, width };

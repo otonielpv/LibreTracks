@@ -50,10 +50,10 @@ describe("ventanas de crossfade", () => {
     expect(clampCrossfadeSeconds(4, 0)).toBe(0);
   });
 
-  it("el rectángulo de la ventana sigue a la cámara y se descarta fuera de pantalla", () => {
+  it("el rectángulo de la ventana sigue a la cámara (en píxeles) y se descarta fuera de pantalla", () => {
     const window = { startSeconds: 36, endSeconds: 40 };
-    expect(crossfadeWindowRect(window, 30, 10, 1000)).toEqual({ left: 60, width: 40 });
-    expect(crossfadeWindowRect(window, 100, 10, 1000)).toBeNull();
+    expect(crossfadeWindowRect(window, 300, 10, 1000)).toEqual({ left: 60, width: 40 });
+    expect(crossfadeWindowRect(window, 1000, 10, 1000)).toBeNull();
     expect(crossfadeWindowRect(window, 0, 10, 300)).toBeNull();
     expect(crossfadeWindowRect({ startSeconds: 5, endSeconds: 5 }, 0, 10, 300)).toBeNull();
   });

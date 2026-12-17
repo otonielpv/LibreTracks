@@ -712,27 +712,51 @@ export function drawRulerCrossfadeWindows(
   for (const window of windows) {
     const rect = crossfadeWindowRect(window, cameraX, pixelsPerSecond, width);
     if (!rect) continue;
+    // Como en Reaper: sobre el tramo donde suenan las dos, una X. La diagonal que
+    // baja es la saliente (su final se apaga); la que sube es la entrante (su
+    // inicio crece). Cada una con su triángulo tenue, así se ve el solape en las
+    // dos canciones sin tapar el nombre.
+    const left = rect.left;
+    const right = rect.left + rect.width;
+    const top = blockTop + 1;
+    const bottom = blockTop + blockHeight - 1;
     context.save();
     context.beginPath();
-    context.rect(rect.left, blockTop, rect.width, blockHeight);
+    context.rect(left, blockTop, rect.width, blockHeight);
     context.clip();
+    // Saliente: triángulo bajo la diagonal que desciende.
+    context.fillStyle = themedRgba(255, 226, 171, 0.16);
+    context.beginPath();
+    context.moveTo(left, top);
+    context.lineTo(right, bottom);
+    context.lineTo(left, bottom);
+    context.closePath();
+    context.fill();
+    // Entrante: triángulo bajo la diagonal que asciende.
     context.fillStyle = themedRgba(255, 255, 255, 0.1);
-    context.fillRect(rect.left, blockTop, rect.width, blockHeight);
+    context.beginPath();
+    context.moveTo(left, bottom);
+    context.lineTo(right, top);
+    context.lineTo(right, bottom);
+    context.closePath();
+    context.fill();
     context.strokeStyle = accentHex();
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(left, top);
+    context.lineTo(right, bottom);
+    context.moveTo(left, bottom);
+    context.lineTo(right, top);
+    context.stroke();
+    // Bordes de la ventana: de aquí a aquí suenan las dos.
     context.lineWidth = 1;
     context.beginPath();
-    for (let x = rect.left - blockHeight; x < rect.left + rect.width; x += 6) {
-      context.moveTo(x, blockTop + blockHeight);
-      context.lineTo(x + blockHeight, blockTop);
-    }
+    context.moveTo(left + 0.5, blockTop);
+    context.lineTo(left + 0.5, blockTop + blockHeight);
+    context.moveTo(right - 0.5, blockTop);
+    context.lineTo(right - 0.5, blockTop + blockHeight);
     context.stroke();
     context.restore();
-    if (rect.width > 28) {
-      context.font = "600 10px system-ui, sans-serif";
-      context.textBaseline = "middle";
-      context.fillStyle = accentHex();
-      context.fillText(`${formatFadeSeconds(window.seconds)} s`, rect.left + 4, blockTop + blockHeight / 2);
-    }
   }
   context.restore();
 }

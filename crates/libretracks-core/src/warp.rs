@@ -95,12 +95,20 @@ fn legacy_warp_timeline_seconds_at(song: &Song, seconds: f64) -> f64 {
     });
 
     let mut shift = 0.0_f64;
+    // Regiones solapadas (crossfade): la de antes manda en lo que comparten,
+    // como en `WarpMap`. La siguiente empieza donde acaba la anterior.
+    let mut covered_until = f64::NEG_INFINITY;
     for region in regions {
         if region.end_seconds <= region.start_seconds {
             continue;
         }
         if seconds <= region.start_seconds {
             break;
+        }
+        let region_start = region.start_seconds.max(covered_until);
+        covered_until = covered_until.max(region.end_seconds);
+        if region.end_seconds <= region_start {
+            continue;
         }
 
         // Pick warp ratio when warp is active; otherwise fall back to
@@ -117,7 +125,7 @@ fn legacy_warp_timeline_seconds_at(song: &Song, seconds: f64) -> f64 {
             continue;
         }
 
-        let covered_seconds = (seconds.min(region.end_seconds) - region.start_seconds).max(0.0);
+        let covered_seconds = (seconds.min(region.end_seconds) - region_start).max(0.0);
         shift += covered_seconds / ratio - covered_seconds;
 
         if seconds < region.end_seconds {
@@ -173,8 +181,13 @@ fn legacy_source_seconds_at_view(song: &Song, view_seconds: f64) -> f64 {
         if region.end_seconds <= region.start_seconds {
             continue;
         }
+        // Regiones solapadas: empieza donde acaba la anterior (ver arriba).
+        let region_start = region.start_seconds.max(last_source_end);
+        if region.end_seconds <= region_start {
+            continue;
+        }
         // Gap before this region (ratio = 1).
-        let gap_source = (region.start_seconds - last_source_end).max(0.0);
+        let gap_source = (region_start - last_source_end).max(0.0);
         if view_seconds < consumed_view + gap_source {
             return (last_source_end + (view_seconds - consumed_view)).max(0.0);
         }
@@ -193,11 +206,11 @@ fn legacy_source_seconds_at_view(song: &Song, view_seconds: f64) -> f64 {
             1.0
         };
 
-        let source_len = region.end_seconds - region.start_seconds;
+        let source_len = region.end_seconds - region_start;
         let view_len = source_len / effective_ratio;
         if view_seconds < consumed_view + view_len {
             let local_view = view_seconds - consumed_view;
-            return (region.start_seconds + local_view * effective_ratio).max(0.0);
+            return (region_start + local_view * effective_ratio).max(0.0);
         }
         consumed_view += view_len;
         last_source_end = region.end_seconds;
@@ -692,5 +705,34 @@ mod tests {
 
         let duration = warp_timeline_duration_seconds(&s, 0.0, 12.0);
         assert!((duration - 16.0).abs() < 1e-9, "got {duration}");
+    }
+
+    #[test]
+    fn overlapped_regions_keep_the_view_mapping_monotonic_and_invertible() {
+        // Crossfade: la saliente (0..40, varispeed +2 st) y la entrante (24..64) se
+        // solapan 16 s. Pasar del final de la saliente NO debe hacer retroceder la
+        // posición (antes la inversa reasignaba la entrante desde su inicio).
+        let mut song = song(120.0, vec![]);
+        let mut outgoing = region(false, None);
+        outgoing.id = "a".into();
+        outgoing.start_seconds = 0.0;
+        outgoing.end_seconds = 40.0;
+        outgoing.transpose_semitones = 2;
+        let mut incoming = region(false, None);
+        incoming.id = "b".into();
+        incoming.start_seconds = 24.0;
+        incoming.end_seconds = 64.0;
+        song.regions = vec![outgoing, incoming];
+
+        let mut last = f64::NEG_INFINITY;
+        let mut t = 0.0;
+        while t <= 70.0 {
+            let view = warp_timeline_seconds_at(&song, t);
+            assert!(view >= last - 1e-9, "view went backwards at {t}: {view} < {last}");
+            last = view;
+            let back = source_seconds_at_view(&song, view);
+            assert!((back - t).abs() < 1e-6, "round trip at {t}: got {back}");
+            t += 0.5;
+        }
     }
 }

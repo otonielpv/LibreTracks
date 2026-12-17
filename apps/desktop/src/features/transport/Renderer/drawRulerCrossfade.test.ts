@@ -16,12 +16,15 @@ function spy() {
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     stroke: vi.fn(),
+    closePath: vi.fn(),
+    fill: vi.fn(),
     fillText: vi.fn((t: string) => texts.push(t)),
     set fillStyle(_v: string) {},
     set strokeStyle(_v: string) {},
     set lineWidth(_v: number) {},
     set font(_v: string) {},
     set textBaseline(_v: string) {},
+    set textAlign(_v: string) {},
   } as unknown as CanvasRenderingContext2D;
   return { ctx, rects, texts };
 }
@@ -30,7 +33,7 @@ const region = (id: string, start: number, end: number, extra: Partial<SongRegio
   ({ id, name: id, startSeconds: start, endSeconds: end, flowsIntoNext: false, ...extra }) as SongRegionSummary;
 
 describe("ventana de crossfade en la regla", () => {
-  it("pinta el rectángulo de la ventana con su duración para regiones solapadas", () => {
+  it("pinta la franja de la ventana para regiones solapadas", () => {
     const { ctx, rects, texts } = spy();
     drawRulerCrossfadeWindows(
       ctx,
@@ -42,7 +45,7 @@ describe("ventana de crossfade en la regla", () => {
     expect(rects).toHaveLength(1);
     expect(rects[0][0]).toBe(360);
     expect(rects[0][2]).toBe(40);
-    expect(texts).toEqual(["4 s"]);
+    expect(texts).toEqual([]);
   });
 
   it("sin crossfade no pinta nada", () => {
