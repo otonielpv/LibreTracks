@@ -2329,6 +2329,29 @@ export async function resolveMissingFile(
   return invokeCommand<TransportSnapshot>("resolve_missing_file", { oldPath, newPath });
 }
 
+/** Lo que hizo «Buscar en una carpeta». */
+export type FolderRelinkResult = {
+  /** La sesión tras volver a enlazar; `null` si no se encontró nada. */
+  snapshot: TransportSnapshot | null;
+  relinked: number;
+  /** Con varios candidatos igual de buenos: siguen en la lista. */
+  ambiguous: number;
+  missingBefore: number;
+};
+
+/**
+ * Busca todo lo que falta dentro de `folder` y sus subcarpetas y lo vuelve a
+ * enlazar de una vez (una sola edición, un solo deshacer). Lo dudoso no se
+ * enlaza: se queda en la lista con sus candidatos.
+ */
+export async function relinkMissingFromFolder(
+  folder: string,
+): Promise<FolderRelinkResult> {
+  return invokeCommand<FolderRelinkResult>("relink_missing_from_folder", {
+    folder,
+  });
+}
+
 /** What "Recopilar archivos en la sesión" would copy into the session folder. */
 export type CollectFilesSummary = {
   audioCount: number;

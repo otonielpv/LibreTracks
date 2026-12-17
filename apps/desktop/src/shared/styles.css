@@ -11019,6 +11019,37 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   padding: 0 0.85rem;
 }
 
+/* «Buscar en una carpeta»: arregla todo de una vez, va antes de la lista. */
+.lt-missing-media-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.lt-missing-media-folder .lt-dialog-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.85rem;
+}
+
+.lt-missing-media-folder .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
+.lt-missing-media-folder-hint {
+  flex: 1 1 16rem;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.lt-missing-media-folder-summary {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+}
+
 /* "Quitar" a la derecha, apartado de los botones que reparan. */
 .lt-missing-media-actions .lt-dialog-button--danger {
   margin-left: auto;

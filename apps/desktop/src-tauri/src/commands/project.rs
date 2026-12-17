@@ -1459,6 +1459,71 @@ pub fn resolve_missing_file(
         .map_err(|error| crate::infra::error_log::log_command_err("resolve_missing_file", error))
 }
 
+/// Lo que hizo «Buscar en una carpeta» en la pantalla de archivos que faltan.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderRelinkResult {
+    /// La sesión tras volver a enlazar; `None` si no se encontró nada.
+    pub snapshot: Option<TransportSnapshot>,
+    pub relinked: usize,
+    /// Con más de un candidato igual de bueno: siguen en la lista.
+    pub ambiguous: usize,
+    /// Los que seguían faltando antes de buscar.
+    pub missing_before: usize,
+}
+
+/// Volver a enlazar de una vez todo lo que falta buscándolo dentro de
+/// `folder` y sus subcarpetas (LIB-14: mover la carpeta de los multitracks
+/// obligaba a enlazar 170 stems uno a uno).
+///
+/// El barrido del disco corre con el lock de la sesión SUELTO: una carpeta
+/// grande tarda, y bajo el lock congela el transporte. Se aplica con
+/// `relink_file_paths`, así que es una sola edición que se deshace de golpe.
+#[tauri::command(async)]
+pub fn relink_missing_from_folder(
+    folder: String,
+    state: State<'_, DesktopState>,
+) -> Result<FolderRelinkResult, String> {
+    let missing = {
+        let session = state
+            .session
+            .lock()
+            .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+        session
+            .missing_media()
+            .map_err(|error| crate::infra::error_log::log_command_err("relink_missing_from_folder", error))?
+    };
+    let missing_before = missing.len();
+    if missing.is_empty() {
+        return Ok(FolderRelinkResult { snapshot: None, relinked: 0, ambiguous: 0, missing_before });
+    }
+
+    let files = crate::state::list_files_under(std::path::Path::new(&folder));
+    let plan = crate::state::plan_folder_relink(&missing, &files);
+    if plan.mapping.is_empty() {
+        return Ok(FolderRelinkResult {
+            snapshot: None,
+            relinked: 0,
+            ambiguous: plan.ambiguous,
+            missing_before,
+        });
+    }
+
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    let snapshot = session
+        .relink_file_paths(&plan.mapping, &state.audio)
+        .map_err(|error| crate::infra::error_log::log_command_err("relink_missing_from_folder", error))?;
+    Ok(FolderRelinkResult {
+        snapshot: Some(snapshot),
+        relinked: plan.mapping.len(),
+        ambiguous: plan.ambiguous,
+        missing_before,
+    })
+}
+
 /// Quitar de la sesión un fichero que falta (clips y biblioteca). Ver
 /// `DesktopSession::remove_missing_file`.
 #[tauri::command(async)]

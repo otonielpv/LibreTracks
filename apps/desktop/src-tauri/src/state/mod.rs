@@ -118,7 +118,7 @@ mod tempo_automation;
 mod tempo_automation_tests;
 mod timeline_math;
 mod missing_media;
-pub(crate) use missing_media::MissingMediaEntry;
+pub(crate) use missing_media::{list_files_under, plan_folder_relink, MissingMediaEntry};
 pub(crate) use video_edit::VideoClipProps;
 pub(crate) use video_library::{
     mark_unplayable_video_assets, mark_videos_left_out, package_extract_options, resolve_video_source,

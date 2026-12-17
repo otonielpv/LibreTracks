@@ -2133,6 +2133,7 @@ export function TransportPanelContent() {
     relinkMissingFile: handleRelinkMissingFile,
     removeMissingFile: handleRemoveMissingFile,
     applyRelinkedSnapshot: handleFilesCollected,
+    relinkMissingFromFolder: handleRelinkMissingFromFolder,
   } = useMemo(
       () =>
         createMissingMediaHandlers({
@@ -7831,6 +7832,7 @@ export function TransportPanelContent() {
                 onLocate={handleLocateMissingFile}
                 onRelink={handleRelinkMissingFile}
                 onRemove={handleRemoveMissingFile}
+                onRelinkFromFolder={handleRelinkMissingFromFolder}
               />
             ) : null}
 

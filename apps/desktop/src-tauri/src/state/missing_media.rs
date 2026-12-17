@@ -203,6 +203,141 @@ pub fn collect_missing_media_with(
         .collect()
 }
 
+/// Hasta dónde baja [`list_files_under`]: una carpeta de multitracks típica es
+/// `Repertorio/<canción>/<stems>` o, desde un proyecto de Reaper,
+/// `<canción>/Media/<stems>`. Ocho niveles sobran y cortan un barrido
+/// accidental desde la raíz del disco.
+const FOLDER_SEARCH_MAX_DEPTH: usize = 8;
+/// Tope de ficheros que se miran: elegir por error una carpeta enorme no debe
+/// colgar la app minutos.
+const FOLDER_SEARCH_MAX_FILES: usize = 200_000;
+
+/// Los ficheros que hay debajo de `folder`, con recursión acotada.
+///
+/// A diferencia de [`find_candidates`], aquí la recursión es lo que se pide:
+/// el usuario ha movido la carpeta entera de sus multitracks y señala la nueva;
+/// cada stem está en la subcarpeta de su canción.
+pub fn list_files_under(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut pending: Vec<(PathBuf, usize)> = vec![(folder.to_path_buf(), 0)];
+    while let Some((dir, depth)) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let path = entry.path();
+            if kind.is_dir() {
+                if depth + 1 < FOLDER_SEARCH_MAX_DEPTH {
+                    pending.push((path, depth + 1));
+                }
+            } else if path.is_file() {
+                files.push(path);
+                if files.len() >= FOLDER_SEARCH_MAX_FILES {
+                    return files;
+                }
+            }
+        }
+    }
+    files
+}
+
+/// Qué se vuelve a enlazar tras buscar en una carpeta.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FolderRelinkPlan {
+    /// Pares (ruta guardada en la sesión, fichero encontrado).
+    pub mapping: Vec<(String, String)>,
+    /// Ficheros que faltan con más de un candidato igual de bueno: no se
+    /// enlazan, se quedan para que el usuario elija.
+    pub ambiguous: usize,
+}
+
+/// Los componentes de una ruta, en minúsculas y empezando por el final.
+fn reversed_components(path: &str) -> Vec<String> {
+    path.split(['/', '\\'])
+        .filter(|part| !part.is_empty())
+        .map(str::to_lowercase)
+        .rev()
+        .collect()
+}
+
+/// Cuántos componentes finales comparten dos rutas (ya invertidas).
+fn shared_suffix(a: &[String], b: &[String]) -> usize {
+    a.iter().zip(b).take_while(|(x, y)| x == y).count()
+}
+
+/// Empareja cada fichero que falta con uno de `files` (LIB-14).
+///
+/// Elegir la carpeta ES la confirmación del usuario, así que lo inequívoco se
+/// enlaza sin preguntar uno a uno: era la queja (170 stems enlazados a mano
+/// tras mover la carpeta en un iPad). Lo dudoso NO: la regla del módulo
+/// —enlazar el fichero equivocado en silencio es peor que no encontrarlo—
+/// sigue en pie.
+///
+/// - Se compara el nombre ignorando mayúsculas, como [`find_candidates`].
+/// - Si hay varios con ese nombre (`Click.wav` en cada canción de un
+///   repertorio), gana el que comparte más carpetas finales con la ruta
+///   esperada: `Viejo/Cancion A/Click.wav` → `Nuevo/Cancion A/Click.wav`.
+///   Si empatan, es ambiguo.
+/// - Si dos ficheros que faltan acaban en el mismo fichero encontrado,
+///   ninguno se enlaza: también es ambiguo.
+pub fn plan_folder_relink(missing: &[MissingMediaEntry], files: &[PathBuf]) -> FolderRelinkPlan {
+    let mut by_name: BTreeMap<String, Vec<(String, Vec<String>)>> = BTreeMap::new();
+    for file in files {
+        let Some(name) = file.file_name().and_then(|value| value.to_str()) else {
+            continue;
+        };
+        let full = file.to_string_lossy().into_owned();
+        let components = reversed_components(&full);
+        by_name
+            .entry(name.to_lowercase())
+            .or_default()
+            .push((full, components));
+    }
+
+    let mut ambiguous = 0;
+    let mut chosen: Vec<(String, String)> = Vec::new();
+    for entry in missing {
+        let Some(found) = by_name.get(&entry.file_name.to_lowercase()) else {
+            continue;
+        };
+        let expected = reversed_components(&entry.expected_path);
+        let mut best: Option<&str> = None;
+        let mut best_score = 0;
+        let mut tied = false;
+        for (path, components) in found {
+            let score = shared_suffix(&expected, components);
+            if best.is_none() || score > best_score {
+                best = Some(path);
+                best_score = score;
+                tied = false;
+            } else if score == best_score {
+                tied = true;
+            }
+        }
+        match best {
+            Some(path) if !tied => chosen.push((entry.file_path.clone(), path.to_string())),
+            Some(_) => ambiguous += 1,
+            None => {}
+        }
+    }
+
+    let mut uses: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, new_path) in &chosen {
+        *uses.entry(new_path.as_str()).or_default() += 1;
+    }
+    let mapping: Vec<(String, String)> = chosen
+        .iter()
+        .filter(|(_, new_path)| uses[new_path.as_str()] == 1)
+        .cloned()
+        .collect();
+    ambiguous += chosen.len() - mapping.len();
+
+    FolderRelinkPlan { mapping, ambiguous }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -536,5 +671,89 @@ mod tests {
         let text = std::fs::read_to_string(dir.path().join("library.json")).unwrap();
         assert!(text.contains("audio/a.wav"));
         assert!(text.contains("videosLeftOut"));
+    }
+
+    fn missing_entry(file_path: &str, expected_path: &str) -> MissingMediaEntry {
+        let file_name = expected_path
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(expected_path)
+            .to_string();
+        MissingMediaEntry {
+            file_path: file_path.to_string(),
+            expected_path: expected_path.to_string(),
+            file_name,
+            track_names: Vec::new(),
+            clip_count: 1,
+            candidates: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_whole_moved_folder_relinks_every_stem_including_repeated_names() {
+        let dir = tempdir().expect("temp dir");
+        let new_root = dir.path().join("Nuevo");
+        for song in ["Cancion A", "Cancion B"] {
+            for stem in ["Click.wav", "Bajo.wav"] {
+                touch(&new_root.join(song).join(stem));
+            }
+        }
+        let missing = vec![
+            missing_entry("/Viejo/Cancion A/Click.wav", "/Viejo/Cancion A/Click.wav"),
+            missing_entry("/Viejo/Cancion B/Click.wav", "/Viejo/Cancion B/Click.wav"),
+            missing_entry("/Viejo/Cancion A/Bajo.wav", "/Viejo/Cancion A/Bajo.wav"),
+        ];
+        let plan = plan_folder_relink(&missing, &list_files_under(&new_root));
+        assert_eq!(plan.ambiguous, 0);
+        assert_eq!(plan.mapping.len(), 3);
+        for (old, new) in &plan.mapping {
+            let song = if old.contains("Cancion A") { "Cancion A" } else { "Cancion B" };
+            let stem = old.rsplit('/').next().unwrap();
+            assert_eq!(Path::new(new), new_root.join(song).join(stem));
+        }
+    }
+
+    #[test]
+    fn a_flattened_folder_relinks_by_name_ignoring_case() {
+        let dir = tempdir().expect("temp dir");
+        touch(&dir.path().join("BATERIA.wav"));
+        let missing = vec![missing_entry("audio/bateria.wav", "C:\\Sesion\\audio\\bateria.wav")];
+        let plan = plan_folder_relink(&missing, &list_files_under(dir.path()));
+        assert_eq!(plan.mapping.len(), 1);
+        assert_eq!(plan.mapping[0].0, "audio/bateria.wav");
+        assert!(plan.mapping[0].1.ends_with("BATERIA.wav"));
+    }
+
+    #[test]
+    fn equally_good_candidates_are_left_for_the_user() {
+        let dir = tempdir().expect("temp dir");
+        touch(&dir.path().join("X").join("Click.wav"));
+        touch(&dir.path().join("Y").join("Click.wav"));
+        let missing = vec![missing_entry("/Viejo/Z/Click.wav", "/Viejo/Z/Click.wav")];
+        let plan = plan_folder_relink(&missing, &list_files_under(dir.path()));
+        assert!(plan.mapping.is_empty());
+        assert_eq!(plan.ambiguous, 1);
+    }
+
+    #[test]
+    fn two_missing_files_never_share_one_found_file() {
+        let dir = tempdir().expect("temp dir");
+        touch(&dir.path().join("Click.wav"));
+        let missing = vec![
+            missing_entry("/Viejo/A/Click.wav", "/Viejo/A/Click.wav"),
+            missing_entry("/Viejo/B/Click.wav", "/Viejo/B/Click.wav"),
+        ];
+        let plan = plan_folder_relink(&missing, &list_files_under(dir.path()));
+        assert!(plan.mapping.is_empty());
+        assert_eq!(plan.ambiguous, 2);
+    }
+
+    #[test]
+    fn a_file_not_in_the_folder_is_simply_not_relinked() {
+        let dir = tempdir().expect("temp dir");
+        touch(&dir.path().join("otro.wav"));
+        let missing = vec![missing_entry("/Viejo/bajo.wav", "/Viejo/bajo.wav")];
+        let plan = plan_folder_relink(&missing, &list_files_under(dir.path()));
+        assert_eq!(plan, FolderRelinkPlan::default());
     }
 }

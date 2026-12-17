@@ -1,9 +1,12 @@
 import { open } from "@tauri-apps/plugin-dialog";
 
 import type { TransportSnapshot } from "@libretracks/shared/models";
+import type { FolderRelinkResult } from "@libretracks/shared/desktopApi";
 import {
   importStagedAudioFiles,
   isMobileApp,
+  pickLibraryPlace,
+  relinkMissingFromFolder,
   removeMissingFile,
   resolveMissingFile,
 } from "@libretracks/shared/desktopApi";
@@ -135,6 +138,27 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
     async applyRelinkedSnapshot(snapshot: TransportSnapshot) {
       applyPlaybackSnapshot(snapshot);
       await Promise.all([refreshSongView(), refreshLibraryState()]);
+    },
+
+    /**
+     * Elegir una carpeta y volver a enlazar de una vez todo lo que falta y
+     * está dentro (LIB-14). El selector es el de la biblioteca de carpetas:
+     * en iOS guarda un marcador con permiso de la carpeta, así que lo
+     * enlazado sigue sonando tras reiniciar. `null` = cancelado. Los errores
+     * suben para que la pantalla los muestre.
+     */
+    async relinkMissingFromFolder(): Promise<FolderRelinkResult | null> {
+      const folder = await pickLibraryPlace();
+      if (!folder) {
+        return null;
+      }
+      const result = await relinkMissingFromFolder(folder);
+      if (result.snapshot) {
+        applyPlaybackSnapshot(result.snapshot);
+        await Promise.all([refreshSongView(), refreshLibraryState()]);
+        setStatus(savedMessage());
+      }
+      return result;
     },
 
     async relinkMissingFile(missingPath: string, replacementPath: string) {

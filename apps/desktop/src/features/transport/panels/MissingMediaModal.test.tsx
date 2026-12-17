@@ -156,4 +156,33 @@ describe("pantalla de archivos que faltan", () => {
     );
     expect(status.textContent).toBeTruthy();
   });
+
+  it("busca en una carpeta, enlaza de golpe y cuenta lo que hizo (LIB-14)", async () => {
+    getMissingMedia.mockResolvedValue([
+      ENTRY,
+      { ...ENTRY, filePath: "audio/bajo.wav", fileName: "bajo.wav" },
+    ]);
+    const onRelinkFromFolder = vi.fn().mockResolvedValue({
+      snapshot: null,
+      relinked: 1,
+      ambiguous: 1,
+      missingBefore: 2,
+    });
+    renderModal({ onRelinkFromFolder });
+    await screen.findByText("bajo.wav");
+
+    fireEvent.click(screen.getByRole("button", { name: /Buscar en una carpeta/ }));
+
+    await waitFor(() => expect(onRelinkFromFolder).toHaveBeenCalledTimes(1));
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Enlazados 1 de 2. 1 tienen varios archivos posibles",
+    );
+  });
+
+  it("no ofrece buscar en una carpeta si no falta nada", async () => {
+    getMissingMedia.mockResolvedValue([]);
+    renderModal({ onRelinkFromFolder: vi.fn() });
+    await screen.findByText("No falta ningún archivo. Todo en su sitio.");
+    expect(screen.queryByRole("button", { name: /Buscar en una carpeta/ })).toBeNull();
+  });
 });

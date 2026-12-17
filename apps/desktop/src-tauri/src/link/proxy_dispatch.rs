@@ -628,6 +628,7 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "reorder_mix_scenes",
     "reset_arrangement_block",
     "resolve_missing_file",
+    "relink_missing_from_folder",
     "save_session_as_template_at",
     "save_song_arrangement",
     "set_section_marker_color",

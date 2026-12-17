@@ -375,6 +375,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   render_song_audio: "blocked",
   remove_missing_file: "blocked",
   resolve_missing_file: "blocked",
+  relink_missing_from_folder: "blocked",
   get_collect_files_summary: "blocked",
   start_collect_files_into_session: "blocked",
   cancel_collect_files: "blocked",

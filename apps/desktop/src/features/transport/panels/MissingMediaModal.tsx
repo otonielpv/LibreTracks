@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { MissingMediaEntry } from "@libretracks/shared/desktopApi";
-import { getMissingMedia } from "@libretracks/shared/desktopApi";
+import type {
+  FolderRelinkResult,
+  MissingMediaEntry,
+} from "@libretracks/shared/desktopApi";
+import { getMissingMedia, isAndroidApp } from "@libretracks/shared/desktopApi";
 
 import { confirmDialog } from "../../../shared/dialog/dialogService";
 import { formatUserFacingError } from "../errors/formatTransportError";
@@ -21,6 +24,11 @@ type Props = {
   onLocate: (filePath: string) => Promise<void> | void;
   /** Quitar de la sesión el fichero y los clips que lo usan (deshacible). */
   onRemove: (filePath: string) => Promise<void>;
+  /**
+   * Elegir una carpeta y volver a enlazar de golpe todo lo que falta y esté
+   * dentro, en sus subcarpetas también. `null` = cancelado.
+   */
+  onRelinkFromFolder?: () => Promise<FolderRelinkResult | null>;
   /** Pregunta antes de quitar; por defecto el diálogo de la app. */
   confirm?: (message: string) => Promise<boolean>;
 };
@@ -47,12 +55,14 @@ export function MissingMediaModal({
   onRelink,
   onLocate,
   onRemove,
+  onRelinkFromFolder,
   confirm = confirmDialog,
 }: Props) {
   const { t } = useTranslation();
   const [entries, setEntries] = useState<MissingMediaEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyPath, setBusyPath] = useState<string | null>(null);
+  const [folderSummary, setFolderSummary] = useState<string | null>(null);
 
   useDismissOnBack(onClose);
 
@@ -69,10 +79,31 @@ export function MissingMediaModal({
     void refresh();
   }, [refresh]);
 
+  const describeFolderResult = (result: FolderRelinkResult) => {
+    const parts = [
+      t("transport.missingMedia.folderRelinked", {
+        defaultValue: "Enlazados {{count}} de {{total}}.",
+        count: result.relinked,
+        total: result.missingBefore,
+      }),
+    ];
+    if (result.ambiguous > 0) {
+      parts.push(
+        t("transport.missingMedia.folderAmbiguous", {
+          defaultValue:
+            "{{count}} tienen varios archivos posibles: elígelos abajo.",
+          count: result.ambiguous,
+        }),
+      );
+    }
+    return parts.join(" ");
+  };
+
   const run = useCallback(
     async (filePath: string, action: () => Promise<void> | void) => {
       setBusyPath(filePath);
       setError(null);
+      setFolderSummary(null);
       try {
         await action();
         await refresh();
@@ -122,6 +153,43 @@ export function MissingMediaModal({
           {error ? (
             <p className="lt-update-check-status lt-update-check-status--error">
               {error}
+            </p>
+          ) : null}
+
+          {/* Android: su selector de carpetas da un árbol content:// que el
+              backend no puede recorrer con std::fs; allí queda «Buscar…». */}
+          {onRelinkFromFolder && !isAndroidApp && entries?.length ? (
+            <div className="lt-missing-media-folder">
+              <button
+                type="button"
+                className="lt-dialog-button lt-dialog-button--primary"
+                disabled={busyPath !== null}
+                onClick={() =>
+                  void run(FOLDER_BUSY_KEY, async () => {
+                    const result = await onRelinkFromFolder();
+                    if (result) setFolderSummary(describeFolderResult(result));
+                  })
+                }
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  folder_open
+                </span>
+                {t("transport.missingMedia.searchFolder", {
+                  defaultValue: "Buscar en una carpeta…",
+                })}
+              </button>
+              <span className="lt-missing-media-folder-hint">
+                {t("transport.missingMedia.searchFolderHint", {
+                  defaultValue:
+                    "Si moviste tus multitracks, elige la carpeta nueva: se enlazan todos de una vez, también los de sus subcarpetas.",
+                })}
+              </span>
+            </div>
+          ) : null}
+
+          {folderSummary ? (
+            <p className="lt-missing-media-folder-summary" role="status">
+              {folderSummary}
             </p>
           ) : null}
 
@@ -223,6 +291,9 @@ export function MissingMediaModal({
     </div>
   );
 }
+
+/** Clave de `busyPath` mientras se busca en una carpeta. */
+const FOLDER_BUSY_KEY = "\u0000folder";
 
 /** Nombre de la carpeta que contiene `path`, para etiquetar un candidato. */
 function parentFolderName(path: string): string {
