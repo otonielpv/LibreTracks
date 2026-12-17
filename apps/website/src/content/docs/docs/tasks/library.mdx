@@ -135,11 +135,20 @@ name. Turn it off if you want each song to have its own tracks.
 
 If you move or delete an audio file the session uses, its tracks play silent
 and the **Missing media files** notice appears above the timeline. Pressing it
-opens **Missing files**, with each lost file and the tracks that use it:
+opens **Missing files**, with each lost file and the tracks that use it. Files
+are grouped by song (if several songs use one, it shows **Also in:**), and what
+belongs to no song goes apart, under **Outside the songs**:
 
 - **Use the one in *folder***: LibreTracks has found a file with the same name
   in another folder. One click and it is relinked.
 - **Browse…**: you pick the new file yourself.
+- **Search in a folder…**: if you moved all your multitracks, pick the new
+  folder and everything is relinked at once, subfolders included, with a single
+  undo. If a name repeats (a `Click.wav` in every song) the one sharing the most
+  folders with the old path wins; doubtful ones stay in the list with their
+  candidates so you choose. Not available on Android.
+- **Search in the song's folder…**: the same, but only for what is missing in
+  that song. Handy if you renamed the song folders.
 
 In the Library, the missing file also offers **Locate file...** in its menu.
 
