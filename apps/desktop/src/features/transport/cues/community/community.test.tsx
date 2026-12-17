@@ -127,7 +127,7 @@ describe("community cue library", () => {
     // El aviso sale antes de que el botón vuelva a estar libre: hay que esperar
     // a que se habilite o, en un equipo lento, el segundo clic se pierde.
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Publicar|Publish/ })).not.toBeDisabled(),
+      expect((screen.getByRole("button", { name: /Publicar|Publish/ }) as HTMLButtonElement).disabled).toBe(false),
     );
     fireEvent.click(screen.getByRole("button", { name: /Publicar|Publish/ }));
     await waitFor(() => expect(useCommunityStore.getState().uploads).toHaveLength(1));
