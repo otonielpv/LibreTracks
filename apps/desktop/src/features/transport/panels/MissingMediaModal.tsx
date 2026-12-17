@@ -26,9 +26,12 @@ type Props = {
   onRemove: (filePath: string) => Promise<void>;
   /**
    * Elegir una carpeta y volver a enlazar de golpe todo lo que falta y esté
-   * dentro, en sus subcarpetas también. `null` = cancelado.
+   * dentro, en sus subcarpetas también; con `songId`, solo lo de esa canción
+   * (su carpeta desempata los nombres repetidos). `null` = cancelado.
    */
-  onRelinkFromFolder?: () => Promise<FolderRelinkResult | null>;
+  onRelinkFromFolder?: (
+    songId: string | null,
+  ) => Promise<FolderRelinkResult | null>;
   /** Pregunta antes de quitar; por defecto el diálogo de la app. */
   confirm?: (message: string) => Promise<boolean>;
 };
@@ -99,6 +102,104 @@ export function MissingMediaModal({
     return parts.join(" ");
   };
 
+  const canSearchFolder = Boolean(onRelinkFromFolder) && !isAndroidApp;
+  const noSongLabel = t("transport.missingMedia.noSong", {
+    defaultValue: "Fuera de las canciones",
+  });
+
+  const renderEntry = (entry: MissingMediaEntry) => (
+    <li key={entry.filePath} className="lt-missing-media-item">
+      <div className="lt-missing-media-name">
+        <span
+          className="material-symbols-outlined"
+          aria-hidden="true"
+        >
+          warning
+        </span>
+        {entry.fileName}
+      </div>
+      <div className="lt-missing-media-tracks">
+        {t("transport.missingMedia.usedBy", {
+          defaultValue: "Lo usan: {{tracks}}",
+          tracks: entry.trackNames.join(", "),
+        })}
+      </div>
+      {entry.songs?.length > 1 ? (
+        <div className="lt-missing-media-tracks">
+          {t("transport.missingMedia.alsoIn", {
+            defaultValue: "También en: {{songs}}",
+            songs: entry.songs
+              .slice(1)
+              .map((song) => song.name)
+              .join(", "),
+          })}
+        </div>
+      ) : null}
+      <code
+        className="lt-missing-media-path"
+        title={entry.expectedPath}
+      >
+        {entry.expectedPath}
+      </code>
+
+      <div className="lt-missing-media-actions">
+        {entry.candidates.map((candidate) => (
+          <button
+            key={candidate}
+            type="button"
+            className="lt-dialog-button lt-dialog-button--primary"
+            disabled={busyPath !== null}
+            title={candidate}
+            onClick={() =>
+              void run(entry.filePath, () =>
+                onRelink(entry.filePath, candidate),
+              )
+            }
+          >
+            {t("transport.missingMedia.useCandidate", {
+              defaultValue: "Usar el de {{folder}}",
+              folder: parentFolderName(candidate),
+            })}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={`lt-dialog-button${entry.candidates.length ? "" : " lt-dialog-button--primary"}`}
+          disabled={busyPath !== null}
+          onClick={() =>
+            void run(entry.filePath, () => onLocate(entry.filePath))
+          }
+        >
+          {t("transport.missingMedia.locate", {
+            defaultValue: "Buscar…",
+          })}
+        </button>
+        <button
+          type="button"
+          className="lt-dialog-button lt-dialog-button--danger"
+          disabled={busyPath !== null}
+          onClick={() =>
+            void run(entry.filePath, async () => {
+              const sure = await confirm(
+                t("transport.missingMedia.removeConfirm", {
+                  defaultValue:
+                    "¿Quitar {{name}} de la sesión? Se borran los clips que lo usan. Puedes deshacerlo.",
+                  name: entry.fileName,
+                  count: entry.clipCount,
+                }),
+              );
+              if (sure) await onRemove(entry.filePath);
+            })
+          }
+        >
+          {t("transport.missingMedia.remove", {
+            defaultValue: "Quitar de la sesión",
+          })}
+        </button>
+      </div>
+    </li>
+  );
+
   const run = useCallback(
     async (filePath: string, action: () => Promise<void> | void) => {
       setBusyPath(filePath);
@@ -158,7 +259,7 @@ export function MissingMediaModal({
 
           {/* Android: su selector de carpetas da un árbol content:// que el
               backend no puede recorrer con std::fs; allí queda «Buscar…». */}
-          {onRelinkFromFolder && !isAndroidApp && entries?.length ? (
+          {canSearchFolder && entries?.length ? (
             <div className="lt-missing-media-folder">
               <button
                 type="button"
@@ -166,7 +267,7 @@ export function MissingMediaModal({
                 disabled={busyPath !== null}
                 onClick={() =>
                   void run(FOLDER_BUSY_KEY, async () => {
-                    const result = await onRelinkFromFolder();
+                    const result = await onRelinkFromFolder!(null);
                     if (result) setFolderSummary(describeFolderResult(result));
                   })
                 }
@@ -202,94 +303,80 @@ export function MissingMediaModal({
               })}
             </p>
           ) : (
-            <ul className="lt-missing-media-list">
-              {entries.map((entry) => (
-                <li key={entry.filePath} className="lt-missing-media-item">
-                  <div className="lt-missing-media-name">
-                    <span
-                      className="material-symbols-outlined"
-                      aria-hidden="true"
-                    >
-                      warning
+            <div className="lt-missing-media-groups">
+              {groupBySong(entries).map((group) => (
+                <section
+                  key={group.song?.id ?? NO_SONG_KEY}
+                  className="lt-missing-media-song"
+                  aria-label={group.song?.name ?? noSongLabel}
+                >
+                  <header className="lt-missing-media-song-header">
+                    <h3>{group.song?.name ?? noSongLabel}</h3>
+                    <span className="lt-missing-media-song-count">
+                      {t("transport.missingMedia.songCount", {
+                        defaultValue: "{{count}} archivos",
+                        count: group.entries.length,
+                      })}
                     </span>
-                    {entry.fileName}
-                  </div>
-                  <div className="lt-missing-media-tracks">
-                    {t("transport.missingMedia.usedBy", {
-                      defaultValue: "Lo usan: {{tracks}}",
-                      tracks: entry.trackNames.join(", "),
-                    })}
-                  </div>
-                  <code
-                    className="lt-missing-media-path"
-                    title={entry.expectedPath}
-                  >
-                    {entry.expectedPath}
-                  </code>
-
-                  <div className="lt-missing-media-actions">
-                    {entry.candidates.map((candidate) => (
+                    {canSearchFolder && group.song ? (
                       <button
-                        key={candidate}
                         type="button"
-                        className="lt-dialog-button lt-dialog-button--primary"
+                        className="lt-dialog-button"
                         disabled={busyPath !== null}
-                        title={candidate}
-                        onClick={() =>
-                          void run(entry.filePath, () =>
-                            onRelink(entry.filePath, candidate),
-                          )
-                        }
+                        onClick={() => {
+                          const songId = group.song!.id;
+                          void run(`${FOLDER_BUSY_KEY}:${songId}`, async () => {
+                            const result = await onRelinkFromFolder!(songId);
+                            if (result) setFolderSummary(describeFolderResult(result));
+                          });
+                        }}
                       >
-                        {t("transport.missingMedia.useCandidate", {
-                          defaultValue: "Usar el de {{folder}}",
-                          folder: parentFolderName(candidate),
+                        <span className="material-symbols-outlined" aria-hidden="true">
+                          folder_open
+                        </span>
+                        {t("transport.missingMedia.searchSongFolder", {
+                          defaultValue: "Buscar en la carpeta de la canción…",
                         })}
                       </button>
-                    ))}
-                    <button
-                      type="button"
-                      className={`lt-dialog-button${entry.candidates.length ? "" : " lt-dialog-button--primary"}`}
-                      disabled={busyPath !== null}
-                      onClick={() =>
-                        void run(entry.filePath, () => onLocate(entry.filePath))
-                      }
-                    >
-                      {t("transport.missingMedia.locate", {
-                        defaultValue: "Buscar…",
-                      })}
-                    </button>
-                    <button
-                      type="button"
-                      className="lt-dialog-button lt-dialog-button--danger"
-                      disabled={busyPath !== null}
-                      onClick={() =>
-                        void run(entry.filePath, async () => {
-                          const sure = await confirm(
-                            t("transport.missingMedia.removeConfirm", {
-                              defaultValue:
-                                "¿Quitar {{name}} de la sesión? Se borran los clips que lo usan. Puedes deshacerlo.",
-                              name: entry.fileName,
-                              count: entry.clipCount,
-                            }),
-                          );
-                          if (sure) await onRemove(entry.filePath);
-                        })
-                      }
-                    >
-                      {t("transport.missingMedia.remove", {
-                        defaultValue: "Quitar de la sesión",
-                      })}
-                    </button>
-                  </div>
-                </li>
+                    ) : null}
+                  </header>
+                  <ul className="lt-missing-media-list">
+                    {group.entries.map(renderEntry)}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       </section>
     </div>
   );
+}
+
+/** Clave del grupo de lo que no cae en ninguna canción. */
+const NO_SONG_KEY = "\u0000no-song";
+
+type SongGroup = {
+  song: MissingMediaEntry["songs"][number] | null;
+  entries: MissingMediaEntry[];
+};
+
+/**
+ * Agrupa por la primera canción que usa cada archivo, en el orden en que
+ * llegan (el backend ya los ordena por canción). Lo que no cae en ninguna,
+ * aparte. Un archivo que usan varias canciones sale una vez, en la primera, y
+ * dice cuáles más lo usan.
+ */
+function groupBySong(entries: MissingMediaEntry[]): SongGroup[] {
+  const groups = new Map<string, SongGroup>();
+  for (const entry of entries) {
+    const song = entry.songs?.[0] ?? null;
+    const key = song?.id ?? NO_SONG_KEY;
+    const group = groups.get(key) ?? { song, entries: [] };
+    group.entries.push(entry);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 /** Clave de `busyPath` mientras se busca en una carpeta. */

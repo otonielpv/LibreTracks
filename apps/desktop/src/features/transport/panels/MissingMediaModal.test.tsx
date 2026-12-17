@@ -41,6 +41,7 @@ const ENTRY: MissingMediaEntry = {
   trackNames: ["Bateria", "Coros"],
   clipCount: 3,
   candidates: ["/Multitracks/Domingo/bateria.wav"],
+  songs: [{ id: "r1", name: "Domingo" }],
 };
 
 beforeEach(() => vi.clearAllMocks());
@@ -173,7 +174,7 @@ describe("pantalla de archivos que faltan", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Buscar en una carpeta/ }));
 
-    await waitFor(() => expect(onRelinkFromFolder).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onRelinkFromFolder).toHaveBeenCalledWith(null));
     expect((await screen.findByRole("status")).textContent).toContain(
       "Enlazados 1 de 2. 1 tienen varios archivos posibles",
     );
@@ -184,5 +185,37 @@ describe("pantalla de archivos que faltan", () => {
     renderModal({ onRelinkFromFolder: vi.fn() });
     await screen.findByText("No falta ningún archivo. Todo en su sitio.");
     expect(screen.queryByRole("button", { name: /Buscar en una carpeta/ })).toBeNull();
+  });
+
+  it("agrupa lo que falta por canción y busca en la carpeta de UNA canción", async () => {
+    getMissingMedia.mockResolvedValue([
+      ENTRY,
+      {
+        ...ENTRY,
+        filePath: "/Viejo/Lunes/click.wav",
+        fileName: "click.wav",
+        songs: [
+          { id: "r2", name: "Lunes" },
+          { id: "r3", name: "Martes" },
+        ],
+      },
+      { ...ENTRY, filePath: "/Viejo/suelto.wav", fileName: "suelto.wav", songs: [] },
+    ]);
+    const onRelinkFromFolder = vi.fn().mockResolvedValue(null);
+    renderModal({ onRelinkFromFolder });
+
+    const lunes = await screen.findByRole("region", { name: "Lunes" });
+    expect(lunes.textContent).toContain("click.wav");
+    expect(lunes.textContent).toContain("También en: Martes");
+    expect(screen.getByRole("region", { name: "Domingo" }).textContent).toContain("bateria.wav");
+    const loose = screen.getByRole("region", { name: "Fuera de las canciones" });
+    expect(loose.textContent).toContain("suelto.wav");
+    // Sin canción no hay carpeta de canción que elegir.
+    expect(loose.querySelector("header button")).toBeNull();
+
+    fireEvent.click(
+      lunes.querySelector<HTMLButtonElement>("header button")!,
+    );
+    await waitFor(() => expect(onRelinkFromFolder).toHaveBeenCalledWith("r2"));
   });
 });

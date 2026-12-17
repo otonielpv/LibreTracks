@@ -144,15 +144,18 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
      * Elegir una carpeta y volver a enlazar de una vez todo lo que falta y
      * está dentro (LIB-14). El selector es el de la biblioteca de carpetas:
      * en iOS guarda un marcador con permiso de la carpeta, así que lo
-     * enlazado sigue sonando tras reiniciar. `null` = cancelado. Los errores
-     * suben para que la pantalla los muestre.
+     * enlazado sigue sonando tras reiniciar. Con `songId`, solo lo que falta
+     * en esa canción. `null` = cancelado. Los errores suben para que la
+     * pantalla los muestre.
      */
-    async relinkMissingFromFolder(): Promise<FolderRelinkResult | null> {
+    async relinkMissingFromFolder(
+      songId: string | null = null,
+    ): Promise<FolderRelinkResult | null> {
       const folder = await pickLibraryPlace();
       if (!folder) {
         return null;
       }
-      const result = await relinkMissingFromFolder(folder);
+      const result = await relinkMissingFromFolder(folder, songId);
       if (result.snapshot) {
         applyPlaybackSnapshot(result.snapshot);
         await Promise.all([refreshSongView(), refreshLibraryState()]);

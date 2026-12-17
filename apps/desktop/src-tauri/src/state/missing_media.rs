@@ -16,7 +16,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use libretracks_core::Song;
+use libretracks_core::medley::clip_owner;
+use libretracks_core::{Song, SongRegion};
 use serde::Serialize;
 
 use super::resolve_audio_file_path;
@@ -39,9 +40,22 @@ pub struct MissingMediaEntry {
     pub track_names: Vec<String>,
     /// Cuántos clips lo usan (puede haber varios en la misma pista).
     pub clip_count: usize,
+    /// Las canciones que lo usan, en el orden de la sesión. Vacío si ningún
+    /// clip cae dentro de una canción. Con un repertorio entero en la sesión,
+    /// «falta Click.wav» no dice nada sin esto, y buscar en la carpeta de UNA
+    /// canción desempata los nombres que se repiten en todas.
+    pub songs: Vec<MissingMediaSong>,
     /// Ficheros con el mismo nombre encontrados en carpetas conocidas.
     /// Propuestas: la interfaz pide confirmación antes de enlazar ninguna.
     pub candidates: Vec<String>,
+}
+
+/// Una canción que usa un fichero que falta.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MissingMediaSong {
+    pub id: String,
+    pub name: String,
 }
 
 /// Si un vídeo que falta es un medio que reportar (plan video-mobile, paso 08
@@ -52,17 +66,36 @@ pub fn videos_reported(mobile: bool, videos_left_out: bool) -> bool {
     !mobile || !videos_left_out
 }
 
-/// Cada fichero que la sesión usa, con la pista que lo usa: los clips de audio
-/// y, si `videos_play_here`, los de vídeo.
-fn media_references(song: &Song, videos_play_here: bool) -> impl Iterator<Item = (&str, &str)> {
+/// La canción en la que cae `seconds`: la que empieza más tarde sin pasarse.
+/// Es la regla posicional de `clip_owner`, para los clips de vídeo, que no
+/// guardan dueño explícito.
+fn region_at(song: &Song, seconds: f64) -> Option<&SongRegion> {
+    song.regions
+        .iter()
+        .filter(|region| region.start_seconds <= seconds + 1e-9 && seconds < region.end_seconds)
+        .max_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds))
+}
+
+/// Cada fichero que la sesión usa, con la pista y la canción que lo usan: los
+/// clips de audio y, si `videos_play_here`, los de vídeo.
+fn media_references(
+    song: &Song,
+    videos_play_here: bool,
+) -> impl Iterator<Item = (&str, &str, Option<&SongRegion>)> {
     song.clips
         .iter()
-        .map(|clip| (clip.file_path.as_str(), clip.track_id.as_str()))
+        .map(move |clip| (clip.file_path.as_str(), clip.track_id.as_str(), clip_owner(song, clip)))
         .chain(
             song.video_clips
                 .iter()
                 .filter(move |_| videos_play_here)
-                .map(|clip| (clip.file_path.as_str(), clip.track_id.as_str())),
+                .map(move |clip| {
+                    (
+                        clip.file_path.as_str(),
+                        clip.track_id.as_str(),
+                        region_at(song, clip.timeline_start_seconds),
+                    )
+                }),
         )
 }
 
@@ -78,7 +111,7 @@ fn media_references(song: &Song, videos_play_here: bool) -> impl Iterator<Item =
 ///    tener que recordarla en ningún sitio, y sobrevive a reinstalar.
 pub fn known_search_dirs(song_dir: &Path, song: &Song) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = vec![song_dir.join("audio")];
-    for (file_path, _) in media_references(song, true) {
+    for (file_path, _, _) in media_references(song, true) {
         let resolved = resolve_audio_file_path(song_dir, file_path);
         // Sólo los que están: la carpeta de uno que falta no nos dice nada.
         if !resolved.is_file() {
@@ -153,8 +186,13 @@ pub fn collect_missing_media_with(
 ) -> Vec<MissingMediaEntry> {
     // Agrupado por ruta: un mismo fichero usado por seis clips es UNA entrada
     // que hay que reparar una vez, no seis filas idénticas.
-    let mut by_path: BTreeMap<String, (usize, BTreeSet<String>)> = BTreeMap::new();
-    for (file_path, track_id) in media_references(song, videos_play_here) {
+    struct Usage<'a> {
+        clips: usize,
+        tracks: BTreeSet<String>,
+        songs: Vec<&'a SongRegion>,
+    }
+    let mut by_path: BTreeMap<String, Usage> = BTreeMap::new();
+    for (file_path, track_id, region) in media_references(song, videos_play_here) {
         if resolve_audio_file_path(song_dir, file_path).is_file() {
             continue;
         }
@@ -164,12 +202,19 @@ pub fn collect_missing_media_with(
             .find(|track| track.id == track_id)
             .map(|track| track.name.clone())
             .unwrap_or_default();
-        let entry = by_path
-            .entry(file_path.to_string())
-            .or_insert_with(|| (0, BTreeSet::new()));
-        entry.0 += 1;
+        let entry = by_path.entry(file_path.to_string()).or_insert_with(|| Usage {
+            clips: 0,
+            tracks: BTreeSet::new(),
+            songs: Vec::new(),
+        });
+        entry.clips += 1;
         if !track_name.is_empty() {
-            entry.1.insert(track_name);
+            entry.tracks.insert(track_name);
+        }
+        if let Some(region) = region {
+            if !entry.songs.iter().any(|known| known.id == region.id) {
+                entry.songs.push(region);
+            }
         }
     }
 
@@ -182,25 +227,40 @@ pub fn collect_missing_media_with(
     // disco por el número de ficheros que faltan.
     let dirs = known_search_dirs(song_dir, song);
 
-    by_path
+    // En el orden de la sesión, por la primera canción que lo usa: la
+    // pantalla agrupa por canción. Los que no caen en ninguna, al final.
+    let mut entries: Vec<(f64, MissingMediaEntry)> = by_path
         .into_iter()
-        .map(|(file_path, (clip_count, track_names))| {
+        .map(|(file_path, mut usage)| {
+            usage.songs.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds));
+            let first_start = usage.songs.first().map_or(f64::INFINITY, |region| region.start_seconds);
             let expected = resolve_audio_file_path(song_dir, &file_path);
             let file_name = expected
                 .file_name()
                 .and_then(|value| value.to_str())
                 .unwrap_or(&file_path)
                 .to_string();
-            MissingMediaEntry {
+            (first_start, MissingMediaEntry {
                 candidates: find_candidates(&file_name, &dirs),
                 expected_path: expected.to_string_lossy().into_owned(),
                 file_name,
                 file_path,
-                track_names: track_names.into_iter().collect(),
-                clip_count,
-            }
+                track_names: usage.tracks.into_iter().collect(),
+                clip_count: usage.clips,
+                songs: usage
+                    .songs
+                    .into_iter()
+                    .map(|region| MissingMediaSong {
+                        id: region.id.clone(),
+                        name: region.name.clone(),
+                    })
+                    .collect(),
+            })
         })
-        .collect()
+        .collect();
+    // Estable: dentro de una canción sigue el orden por ruta.
+    entries.sort_by(|a, b| a.0.total_cmp(&b.0));
+    entries.into_iter().map(|(_, entry)| entry).collect()
 }
 
 /// Hasta dónde baja [`list_files_under`]: una carpeta de multitracks típica es
@@ -336,6 +396,18 @@ pub fn plan_folder_relink(missing: &[MissingMediaEntry], files: &[PathBuf]) -> F
     ambiguous += chosen.len() - mapping.len();
 
     FolderRelinkPlan { mapping, ambiguous }
+}
+
+/// Lo que falta en una canción, o todo con `None`. Para buscar en la carpeta
+/// de UNA canción: dentro de ella `Click.wav` no se repite.
+pub fn missing_for_song(missing: Vec<MissingMediaEntry>, song_id: Option<&str>) -> Vec<MissingMediaEntry> {
+    match song_id {
+        None => missing,
+        Some(id) => missing
+            .into_iter()
+            .filter(|entry| entry.songs.iter().any(|song| song.id == id))
+            .collect(),
+    }
 }
 
 #[cfg(test)]
@@ -686,6 +758,7 @@ mod tests {
             track_names: Vec::new(),
             clip_count: 1,
             candidates: Vec::new(),
+            songs: Vec::new(),
         }
     }
 
@@ -755,5 +828,87 @@ mod tests {
         let missing = vec![missing_entry("/Viejo/bajo.wav", "/Viejo/bajo.wav")];
         let plan = plan_folder_relink(&missing, &list_files_under(dir.path()));
         assert_eq!(plan, FolderRelinkPlan::default());
+    }
+
+    fn region(id: &str, name: &str, start: f64, end: f64) -> libretracks_core::SongRegion {
+        libretracks_core::SongRegion {
+            crossfade_seconds: None,
+            drum_loop: None,
+            lyrics: None,
+            key_changes: Vec::new(),
+            id: id.into(),
+            name: name.into(),
+            start_seconds: start,
+            end_seconds: end,
+            transpose_semitones: 0,
+            key: None,
+            warp_enabled: false,
+            warp_source_bpm: None,
+            master: Default::default(),
+            compact_column_width_rem: None,
+            chart: None,
+            cover_image: None,
+            voice_guide_count_style: None,
+            structure: None,
+            pitch_changes: Vec::new(),
+            medley: None,
+        }
+    }
+
+    #[test]
+    fn each_missing_file_says_which_songs_use_it_in_session_order() {
+        let dir = tempdir().expect("temp dir");
+        let mut song = song_with(
+            vec![track("click", "Click")],
+            vec![
+                Clip { timeline_start_seconds: 40.0, ..clip("c2", "click", "/Viejo/B/Click.wav") },
+                clip("c1", "click", "/Viejo/A/Click.wav"),
+                Clip { timeline_start_seconds: 45.0, ..clip("c3", "click", "/Viejo/Comun.wav") },
+                Clip { timeline_start_seconds: 5.0, ..clip("c4", "click", "/Viejo/Comun.wav") },
+                Clip { timeline_start_seconds: 90.0, ..clip("c5", "click", "/Viejo/Suelto.wav") },
+            ],
+        );
+        song.regions = vec![region("b", "Cancion B", 30.0, 60.0), region("a", "Cancion A", 0.0, 30.0)];
+
+        let missing = collect_missing_media_with(dir.path(), &song, true);
+        let songs_of = |name: &str| -> Vec<String> {
+            missing
+                .iter()
+                .find(|entry| entry.file_path == name)
+                .expect(name)
+                .songs
+                .iter()
+                .map(|song| song.name.clone())
+                .collect()
+        };
+        assert_eq!(songs_of("/Viejo/A/Click.wav"), ["Cancion A"]);
+        assert_eq!(songs_of("/Viejo/B/Click.wav"), ["Cancion B"]);
+        assert_eq!(songs_of("/Viejo/Comun.wav"), ["Cancion A", "Cancion B"]);
+        assert!(songs_of("/Viejo/Suelto.wav").is_empty());
+        let order: Vec<&str> = missing.iter().map(|entry| entry.file_path.as_str()).collect();
+        assert_eq!(
+            order,
+            ["/Viejo/A/Click.wav", "/Viejo/Comun.wav", "/Viejo/B/Click.wav", "/Viejo/Suelto.wav"],
+            "grouped by the first song that uses each, in session order",
+        );
+    }
+
+    #[test]
+    fn searching_one_songs_folder_breaks_the_tie_on_repeated_names() {
+        let dir = tempdir().expect("temp dir");
+        // Song folders renamed: the old parent names no longer help.
+        touch(&dir.path().join("01 - Otra").join("Click.wav"));
+        let mut a = missing_entry("/Viejo/A/Click.wav", "/Viejo/A/Click.wav");
+        a.songs = vec![MissingMediaSong { id: "a".into(), name: "A".into() }];
+        let mut b = missing_entry("/Viejo/B/Click.wav", "/Viejo/B/Click.wav");
+        b.songs = vec![MissingMediaSong { id: "b".into(), name: "B".into() }];
+        let files = list_files_under(&dir.path().join("01 - Otra"));
+
+        let whole = plan_folder_relink(&[a.clone(), b.clone()], &files);
+        assert!(whole.mapping.is_empty(), "both claim the one Click.wav");
+
+        let only_a = plan_folder_relink(&missing_for_song(vec![a, b], Some("a")), &files);
+        assert_eq!(only_a.mapping.len(), 1);
+        assert_eq!(only_a.mapping[0].0, "/Viejo/A/Click.wav");
     }
 }

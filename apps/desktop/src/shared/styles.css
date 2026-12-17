@@ -11045,6 +11045,44 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   opacity: 0.75;
 }
 
+/* Lo que falta, agrupado por canción, cada una con su «Buscar en la
+   carpeta de la canción». */
+.lt-missing-media-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lt-missing-media-song-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.lt-missing-media-song-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.lt-missing-media-song-count {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.lt-missing-media-song-header .lt-dialog-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0 0.85rem;
+}
+
+.lt-missing-media-song-header .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
 .lt-missing-media-folder-summary {
   margin: 0 0 0.75rem;
   font-size: 0.85rem;

@@ -2307,6 +2307,9 @@ export type MissingMediaEntry = {
   trackNames: string[];
   /** Cuántos clips lo usan. */
   clipCount: number;
+  /** Las canciones que lo usan, en el orden de la sesión. Vacío si ningún
+   * clip cae dentro de una canción. */
+  songs: { id: string; name: string }[];
   /** Ficheros con el mismo nombre encontrados en carpetas conocidas.
    * **Propuestas**: nada se enlaza sin que el usuario lo confirme. */
   candidates: string[];
@@ -2342,13 +2345,17 @@ export type FolderRelinkResult = {
 /**
  * Busca todo lo que falta dentro de `folder` y sus subcarpetas y lo vuelve a
  * enlazar de una vez (una sola edición, un solo deshacer). Lo dudoso no se
- * enlaza: se queda en la lista con sus candidatos.
+ * enlaza: se queda en la lista con sus candidatos. Con `songId`, solo lo que
+ * falta en esa canción (la carpeta de la canción desempata los nombres que se
+ * repiten en todo el repertorio).
  */
 export async function relinkMissingFromFolder(
   folder: string,
+  songId: string | null = null,
 ): Promise<FolderRelinkResult> {
   return invokeCommand<FolderRelinkResult>("relink_missing_from_folder", {
     folder,
+    songId,
   });
 }
 

@@ -1474,7 +1474,9 @@ pub struct FolderRelinkResult {
 
 /// Volver a enlazar de una vez todo lo que falta buscándolo dentro de
 /// `folder` y sus subcarpetas (LIB-14: mover la carpeta de los multitracks
-/// obligaba a enlazar 170 stems uno a uno).
+/// obligaba a enlazar 170 stems uno a uno). Con `song_id`, solo lo que falta
+/// en esa canción: elegir la carpeta de una canción desempata los nombres que
+/// se repiten en todo el repertorio (Click.wav, Guia.wav...).
 ///
 /// El barrido del disco corre con el lock de la sesión SUELTO: una carpeta
 /// grande tarda, y bajo el lock congela el transporte. Se aplica con
@@ -1482,6 +1484,7 @@ pub struct FolderRelinkResult {
 #[tauri::command(async)]
 pub fn relink_missing_from_folder(
     folder: String,
+    song_id: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<FolderRelinkResult, String> {
     let missing = {
@@ -1493,6 +1496,7 @@ pub fn relink_missing_from_folder(
             .missing_media()
             .map_err(|error| crate::infra::error_log::log_command_err("relink_missing_from_folder", error))?
     };
+    let missing = crate::state::missing_for_song(missing, song_id.as_deref());
     let missing_before = missing.len();
     if missing.is_empty() {
         return Ok(FolderRelinkResult { snapshot: None, relinked: 0, ambiguous: 0, missing_before });
