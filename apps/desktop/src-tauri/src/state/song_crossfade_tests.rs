@@ -224,10 +224,10 @@ fn a_clip_of_the_incoming_song_dropped_in_the_window_fits_its_own_region() {
     let audio = AudioController::default();
     session.set_song_crossfade("r3", Some(4.0), &audio).expect("crossfade");
     let mut song = song_of(&session);
-    // r2 8–40 y r3 36–48: el inicio 37 s cae en las dos regiones. Un clip de
-    // r3 (hasta 47 s) cabe en r3; antes se medía contra r2 y se rechazaba.
-    crate::state::song_edit::ensure_region_covers_clip(&mut song, 37.0, 47.0, None)
+    // r2 8–40 y r3 36–44: el inicio 37 s cae en las dos regiones. Un clip de
+    // r3 (hasta 43 s) cabe en r3; antes se medía contra r2 y se rechazaba.
+    crate::state::song_edit::ensure_region_covers_clip(&mut song, 37.0, 43.0, None)
         .expect("the incoming region contains the whole clip");
-    assert_eq!(song.regions.iter().find(|r| r.id == "r3").unwrap().end_seconds, 48.0);
+    assert_eq!(song.regions.iter().find(|r| r.id == "r3").unwrap().end_seconds, 44.0);
     assert_eq!(song.regions.iter().find(|r| r.id == "r2").unwrap().end_seconds, 40.0);
 }

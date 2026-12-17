@@ -4600,10 +4600,15 @@ mod tests {
     #[test]
     fn marker_owner_travels_in_the_session_json() {
         let mut song = crossfaded_song();
-        let mut marker = song.section_markers[0].clone();
-        marker.id = "m_owned".into();
-        marker.owner_region_id = Some("A".into());
-        song.section_markers.push(marker);
+        let marker = |id: &str, start: f64| {
+            serde_json::from_value::<libretracks_core::Marker>(serde_json::json!({
+                "id": id, "name": id, "startSeconds": start, "digit": null,
+            }))
+            .expect("a minimal marker deserializes")
+        };
+        let mut owned = marker("m_owned", 1.0);
+        owned.owner_region_id = Some("A".into());
+        song.section_markers = vec![marker("m_plain", 0.5), owned];
         let runtime = song_with_warped_timeline(&song);
         let mut value = serde_json::to_value(&runtime).expect("json");
         mark_crossfade_in_session_json(&mut value, &runtime);

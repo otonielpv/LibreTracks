@@ -60,6 +60,11 @@ describe("cue library", () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset());
     api.listCueLibrary.mockResolvedValue({ items: [item], packs: [] });
+    // Un place() que llega tras acabar el test no debe rechazar sin captura.
+    api.placeCueItems.mockResolvedValue({
+      snapshot: null,
+      outcome: { midiClipsPlaced: 0, cuesPlaced: 0, tracksCreated: 0, scenesCreated: 0, aliasesSaved: 0, needsAssignment: [] },
+    });
     resetCueLibraryStore();
   });
   afterEach(() => cleanup());

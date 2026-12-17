@@ -1042,21 +1042,22 @@ mod snap_regions_after_to_downbeats_tests {
     #[test]
     fn pushes_the_overlapping_follower_clear_of_its_predecessor() {
         // "a" ends at 11.0, overlapping "b" which starts at 9.0, so
-        // "b" has to move. While the two still overlap the view↔source
-        // round-trip maps the target downbeat back inside "a", so the
-        // clamp to the predecessor's end is what decides the result.
+        // "b" has to move. Overlapped regions map view↔source cleanly now
+        // (the later one starts where the earlier ends), so b lands on the
+        // first downbeat after a's end (12.0 at 120 BPM); the clamp to the
+        // predecessor's end remains as a floor.
         let mut song = song_with(vec![region("a", 0.0, 11.0), region("b", 9.0, 19.0)]);
 
         snap_regions_after_to_downbeats(&mut song, "a");
 
         let b = song.regions.iter().find(|r| r.id == "b").unwrap();
-        assert_eq!(b.start_seconds, 11.0, "must clear the overlap");
-        assert_eq!(b.end_seconds, 21.0, "length is preserved");
+        assert_eq!(b.start_seconds, 12.0, "must clear the overlap, on a downbeat");
+        assert_eq!(b.end_seconds, 22.0, "length is preserved");
     }
 
     #[test]
     fn preserves_relative_spacing_of_regions_behind_the_pushed_one() {
-        // "b" overlaps and gets pushed 9.0 → 11.0 (+2.0). "c" sat 10s
+        // "b" overlaps and gets pushed 9.0 → 12.0 (+3.0). "c" sat 10s
         // after b's end; it must still sit 10s after b's new end
         // rather than being re-snapped flush against it.
         let mut song = song_with(vec![
@@ -1069,7 +1070,7 @@ mod snap_regions_after_to_downbeats_tests {
 
         let b = song.regions.iter().find(|r| r.id == "b").unwrap();
         let c = song.regions.iter().find(|r| r.id == "c").unwrap();
-        assert_eq!(b.end_seconds, 21.0);
+        assert_eq!(b.end_seconds, 22.0);
         assert_eq!(
             c.start_seconds - b.end_seconds,
             10.0,
