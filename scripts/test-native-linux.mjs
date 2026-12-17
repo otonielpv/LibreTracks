@@ -30,7 +30,7 @@ if (process.platform !== "win32") {
     "bash",
     [
       "-c",
-      `set -e; B="$HOME/lt-ci-tests"; cmake -S native/audio-engine-v2 -B "$B" -DLT_ENGINE_BUILD_TESTS=ON -DLT_ENGINE_USE_JUCE=OFF -DLT_ENGINE_USE_BUNGEE=OFF -DLT_ENGINE_USE_FFMPEG=OFF -DLT_ENGINE_USE_LIBSNDFILE=ON -DLT_ENGINE_USE_R8BRAIN=ON -DCMAKE_BUILD_TYPE=Debug; cmake --build "$B" --target lt_engine_tests --parallel; ctest --test-dir "$B" --output-on-failure`,
+      `set -e; B=~/lt-ci-tests; cmake -S native/audio-engine-v2 -B "$B" -DLT_ENGINE_BUILD_TESTS=ON -DLT_ENGINE_USE_JUCE=OFF -DLT_ENGINE_USE_BUNGEE=OFF -DLT_ENGINE_USE_FFMPEG=OFF -DLT_ENGINE_USE_LIBSNDFILE=ON -DLT_ENGINE_USE_R8BRAIN=ON -DCMAKE_BUILD_TYPE=Debug; cmake --build "$B" --target lt_engine_tests --parallel; ctest --test-dir "$B" --output-on-failure`,
     ],
     { cwd: root, stdio: "inherit" },
   );
@@ -41,11 +41,10 @@ const wslRoot = toWslPath(root);
 const script = [
   "set -e",
   `cd "${wslRoot}"`,
-  'B="$HOME/lt-ci-tests"',
-  'cmake -S native/audio-engine-v2 -B "$B" -DLT_ENGINE_BUILD_TESTS=ON -DLT_ENGINE_USE_JUCE=OFF -DLT_ENGINE_USE_BUNGEE=OFF -DLT_ENGINE_USE_FFMPEG=OFF -DLT_ENGINE_USE_LIBSNDFILE=ON -DLT_ENGINE_USE_R8BRAIN=ON -DCMAKE_BUILD_TYPE=Debug',
-  'cmake --build "$B" --target lt_engine_tests --parallel',
-  'ctest --test-dir "$B" --output-on-failure',
-].join("\n");
+  'cmake -S native/audio-engine-v2 -B ~/lt-ci-tests -DLT_ENGINE_BUILD_TESTS=ON -DLT_ENGINE_USE_JUCE=OFF -DLT_ENGINE_USE_BUNGEE=OFF -DLT_ENGINE_USE_FFMPEG=OFF -DLT_ENGINE_USE_LIBSNDFILE=ON -DLT_ENGINE_USE_R8BRAIN=ON -DCMAKE_BUILD_TYPE=Debug',
+  'cmake --build ~/lt-ci-tests --target lt_engine_tests --parallel',
+  'ctest --test-dir ~/lt-ci-tests --output-on-failure',
+].join(" && ");
 
 const run = spawnSync("wsl", ["-d", distro, "--", "bash", "-lc", script], { stdio: "inherit" });
 process.exit(run.status ?? 1);
