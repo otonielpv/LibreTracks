@@ -730,7 +730,87 @@ Every release gets ONE announcement piece, chosen in step 0:
 When in doubt, it is a video: a feature announced only with a picture gets
 answered with "¿cómo se usa?".
 
-### 11a. Feature video (Spanish)
+### 11a. Feature video, reel style (current method since 1.20.0)
+
+This is the method to use by default. The video looks like the reels series
+(3D frame around the real recording, yellow karaoke subtitles, one sticker per
+feature, chapter bar, yellow end card) and is NOT a tutorial: one scene per
+new feature, ~1.5 min total, each feature explained in one or two sentences.
+It is made in **two formats from the same montage**: vertical 1080x1920
+(Instagram, Facebook, TikTok) and horizontal 1920x1080 (YouTube). The end card
+never asks to comment or leave a link: it says "Descárgalo en libretracks.com".
+
+Rules that came out of 1.20.0:
+
+- **Real recordings only.** Every scene is the real app. Do not mock the UI.
+  A feature that needs a real result (the crossfade) needs real audio: render
+  the audio offline in the app and use that, never a recording of the speakers.
+- **Show only the useful part.** Do not show a whole process (the full
+  crossfade, a long wait). Cut waits, speed up the dull part (x2-x5), keep the
+  moment the feature acts.
+- **The action must stay in frame, in vertical too.** The vertical frame shows
+  almost the full width; if something happens at the edge (dragging a cue from
+  the library to the tracks, the AI chat beside the tracks), check it in the
+  frames and set the scene's focus and zoom so both ends are visible.
+- **Nothing private on screen.** Crop the Windows taskbar and anything with the
+  user's name (the AI chat greeting), and cover transient toasts. Mask tokens.
+- **The user records what only they can** (e.g. asking an AI through the MCP);
+  the agent records the rest (how to enable it, settings) with the E2E recorder.
+- **Free, no commercial restrictions.** The voice is ElevenLabs (free plan: no
+  commercial use is allowed on the free tier, so check the plan before
+  publishing; the user decided to use it for these videos). Never propose paid
+  features in the script (the app is all free).
+- **No em dashes** (—) in any on-screen or narrated text.
+
+Pipeline (the tools live in `scripts/release-reel/`; `marketing/` is
+git-ignored, so copy them into the release folder and edit there):
+
+```bash
+mkdir -p marketing/video-<NEW>/{scenes,vo,audio} && cp scripts/release-reel/* marketing/video-<NEW>/
+# 1. Script: marketing/video-<NEW>/guion-voz.md, one numbered line per scene
+#    ("0. hook", "1. ...", last = closing "Todo gratis... libretracks punto com").
+# 2. Scenes: record each with the desktop recorder (one mp4 per scene in scenes/).
+#    LT_RV_SKIP=<scene,...> skips scenes; the slow ones (crossfade, audio render)
+#    are recorded apart. Backup %APPDATA%\com.libretracks.desktop\settings.json
+#    first if a scene writes settings, and restore it after. Do not touch the PC
+#    during runs that type into native dialogs.
+LT_RELEASEVIDEO=1 LT_TUTORIAL_DIR=marketing/video-<NEW> LT_SHOTS_SESSION=<COPY of a real session> \
+  npx wdio run tests/e2e/wdio.conf.ts --spec tests/e2e/specs/release-video.e2e.ts \
+  --mochaOpts.timeout 900000 > "$TEMP/rv.log"      # never pipe to head (orphans)
+# 3. Voice: ElevenLabs, voice Enzo (voice_id 4L2A19qwD3pMcNlt484F), model
+#    eleven_v4, generations_count 1 (the default 2 doubles the cost), ONE take per
+#    scene into vo/NN-name.mp3. Never call generate twice to retry (double
+#    charge). ~0.7-1 credit per character.
+# 4. Word times for the subtitles (real, from the audio; never spread by length,
+#    that left the text ahead of or behind the voice):
+python words.py                      # faster-whisper -> vo/words.json
+# 5. Edit the per-release tables, then build:
+#    montage.py      segments (which scene, cut start, speed, duration), voice start
+#                  times, demo audio offset, SFX, music; DUR = total length
+#    html_gen.py scene focus/zoom/tilt, stickers, chapters (same timings)
+#    index.tpl.html  CTA time (CTA=...), per-feature graphics (crossfade X, ...)
+python montage.py                      # out/clean.mp4 (no text) + out/mezcla.wav
+mkdir -p frames && ffmpeg -i out/clean.mp4 -vf scale=1920:1080 -q:v 3 frames/%05d.jpg
+#    (set the frame count in index.tpl.html setFrame() to the number of frames)
+python html_gen.py
+V=v node render.mjs out/mudo-v.mp4 30 <DUR>      # vertical
+V=h node render.mjs out/mudo-h.mp4 30 <DUR>      # horizontal (YouTube)
+ffmpeg -i out/mudo-v.mp4 -i out/mezcla.wav -map 0:v -map 1:a -c:v copy -c:a aac \
+  -b:a 192k -shortest publicar/novedades-<NEW>-vertical.mp4     # same for -h
+```
+
+`render.mjs` needs playwright-core and Chrome (same as the reels series). Fonts,
+logo, SFX and music come from `marketing/reel-ig-promo/{assets,sfx}` and the
+Suno tracks in `marketing/reels-serie/musica`; they are local and git-ignored.
+
+Before publishing, **watch both full videos once** (frames are not enough) and
+check: subtitles on the voice, nothing important out of frame, no private data,
+loudness about -14 LUFS (`ffmpeg -af ebur128`). Then write the post texts
+(`publicar/publicacion.md`, step 12+) and, for YouTube, the chapters come from
+the `chap` table in `html_gen.py` (use its start times; step 17).
+
+### 11a-bis. Feature video, tutorial style (previous method, only if asked)
+
 
 A short narrated video that shows the new feature working in the real app
 and explains how to use it: where it is, what to press, what happens. It is

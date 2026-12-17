@@ -1,5 +1,6 @@
 import { browser, $ } from "@wdio/globals";
-import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import AppPage from "../pageobjects/app.page.js";
@@ -12,11 +13,11 @@ import { L } from "../utils/uiText.js";
  * Not a test — records the DESKTOP scenes of the release video
  * (docs/RELEASE_PROCESS.md step 11a). Rewritten every release for that
  * release's features; git history keeps the previous ones. This one is
- * 1.19.0: tempo and key tracks, the click/grid tempo, medleys, the Grid menu,
+ * 1.20.0: tempo and key tracks, the click/grid tempo, medleys, the Grid menu,
  * clip trim handles, FLAC/MP3 render, collect files, custom voice guide
  * announcements, Ableton import and Portuguese, the click headroom.
  *
- *   LT_RELEASEVIDEO=1 LT_TUTORIAL_DIR=marketing/video-1.19.0 LT_SHOTS_SESSION=<COPY of a real session>  *     npx wdio run tests/e2e/wdio.conf.ts --spec tests/e2e/specs/release-video.e2e.ts --mochaOpts.timeout 2400000
+ *   LT_RELEASEVIDEO=1 LT_TUTORIAL_DIR=marketing/video-1.20.0 LT_SHOTS_SESSION=<COPY of a real session>  *     npx wdio run tests/e2e/wdio.conf.ts --spec tests/e2e/specs/release-video.e2e.ts --mochaOpts.timeout 2400000
  *
  * Session: «TestLetras2». It is copied first, so the tempo and key tracks and
  * the key change the video adds never reach the real one. The Grid menu goes
@@ -28,15 +29,17 @@ import { L } from "../utils/uiText.js";
  */
 
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
-const tutorialDir = path.resolve(process.env.LT_TUTORIAL_DIR ?? "marketing/video-1.19.0");
+const tutorialDir = path.resolve(process.env.LT_TUTORIAL_DIR ?? "marketing/video-1.20.0");
 const golden = process.env.LT_SHOTS_SESSION ?? "";
 const workDir = path.join(os.tmpdir(), "lt-release-video-session");
 const session = golden ? path.join(workDir, path.basename(golden)) : "";
 const only = (process.env.LT_TUTORIAL_SCENES ?? "").split(",").filter(Boolean);
+/** LT_RV_SKIP=01-crossfade,02-ventana runs the rest without those (they take minutes). */
+const skipped = (process.env.LT_RV_SKIP ?? "").split(",").filter(Boolean);
 const loopback = path.join(repoRoot, "scripts", "tutorial-video", "loopback.py");
 const TITLES = {
-  intro: ["Novedades de LibreTracks 1.19.0", "Tempo y tono en la canción, medleys, rejilla, FLAC y MP3, recopilar archivos"],
-  end: ["LibreTracks 1.19.0", "Gratis en libretracks.com"],
+  intro: ["Novedades de LibreTracks 1.20.0", "Tempo y tono en la canción, medleys, rejilla, FLAC y MP3, recopilar archivos"],
+  end: ["LibreTracks 1.20.0", "Gratis en libretracks.com"],
   fixes: "Y además",
 };
 /** The «and also» card: improvements and fixes, shown, not narrated one by one. */
@@ -232,7 +235,11 @@ describe("release video (desktop scenes)", function () {
   before(async function () {
     if (process.env.LT_RELEASEVIDEO !== "1") this.skip();
     if (!golden) throw new Error("LT_SHOTS_SESSION is required");
-    durations = JSON.parse(readFileSync(path.join(tutorialDir, "narration", "durations.json"), "utf8"));
+    try {
+      durations = JSON.parse(readFileSync(path.join(tutorialDir, "narration", "durations.json"), "utf8"));
+    } catch {
+      durations = {}; // the promo montage cuts to its own voice: scenes last what they need
+    }
     scenesDir = path.join(tutorialDir, "scenes");
     mkdirSync(scenesDir, { recursive: true });
     rmSync(workDir, { recursive: true, force: true });
@@ -269,8 +276,8 @@ describe("release video (desktop scenes)", function () {
     const regions = async () =>
       [...((await AppPage.songView())?.regions ?? [])].sort((a, b) => a.startSeconds - b.startSeconds);
     const firstSong = async () => {
-      const song = (await regions())[0];
-      if (!song) throw new Error("the session has no songs");
+      const song = (await regions()).find((r) => /^SANTOPORSIEMPRE/i.test(r.name));
+      if (!song) throw new Error("the session has no SANTOPORSIEMPRE song");
       return song;
     };
     const fitSong = async () => {
@@ -290,6 +297,17 @@ describe("release video (desktop scenes)", function () {
       const band = await songBand();
       return band.x + ((seconds - song.startSeconds) / (song.endSeconds - song.startSeconds)) * band.w;
     };
+    /** Best pair for the crossfade: 70 → 69.5 BPM, G → D (tempo gap under 1 %). */
+    const PAIR = [/^SANTOPORSIEMPRE/i, /^Como en el Cielo/i];
+    const songLike = async (re: RegExp) => {
+      const song = (await regions()).find((r) => re.test(r.name));
+      if (!song) throw new Error(`no song like ${re}`);
+      return song;
+    };
+    const fitRegion = async (song: { startSeconds: number; endSeconds: number }) => {
+      const zoom = 1500 / ((song.endSeconds - song.startSeconds) * 18);
+      await setTimelineView({ zoomLevel: zoom, cameraX: Math.max(0, song.startSeconds * zoom * 18 - 120) });
+    };
     const rightClickSong = async (rec: Recorder) => {
       const band = await songBand();
       await rec.rightClick({ x: Math.max(band.x, 0) + 260, y: band.y + band.h / 2 });
@@ -301,430 +319,343 @@ describe("release video (desktop scenes)", function () {
 
     await fitSong();
 
-    // 01 — title over the timeline.
-    {
-      const { rec, done } = scene("01-intro");
-      await titleCard(TITLES.intro[0], TITLES.intro[1]);
-      await rec.hold(Math.max(3, durations["01-intro"] - 2.2));
-      await removeTitleCard();
-      await rec.hold(1.5);
-      await done();
-    }
-
-    // 02 — right-click a track › «Añadir pista de tempo», then the key track.
-    {
-      const { rec, done } = scene("02-pistas");
-      for (const label of ["Añadir pista de tempo", "Añadir pista de tono"]) {
-        const header = await rectOf(plainHeader);
-        if (!header) throw new Error("02: no track header");
-        await rec.rightClick({ x: header.x + header.w * 0.4, y: header.y + header.h / 2 });
-        await rec.hold(0.8);
-        const item = await tagByText(menuItem, L(label), "rv-add-lane").catch(() => "");
-        if (item) {
-          await rec.moveTo(item, 600);
-          await rec.hold(0.6);
-          await rec.click(item, 1200);
-        } else {
-          console.log(`[release-video] 02: no «${label}» (already there?)`);
-          await rec.key("Escape", 400);
-        }
-      }
-      if (await rectOf(".lt-track-header.is-tempo")) {
-        await rec.zoomTo(".lt-track-header.is-tempo", { margin: 140, maxZoom: 1.5 });
-        await rec.hold(1.5);
-        await rec.zoomOut(400);
-      }
-      await done();
-    }
-
-    // 03 — double-click the key lane mid-song › +2, then play across it.
-    let keyChangeAt = 0;
-    {
-      const { rec, done } = scene("03-tono");
-      const song = await firstSong();
-      keyChangeAt = song.startSeconds + (song.endSeconds - song.startSeconds) * 0.35;
-      const pitchHeader = await rectOf(".lt-track-header.is-pitch");
-      if (!pitchHeader) throw new Error("03: no key track");
-      const x = await xAt(keyChangeAt);
-      // The lane's overlay beside the key header: a double click inserts a
-      // change at the height it lands on (+12 at the top, -12 at the bottom).
-      const lane = await runInPage((headerY: number, headerH: number) => {
-        const mid = headerY + headerH / 2;
-        const el = Array.from(document.querySelectorAll(".lt-tempo-lane-overlay")).find((e) => {
-          const r = e.getBoundingClientRect();
-          return r.height > 0 && mid >= r.top && mid <= r.bottom;
-        });
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { y: r.top, h: r.height };
-      }, pitchHeader.y, pitchHeader.h);
-      const top = (lane?.y ?? pitchHeader.y) + 12;
-      const bottom = (lane?.y ?? pitchHeader.y) + (lane?.h ?? pitchHeader.h) - 12;
-      const yPlusTwo = bottom - ((2 + 12) / 24) * (bottom - top);
-      await rec.zoomTo({ x: x - 450, y: pitchHeader.y - 160, w: 900, h: pitchHeader.h + 320 }, { margin: 0, maxZoom: 1.6 });
-      await doubleClickAt(rec, { x, y: yPlusTwo });
-      if (await rectOf("#lt-dialog-input")) {
-        await browser.keys(["Control", "a"]);
-        await browser.keys(["Control"]);
-        await rec.type("2");
-        await rec.hold(0.8);
-        await rec.key("Enter", 900);
-      } else if (await rectOf(".lt-context-menu")) {
-        await rec.hold(1);
-        const plusTwo = await runInPage(() => {
-          document.querySelectorAll('[data-guide="rv-plus2"]').forEach((el) => el.removeAttribute("data-guide"));
-          const b = Array.from(document.querySelectorAll<HTMLButtonElement>(".lt-context-menu button")).find((el) =>
-            /^\+2\b/.test((el.textContent ?? "").trim()),
-          );
-          b?.setAttribute("data-guide", "rv-plus2");
-          return Boolean(b);
-        });
-        if (plusTwo) await rec.click('[data-guide="rv-plus2"]', 900);
-        else await rec.key("Escape", 400);
-      }
-      await rec.hold(1.2);
-      await rec.zoomOut(400);
-      await invoke("seek_transport", { positionSeconds: Math.max(song.startSeconds, keyChangeAt - 5) });
-      await browser.pause(500);
-      await invoke("play_transport");
-      await rec.realtimeWithAudio(10000, loopback);
-      await invoke("stop_transport");
-      await done();
-    }
-
-    // 04 — the ruler's menu: «Tempo del clic y la rejilla desde aquí…».
-    {
-      const { rec, done } = scene("04-clic");
-      const ruler = await rectOf(tour("timeline-ruler"));
-      if (!ruler) throw new Error("04: no ruler");
-      await rec.rightClick({ x: ruler.x + ruler.w * 0.55, y: ruler.y + 30 });
-      await rec.hold(0.8);
-      const item = await tagByText(menuItem, L("Tempo del clic y la rejilla desde aquí"), "rv-click-tempo").catch(() => "");
-      if (item) {
-        await rec.zoomTo(".lt-context-menu", { margin: 60, maxZoom: 1.6 });
-        await rec.moveTo(item, 700);
-        await rec.hold(3);
-        await rec.zoomOut(400);
-      } else {
-        console.log("[release-video] 04: no click/grid tempo item");
-      }
-      await rec.key("Escape", 600);
-      await AppPage.resetShell();
-      await done();
-    }
-
-    // 05 — right-click the song › «Crear medley…», the wizard, then close it.
-    {
-      const { rec, done } = scene("05-medley");
+    // 01 — crossfade: wizard › add a second song › overlap seconds › create.
+    if (!skipped.includes("01-crossfade")) {
+      const { rec, done } = scene("01-crossfade");
       await rightClickSong(rec);
       await clickText(rec, menuItem, L("Crear medley"), 1500);
-      if (await rectOf(".lt-medley-modal")) {
-        await rec.zoomTo(".lt-medley-modal", { margin: 30, maxZoom: 1.4 });
-        await rec.hold(2.5);
-        const bodyScroll = await runInPage(() => {
-          const body = document.querySelector(".lt-medley-modal .lt-settings-modal-body") as HTMLElement | null;
-          body?.scrollBy({ top: 320, behavior: "smooth" });
-          return Boolean(body);
-        });
-        if (bodyScroll) for (let i = 0; i < 20; i++) await rec.frame(1 / 15);
-        await rec.hold(3);
-        await rec.zoomOut(400);
-        const close = ".lt-medley-modal .lt-settings-modal-close";
-        if (await rectOf(close)) await rec.click(close, 800);
-        else await rec.key("Escape", 800);
-      } else {
-        console.log("[release-video] 05: no medley wizard");
-      }
-      await AppPage.resetShell();
-      await done();
-    }
-
-    // 06 — the Grid menu: fixed 1 bar, triplets, then back to what it was.
-    {
-      const { rec, done } = scene("06-rejilla");
-      const gridButton = ".lt-grid-menu > button";
-      await rec.click(gridButton, 900);
-      const panel = ".lt-grid-menu-panel";
-      if (await rectOf(panel)) {
-        const before = await runInPage(() => {
-          const active = document.querySelector(".lt-grid-menu-panel button.is-active, .lt-grid-menu-panel button[aria-pressed='true']");
-          return (active?.textContent ?? "").trim();
-        });
-        await rec.zoomTo(panel, { margin: 60, maxZoom: 1.6 });
-        await rec.hold(1);
-        await clickText(rec, `${panel} button`, L("1 compás"), 900, true);
-        await clickText(rec, `${panel} button`, L("Tresillos"), 1200, true);
-        await clickText(rec, `${panel} button`, L("Tresillos"), 700, true);
-        if (before) await clickText(rec, `${panel} button`, before, 1000, true);
-        await rec.zoomOut(400);
-        if (await rectOf(panel)) await rec.click(gridButton, 600);
-      } else {
-        console.log("[release-video] 06: the grid menu did not open");
-      }
-      await AppPage.resetShell();
-      await done();
-    }
-
-    // 07 — select a clip and drag its left handle; undone afterwards.
-    {
-      const { rec, done } = scene("07-recorte");
-      const song = await firstSong();
-      const zoom = 1500 / (40 * 18);
-      await setTimelineView({ zoomLevel: zoom, cameraX: Math.max(0, song.startSeconds * zoom * 18 - 200) });
-      const view = await AppPage.songView();
-      // Scroll the track list down past the tempo, key, guide and click rows.
-      // The wheel over the headers did not move it: scroll its container in
-      // steps until an audio track (not tempo/key/guide/click) is on screen.
-      for (let step = 0; step < 12; step++) {
-        const found = (await runInPage(() => {
-          const isAudio = (e: Element) => {
-            const r = e.getBoundingClientRect();
-            const name = (e.querySelector(".lt-track-title-row strong")?.textContent ?? "").trim();
-            return r.height > 30 && r.top > 160 && r.bottom < window.innerHeight - 60 && name !== "" && !/guide|gu[ií]a|click|clic|tempo|tono|key/i.test(name);
-          };
-          const headers = Array.from(document.querySelectorAll(".lt-track-header"));
-          if (headers.some(isAudio)) return true;
-          let box: HTMLElement | null = headers[0]?.parentElement ?? null;
-          while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-          if (box) box.scrollTop += 120;
-          return false;
-        })) as boolean;
-        await browser.pause(300);
-        if (found) break;
-      }
-      await browser.pause(400);
-      // A long clip on a track whose header is on screen (the list is virtualised).
-      const visible = (await runInPage(() =>
-        Array.from(document.querySelectorAll(".lt-track-header"))
-          .filter((e) => {
-            const r = e.getBoundingClientRect();
-            return r.height > 30 && r.top > 120 && r.bottom < window.innerHeight - 40;
-          })
-          .map((e) => (e.querySelector(".lt-track-title-row strong")?.textContent ?? "").trim()),
-      )) as string[];
-      const clip = (view?.clips ?? [])
-        .filter((c) => c.timelineStartSeconds >= song.startSeconds - 0.5 && c.timelineStartSeconds < song.endSeconds)
-        .sort((a, b) => b.durationSeconds - a.durationSeconds)
-        .find((c) => view?.tracks.some((t) => t.id === c.trackId && visible.includes(t.name) && !/^guide/i.test(t.name)));
-      if (!clip) throw new Error(`07: no clip to trim (visible: ${visible.join(", ")})`);
-      // The lanes line up with the track headers: the header gives the row.
-      const trackName = view?.tracks.find((t) => t.id === clip.trackId)?.name ?? "";
-      const row = await runInPage((name: string) => {
-        const el = Array.from(document.querySelectorAll(".lt-track-header")).find(
-          (e) => (e.querySelector(".lt-track-title-row strong")?.textContent ?? "").trim() === name && e.getBoundingClientRect().height > 0,
+      if (!(await rectOf(".lt-medley-modal"))) throw new Error("01: no medley wizard");
+      await rec.zoomTo(".lt-medley-modal", { margin: 30, maxZoom: 1.4 });
+      await rec.hold(1.5);
+      // The wizard starts with the song and its neighbours: keep exactly the pair.
+      await runInPage(() => {
+        const rows = Array.from(document.querySelectorAll(".lt-medley-modal ol > li"));
+        rows.slice(2).forEach((row) => (row.querySelector("button[aria-label]:last-of-type") as HTMLElement | null)?.click());
+      });
+      await rec.hold(1.5);
+      await runInPage(() => {
+        const body = document.querySelector(".lt-medley-modal .lt-settings-modal-body") as HTMLElement | null;
+        body?.scrollBy({ top: 600, behavior: "smooth" });
+      });
+      for (let i = 0; i < 20; i++) await rec.frame(1 / 15);
+      const tagged = await runInPage(() => {
+        const label = Array.from(document.querySelectorAll(".lt-medley-modal label")).find((l) =>
+          /solape/i.test(l.querySelector("span")?.textContent ?? ""),
         );
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { y: r.top, h: r.height };
-      }, trackName);
-      if (!row) throw new Error(`07: no header for ${trackName}`);
-      const left = await xAt(clip.timelineStartSeconds);
-      const mid = { x: left + 320, y: row.y + row.h / 2 };
-      await rec.zoomTo({ x: left - 60, y: row.y - 120, w: 900, h: row.h + 240 }, { margin: 0, maxZoom: 1.8 });
-      await rec.clickAt(mid, 900);
-      await rec.hold(1);
-      const edge = { x: left + 2, y: row.y + row.h / 2 };
-      await rec.dragToCdp({ x: left + 180, y: edge.y }, 1400, { from: edge });
+        const input = label?.querySelector("input");
+        input?.setAttribute("data-guide", "rv-overlap");
+        return Boolean(input);
+      });
+      if (!tagged) throw new Error("01: no overlap field");
+      await rec.click('[data-guide="rv-overlap"]', 500);
+      await rec.type("16");
       await rec.hold(2);
-      await rec.zoomOut(500);
-      await browser.keys(["Control", "z"]);
-      await browser.keys(["Control"]);
-      await browser.pause(600);
-      await done();
-    }
-
-    // 08 — right-click the song › «Renderizar audio…», the format list.
-    {
-      const { rec, done } = scene("08-render");
-      await fitSong();
-      await rightClickSong(rec);
-      await clickText(rec, menuItem, L("Renderizar audio…"), 1500);
-      const modal = '[aria-labelledby="lt-render-modal-title"]';
-      if (await rectOf(modal)) {
-        const formatSelect = await runInPage((sel: string) => {
-          document.querySelectorAll('[data-guide="rv-format"]').forEach((el) => el.removeAttribute("data-guide"));
-          const select = Array.from(document.querySelectorAll<HTMLSelectElement>(`${sel} select`)).find((s) =>
-            Array.from(s.options).some((o) => o.value === "mp3"),
-          );
-          select?.setAttribute("data-guide", "rv-format");
-          select?.scrollIntoView({ block: "center" });
-          return Boolean(select);
-        }, modal);
-        if (formatSelect) {
-          const format = '[data-guide="rv-format"]';
-          await rec.zoomTo(format, { margin: 220, maxZoom: 1.6 });
-          await rec.moveTo(format, 700);
-          const select = await $(format);
-          for (const index of [1, 2]) {
-            await select.selectByIndex(index);
-            await rec.hold(1.6);
-          }
-          await rec.hold(1);
-          await select.selectByIndex(0);
-          await rec.hold(0.8);
-          await rec.zoomOut(400);
-        } else {
-          console.log("[release-video] 08: no format select");
-        }
-        await clickText(rec, `${modal} button`, L("Cancelar"), 800, true);
-      } else {
-        console.log("[release-video] 08: no render dialog");
-      }
+      await rec.click(".lt-medley-modal .lt-update-modal-primary", 2500);
+      await rec.zoomOut(400);
+      await rec.hold(3);
       await AppPage.resetShell();
       await done();
     }
 
-    // 09 — File › Herramientas › «Recopilar archivos en la sesión…» (paths blurred).
-    {
-      const { rec, done } = scene("09-recopilar");
-      await rec.click(fileMenu, 700);
-      const tools = await tagByText(".lt-top-menu-dropdown button", L("Herramientas"), "rv-tools").catch(() => "");
-      if (tools) {
-        await rec.moveTo(tools, 600);
-        await rec.hold(0.6);
-      }
-      await clickText(rec, ".lt-top-menu-dropdown button", L("Recopilar archivos en la sesión"), 2500);
-      const collect = '[aria-labelledby="lt-collect-files-title"]';
-      if (await rectOf(collect)) {
-        await runInPage((sel: string) => {
-          document.querySelectorAll<HTMLElement>(`${sel} li, ${sel} code, ${sel} .lt-path`).forEach((el) => {
-            el.style.filter = "blur(5px)";
-          });
-        }, collect);
-        await rec.zoomTo(collect, { margin: 30, maxZoom: 1.4 });
-        await rec.hold(6);
-        await rec.zoomOut(400);
-        const cancel = await tagByText(`${collect} button`, L("Cancelar"), "rv-collect-cancel", true).catch(() => "");
-        if (cancel) await rec.click(cancel, 800);
-        else await rec.key("Escape", 800);
-      } else {
-        console.log("[release-video] 09: no collect dialog");
-      }
-      await AppPage.resetShell();
-      await done();
-    }
-
-    // 10 — the voice guide panel's announcements, then «Crear Marca» › custom.
-    {
-      const { rec, done } = scene("10-anuncios");
-      await rec.click(`${tour("topbar-voice-guide")} .lt-split-caret`, 1000);
-      const cues = ".lt-voice-guide-custom-cues";
-      if (await rectOf(cues)) {
-        await runInPage((sel: string) => document.querySelector(sel)?.scrollIntoView({ block: "center" }), cues);
-        await rec.zoomTo(cues, { margin: 120, maxZoom: 1.6 });
-        await rec.moveTo(`${cues} .lt-pads-manage-btn`, 700);
-        await rec.hold(2.2);
-        await rec.zoomOut(400);
-      } else {
-        console.log("[release-video] 10: no custom cues block");
-      }
-      await rec.key("Escape", 600);
-      await AppPage.resetShell();
-      const ruler = await rectOf(tour("timeline-ruler"));
-      if (!ruler) throw new Error("10: no ruler");
-      await rec.rightClick({ x: ruler.x + ruler.w * 0.35, y: ruler.y + 30 });
-      await rec.hold(0.6);
-      await clickText(rec, menuItem, L("Crear Marca"), 900);
-      const custom = await tagByText(menuItem, L("Anuncios personalizados"), "rv-custom-cues").catch(() => "");
-      if (custom) {
-        await rec.zoomTo(".lt-context-menu", { margin: 80, maxZoom: 1.6 });
-        await rec.moveTo(custom, 700);
-        await rec.hold(2.5);
-        await rec.zoomOut(400);
-      } else {
-        console.log("[release-video] 10: no custom announcements group");
-      }
-      await rec.key("Escape", 400);
-      await rec.key("Escape", 400);
-      await AppPage.resetShell();
-      await done();
-    }
-
-    // 11 — File › «Importar Reaper/Ableton», then Settings › General › Idioma.
-    {
-      const { rec, done } = scene("11-proyectos");
-      await rec.click(fileMenu, 700);
-      const importItem = await tagByText(".lt-top-menu-dropdown button", L("Importar Reaper/Ableton"), "rv-import").catch(() => "");
-      if (importItem) {
-        await rec.zoomTo(".lt-top-menu-dropdown", { margin: 80, maxZoom: 1.5 });
-        await rec.moveTo(importItem, 700);
-        await rec.hold(3);
-        await rec.zoomOut(400);
-      }
-      await rec.key("Escape", 600);
-      await AppPage.resetShell();
-      await AppPage.openSettings();
-      await runInPage(() => {
-        const group = document.querySelector<HTMLElement>("#lt-settings-group-general");
-        if (group && group.getAttribute("aria-expanded") !== "true") group.click();
-      });
-      await browser.pause(400);
-      await runInPage(() => {
-        document.querySelector<HTMLElement>("#lt-settings-tab-general")?.click();
-      });
+    // 02 — the crossfade window drawn on the ruler, then played across it.
+    if (!skipped.includes("02-ventana")) {
+      const { rec, done } = scene("02-ventana");
+      const first = await songLike(PAIR[0]);
+      const second = await songLike(PAIR[1]);
+      const joinAt = second.startSeconds;
+      const span = 32;
+      const zoom = 1500 / (span * 18);
+      await setTimelineView({ zoomLevel: zoom, cameraX: Math.max(0, (joinAt - span * 0.22) * zoom * 18) });
+      // The track list is per song: scroll it to the first song's own tracks so the waves show.
+      const own = ((await AppPage.songView())?.tracks ?? []).filter((t) => !t.parentTrackId || true);
+      const at = own.findIndex((t) => t.songRegionId === first.id);
+      await runInPage((fraction: number) => {
+        const header = document.querySelector(".lt-track-header");
+        let el = header?.parentElement ?? null;
+        while (el && el.scrollHeight <= el.clientHeight + 4) el = el.parentElement;
+        if (el) el.scrollTop = Math.max(0, el.scrollHeight * fraction - 40);
+      }, at > 0 ? at / own.length : 0);
       await browser.pause(1200);
-      const language = await runInPage(() => {
-        document.querySelectorAll('[data-guide="rv-language"]').forEach((el) => el.removeAttribute("data-guide"));
-        const select = Array.from(document.querySelectorAll<HTMLSelectElement>("select")).find((s) =>
-          Array.from(s.options).some((o) => o.value === "pt-BR"),
-        );
-        select?.scrollIntoView({ block: "center" });
-        select?.setAttribute("data-guide", "rv-language");
-        return Boolean(select);
-      });
-      if (language) {
-        await rec.zoomTo('[data-guide="rv-language"]', { margin: 220, maxZoom: 1.6 });
-        await rec.moveTo('[data-guide="rv-language"]', 700);
-        await rec.hold(3.5);
-        await rec.zoomOut(400);
-      } else {
-        console.log("[release-video] 11: no language select", JSON.stringify(await runInPage(() => ({ tabs: Array.from(document.querySelectorAll('[role="tab"]')).map((e) => e.textContent?.trim()), selects: Array.from(document.querySelectorAll("select")).map((s) => Array.from(s.options).map((o) => o.value).join("|")) }))));
+      await rec.hold(3);
+      // Context menu of the first song › «Crossfade con la siguiente».
+      const band = await songBand();
+      await rec.rightClick({ x: Math.min(band.x + band.w - 120, viewportW - 200), y: band.y + band.h / 2 }, 600);
+      await rec.hold(0.8);
+      const entry = await tagByText(menuItem, L("Crossfade con la siguiente"), "rv-xf").catch(() => "");
+      if (entry) {
+        await rec.moveTo(entry, 600);
+        await rec.click(entry, 900);
+        await rec.hold(3);
       }
-      await rec.key("Escape", 600);
+      await rec.key("Escape", 500);
+      await AppPage.resetShell();
+      await invoke("seek_transport", { positionSeconds: Math.max(first.startSeconds, joinAt - 5) });
+      await invoke("play_transport");
+      await rec.realtime(21000);
+      await invoke("pause_transport").catch(() => undefined);
+      await done();
+    }
+
+    if (process.env.LT_RV_RENDER === "1") {
+    // 03 — NOT a video scene: the app's own offline render of the medley (the
+    // crossfade sounds exactly as live), saved through the system dialog by
+    // scripts/tutorial-video/os-save-path.ps1. The montage cuts the join out of it.
+    {
+      const out = path.resolve(tutorialDir, "audio", "medley-render.wav");
+      mkdirSync(path.dirname(out), { recursive: true });
+      rmSync(out, { force: true });
+      await fitSong();
+      const band = await songBand();
+      await browser
+        .action("pointer", { id: "rv-r", parameters: { pointerType: "mouse" } })
+        .move({ x: Math.round(Math.max(band.x, 0) + 260), y: Math.round(band.y + band.h / 2) })
+        .down({ button: 2 })
+        .up({ button: 2 })
+        .perform();
+      await browser.pause(800);
+      // «Exportar ▸» opens a side menu: plain DOM clicks (a WebDriver click can hit its first item).
+      const domClick = (label: string) =>
+        runInPage((text: string) => {
+          const items = Array.from(document.querySelectorAll(".lt-context-menu button")) as HTMLElement[];
+          const hit = items.find((b) => (b.textContent ?? "").trim().toLowerCase().startsWith(text.toLowerCase()));
+          hit?.click();
+          return Boolean(hit);
+        }, label);
+      if (!(await domClick(L("Exportar")))) throw new Error("03: no Exportar submenu");
+      await browser.pause(900);
+      if (!(await domClick(L("Renderizar audio")))) throw new Error("03: no Renderizar audio item");
+      await browser.waitUntil(async () => Boolean(await rectOf(".lt-render-modal")), { timeout: 10000 });
+      // «Esta canción» renders that song alone; the join needs the whole timeline.
+      await runInPage(() => {
+        const label = Array.from(document.querySelectorAll(".lt-render-modal .lt-render-check")).find((l) =>
+          /toda la sesi|whole session|entire/i.test(l.textContent ?? ""),
+        );
+        (label?.querySelector("input") as HTMLElement | null)?.click();
+      });
+      await browser.pause(1500);
+      await runInPage(() => {
+        const drop = Array.from(document.querySelectorAll(".lt-render-modal button")).find((b) =>
+          /Quitar click/i.test(b.textContent ?? ""),
+        ) as HTMLElement | undefined;
+        drop?.click();
+      });
+      const helper = path.join(repoRoot, "scripts", "tutorial-video", "os-save-path.ps1");
+      const dialog = spawn("powershell", ["-NoProfile", "-File", helper, "-Title", L("Renderizar audio"), "-Path", out], { stdio: "inherit" });
+      await runInPage(() => {
+        (document.querySelector(".lt-render-modal .lt-export-modal-actions .is-primary") as HTMLElement | null)?.click();
+      });
+      await browser.waitUntil(async () => existsSync(out) && statSync(out).size > 500_000_000 && (await rectOf(".lt-render-modal .lt-export-modal-actions .is-primary")) !== null && /Cerrar|Close|Hecho/i.test(await runInPage(() => document.querySelector(".lt-render-modal .lt-export-modal-actions .is-primary")?.textContent ?? "")), { timeout: 1500000, interval: 3000, timeoutMsg: "the render did not finish" });
+      dialog.kill();
+      console.log(`[release-video] 03: rendered ${out} (${statSync(out).size} bytes)`);
+      await runInPage(() => (document.querySelector(".lt-render-modal .lt-export-modal-actions .is-primary") as HTMLElement | null)?.click());
+    }
+    }
+
+    // 04 — Cue library: open the panel, open a pack, drag a cue onto the song, undo it in one step.
+    if (!skipped.includes("04-cues")) {
+      const { rec, done } = scene("04-cues");
+      await runInPage(() => {
+        const b = document.querySelector('[data-lt-tour="sidebar-cues"], button[aria-label*="Cues" i]') as HTMLElement | null;
+        b?.click();
+      });
+      await rec.hold(2.5);
+      // Open the first pack (its row's first button is the chevron).
+      await runInPage(() => {
+        const toggle = document.querySelector(".lt-cue-pack .lt-cue-row button") as HTMLElement | null;
+        toggle?.click();
+      });
+      await rec.hold(2.5);
+      const grip = ".lt-cue-pack-items .lt-cue-row-grip";
+      if (await rectOf(grip)) {
+        await fitSong();
+        await rec.hold(1);
+        const band = await songBand();
+        const target = { x: band.x + band.w * 0.35, y: band.y + 230 };
+        await rec.moveTo(grip, 800);
+        await rec.hold(0.8);
+        await rec.dragToCdp(target, 1500, { from: grip });
+        await rec.hold(2);
+        // The cue lands on a MIDI track made for it, at the end of the list: show it.
+        const scrollTracks = (to: "end" | "start") =>
+          runInPage((where: string) => {
+            const header = document.querySelector(".lt-track-header");
+            let el = header?.parentElement ?? null;
+            while (el && el.scrollHeight <= el.clientHeight + 4) el = el.parentElement;
+            if (el) el.scrollTo({ top: where === "end" ? el.scrollHeight : 0, behavior: "smooth" });
+          }, to);
+        await scrollTracks("end");
+        for (let i = 0; i < 30; i++) await rec.frame(1 / 15);
+        await rec.hold(2.5);
+        await browser.keys(["Control", "z"]);
+        await rec.hold(2.5);
+        await scrollTracks("start");
+      } else {
+        console.log("[release-video] 04: no cue items in the first pack");
+      }
       await AppPage.resetShell();
       await done();
     }
 
-    // 12 — the click track's fader.
-    {
-      const { rec, done } = scene("12-margen");
-      await fitSong();
-      const click = await runInPage(() => {
-        document.querySelectorAll('[data-guide="rv-click-track"]').forEach((el) => el.removeAttribute("data-guide"));
-        const el = Array.from(document.querySelectorAll(".lt-track-header")).find((e) =>
-          /^click/i.test((e.querySelector(".lt-track-title-row strong")?.textContent ?? "").trim()),
-        );
-        el?.setAttribute("data-guide", "rv-click-track");
-        return Boolean(el);
-      });
-      if (click) {
-        await rec.zoomTo('[data-guide="rv-click-track"]', { margin: 100, maxZoom: 1.8 });
-        await rec.moveTo('[data-guide="rv-click-track"]', 700);
-        await rec.hold(3);
-        await rec.zoomOut(500);
+    // 05 — Focus mode in the Setlist view: hide the top bars, then bring them back.
+    if (!skipped.includes("05-enfoque")) {
+      const { rec, done } = scene("05-enfoque");
+      const pickView = async (name: RegExp) => {
+        await runInPage(() => (document.querySelector(".lt-view-mode-menu-button") as HTMLElement | null)?.click());
+        await browser.pause(600);
+        await runInPage((src: string) => {
+          const re = new RegExp(src, "i");
+          const item = Array.from(document.querySelectorAll(".lt-view-mode-menu-item")).find(
+            (b) => re.test(b.textContent ?? "") || re.test(b.getAttribute("aria-label") ?? ""),
+          );
+          (item as HTMLElement | undefined)?.click();
+        }, name.source);
+        await browser.pause(1500);
+      };
+      await pickView(/setlist/);
+      await rec.hold(3);
+      const focus = ".lt-setlist-pane-toggle[aria-pressed]";
+      const pane = await tagByText(".lt-setlist-pane-toggle", L("Enfoque"), "rv-focus").catch(() => "");
+      if (pane) {
+        await rec.moveTo(pane, 700);
+        await rec.click(pane, 1200);
+        await rec.hold(4);
+        await runInPage(() => (document.querySelector(".lt-setlist-pane-toggle.is-active") as HTMLElement | null)?.click());
+        await rec.hold(2.5);
       } else {
-        await rec.hold(3);
+        console.log("[release-video] 05: no focus button", focus);
       }
+      await pickView(/daw/);
       await done();
     }
 
-    // 13 — fixes card (narrated only as a whole).
-    {
-      const { rec, done } = scene("13-correcciones");
-      await removeTitleCard();
-      await listCard(TITLES.fixes, FIXES);
-      await rec.hold(Math.max(10, durations["13-correcciones"] ?? 10));
+    // 06 — Reference version: open the reference session, show the banner and a blocked edit.
+    if (!skipped.includes("06-referencia")) {
+      const { rec, done } = scene("06-referencia");
+      const refSession = "C:/Users/otoni/Desktop/TestsLibreTracks/TestReferencia/TestReferencia.ltsession";
+      await AppPage.reopenSessionUntil(refSession, (song) => song.tracks.length > 0, 120_000);
+      await AppPage.resetShell();
+      await browser.pause(2500);
+      await rec.hold(4);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-reference.png"));
+      await done();
+      await AppPage.reopenSessionUntil(session, (song) => song.tracks.length >= 5, 180_000);
+    }
+
+
+
+    // 07 — Anacrusa: the lyrics editor's «show this part N beats before its marker».
+    if (!skipped.includes("07-anacrusa")) {
+      const { rec, done } = scene("07-anacrusa");
+      await runInPage(() => (document.querySelector(".lt-view-mode-menu-button") as HTMLElement | null)?.click());
+      await browser.pause(600);
+      await runInPage(() => {
+        const item = Array.from(document.querySelectorAll(".lt-view-mode-menu-item")).find((b) => /setlist/i.test(b.textContent ?? ""));
+        (item as HTMLElement | undefined)?.click();
+      });
+      await browser.pause(1800);
+      await runInPage(() => {
+        const b = Array.from(document.querySelectorAll(".lt-setlist-pane-toggle")).find((x) => (x.textContent ?? "").trim().endsWith("Letra"));
+        (b as HTMLElement | undefined)?.click();
+      });
+      await rec.hold(2.5);
+      await runInPage(() => {
+        const b = Array.from(document.querySelectorAll("button")).find((x) => (x.textContent ?? "").includes("edit_note"));
+        (b as HTMLElement | undefined)?.click();
+      });
+      await rec.hold(3);
+      // Pick «02 Verso» in the parts list.
+      await runInPage(() => {
+        const row = Array.from(document.querySelectorAll(".lt-simple-lyrics-part")).find((x) => /^02\s*Verso/i.test((x.textContent ?? "").trim()));
+        (row as HTMLElement | undefined)?.click();
+      });
+      await rec.hold(2.5);
+      const lead = await runInPage(() => {
+        const sel = Array.from(document.querySelectorAll(".lt-chart-editor select")).find((x) => /antes de/i.test(x.getAttribute("aria-label") ?? ""));
+        sel?.setAttribute("data-guide", "rv-lead");
+        return Boolean(sel);
+      });
+      if (lead) {
+        const sel = await $('[data-guide="rv-lead"]');
+        await rec.moveTo('[data-guide="rv-lead"]', 800);
+        await rec.hold(1.5);
+        // A native <select> never shows its list in a frame: step through the values.
+        for (const index of [1, 2, 3]) {
+          await sel.selectByIndex(index);
+          await rec.hold(2);
+        }
+        await sel.selectByIndex(0);
+        await rec.hold(1);
+      } else {
+        console.log("[release-video] 07: no lead select");
+        await browser.saveScreenshot(path.join(tutorialDir, "explore-anacrusa.png"));
+      }
+      // Cancel: nothing is saved.
+      await runInPage(() => {
+        const b = Array.from(document.querySelectorAll(".lt-chart-editor button")).find((x) => /^Cancelar$/i.test((x.textContent ?? "").trim()));
+        (b as HTMLElement | undefined)?.click();
+      });
+      await rec.hold(1);
+      await runInPage(() => (document.querySelector(".lt-view-mode-menu-button") as HTMLElement | null)?.click());
+      await browser.pause(600);
+      await runInPage(() => {
+        const item = Array.from(document.querySelectorAll(".lt-view-mode-menu-item")).find((b) => /daw/i.test(b.textContent ?? ""));
+        (item as HTMLElement | undefined)?.click();
+      });
       await done();
     }
 
-    // 14 — end card.
-    {
-      const { rec, done } = scene("14-final");
-      await removeTitleCard();
-      await titleCard(TITLES.end[0], TITLES.end[1]);
-      await rec.hold(durations["14-final"]);
+    // 08 — AI assistant (MCP): Settings › «Asistente IA», turn it on, show how to connect and the activity log.
+    // The token is a secret: every text node and input in the page that looks like one is masked while recording.
+    if (!skipped.includes("08-mcp")) {
+      const { rec, done } = scene("08-mcp");
+      await runInPage(() => {
+        const mask = () => {
+          const long = /[A-Za-z0-9_\-]{24,}/g;
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (long.test(n.nodeValue ?? "") && /token|bearer|authorization|libretracks_mcp/i.test((n.parentElement?.closest("section, div, pre, code")?.textContent ?? "") + (n.nodeValue ?? ""))) {
+              n.nodeValue = (n.nodeValue ?? "").replace(/[A-Za-z0-9_\-]{24,}/g, "••••••••••••••••");
+            }
+            long.lastIndex = 0;
+          }
+          document.querySelectorAll("input").forEach((i) => {
+            const el = i as HTMLInputElement;
+            if (/^[A-Za-z0-9_\-]{24,}$/.test(el.value)) el.type = "password";
+          });
+        };
+        (window as unknown as { __rvMask?: MutationObserver }).__rvMask?.disconnect();
+        const obs = new MutationObserver(mask);
+        obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+        (window as unknown as { __rvMask?: MutationObserver }).__rvMask = obs;
+        mask();
+      });
+      await runInPage(() => {
+        const b = Array.from(document.querySelectorAll("button")).find((x) => /configur/i.test((x.getAttribute("aria-label") ?? "") + (x.textContent ?? "")) && x.closest("nav, aside, [class*=sidebar]"));
+        (b as HTMLElement | undefined)?.click();
+      });
+      await rec.hold(2.5);
+      await runInPage(() => {
+        const t = Array.from(document.querySelectorAll("button, [role=tab]")).find((x) => /asistente ia/i.test(x.textContent ?? ""));
+        (t as HTMLElement | undefined)?.click();
+      });
+      await rec.hold(4);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-mcp-1.png"));
+      // Turn it on.
+      await runInPage(() => {
+        const label = Array.from(document.querySelectorAll("label")).find((l) => /activar el asistente ia/i.test(l.textContent ?? ""));
+        (label?.querySelector("input") as HTMLElement | null)?.click();
+      });
+      await rec.hold(4);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-mcp-2.png"));
+      await runInPage(() => {
+        const el = Array.from(document.querySelectorAll("h3, h4, legend, label, span")).find((x) => /conecta tu ia/i.test(x.textContent ?? ""));
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      for (let i = 0; i < 20; i++) await rec.frame(1 / 15);
+      await rec.hold(4);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-mcp-3.png"));
       await done();
-      await removeTitleCard();
     }
+
   });
 });

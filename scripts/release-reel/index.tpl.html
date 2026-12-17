@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Novedades 1.20.0</title><style>
+@font-face{font-family:IN;src:url(../reel-ig-promo/assets/inter-800-latin.woff2);font-weight:800}
+@font-face{font-family:IN;src:url(../reel-ig-promo/assets/inter-700-latin.woff2);font-weight:700}
+@font-face{font-family:SG;src:url(../reel-ig-promo/assets/space-grotesk-700-latin.woff2);font-weight:700}
+:root{--y:#ffd23f;--t:#2dd4bf;--o:#ff9b3d;--r:#ff4d4d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow:hidden;background:#000}
+#stage{position:relative;overflow:hidden;background:#07090a;font-family:IN,sans-serif;color:#fff}
+.V #stage,.V html,.V body{width:1080px;height:1920px} .H #stage,.H html,.H body{width:1920px;height:1080px}
+#stage{width:100vw;height:100vh}
+#grid{position:absolute;inset:-100px;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:60px 60px}
+#glow{position:absolute;inset:0;background:radial-gradient(700px 500px at 50% 38%,rgba(255,210,63,.13),transparent 70%),radial-gradient(900px 700px at 50% 85%,rgba(45,212,191,.10),transparent 70%)}
+.scene{position:absolute;inset:0;display:none;perspective:1600px}
+.dev{position:absolute;padding:14px;border-radius:30px;background:linear-gradient(#1d2324,#0e1213);box-shadow:0 0 0 2px #2c3536,0 50px 120px rgba(0,0,0,.75),0 0 90px rgba(255,210,63,.12);transform-style:preserve-3d}
+.band{position:relative;overflow:hidden;border-radius:18px;background:#000}
+.band img{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.V .dev{left:46px;width:988px;top:450px;height:628px}.V .band{width:960px;height:600px}
+.H .dev{left:150px;width:1620px;top:140px;height:800px}.H .band{width:1592px;height:772px}
+#tag{position:absolute}.V #tag{left:60px;top:150px;height:52px}.H #tag{left:60px;top:46px;height:48px}
+#chap{position:absolute;display:flex;gap:10px}.V #chap{left:330px;top:160px;width:690px}.H #chap{left:420px;top:52px;width:1440px}
+#chap .c{flex:1}#chap .c .bar{height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}
+#chap .c .bar i{display:block;height:100%;width:0;background:var(--y)}
+#chap .c span{display:block;margin-top:8px;font-weight:700;color:rgba(255,255,255,.45);letter-spacing:.5px;white-space:nowrap}
+.V #chap .c span{font-size:15px}.H #chap .c span{font-size:20px}
+#chap .c.on span{color:var(--y)}
+.stk{position:absolute;width:max-content;padding:14px 32px;border-radius:14px;background:var(--y);color:#111;font-weight:800;display:none;box-shadow:0 12px 0 rgba(0,0,0,.6)}
+.V .stk{left:0;right:0;margin:0 auto;top:290px;font-size:46px}.H .stk{left:110px;top:150px;font-size:44px}
+.cap{position:absolute;text-align:center;font-weight:800;line-height:1.08;letter-spacing:-1px;display:none;text-shadow:0 6px 0 #000,0 0 30px rgba(0,0,0,.9);-webkit-text-stroke:3px #000;paint-order:stroke fill}
+.V .cap{left:50px;right:50px;top:1150px;font-size:80px}.V .cap.big{top:215px;font-size:88px}
+.H .cap{left:120px;right:120px;top:950px;font-size:68px}.H .cap.big{top:950px;font-size:78px}
+.cw{display:inline-block;color:#fff;margin:0 .08em}.cw.on{color:var(--y)}.cw.hot.done{color:var(--y)}
+.diag{position:absolute;display:none;border-radius:26px;background:rgba(14,18,19,.92);border:3px solid rgba(255,255,255,.14);padding:18px 22px}
+.V .diag{left:140px;top:1440px;width:800px;height:270px}.H .diag{right:110px;top:150px;width:560px;height:210px;padding:12px 16px}
+.diag svg{width:100%;height:100%}
+#flash{position:absolute;inset:0;background:#fff;opacity:0}
+.cta{position:absolute;inset:0;background:var(--y);display:none;color:#111;text-align:center;overflow:hidden;flex-direction:column;align-items:center;justify-content:center;gap:34px}
+.cta .rays{position:absolute;left:50%;top:50%;width:3200px;height:3200px;margin:-1600px 0 0 -1600px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.35) 0 6deg,transparent 6deg 18deg);opacity:0}
+.cta .a{position:relative;opacity:0;font-family:SG;font-weight:700}
+.cta img{height:110px;filter:brightness(0)}
+.cta .g{font-size:200px}.cta .d{font-size:90px}.cta .box{display:inline-block;background:#111;color:var(--y);border-radius:26px;padding:6px 50px 20px;font-size:110px}
+.H .cta .g{font-size:190px}.H .cta .d{font-size:80px}.H .cta .box{font-size:120px}
+.cta .pl{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;max-width:960px}
+.cta .pl i{font-style:normal;padding:14px 24px;border-radius:999px;background:#111;color:var(--y);font-family:IN;font-weight:800;font-size:32px}
+</style></head><body><div id="stage">
+<div id="grid"></div><div id="glow"></div>
+%%SCENES%%
+<div class="diag" id="dX"><svg viewBox="0 0 520 190">
+  <rect id="xz" x="190" y="6" width="140" height="150" rx="10" fill="rgba(255,210,63,.18)" stroke="#ffd23f" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="26" y="24" fill="#ff9b3d" font-family="IN" font-weight="800" font-size="17">SANTO POR SIEMPRE</text>
+  <text x="494" y="24" fill="#2dd4bf" font-family="IN" font-weight="800" font-size="17" text-anchor="end">COMO EN EL CIELO</text>
+  <path d="M20 50 L190 50 L330 140" fill="none" stroke="#ff9b3d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M190 140 L330 50 L500 50" fill="none" stroke="#2dd4bf" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="260" y="182" fill="#ffd23f" font-family="IN" font-weight="800" font-size="22" text-anchor="middle">SOLAPE 16 s</text>
+  <circle id="xd" r="9" fill="#fff" cx="20" cy="50"/></svg></div>
+<div id="chap">%%CHAP%%</div>
+<img id="tag" src="../reel-ig-promo/assets/logotipo-blanco.png">
+%%STK%%
+%%CAPS%%
+<div class="cta" id="cta">
+  <div class="rays"></div>
+  <div class="a" data-in="84.45"><img src="../reel-ig-promo/assets/logotipo-blanco.png"></div>
+  <div class="a g" data-in="84.8" data-k="1">GRATIS</div>
+  <div class="a d" data-in="85.7">Descárgalo en</div>
+  <div class="a" data-in="86.4" data-k="1"><span class="box">libretracks.com</span></div>
+  <div class="a pl" data-in="87.2"><i>Windows</i><i>Mac</i><i>Linux</i><i>Android</i><i>iPhone</i></div>
+</div>
+<div id="flash"></div>
+</div>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'v';document.documentElement.classList.add(V==='h'?'H':'V');
+const FPS=30,BW=V==='h'?1592:960,BH=V==="h"?772:600,CTA=84.3;
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-x,3);
+const back=x=>{const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const $=id=>document.getElementById(id);
+const scenes=[...document.querySelectorAll('.scene')],cuts=scenes.map(s=>+s.dataset.s).concat([CTA]);
+const frames={};
+async function setFrame(img,t){const f=Math.max(1,Math.min(2757,Math.round(t*FPS)+1));const src='frames/'+String(f).padStart(5,'0')+'.jpg';
+  if(img._src!==src){img._src=src;img.src=src;try{await img.decode()}catch(e){}}}
+async function seek(t){
+  const waits=[];
+  $('grid').style.transform=`translate(${(t*18)%60}px,${(t*30)%60}px)`;
+  scenes.forEach(s=>{const a=+s.dataset.s,b=+s.dataset.e,vis=t>=a&&t<b;s.style.display=vis?'block':'none';if(!vis)return;
+    const dev=s.querySelector('.dev'),img=s.querySelector('img');
+    const z=(V==='h'?+s.dataset.zh:+s.dataset.zv)*(1+0.1*clamp((t-a)/(b-a)));const sc=Math.max(z*BW/1920,BH/1080);
+    let tx=BW/2-(+s.dataset.fx)*sc,ty=BH/2-(+s.dataset.fy)*sc;tx=clamp(tx,BW-1920*sc,0);ty=clamp(ty,BH-1080*sc,0);
+    img.style.transform=`translate(${tx}px,${ty}px) scale(${sc})`;
+    const inP=eo(clamp((t-a)/0.3)),ry=+s.dataset.ry*(V==='h'?0.5:1);
+    dev.style.transform=`translateY(${(1-inP)*120}px) rotateY(${ry*(0.6+0.4*(1-inP))+Math.sin((t-a)*1.3)*1.5}deg) rotateX(${V==='h'?3:5}deg) scale(${0.94+0.06*inP})`;
+    waits.push(setFrame(img,t));});
+  const dx=$('dX'),on=t>=11&&t<29.4;dx.style.display=on?'block':'none';
+  if(on){const p=eo(clamp((t-11)/0.4));dx.style.opacity=p;dx.style.transform=`translateY(${(1-p)*40}px)`;
+    const u=clamp((t-12)/16);const x=20+480*u;const y=x<190?50:(x<330?50+(x-190)*(90/140):140);$('xd').setAttribute('cx',x);$('xd').setAttribute('cy',x<190?50:(x<330?50+(x-190)*0.643:140));}
+  let fl=0;cuts.forEach(c=>{const d=t-c;if(d>=0&&d<0.12)fl=Math.max(fl,0.5*(1-d/0.12));});$('flash').style.opacity=fl;
+  document.querySelectorAll('#chap .c').forEach(c=>{const a=+c.dataset.a,b=+c.dataset.b;c.querySelector('i').style.width=(100*clamp((t-a)/(b-a)))+'%';c.classList.toggle('on',t>=a&&t<b);});
+  const show=t<CTA?1:0;$('chap').style.opacity=t>5.2?show:0;$('tag').style.opacity=show;
+  document.querySelectorAll('.stk').forEach(e=>{const a=+e.dataset.a,b=+e.dataset.b,o=t>=a&&t<b;e.style.display=o?'block':'none';
+    if(o)e.style.transform=`rotate(${e.dataset.r}deg) scale(${back(clamp((t-a)/0.3))})`;});
+  document.querySelectorAll('.cap').forEach(c=>{const a=+c.dataset.a,b=+c.dataset.b,o=t>=a&&t<b&&t<CTA-0.05;c.style.display=o?'block':'none';if(!o)return;
+    const ap=clamp((t-a)/0.15);c.style.opacity=ap;c.style.transform=`translateY(${(1-eo(ap))*20}px)`;
+    const ws=[...c.children];ws.forEach((w,i)=>{const wt=+w.dataset.w,nx=i+1<ws.length?+ws[i+1].dataset.w:b;const d=t-wt,cur=d>=0&&t<nx;
+      w.classList.toggle('on',cur);w.classList.toggle('done',d>=0);w.style.transform=cur?`scale(${1+0.12*(1-clamp(d/0.18))})`:'';});});
+  const c=$('cta'),co=t>=CTA;c.style.display=co?'flex':'none';
+  if(co){c.style.clipPath=`circle(${eo(clamp((t-CTA)/0.35))*2200}px at 50% 50%)`;
+    const r=c.querySelector('.rays');r.style.opacity=clamp((t-84.7)/0.3)*0.9;r.style.transform=`rotate(${(t-84.7)*14}deg)`;
+    c.querySelectorAll('.a').forEach(e=>{const d=t-(+e.dataset.in);if(d<0){e.style.opacity=0;return;}const p=clamp(d/0.3);e.style.opacity=clamp(d/0.1);
+      e.style.transform=e.dataset.k?`scale(${2.0-1.0*back(p)}) rotate(-3deg)`:`translateY(${(1-eo(p))*50}px)`;});}
+  await Promise.all(waits);
+}
+window.seek=seek;window.ready=document.fonts.ready;
+const q=new URLSearchParams(location.search).get('t');if(q!==null)window.ready.then(()=>seek(+q));
+</script></body></html>
