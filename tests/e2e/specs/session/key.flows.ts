@@ -34,7 +34,7 @@ export function registerSessionKeyFlows() {
     await keyEntry.click();
 
     // The key submenu lists raw key labels ("C", "G", "Dm", ...). Pick G.
-    const keyMenu = await $(".lt-context-menu");
+    const keyMenu = await $(".lt-context-submenu");
     await keyMenu.waitForDisplayed();
     const gKey = await keyMenu.$("button=G");
     await gKey.waitForClickable();
@@ -61,7 +61,7 @@ export function registerSessionKeyFlows() {
     await keyEntry2.waitForClickable();
     await keyEntry2.click();
 
-    const keyMenu2 = await $(".lt-context-menu");
+    const keyMenu2 = await $(".lt-context-submenu");
     await keyMenu2.waitForDisplayed();
     const noKey = await keyMenu2.$("button*=Sin nota");
     await noKey.waitForClickable();

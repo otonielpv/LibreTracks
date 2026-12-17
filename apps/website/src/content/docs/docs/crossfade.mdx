@@ -1,0 +1,41 @@
+---
+title: Crossfade between songs
+description: "How to melt the end of one song into the start of the next in a LibreTracks medley: the overlap seconds, the window on the ruler and what the click, the voice guide and the lyrics do."
+---
+
+A **crossfade** makes the end of one song melt into the start of the next for a
+few seconds, instead of cutting or waiting. It works between the songs of a
+[medley](/docs/tasks/songs/): both play at once inside a **window**, the first
+fading out while the second fades in.
+
+## Creating it
+
+Two ways:
+
+- When you create the medley, in **Create medley…**, set the seconds in
+  **Crossfade overlap (seconds)**.
+- With the medley already made, right-click the song (long-press on mobile) and
+  choose **Crossfade into next** → **Overlap with next…**. Enter **0** to
+  remove it.
+
+The next song moves earlier by those seconds and the songs after it move with
+it. Everything undoes in one step.
+
+## What you see and hear
+
+- The **ruler** draws the window where both songs play. If two clips of the same
+  track overlap inside the window, it is marked with a cross.
+- The **click**, the **voice guide**, **markers**, **MIDI**, **cues** and the
+  **lyrics** follow the window: inside it the incoming song rules, and the voice
+  guide only announces the incoming song's markers.
+- In **Setlist** and **Live** the song carries a **Crossfade N s** badge.
+- The audio **render** sounds the same as live.
+
+## Warnings
+
+- If the two songs' tempos are very different, LibreTracks warns you before
+  blending them.
+- On modest computers you can pick **Crossfade on low-end devices** in Settings,
+  which uses a shorter window.
+- If you open a session from an older version, crossfades it had removed are
+  recovered on their own and a notice tells you.

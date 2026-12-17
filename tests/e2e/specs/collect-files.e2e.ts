@@ -50,6 +50,9 @@ describe("Collect files into the session (isolated session)", () => {
     expect(before?.filePath.replace(/\\/g, "/")).toBe(externalWav.replace(/\\/g, "/"));
 
     await (await $('[data-lt-tour="topbar-file-menu"] .lt-top-menu-trigger')).click();
+    // «Herramientas» es un submenú lateral: sus botones no tienen texto hasta
+    // que se muestra, así que se pasa el ratón por encima antes de leerlos.
+    await (await $(".lt-top-menu-subwrap button*=Herramientas")).moveTo();
     const items = await $$(".lt-top-menu-dropdown button");
     let collectItem: WebdriverIO.Element | null = null;
     for (const item of items) {
