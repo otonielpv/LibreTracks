@@ -698,6 +698,7 @@ pub fn run() {
             commands::timeline::set_song_transition_fade,
             commands::timeline::set_song_crossfade,
             commands::timeline::set_song_junction,
+            commands::timeline::set_song_crossfade_shape,
             commands::timeline::update_song_region_voice_guide_count_style,
             commands::timeline::delete_song_region,
             commands::timeline::split_song_region,

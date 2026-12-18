@@ -450,3 +450,102 @@ fn a_junction_set_from_the_setlist_closes_the_gap_in_one_undo() {
     s.undo_action(&audio).unwrap();
     assert_eq!(song_of(&s), before);
 }
+
+// --- Forma del crossfade (plan crossfade-shape, pasos 01 y 04) ---
+
+fn shape_of(song: &Song, id: &str) -> Option<libretracks_core::crossfade_shape::CrossfadeShape> {
+    song.regions.iter().find(|r| r.id == id).unwrap().crossfade_shape
+}
+
+fn shaped(curve: &str, crossing: f64) -> Option<libretracks_core::crossfade_shape::CrossfadeShape> {
+    libretracks_core::crossfade_shape::CrossfadeShape::normalized(
+        libretracks_core::crossfade_shape::CrossfadeCurve::from_name(curve).unwrap(),
+        crossing,
+    )
+}
+
+fn with_shape() -> (DesktopSession, AudioController) {
+    let mut s = session();
+    let audio = AudioController::default();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    s.set_song_crossfade_shape("r3", "linear", 0.35, &audio).unwrap();
+    (s, audio)
+}
+
+#[test]
+fn a_shape_is_one_undo_and_redo_restores_it() {
+    let mut s = session();
+    let audio = AudioController::default();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    let before = song_of(&s);
+    let depth = s.undo_stack.len();
+    s.set_song_crossfade_shape("r3", "linear", 0.35, &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), shaped("linear", 0.35));
+    assert_eq!(s.undo_stack.len(), depth + 1);
+    assert_saveable(&s, "shape");
+    s.undo_action(&audio).unwrap();
+    assert_eq!(song_of(&s), before);
+    assert_eq!(shape_of(&song_of(&s), "r3"), None);
+    s.redo_action(&audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), shaped("linear", 0.35));
+}
+
+#[test]
+fn the_default_shape_is_none_and_the_same_value_leaves_no_history() {
+    let (mut s, audio) = with_shape();
+    let depth = s.undo_stack.len();
+    s.set_song_crossfade_shape("r3", "linear", 0.35, &audio).unwrap();
+    assert_eq!(s.undo_stack.len(), depth, "mismo valor, sin historial");
+    s.set_song_crossfade_shape("r3", "equalPower", 0.5, &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), None);
+    assert_eq!(s.undo_stack.len(), depth + 1);
+    // Y poner la de por defecto otra vez no deja nada.
+    s.set_song_crossfade_shape("r3", "equalPower", 0.5, &audio).unwrap();
+    assert_eq!(s.undo_stack.len(), depth + 1);
+}
+
+#[test]
+fn shape_errors_are_strict_and_a_wild_crossing_is_clamped() {
+    let (mut s, audio) = with_shape();
+    assert!(s.set_song_crossfade_shape("nope", "linear", 0.5, &audio).is_err());
+    assert!(s.set_song_crossfade_shape("r2", "linear", 0.5, &audio).is_err(), "sin crossfade");
+    assert!(s.set_song_crossfade_shape("r3", "bezier", 0.5, &audio).is_err());
+    assert!(s.set_song_crossfade_shape("r3", "linear", f64::NAN, &audio).is_err());
+    s.set_song_crossfade_shape("r3", "sCurve", 0.9, &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), shaped("sCurve", 0.75));
+    assert_saveable(&s, "clamped");
+}
+
+#[test]
+fn seconds_edits_keep_the_shape_and_removing_the_crossfade_drops_it() {
+    let (mut s, audio) = with_shape();
+    let keep = shaped("linear", 0.35);
+    s.set_song_crossfade("r3", Some(3.0), &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), keep);
+    s.set_song_junction("r3", "crossfade", Some(2.0), &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), keep);
+    s.move_song_region("r3", -1.0, &audio).unwrap(); // arrastrar la entrante dentro de la ventana
+    assert_eq!(crossfade_of(&song_of(&s), "r3").is_some(), true);
+    assert_eq!(shape_of(&song_of(&s), "r3"), keep);
+    s.set_song_crossfade("r3", None, &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), None);
+
+    let (mut s, audio) = with_shape();
+    s.set_song_junction("r3", "stop", None, &audio).unwrap();
+    assert_eq!(shape_of(&song_of(&s), "r3"), None);
+    let (mut s, audio) = with_shape();
+    s.set_song_junction("r3", "medley", None, &audio).unwrap();
+    assert_eq!(crossfade_of(&song_of(&s), "r3"), None);
+    assert_eq!(shape_of(&song_of(&s), "r3"), None);
+}
+
+#[test]
+fn renaming_the_incoming_song_keeps_its_shape() {
+    let (mut s, audio) = with_shape();
+    let keep = shaped("linear", 0.35);
+    // El comando trabaja en la forma de fichero: r3 empieza en 40 s (en la de trabajo, en 36).
+    s.update_song_region("r3", "Otro nombre", 40.0, 48.0, &audio)
+        .unwrap();
+    assert_eq!(crossfade_of(&song_of(&s), "r3"), Some(4.0), "el crossfade sigue");
+    assert_eq!(shape_of(&song_of(&s), "r3"), keep);
+}

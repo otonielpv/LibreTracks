@@ -5,7 +5,7 @@ import type { NetworkRole } from "./networkRoles";
 import type { PcoArrangement, PcoPlanItem } from "./charts/importedChart";
 
 export type { PcoArrangement, PcoPlanItem };
-import type { BlockedAudioDriver } from "./models";
+import type { BlockedAudioDriver, CrossfadeCurve } from "./models";
 import type {
   CustomVoiceCue,
   DrumKit as RhythmDrumKit,
@@ -1354,6 +1354,15 @@ export async function setSongJunction(
   seconds: number | null = null,
 ): Promise<TransportSnapshot> {
   return invokeCommand<TransportSnapshot>("set_song_junction", { regionId, mode, seconds });
+}
+
+/** Forma del crossfade de una canción con la anterior (curva y punto de cruce, 0,25 a 0,75). */
+export async function setSongCrossfadeShape(
+  regionId: string,
+  curve: CrossfadeCurve,
+  crossing: number,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_crossfade_shape", { regionId, curve, crossing });
 }
 
 /** Fundido entre dos canciones seguidas de un medley (0 = quitarlo). Un paso

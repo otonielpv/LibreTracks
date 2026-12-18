@@ -9,6 +9,7 @@
 //! Una sola entrada de historial (D16).
 
 use libretracks_core::crossfade::{MAX_CROSSFADE_SECONDS, MIN_CROSSFADE_SECONDS};
+use libretracks_core::crossfade_shape::{CrossfadeCurve, CrossfadeShape};
 use libretracks_core::medley::{
     crossfade_window, flows_into_next, medley_groups, normalized_medley_name,
 };
@@ -69,6 +70,57 @@ impl DesktopSession {
             Some(_) => song.regions[index].crossfade_seconds = seconds,
             None => song.regions[index].clear_crossfade(),
         }
+
+        // Idempotente: mismo valor = misma sesión = sin historial.
+        let current = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
+        let mut probe = song.clone();
+        libretracks_core::crossfade::reconcile_crossfades(current, &mut probe);
+        if &probe == current {
+            return Ok(self.snapshot());
+        }
+
+        self.persist_song_update_carrying_cues(
+            song,
+            audio,
+            AudioChangeImpact::TimelineWindow,
+            true,
+            UpdatePhase::Commit,
+        )?;
+        Ok(self.snapshot())
+    }
+}
+
+impl DesktopSession {
+    /// Pone la forma (curva y punto de cruce) del crossfade de la canción
+    /// `region_id` con la anterior. Estricto con lo que recibe (la tolerancia es
+    /// solo al leer ficheros): una curva desconocida o un cruce no finito son
+    /// un error; un cruce fuera de rango se acota. La forma por defecto deja
+    /// `None`. Un paso de deshacer; el mismo valor no deja historial.
+    pub fn set_song_crossfade_shape(
+        &mut self,
+        region_id: &str,
+        curve: &str,
+        crossing: f64,
+        audio: &AudioController,
+    ) -> Result<TransportSnapshot, DesktopError> {
+        let curve = CrossfadeCurve::from_name(curve).ok_or_else(|| {
+            DesktopError::AudioCommand(format!("curva de crossfade desconocida: {curve}"))
+        })?;
+        if !crossing.is_finite() {
+            return Err(DesktopError::AudioCommand(
+                "el cruce del crossfade debe ser un numero finito".into(),
+            ));
+        }
+        let mut song = self.structural_song()?;
+        let region = song
+            .regions
+            .iter_mut()
+            .find(|region| region.id == region_id)
+            .ok_or_else(|| DesktopError::RegionNotFound(region_id.to_string()))?;
+        if region.crossfade_seconds.is_none() {
+            return Err(DesktopError::AudioCommand("esta union no tiene crossfade".into()));
+        }
+        region.crossfade_shape = CrossfadeShape::normalized(curve, crossing);
 
         // Idempotente: mismo valor = misma sesión = sin historial.
         let current = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;

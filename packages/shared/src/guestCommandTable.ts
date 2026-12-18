@@ -278,6 +278,7 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   set_song_transition_fade: "edit",
   set_song_crossfade: "edit",
   set_song_junction: "edit",
+  set_song_crossfade_shape: "edit",
   set_song_region_info: "edit",
   delete_song_pitch_change: "edit",
   update_song_pitch_change: "edit",

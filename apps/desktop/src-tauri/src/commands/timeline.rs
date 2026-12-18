@@ -1924,6 +1924,25 @@ pub fn set_song_junction(
         .map_err(|error| error.to_string())
 }
 
+/// Pone la forma del crossfade de una canción con la anterior: curva
+/// (`equalPower`, `linear` o `sCurve`) y punto de cruce (0,25 a 0,75). Un paso
+/// de deshacer.
+#[tauri::command(async)]
+pub fn set_song_crossfade_shape(
+    region_id: String,
+    curve: String,
+    crossing: f64,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .set_song_crossfade_shape(&region_id, &curve, crossing, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
 /// Pone o quita (`name` nulo/vacío) el medley de varias canciones.
 #[tauri::command(async)]
 pub fn set_songs_medley(
