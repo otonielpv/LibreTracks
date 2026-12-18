@@ -1,4 +1,6 @@
 import type { SongRegionSummary } from "@libretracks/shared/models";
+import type { CrossfadeShape } from "@libretracks/shared/models";
+import { crossfadeGainsAt, shapeOf } from "./crossfadeCurve";
 import { crossfadeWindowRect, crossfadeWindows } from "./crossfadeWindows";
 
 /**
@@ -8,7 +10,7 @@ import { crossfadeWindowRect, crossfadeWindows } from "./crossfadeWindows";
  */
 
 /** Tramo horizontal en píxeles de pantalla. */
-export type ScreenSpan = { left: number; right: number };
+export type ScreenSpan = { left: number; right: number; shape?: CrossfadeShape };
 
 export type CurvePoint = { x: number; y: number };
 
@@ -45,7 +47,7 @@ export function crossfadeScreenWindows(
   const spans: ScreenSpan[] = [];
   for (const window of crossfadeWindows(regions)) {
     const rect = crossfadeWindowRect(window, cameraX, pixelsPerSecond, viewportWidth);
-    if (rect) spans.push({ left: rect.left, right: rect.left + rect.width });
+    if (rect) spans.push({ left: rect.left, right: rect.left + rect.width, shape: window.shape });
   }
   return spans;
 }
@@ -69,14 +71,16 @@ export function crossfadeClipMarks(
 
   const height = band.bottom - band.top;
   const segments = Math.max(1, Math.floor(steps));
+  const shape = shapeOf({ crossfadeShape: window.shape });
   const outgoing: CurvePoint[] = [];
   const incoming: CurvePoint[] = [];
   for (let index = 0; index <= segments; index += 1) {
     const x = x0 + ((x1 - x0) * index) / segments;
     // t es lineal en x: la forma de la curva se conserva al recortar.
     const t = (x - window.left) / windowWidth;
-    outgoing.push({ x, y: band.bottom - outgoingGain(t) * height });
-    incoming.push({ x, y: band.bottom - incomingGain(t) * height });
+    const gains = crossfadeGainsAt(t, shape);
+    outgoing.push({ x, y: band.bottom - gains.out * height });
+    incoming.push({ x, y: band.bottom - gains.in * height });
   }
   return { outgoing, incoming };
 }

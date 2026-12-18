@@ -162,3 +162,19 @@ describe("crossfadeOverlapMarks (solape de dos clips de la misma pista)", () => 
     ).toEqual([]);
   });
 });
+
+describe("la forma del crossfade en los clips", () => {
+  const band = { top: 0, bottom: 100 };
+  const window = { left: 0, right: 100 };
+  it("sin forma sigue el coseno de siempre", () => {
+    const marks = crossfadeClipMarks(window, { left: 0, right: 100 }, band, 4)!;
+    expect(marks.outgoing[2].y).toBeCloseTo(100 - Math.cos(Math.PI / 4) * 100, 6);
+  });
+  it("con forma lineal y cruce 0,35 las curvas cambian y se cruzan en el cruce", () => {
+    const shaped = { ...window, shape: { curve: "linear" as const, crossing: 0.35 } };
+    const marks = crossfadeClipMarks(shaped, { left: 0, right: 100 }, band, 100)!;
+    expect(marks.outgoing[35].y).toBeCloseTo(50, 6);
+    expect(marks.incoming[35].y).toBeCloseTo(50, 6);
+    expect(marks.outgoing[50].y).not.toBeCloseTo(100 - Math.cos(Math.PI / 4) * 100, 3);
+  });
+});
