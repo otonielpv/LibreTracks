@@ -25,7 +25,8 @@ import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import { activateSetlistSong } from "./setlistActivation";
 import { SetlistSongTile, type SetlistSongTileActions } from "./SetlistSongTile";
 import type { SetlistLayoutClass } from "./useSetlistLayout";
-import { crossfadeLinkSuffix } from "../crossfade/crossfadeWindows";
+import { crossfadeLinkSuffix, formatCrossfadeSeconds } from "../crossfade/crossfadeWindows";
+import { SetlistJunctionMenu } from "../crossfade/SetlistJunctionMenu";
 
 export type SetlistDragPreview = {
   targetRegionId: string | null;
@@ -58,6 +59,8 @@ type SetlistSongRowProps = Pick<
   onTransitionModeChange: (mode: AppSettings["songTransitionMode"]) => void;
   vampBetweenSongs?: boolean;
   onVampBetweenSongsChange?: (enabled: boolean) => void;
+  /** Crossfade global (Ajustes): lo que propone el menú de una unión. */
+  defaultCrossfadeSeconds?: number;
   /** Edit mode: menus always visible, «+» highlighted, «Level songs». */
   editing?: boolean;
 };
@@ -105,13 +108,17 @@ function SetlistSongRowComponent({
   onTransitionModeChange,
   vampBetweenSongs,
   onVampBetweenSongsChange,
+  defaultCrossfadeSeconds = 0,
   editing = false,
 }: SetlistSongRowProps) {
   const { t } = useTranslation();
   const { canControl, canUseFiles } = useNetworkPermissions();
   const listRef = useRef<HTMLDivElement | null>(null);
   const progressFillRef = useRef<HTMLSpanElement | null>(null);
-  const [transitionMenuOpen, setTransitionMenuOpen] = useState(false);
+  // La unión cuyo menú está abierto: el id de su canción ENTRANTE.
+  const [junctionIncomingId, setJunctionIncomingId] = useState<string | null>(null);
+  const junctionAnchorRef = useRef<HTMLButtonElement | null>(null);
+  const closeJunctionMenu = useCallback(() => setJunctionIncomingId(null), []);
   const regionIds = useMemo(() => regions.map((region) => region.id), [regions]);
   const songReorder = useSongReorder({
     itemIds: regionIds,
@@ -233,20 +240,30 @@ function SetlistSongRowComponent({
         const transitionTitle = medleyLink
           ? `${t("transport.medley.badge", { name: medleyLink })} · ${t("transport.medley.flowsAria")}${crossfadeLinkSuffix(t, region)}`
           : t("setlistView.songs.transitionTitle", { mode: transitionLabel });
+        const crossfadeSeconds = medleyLink ? region.crossfadeSeconds ?? 0 : 0;
         return (
         <Fragment key={region.id}>
           {index > 0 && !isVertical ? (
             <button
               type="button"
-              className={`lt-setlist-transition${medleyLink ? " is-medley" : vampBetweenSongs ? " has-vamp" : ""}`}
+              className={`lt-setlist-transition${crossfadeSeconds > 0 ? " is-crossfade" : medleyLink ? " is-medley" : vampBetweenSongs ? " has-vamp" : ""}${junctionIncomingId === region.id ? " is-open" : ""}`}
               disabled={!canControl}
               aria-label={transitionTitle}
+              aria-expanded={junctionIncomingId === region.id}
               title={transitionTitle}
-              onClick={() => setTransitionMenuOpen((open) => !open)}
+              onClick={(event) => {
+                junctionAnchorRef.current = event.currentTarget;
+                setJunctionIncomingId((open) => (open === region.id ? null : region.id));
+              }}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
-                {medleyLink ? "link" : transitionIcon}
+                {crossfadeSeconds > 0 ? "join_inner" : medleyLink ? "link" : transitionIcon}
               </span>
+              {crossfadeSeconds > 0 ? (
+                <span className="lt-setlist-transition-seconds">
+                  {formatCrossfadeSeconds(crossfadeSeconds)}s
+                </span>
+              ) : null}
               {vampBetweenSongs && !medleyLink ? (
                 <span className="material-symbols-outlined" aria-hidden="true">
                   all_inclusive
@@ -312,34 +329,37 @@ function SetlistSongRowComponent({
           ) : null}
         </div>
       </div> : null}
-      {transitionMenuOpen && canControl ? (
-        <div
-          className="lt-setlist-transition-menu"
-          role="dialog"
-          aria-label={t("setlistView.songs.transitionMenu")}
-        >
-          {(["instant", "fade_out"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              role="menuitemradio"
-              aria-checked={transitionMode === mode}
-              className={transitionMode === mode ? "is-active" : ""}
-              onClick={() => {
-                onTransitionModeChange(mode);
-                setTransitionMenuOpen(false);
-              }}
-            >
-              {mode === "fade_out" ? t("liveView.fadeOut") : t("liveView.cleanCut")}
-            </button>
-          ))}
-          {onVampBetweenSongsChange ? (
-            <SongGapVampToggle
-              enabled={vampBetweenSongs ?? false}
-              onChange={onVampBetweenSongsChange}
-            />
-          ) : null}
-        </div>
+      {junctionIncomingId && canControl ? (
+        <SetlistJunctionMenu
+          regions={regions}
+          incomingId={junctionIncomingId}
+          anchorRef={junctionAnchorRef}
+          defaultSeconds={defaultCrossfadeSeconds}
+          onSnapshotApplied={onSnapshotApplied}
+          onClose={closeJunctionMenu}
+          stopOptions={
+            <>
+              {(["instant", "fade_out"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={transitionMode === mode}
+                  className={transitionMode === mode ? "is-active" : ""}
+                  onClick={() => onTransitionModeChange(mode)}
+                >
+                  {mode === "fade_out" ? t("liveView.fadeOut") : t("liveView.cleanCut")}
+                </button>
+              ))}
+              {onVampBetweenSongsChange ? (
+                <SongGapVampToggle
+                  enabled={vampBetweenSongs ?? false}
+                  onChange={onVampBetweenSongsChange}
+                />
+              ) : null}
+            </>
+          }
+        />
       ) : null}
     </div>
   );

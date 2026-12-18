@@ -14,6 +14,9 @@ import {
   applyRegionHotspotBounds,
 } from "./regionHotspotBounds";
 import { reorderedSongLayout, songDragReorderIndex } from "./songDropReorder";
+import { songMoveMinStart } from "../crossfade/crossfadeWindows";
+import { applyCrossfadeDragPreview } from "../crossfade/CrossfadeDragPreview";
+import { songDropOutcome } from "../crossfade/songDropOutcome";
 
 /** Si el orden nuevo no llega (un error), la vista previa se deshace. */
 const REORDER_SETTLE_FALLBACK_MS = 1500;
@@ -134,6 +137,9 @@ export function useRegionDrag({
     /** Posición final en la lista si soltar ahora reordena (ver
      *  `songDropReorder.ts`); null = movimiento normal. */
     reorderIndex: number | null;
+    /** Rejilla del ajuste al soltar (sin los marcadores de la propia canción),
+     *  calculada una vez por arrastre: ver `commitSnappedStart`. */
+    commitTempoRegions?: ReturnType<typeof buildSongTempoRegions>;
   };
   const regionMoveDragRef = useRef<RegionMoveDrag | null>(null);
 
@@ -157,6 +163,41 @@ export function useRegionDrag({
       pixelsPerSecond,
     );
   }
+
+  // El inicio con el que se confirma el arrastre: re-ajusta a la rejilla de la
+  // canción ANTERIOR (sin los marcadores de tempo y compás de la movida, que
+  // viajan con ella y rejillarían el destino con su propio BPM) y acota a los
+  // vecinos. Lo usan el soltar y la vista previa del crossfade, para que la
+  // etiqueta diga exactamente lo que pasará. Shift no ajusta.
+  function commitSnappedStart(drag: RegionMoveDrag, start: number, shiftKey: boolean) {
+    if (!snapEnabled || shiftKey || !song) return start;
+    if (!drag.commitTempoRegions) {
+      const oldStart = drag.initialStartSeconds;
+      const oldEnd = drag.initialEndSeconds;
+      const insideMoved = (pos: number) => pos >= oldStart - 0.001 && pos < oldEnd;
+      drag.commitTempoRegions = buildSongTempoRegions({
+        ...song,
+        tempoMarkers: song.tempoMarkers.filter((m) => !insideMoved(m.startSeconds)),
+        timeSignatureMarkers: song.timeSignatureMarkers.filter((m) => !insideMoved(m.startSeconds)),
+      });
+    }
+    const livePps = livePixelsPerSecondRef.current ?? pixelsPerSecond ?? 1;
+    const snapped = snapToTimelineGrid(
+      start,
+      song.bpm,
+      song.timeSignature,
+      1,
+      livePps,
+      drag.commitTempoRegions,
+    );
+    return Math.max(drag.minStartSeconds, Math.min(snapped, drag.maxStartSeconds));
+  }
+
+  // Vista previa del crossfade al arrastrar una canción encima de la anterior
+  // (ver crossfade/CrossfadeDragPreview.tsx). La pinta TimelineCanvasPane.
+  const crossfadePreviewRef = useRef<HTMLDivElement | null>(null);
+  const hideCrossfadePreview = () =>
+    applyCrossfadeDragPreview(crossfadePreviewRef.current, null, 0, pixelsPerSecond);
 
   // Vista previa del reordenado: las demás bandas se colocan donde quedarán.
   // Escritura directa al DOM, como el resto del arrastre (sin setState).
@@ -345,15 +386,9 @@ export function useRegionDrag({
     event.preventDefault();
     event.stopPropagation();
 
-    const sorted = [...song.regions].sort(
-      (left, right) => left.startSeconds - right.startSeconds,
-    );
-    const idx = sorted.findIndex((entry) => entry.id === region.id);
-    const leftNeighbour = idx > 0 ? sorted[idx - 1] : null;
-    const rightNeighbour =
-      idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
-    const duration = region.endSeconds - region.startSeconds;
-    const minStart = leftNeighbour ? leftNeighbour.endSeconds : 0;
+    // Dentro de un medley puede montarse sobre la anterior (crossfade); si
+    // ya lo estaba, el límite NO es el final de la anterior (saltaba N s).
+    const minStart = Math.min(songMoveMinStart(region, song.regions), region.startSeconds);
     // No upper bound: moving right is always allowed. The backend
     // cascade-pushes any region that would overlap, and the user is
     // free to extend the project past its current end.
@@ -438,6 +473,14 @@ export function useRegionDrag({
       nextEnd,
       pixelsPerSecond,
     );
+    const landing =
+      drag.reorderIndex === null ? commitSnappedStart(drag, nextStart, event.shiftKey) : nextStart;
+    applyCrossfadeDragPreview(
+      crossfadePreviewRef.current,
+      drag.reorderIndex === null ? songDropOutcome(song.regions, drag.regionId, landing) : null,
+      landing,
+      pixelsPerSecond,
+    );
   }
 
   function endRegionMove(event: ReactPointerEvent<HTMLElement>) {
@@ -450,6 +493,7 @@ export function useRegionDrag({
     } catch {
       // Pointer was already released — ignore.
     }
+    hideCrossfadePreview();
 
     if (drag.reorderIndex !== null) {
       regionMoveDragRef.current = null;
@@ -484,36 +528,7 @@ export function useRegionDrag({
     // with the moved region's own BPM). This is what makes the
     // final landing align with the destination's bars/beats. Shift
     // bypasses snap entirely.
-    let finalStart = drag.previewStartSeconds;
-    if (snapEnabled && !event.shiftKey && song) {
-      const oldStart = drag.initialStartSeconds;
-      const oldEnd = drag.initialEndSeconds;
-      const insideMoved = (pos: number) =>
-        pos >= oldStart - 0.001 && pos < oldEnd;
-      const songWithoutMovedInternals: SongView = {
-        ...song,
-        tempoMarkers: song.tempoMarkers.filter(
-          (m) => !insideMoved(m.startSeconds),
-        ),
-        timeSignatureMarkers: song.timeSignatureMarkers.filter(
-          (m) => !insideMoved(m.startSeconds),
-        ),
-      };
-      const livePps =
-        livePixelsPerSecondRef.current ?? pixelsPerSecond ?? 1;
-      finalStart = snapToTimelineGrid(
-        finalStart,
-        song.bpm,
-        song.timeSignature,
-        1,
-        livePps,
-        buildSongTempoRegions(songWithoutMovedInternals),
-      );
-      finalStart = Math.max(
-        drag.minStartSeconds,
-        Math.min(finalStart, drag.maxStartSeconds),
-      );
-    }
+    const finalStart = commitSnappedStart(drag, drag.previewStartSeconds, event.shiftKey);
     const finalDelta = finalStart - drag.initialStartSeconds;
     regionMoveDragRef.current = null;
     restoreRegionHotspot(drag.regionId);
@@ -536,6 +551,8 @@ export function useRegionDrag({
     },
     restoreRegionHotspot,
     regionMoveDragRef,
+    crossfadePreviewRef,
+    hideCrossfadePreview,
     beginRegionResize,
     updateRegionResize,
     endRegionResize,

@@ -53,6 +53,22 @@ export function maxCrossfadeSeconds(
 }
 
 /**
+ * Hasta dónde puede arrastrarse `region` hacia la izquierda en la DAW: el final
+ * de la anterior menos el tope del crossfade. Soltarla encima lo crea (si no
+ * eran del mismo medley, pasan a serlo; ver `plan_song_move` en el backend).
+ * Ese tope (≤ ½ de la más corta) nunca llega al centro de la anterior, así que
+ * no choca con el umbral de reordenar.
+ */
+export function songMoveMinStart(
+  region: SongRegionSummary,
+  regions: readonly SongRegionSummary[],
+): number {
+  const outgoing = previousSong(region, regions);
+  if (!outgoing) return 0;
+  return outgoing.endSeconds - maxCrossfadeSeconds(outgoing, region);
+}
+
+/**
  * Ajusta lo escrito al rango válido: 0 = quitar; por debajo del mínimo sube al
  * mínimo; por encima del tope baja al tope.
  */
@@ -173,6 +189,11 @@ export function crossfadeWarnings(
   return warnings;
 }
 
+/** «4», «2.5», «0.75»: los segundos de un crossfade, sin ceros de más. */
+export function formatCrossfadeSeconds(seconds: number): string {
+  return Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(2).replace(/0$/, "");
+}
+
 /**
  * Sufijo del indicador de unión en Setlist, Live y Compacta: « · Crossfade 4 s»
  * si la entrante tiene crossfade, vacío si no.
@@ -183,6 +204,6 @@ export function crossfadeLinkSuffix(
 ): string {
   const seconds = incoming?.crossfadeSeconds ?? 0;
   if (!(seconds > 0)) return "";
-  const text = Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(2).replace(/0$/, "");
+  const text = formatCrossfadeSeconds(seconds);
   return ` · ${t("transport.medley.crossfadeBadge", { seconds: text })}`;
 }

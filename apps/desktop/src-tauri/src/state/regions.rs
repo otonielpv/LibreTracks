@@ -560,199 +560,21 @@ impl DesktopSession {
         delta_seconds: f64,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
-        let mut song = self.structural_song()?;
-
         if !delta_seconds.is_finite() {
             return Err(DesktopError::AudioCommand(
                 "delta_seconds must be a finite number".into(),
             ));
         }
-
-        let existing_region = song
-            .regions
-            .iter()
-            .find(|region| region.id == region_id)
-            .cloned()
-            .ok_or_else(|| DesktopError::RegionNotFound(region_id.to_string()))?;
-
-        let old_start = existing_region.start_seconds;
-        let old_end = existing_region.end_seconds;
-        let new_start = old_start + delta_seconds;
-        let new_end = old_end + delta_seconds;
-
-        if new_start < 0.0 {
-            return Err(DesktopError::AudioCommand(
-                "no se puede mover la canción antes del inicio del proyecto".into(),
-            ));
-        }
-
-        // Collision policy is asymmetric:
-        //
-        //   * Moving RIGHT into a following region: cascade-push the
-        //     following regions to the right by the amount needed to
-        //     resolve the overlap. realign_regions_after_warp_tempo_change
-        //     later re-snaps each one to its bar.1, so the cascade
-        //     converges to a clean bar-aligned arrangement.
-        //
-        //   * Moving LEFT into a preceding region: bounce the operation.
-        //     There is no symmetric "push left" because doing so could
-        //     push the predecessor before t=0 and silently swallow
-        //     audio. The user can move the predecessors first.
-        //
-        // EDGE_EPS lets back-to-back boundaries (end == start) count as
-        // touching, not overlapping.
-        const EDGE_EPS: f64 = 1e-4;
-        if delta_seconds < 0.0 {
-            for other in &song.regions {
-                if other.id == existing_region.id {
-                    continue;
-                }
-                // Pure interval overlap between the region's NEW span
-                // and the other region. The old code also required
-                // `other.start_seconds < old_start`, which bounced
-                // perfectly legal moves: dragging a song leftwards
-                // into a gap left by a song that has since moved away
-                // still counts every region that merely started
-                // before the drag began, even when the new span
-                // touches nothing.
-                let overlaps = new_start < other.end_seconds - EDGE_EPS
-                    && new_end > other.start_seconds + EDGE_EPS;
-                if overlaps {
-                    return Err(DesktopError::AudioCommand(format!(
-                        "no se puede mover la canción ahí: solaparía con '{}'",
-                        other.name,
-                    )));
-                }
+        // El delta llega en la forma de trabajo (con crossfades solapados);
+        // aquí se trabaja sobre la de fichero (ver `plan_song_move`).
+        let delta_seconds = match self.plan_song_move(region_id, delta_seconds)? {
+            super::song_crossfade::SongMovePlan::Junction { previous_id, seconds } => {
+                return self.glue_junction(region_id, &previous_id, seconds, audio);
             }
-        }
-
-        // Cascade-push following regions only where the moved region's
-        // NEW span actually lands on top of them. The test is a real
-        // interval overlap ([new_start, new_end] vs the other region),
-        // not "does the move reach past this region's start": a song
-        // dropped into free space beyond its neighbours flies over
-        // them without disturbing them, which is what makes "drop song
-        // 3 beyond song 4" leave song 4 where it was.
-        //
-        // Only the FIRST region the new span collides with matters:
-        // pushing from its start with shift_song_suffix translates it
-        // and everything after it by the same delta, so the spacing
-        // the user arranged between the trailing songs is preserved.
-        //
-        // shift_song_suffix moves regions/clips/markers from anchor
-        // onward. It runs BEFORE the moved song's content is translated:
-        // the region and its content are still at their OLD position, all
-        // before the anchor, so nothing of the moved song is touched.
-        // Translating first left the content that lands past the anchor to
-        // be pushed a second time: clips spanning the boundary and markers
-        // crossing the neighbour's ("markers are out of order").
-        if delta_seconds > 0.0 {
-            let first_collision = song
-                .regions
-                .iter()
-                .filter(|other| other.id != existing_region.id)
-                .filter(|other| other.start_seconds > old_start)
-                .filter(|other| {
-                    new_start < other.end_seconds - EDGE_EPS
-                        && new_end > other.start_seconds + EDGE_EPS
-                })
-                .min_by(|left, right| {
-                    left.start_seconds
-                        .partial_cmp(&right.start_seconds)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .map(|other| other.start_seconds);
-            if let Some(anchor) = first_collision {
-                shift_song_suffix(&mut song, anchor, new_end - anchor + EDGE_EPS);
-            }
-        }
-
-        // Translate everything that lived inside the old region by
-        // the same offset: clips by timeline_start, markers by
-        // start_seconds. We treat "inside" with a 1ms tolerance on
-        // the left edge so markers placed exactly at start move with
-        // the song (typical case: the per-song tempo marker the
-        // importer pins at the region start).
-        let inside_old = |pos: f64| pos >= old_start - 0.001 && pos < old_end;
-
-        for clip in &mut song.clips {
-            if inside_old(clip.timeline_start_seconds) {
-                clip.timeline_start_seconds =
-                    (clip.timeline_start_seconds + delta_seconds).max(0.0);
-            }
-        }
-        // Video and MIDI clips travel with their song exactly like audio ones.
-        for clip in &mut song.video_clips {
-            if inside_old(clip.timeline_start_seconds) {
-                clip.timeline_start_seconds =
-                    (clip.timeline_start_seconds + delta_seconds).max(0.0);
-            }
-        }
-        for clip in &mut song.midi_clips {
-            if inside_old(clip.timeline_start_seconds) {
-                clip.timeline_start_seconds =
-                    (clip.timeline_start_seconds + delta_seconds).max(0.0);
-            }
-        }
-        for marker in &mut song.tempo_markers {
-            if inside_old(marker.start_seconds) {
-                marker.start_seconds = (marker.start_seconds + delta_seconds).max(0.0);
-            }
-        }
-        for marker in &mut song.section_markers {
-            if inside_old(marker.start_seconds) {
-                marker.start_seconds = (marker.start_seconds + delta_seconds).max(0.0);
-            }
-        }
-        for marker in &mut song.time_signature_markers {
-            if inside_old(marker.start_seconds) {
-                marker.start_seconds = (marker.start_seconds + delta_seconds).max(0.0);
-            }
-        }
-
-        let updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, 
-            drum_loop: existing_region.drum_loop.clone(),
-            lyrics: existing_region.lyrics.clone(),
-            id: existing_region.id.clone(),
-            name: existing_region.name.clone(),
-            start_seconds: new_start,
-            end_seconds: new_end,
-            transpose_semitones: existing_region.transpose_semitones,
-            key: existing_region.key.clone(),
-            warp_enabled: existing_region.warp_enabled,
-            warp_source_bpm: existing_region.warp_source_bpm,
-            master: existing_region.master.clone(),
-            compact_column_width_rem: existing_region.compact_column_width_rem,
-            structure: existing_region.structure.clone(),
-            chart: existing_region.chart.clone(),
-            cover_image: existing_region.cover_image.clone(),
-            voice_guide_count_style: existing_region.voice_guide_count_style,
-            // Relativos al inicio: viajan con la canción sin tocarlos.
-            key_changes: existing_region.key_changes.clone(),
-            pitch_changes: existing_region.pitch_changes.clone(),
-            medley: existing_region.medley.clone(),
+            super::song_crossfade::SongMovePlan::Move { file_delta } => file_delta,
         };
-
-        // Same rebuild flow as update_song_region: drop the old copy
-        // then push the new one through replace_song_region_range so
-        // the regions list stays sorted and consistent.
-        song.regions
-            .retain(|region| region.id != existing_region.id);
-        replace_song_region_range(&mut song, updated_region);
-        sort_song_regions(&mut song.regions);
-
-        // Snap every region AFTER the moved one to the next downbeat
-        // following its predecessor's end. We don't rely on the
-        // "boundary was downbeat-aligned before" check from the
-        // generic realign helper, because the cascade-push above can
-        // displace successors by non-bar amounts (EDGE_EPS, or by
-        // arbitrary deltas if the move's delta wasn't bar-quantised
-        // — which the frontend allows). Unconditionally snapping the
-        // tail to bar.1 matches the user expectation that "each song
-        // sits on its own downbeat" after any move.
-        snap_regions_after_to_downbeats(&mut song, &existing_region.id);
-
-        refresh_song_duration(&mut song);
+        let mut song = self.structural_song()?;
+        translate_song_region(&mut song, region_id, delta_seconds)?;
         audio.update_live_song_regions(&song)?;
         // TimelineWindow, no StructureRebuild.
         //
@@ -2019,4 +1841,214 @@ impl DesktopSession {
 
         Ok(self.snapshot())
     }
+}
+
+/// Traslada una canción entera `delta_seconds` sobre la forma de FICHERO:
+/// región, clips, marcas y el empuje en cascada de las siguientes. Es el
+/// cuerpo de `move_song_region`; lo reutiliza el pegado con crossfade
+/// (`song_crossfade::glue_junction`) para que todo sea un solo deshacer.
+pub(super) fn translate_song_region(
+    song: &mut Song,
+    region_id: &str,
+    delta_seconds: f64,
+) -> Result<(), DesktopError> {
+    let existing_region = song
+        .regions
+        .iter()
+        .find(|region| region.id == region_id)
+        .cloned()
+        .ok_or_else(|| DesktopError::RegionNotFound(region_id.to_string()))?;
+
+    let old_start = existing_region.start_seconds;
+    let old_end = existing_region.end_seconds;
+    let new_start = old_start + delta_seconds;
+    let new_end = old_end + delta_seconds;
+
+    if new_start < 0.0 {
+        return Err(DesktopError::AudioCommand(
+            "no se puede mover la canción antes del inicio del proyecto".into(),
+        ));
+    }
+
+    // Collision policy is asymmetric:
+    //
+    //   * Moving RIGHT into a following region: cascade-push the
+    //     following regions to the right by the amount needed to
+    //     resolve the overlap. realign_regions_after_warp_tempo_change
+    //     later re-snaps each one to its bar.1, so the cascade
+    //     converges to a clean bar-aligned arrangement.
+    //
+    //   * Moving LEFT into a preceding region: bounce the operation.
+    //     There is no symmetric "push left" because doing so could
+    //     push the predecessor before t=0 and silently swallow
+    //     audio. The user can move the predecessors first.
+    //
+    // EDGE_EPS lets back-to-back boundaries (end == start) count as
+    // touching, not overlapping.
+    const EDGE_EPS: f64 = 1e-4;
+    if delta_seconds < 0.0 {
+        for other in &song.regions {
+            if other.id == existing_region.id {
+                continue;
+            }
+            // Pure interval overlap between the region's NEW span
+            // and the other region. The old code also required
+            // `other.start_seconds < old_start`, which bounced
+            // perfectly legal moves: dragging a song leftwards
+            // into a gap left by a song that has since moved away
+            // still counts every region that merely started
+            // before the drag began, even when the new span
+            // touches nothing.
+            let overlaps = new_start < other.end_seconds - EDGE_EPS
+                && new_end > other.start_seconds + EDGE_EPS;
+            if overlaps {
+                return Err(DesktopError::AudioCommand(format!(
+                    "no se puede mover la canción ahí: solaparía con '{}'",
+                    other.name,
+                )));
+            }
+        }
+    }
+
+    // Cascade-push following regions only where the moved region's
+    // NEW span actually lands on top of them. The test is a real
+    // interval overlap ([new_start, new_end] vs the other region),
+    // not "does the move reach past this region's start": a song
+    // dropped into free space beyond its neighbours flies over
+    // them without disturbing them, which is what makes "drop song
+    // 3 beyond song 4" leave song 4 where it was.
+    //
+    // Only the FIRST region the new span collides with matters:
+    // pushing from its start with shift_song_suffix translates it
+    // and everything after it by the same delta, so the spacing
+    // the user arranged between the trailing songs is preserved.
+    //
+    // shift_song_suffix moves regions/clips/markers from anchor
+    // onward. It runs BEFORE the moved song's content is translated:
+    // the region and its content are still at their OLD position, all
+    // before the anchor, so nothing of the moved song is touched.
+    // Translating first left the content that lands past the anchor to
+    // be pushed a second time: clips spanning the boundary and markers
+    // crossing the neighbour's ("markers are out of order").
+    if delta_seconds > 0.0 {
+        let first_collision = song
+            .regions
+            .iter()
+            .filter(|other| other.id != existing_region.id)
+            .filter(|other| other.start_seconds > old_start)
+            .filter(|other| {
+                new_start < other.end_seconds - EDGE_EPS
+                    && new_end > other.start_seconds + EDGE_EPS
+            })
+            .min_by(|left, right| {
+                left.start_seconds
+                    .partial_cmp(&right.start_seconds)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|other| other.start_seconds);
+        if let Some(anchor) = first_collision {
+            // La siguiente estaba pegada y con crossfade (forma de
+            // fichero): viaja con la movida, pegada, y lo conserva. Con el
+            // margen de siempre quedaba un hueco que lo quitaba y la
+            // entrante saltaba sus `N` segundos.
+            let glued_crossfade = song.regions.iter().any(|other| {
+                other.start_seconds == anchor
+                    && other.crossfade_seconds.is_some()
+                    && (anchor - old_end).abs() <= EDGE_EPS
+            });
+            let push = if glued_crossfade {
+                new_end - anchor
+            } else {
+                new_end - anchor + EDGE_EPS
+            };
+            shift_song_suffix(song, anchor, push);
+        }
+    }
+
+    // Translate everything that lived inside the old region by
+    // the same offset: clips by timeline_start, markers by
+    // start_seconds. We treat "inside" with a 1ms tolerance on
+    // the left edge so markers placed exactly at start move with
+    // the song (typical case: the per-song tempo marker the
+    // importer pins at the region start).
+    let inside_old = |pos: f64| pos >= old_start - 0.001 && pos < old_end;
+
+    for clip in &mut song.clips {
+        if inside_old(clip.timeline_start_seconds) {
+            clip.timeline_start_seconds =
+                (clip.timeline_start_seconds + delta_seconds).max(0.0);
+        }
+    }
+    // Video and MIDI clips travel with their song exactly like audio ones.
+    for clip in &mut song.video_clips {
+        if inside_old(clip.timeline_start_seconds) {
+            clip.timeline_start_seconds =
+                (clip.timeline_start_seconds + delta_seconds).max(0.0);
+        }
+    }
+    for clip in &mut song.midi_clips {
+        if inside_old(clip.timeline_start_seconds) {
+            clip.timeline_start_seconds =
+                (clip.timeline_start_seconds + delta_seconds).max(0.0);
+        }
+    }
+    for marker in &mut song.tempo_markers {
+        if inside_old(marker.start_seconds) {
+            marker.start_seconds = (marker.start_seconds + delta_seconds).max(0.0);
+        }
+    }
+    for marker in &mut song.section_markers {
+        if inside_old(marker.start_seconds) {
+            marker.start_seconds = (marker.start_seconds + delta_seconds).max(0.0);
+        }
+    }
+    for marker in &mut song.time_signature_markers {
+        if inside_old(marker.start_seconds) {
+            marker.start_seconds = (marker.start_seconds + delta_seconds).max(0.0);
+        }
+    }
+
+    let updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, 
+        drum_loop: existing_region.drum_loop.clone(),
+        lyrics: existing_region.lyrics.clone(),
+        id: existing_region.id.clone(),
+        name: existing_region.name.clone(),
+        start_seconds: new_start,
+        end_seconds: new_end,
+        transpose_semitones: existing_region.transpose_semitones,
+        key: existing_region.key.clone(),
+        warp_enabled: existing_region.warp_enabled,
+        warp_source_bpm: existing_region.warp_source_bpm,
+        master: existing_region.master.clone(),
+        compact_column_width_rem: existing_region.compact_column_width_rem,
+        structure: existing_region.structure.clone(),
+        chart: existing_region.chart.clone(),
+        cover_image: existing_region.cover_image.clone(),
+        voice_guide_count_style: existing_region.voice_guide_count_style,
+        // Relativos al inicio: viajan con la canción sin tocarlos.
+        key_changes: existing_region.key_changes.clone(),
+        pitch_changes: existing_region.pitch_changes.clone(),
+        medley: existing_region.medley.clone(),
+    };
+
+    // Same rebuild flow as update_song_region: drop the old copy
+    // then push the new one through replace_song_region_range so
+    // the regions list stays sorted and consistent.
+    song.regions
+        .retain(|region| region.id != existing_region.id);
+    replace_song_region_range(song, updated_region);
+    sort_song_regions(&mut song.regions);
+
+    // Snap every region AFTER the moved one to the next downbeat
+    // following its predecessor's end. We don't rely on the
+    // "boundary was downbeat-aligned before" check from the
+    // generic realign helper, because the cascade-push above can
+    // displace successors by non-bar amounts (EDGE_EPS, or by
+    // arbitrary deltas if the move's delta wasn't bar-quantised
+    // — which the frontend allows). Unconditionally snapping the
+    // tail to bar.1 matches the user expectation that "each song
+    // sits on its own downbeat" after any move.
+    snap_regions_after_to_downbeats(song, &existing_region.id);
+    refresh_song_duration(song);
+    Ok(())
 }

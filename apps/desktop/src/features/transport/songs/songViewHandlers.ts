@@ -25,6 +25,7 @@ import {
   updateSongRegion,
   updateSongRegionMasterGain,
 } from "../desktopApi";
+import { crossfadeMoveStatus, crossfadeReorderStatus } from "../crossfade/crossfadeEditStatus";
 import { resolveNativeAudioImportPayloads } from "../helpers";
 import { isAcceptedDroppedFileName } from "../library/dragDrop";
 import { skippedImportsMessage } from "../library/importPipeline";
@@ -372,16 +373,21 @@ export function createSongViewHandlers(getDeps: () => SongViewHandlerDeps) {
    * by `deltaSeconds` in one atomic snapshot and one undo entry. */
   function moveSong(regionId: string, deltaSeconds: number) {
     const deps = getDeps();
-    void deps.runAction(async () =>
-      deps.applyPlaybackSnapshot(await moveSongRegion(regionId, deltaSeconds)),
-    );
+    // Soltarla encima de la anterior pone (o quita) un crossfade: se dice.
+    const status = crossfadeMoveStatus(deps.t, deps.getSong()?.regions ?? [], regionId, deltaSeconds);
+    void deps.runAction(async () => {
+      deps.applyPlaybackSnapshot(await moveSongRegion(regionId, deltaSeconds));
+      if (status) deps.setStatus(status);
+    });
   }
 
   function reorderSong(regionId: string, targetIndex: number) {
     const deps = getDeps();
-    void deps.runAction(async () =>
-      deps.applyPlaybackSnapshot(await reorderSongRegion(regionId, targetIndex)),
-    );
+    const status = crossfadeReorderStatus(deps.t, deps.getSong()?.regions ?? [], regionId, targetIndex);
+    void deps.runAction(async () => {
+      deps.applyPlaybackSnapshot(await reorderSongRegion(regionId, targetIndex));
+      if (status) deps.setStatus(status);
+    });
   }
 
   function setSongChart(regionId: string, chart: SongChart | null) {

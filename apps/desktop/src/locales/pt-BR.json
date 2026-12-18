@@ -549,6 +549,12 @@
     "remove": "Remover"
   },
   "transport": {
+    "crossfadePreview": {
+      "crossfade": "Crossfade",
+      "join": "Unir ao medley · crossfade",
+      "glue": "Colar",
+      "max": "(máx.)"
+    },
     "guidePrompt": {
       "title": "Falta a faixa guia",
       "body": "Com \"Só nos saltos\" a guia da sua sequência fica muda enquanto a voz anuncia um salto. Estas músicas não têm nenhuma faixa chamada \"Guide\", \"Guía\" ou \"Cue\". Escolha qual é a guia:",
@@ -1756,6 +1762,8 @@
       "crossfadeRemoved": "Fade entre «{{name}}» e «{{next}}» removido.",
       "crossfadeOverlapSet": "Crossfade de {{seconds}} s entre «{{name}}» e «{{next}}».",
       "crossfadeOverlapRemoved": "Crossfade entre «{{name}}» e «{{next}}» removido.",
+      "crossfadeMedleyJoined": "«{{next}}» entra no medley de «{{name}}» com um crossfade de {{seconds}} s.",
+      "crossfadeReorderDropped": "Crossfade removido ao reordenar ({{count}}): {{joins}}.",
       "crossfadeRecovered": "{{count}} crossfade(s) removido(s) por uma versão anterior foram recuperados.",
       "crossfadeDropped": "{{count}} crossfade(s) não puderam ser recuperados: {{joins}}.",
       "crossfadeRecoveryDismiss": "Entendi",
@@ -3452,7 +3460,18 @@
       "importPackage": "Importar música (.ltpkg)",
       "transitionTitle": "Transição entre músicas: {{mode}}",
       "levelSongs": "Nivelar músicas",
-      "transitionMenu": "Transição entre músicas"
+      "transitionMenu": "Transição entre músicas",
+      "junction": {
+        "title": "Junção de «{{from}}» para «{{to}}»",
+        "stop": "Parar",
+        "stopHint": "Ao acabar a música, como entre músicas soltas:",
+        "medley": "Seguir (medley)",
+        "crossfade": "Crossfade",
+        "less": "Crossfade mais curto",
+        "more": "Crossfade mais longo",
+        "close": "Fechar",
+        "noRoom": "Estas músicas são curtas demais para um crossfade."
+      }
     },
     "dock": {
       "show": "Mostrar botões",

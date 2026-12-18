@@ -549,6 +549,12 @@
     "remove": "Remove"
   },
   "transport": {
+    "crossfadePreview": {
+      "crossfade": "Crossfade",
+      "join": "Join medley · crossfade",
+      "glue": "Butt together",
+      "max": "(max)"
+    },
     "guidePrompt": {
       "title": "Guide track missing",
       "body": "With \"Only on jumps\" your sequence's guide is muted while the voice announces a jump. These songs have no track named \"Guide\", \"Guía\" or \"Cue\". Choose which one is the guide:",
@@ -1753,6 +1759,8 @@
       "crossfadeRemoved": "Fade between “{{name}}” and “{{next}}” removed.",
       "crossfadeOverlapSet": "{{seconds}} s crossfade between “{{name}}” and “{{next}}”.",
       "crossfadeOverlapRemoved": "Crossfade between “{{name}}” and “{{next}}” removed.",
+      "crossfadeMedleyJoined": "“{{next}}” joins the medley of “{{name}}” with a {{seconds}} s crossfade.",
+      "crossfadeReorderDropped": "Crossfade removed by reordering ({{count}}): {{joins}}.",
       "crossfadeRecovered": "{{count}} crossfade(s) that an older version had removed were recovered.",
       "crossfadeDropped": "{{count}} crossfade(s) could not be recovered: {{joins}}.",
       "crossfadeRecoveryDismiss": "Got it",
@@ -3449,7 +3457,18 @@
       "importPackage": "Import song (.ltpkg)",
       "transitionTitle": "Transition between songs: {{mode}}",
       "levelSongs": "Level songs",
-      "transitionMenu": "Transition between songs"
+      "transitionMenu": "Transition between songs",
+      "junction": {
+        "title": "Junction from “{{from}}” to “{{to}}”",
+        "stop": "Stop",
+        "stopHint": "When the song ends, as between loose songs:",
+        "medley": "Continue (medley)",
+        "crossfade": "Crossfade",
+        "less": "Shorter crossfade",
+        "more": "Longer crossfade",
+        "close": "Close",
+        "noRoom": "These songs are too short for a crossfade."
+      }
     },
     "dock": {
       "show": "Show buttons",

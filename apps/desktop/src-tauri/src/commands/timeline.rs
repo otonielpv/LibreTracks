@@ -1905,6 +1905,25 @@ pub fn set_song_crossfade(
         .map_err(|error| error.to_string())
 }
 
+/// La unión antes de `region_id` desde el Setlist: `mode` es "stop" (parte
+/// el medley), "medley" (pega y enlaza) o "crossfade" (igual, con `seconds`).
+/// Un paso de deshacer.
+#[tauri::command(async)]
+pub fn set_song_junction(
+    region_id: String,
+    mode: String,
+    seconds: Option<f64>,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    session
+        .set_song_junction(&region_id, &mode, seconds, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
 /// Pone o quita (`name` nulo/vacío) el medley de varias canciones.
 #[tauri::command(async)]
 pub fn set_songs_medley(

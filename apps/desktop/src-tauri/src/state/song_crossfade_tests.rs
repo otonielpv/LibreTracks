@@ -231,3 +231,222 @@ fn a_clip_of_the_incoming_song_dropped_in_the_window_fits_its_own_region() {
     assert_eq!(song.regions.iter().find(|r| r.id == "r3").unwrap().end_seconds, 44.0);
     assert_eq!(song.regions.iter().find(|r| r.id == "r2").unwrap().end_seconds, 40.0);
 }
+
+// --- Arrastrar canciones con crossfade (el delta llega en la forma de TRABAJO) ---
+
+fn crossfade_of(song: &Song, id: &str) -> Option<f64> {
+    song.regions.iter().find(|r| r.id == id).unwrap().crossfade_seconds
+}
+
+#[test]
+fn dragging_the_incoming_song_past_the_window_lands_where_it_was_dropped() {
+    let audio = AudioController::default();
+    let mut s = session();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    // Se ve en 36; se suelta en 42 (2 s de hueco tras r2, que acaba en 40).
+    s.move_song_region("r3", 6.0, &audio).expect("move");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(42.0));
+    assert_eq!(crossfade_of(&song, "r3"), None);
+    assert_saveable(&s, "drag past window");
+}
+
+#[test]
+fn dragging_the_incoming_song_inside_the_window_changes_the_crossfade() {
+    let audio = AudioController::default();
+    let mut s = session();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    let depth = s.undo_stack.len();
+    let before = song_of(&s);
+    // 36 → 38: solapa 2 s con r2.
+    s.move_song_region("r3", 2.0, &audio).expect("shrink");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(38.0));
+    assert_eq!(crossfade_of(&song, "r3"), Some(2.0));
+    assert_eq!(s.undo_stack.len(), depth + 1, "un solo deshacer");
+    // 38 → 37: solapa 3 s.
+    s.move_song_region("r3", -1.0, &audio).expect("grow");
+    assert_eq!(crossfade_of(&song_of(&s), "r3"), Some(3.0));
+    assert_saveable(&s, "drag inside window");
+    s.undo_action(&audio).unwrap();
+    s.undo_action(&audio).unwrap();
+    assert_eq!(song_of(&s), before);
+}
+
+#[test]
+fn dragging_a_medley_song_over_the_previous_one_creates_a_crossfade() {
+    let audio = AudioController::default();
+    let mut s = session();
+    // r3 pegada a r2 (40), sin crossfade; se suelta 3 s encima de r2.
+    s.move_song_region("r3", -3.0, &audio).expect("overlap");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(37.0));
+    assert_eq!(crossfade_of(&song, "r3"), Some(3.0));
+    // Más allá del tope (½ · 8 s = 4 s): se queda en el tope.
+    s.move_song_region("r3", -5.0, &audio).expect("clamp");
+    let song = song_of(&s);
+    assert_eq!(crossfade_of(&song, "r3"), Some(4.0));
+    assert_eq!(frames(start(&song, "r3")), frames(36.0));
+    assert_saveable(&s, "drag over");
+}
+
+#[test]
+fn dragging_back_to_the_edge_or_under_the_minimum_glues_the_songs() {
+    let audio = AudioController::default();
+    let mut s = session();
+    s.set_song_crossfade("r3", Some(2.0), &audio).unwrap();
+    // 38 → 39,8: solaparía 0,2 s, menos del mínimo: quedan pegadas.
+    s.move_song_region("r3", 1.8, &audio).expect("tiny");
+    let song = song_of(&s);
+    assert_eq!(crossfade_of(&song, "r3"), None);
+    assert_eq!(frames(start(&song, "r3")), frames(40.0));
+    // Y exactamente al borde, igual.
+    let mut s = session();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    s.move_song_region("r3", 4.0, &audio).expect("edge");
+    let song = song_of(&s);
+    assert_eq!(crossfade_of(&song, "r3"), None);
+    assert_eq!(frames(start(&song, "r3")), frames(40.0));
+}
+
+#[test]
+fn dragging_the_outgoing_song_carries_the_incoming_one_with_its_crossfade() {
+    let audio = AudioController::default();
+    let mut s = session();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    // r2 8 → 10: r3 (36) se va a 38 y conserva el crossfade.
+    s.move_song_region("r2", 2.0, &audio).expect("move outgoing");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r2")), frames(10.0));
+    assert_eq!(frames(start(&song, "r3")), frames(38.0));
+    assert_eq!(crossfade_of(&song, "r3"), Some(4.0));
+    assert_saveable(&s, "carry");
+}
+
+fn medley_of(song: &Song, id: &str) -> Option<String> {
+    song.regions.iter().find(|r| r.id == id).unwrap().medley.clone()
+}
+
+#[test]
+fn dragging_a_loose_song_over_the_previous_one_makes_a_medley_with_a_crossfade() {
+    let audio = AudioController::default();
+    // Sin medleys: r1 0–8, r2 8–40, r3 40–48.
+    let mut s = session_with(base_song(), base_cues());
+    let before = song_of(&s);
+    s.move_song_region("r2", -3.0, &audio).expect("join");
+    let song = song_of(&s);
+    assert_eq!(medley_of(&song, "r1").as_deref(), Some("Medley"));
+    assert_eq!(medley_of(&song, "r2").as_deref(), Some("Medley"));
+    assert_eq!(medley_of(&song, "r3"), None);
+    assert_eq!(crossfade_of(&song, "r2"), Some(3.0));
+    assert_eq!(frames(start(&song, "r2")), frames(5.0));
+    assert_saveable(&s, "join");
+    s.undo_action(&audio).unwrap();
+    assert_eq!(song_of(&s), before, "un solo deshacer");
+}
+
+#[test]
+fn a_loose_song_dropped_over_a_medley_joins_it_and_a_tiny_overlap_only_glues() {
+    let audio = AudioController::default();
+    // r2+r3 son «M»; r1 suelta. Se suelta r2 encima de r1.
+    let mut s = session();
+    s.move_song_region("r2", -2.0, &audio).expect("join");
+    let song = song_of(&s);
+    // r2 ya era de «M»: r1 se une a «M» y r3 sigue en él.
+    for id in ["r1", "r2", "r3"] {
+        assert_eq!(medley_of(&song, id).as_deref(), Some("M"), "{id}");
+    }
+    assert_eq!(crossfade_of(&song, "r2"), Some(2.0));
+    assert_saveable(&s, "join existing");
+
+    // Montarla menos del mínimo solo la pega, sin medley.
+    let mut s = session_with(base_song(), base_cues());
+    s.move_song_region("r3", 4.0, &audio).unwrap(); // r3 a 44, hueco de 4 s
+    s.move_song_region("r3", -4.2, &audio).expect("glue");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(40.0));
+    assert_eq!(medley_of(&song, "r3"), None);
+    assert_eq!(crossfade_of(&song, "r3"), None);
+}
+
+#[test]
+fn splitting_a_medley_at_a_junction_is_one_undo_and_drops_its_crossfade() {
+    let audio = AudioController::default();
+    let mut s = session();
+    s.set_song_crossfade("r3", Some(4.0), &audio).unwrap();
+    let before = song_of(&s);
+    s.set_song_junction("r3", "stop", None, &audio).expect("split");
+    let song = song_of(&s);
+    // r2 y r3 quedan solas: ninguna lleva medley; r3 vuelve a 40.
+    assert_eq!(medley_of(&song, "r2"), None);
+    assert_eq!(medley_of(&song, "r3"), None);
+    assert_eq!(crossfade_of(&song, "r3"), None);
+    assert_eq!(frames(start(&song, "r3")), frames(40.0));
+    assert_saveable(&s, "split");
+    s.undo_action(&audio).unwrap();
+    assert_eq!(song_of(&s), before);
+    // La primera del medley o una suelta: nada que partir.
+    let depth = s.undo_stack.len();
+    s.set_song_junction("r2", "stop", None, &audio).unwrap();
+    assert_eq!(s.undo_stack.len(), depth);
+}
+
+// --- Con hueco entre las dos canciones (lo normal en el Setlist) ---
+
+#[test]
+fn dropping_a_loose_song_over_the_previous_one_across_a_gap_glues_and_crossfades() {
+    let audio = AudioController::default();
+    let mut s = session_with(base_song(), base_cues());
+    s.move_song_region("r3", 4.0, &audio).unwrap(); // r3 a 44
+    s.move_song_region("r3", -7.0, &audio).expect("drop over");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(37.0));
+    assert_eq!(crossfade_of(&song, "r3"), Some(3.0));
+    assert_eq!(medley_of(&song, "r2").as_deref(), Some("Medley"));
+    assert_eq!(medley_of(&song, "r3").as_deref(), Some("Medley"));
+    assert_saveable(&s, "gap join");
+}
+
+#[test]
+fn dropping_a_medley_song_over_or_at_the_edge_across_a_gap() {
+    let audio = AudioController::default();
+    let mut s = session();
+    s.move_song_region("r3", 4.0, &audio).unwrap(); // r3 a 44, hueco
+    s.move_song_region("r3", -7.0, &audio).expect("drop over");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(37.0));
+    assert_eq!(crossfade_of(&song, "r3"), Some(3.0));
+
+    let mut s = session();
+    s.move_song_region("r3", 4.0, &audio).unwrap();
+    s.move_song_region("r3", -4.0, &audio).expect("edge");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(40.0));
+    assert_eq!(crossfade_of(&song, "r3"), None);
+}
+
+#[test]
+fn a_junction_set_from_the_setlist_closes_the_gap_in_one_undo() {
+    let audio = AudioController::default();
+    let mut s = session_with(base_song(), base_cues());
+    s.move_song_region("r3", 4.0, &audio).unwrap(); // r3 a 44
+    let before = song_of(&s);
+    let depth = s.undo_stack.len();
+    s.set_song_junction("r3", "medley", None, &audio).expect("medley");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(40.0));
+    assert_eq!(medley_of(&song, "r3").as_deref(), Some("Medley"));
+    assert_eq!(s.undo_stack.len(), depth + 1);
+    s.set_song_junction("r3", "crossfade", Some(4.0), &audio).expect("crossfade");
+    let song = song_of(&s);
+    assert_eq!(frames(start(&song, "r3")), frames(36.0));
+    assert_eq!(crossfade_of(&song, "r3"), Some(4.0));
+    // Fuera de rango se acota; un modo desconocido es un error.
+    s.set_song_junction("r3", "crossfade", Some(99.0), &audio).unwrap();
+    assert_eq!(crossfade_of(&song_of(&s), "r3"), Some(4.0));
+    assert!(s.set_song_junction("r3", "nope", None, &audio).is_err());
+    assert_saveable(&s, "junction");
+    s.undo_action(&audio).unwrap();
+    s.undo_action(&audio).unwrap();
+    assert_eq!(song_of(&s), before);
+}

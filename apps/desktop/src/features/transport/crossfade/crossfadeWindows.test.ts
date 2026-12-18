@@ -8,6 +8,7 @@ import {
   crossfadeWindows,
   maxCrossfadeSeconds,
   outgoingMarkersInWindow,
+  songMoveMinStart,
   tempoMismatch,
   windowLongerThanFinalSection,
 } from "./crossfadeWindows";
@@ -110,5 +111,22 @@ describe("avisos del crossfade", () => {
     const warnings = crossfadeWarnings(song(120), out, inc, 4, [marker("m1", 37)]);
     expect(warnings.map((w) => w.kind)).toEqual(["tempo", "markers", "finalSection"]);
     expect(crossfadeWarnings(song(100), out, inc, 4, [marker("m1", 10)])).toEqual([]);
+  });
+});
+
+describe("arrastrar una canción en la DAW", () => {
+  it("dentro de un medley puede montarse sobre la anterior hasta el tope del crossfade", () => {
+    const regions = [
+      region("a", 0, 40, { flowsIntoNext: true }),
+      region("b", 36, 44, { crossfadeSeconds: 4 }),
+    ];
+    // Tope = ½ · 8 s; el límite queda en 36, no en 40 (antes saltaba 4 s).
+    expect(songMoveMinStart(regions[1], regions)).toBe(36);
+  });
+
+  it("fuera de un medley también: montarla crea el medley con crossfade", () => {
+    const regions = [region("a", 0, 40), region("b", 40, 80)];
+    expect(songMoveMinStart(regions[1], regions)).toBe(20);
+    expect(songMoveMinStart(regions[0], regions)).toBe(0);
   });
 });

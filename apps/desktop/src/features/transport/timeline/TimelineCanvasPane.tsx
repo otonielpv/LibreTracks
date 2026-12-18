@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { CrossfadeDragPreview } from "../crossfade/CrossfadeDragPreview";
 
 import { TimelineRulerCanvas, TimelineTrackCanvas } from "./CanvasTimeline";
 import type { TimelineNavigationScheme } from "../Renderer/InputManager";
@@ -555,6 +556,8 @@ export function TimelineCanvasPane({
     registerRegionHotspot,
     restoreRegionHotspot,
     regionMoveDragRef,
+    crossfadePreviewRef,
+    hideCrossfadePreview,
     beginRegionResize,
     updateRegionResize,
     endRegionResize,
@@ -903,6 +906,7 @@ export function TimelineCanvasPane({
                           if (regionMoveDragRef.current?.regionId === regionId) {
                             regionMoveDragRef.current = null;
                             restoreRegionHotspot(regionId);
+                            hideCrossfadePreview();
                           }
                           onRegionContextMenu(
                             {
@@ -1003,6 +1007,7 @@ export function TimelineCanvasPane({
                 </button>
               );
             })}
+            <CrossfadeDragPreview elementRef={crossfadePreviewRef} top={LANE_REGIONS.top} height={LANE_REGIONS.height} />
 
             {selectedTimelineRange ? (
               <div

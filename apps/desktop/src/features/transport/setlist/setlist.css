@@ -2,7 +2,10 @@
    del área de la vista: wide, medium y short (00-DISENO.md §4). Nada de
    sombras ni blur caros: corre también en teléfonos de gama baja. */
 
-.lt-setlist-view {
+/* Los colores también los usa el menú de una unión, que va en un portal
+   fuera de la vista (crossfade/SetlistJunctionMenu.tsx). */
+.lt-setlist-view,
+.lt-setlist-junction-popover {
   --lt-setlist-bg: rgb(var(--lt-c-090b0a, 9 11 10));
   --lt-setlist-surface: rgb(var(--lt-c-151817, 21 24 23));
   --lt-setlist-surface-raised: rgb(var(--lt-c-1c201f, 28 32 31));
@@ -10,6 +13,9 @@
   --lt-setlist-text: rgb(var(--lt-c-e9f1ee, 233 241 238));
   --lt-setlist-text-muted: rgb(var(--lt-c-e9f1ee, 233 241 238) / 0.62);
   --lt-setlist-accent: var(--lt-accent);
+}
+
+.lt-setlist-view {
   --lt-setlist-gap: 0.5rem;
   --lt-setlist-pad: clamp(0.5rem, 1vw, 0.85rem);
   flex: 1 1 auto;
@@ -380,6 +386,24 @@
   transform: rotate(-45deg);
 }
 
+/* Crossfade en la unión: icono de dos círculos que se cruzan y los segundos
+   a la vista (no solo en el título), como un chip. */
+.lt-setlist-transition.is-crossfade {
+  padding: 0.15rem 0.4rem 0.15rem 0.25rem;
+  border: 1px solid var(--lt-setlist-accent);
+  color: var(--lt-setlist-accent);
+}
+
+.lt-setlist-transition-seconds {
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-setlist-transition.is-open {
+  background: rgb(var(--lt-c-ffffff, 255 255 255) / 0.08);
+}
+
 /* Nombre del medley sobre la carátula, abajo a la derecha (el número va a
    la izquierda y los botones arriba). */
 .lt-setlist-medley-chip {
@@ -438,8 +462,133 @@
   cursor: pointer;
 }
 
-.lt-setlist-transition-menu > button.is-active {
+.lt-setlist-transition-menu button.is-active {
   border-color: var(--lt-setlist-accent);
+}
+
+/* Menú de una unión (crossfade/SetlistJunctionMenu.tsx), en un portal
+   anclado al enlace: la franja de canciones tiene scroll y lo recortaría. */
+.lt-setlist-junction-popover {
+  z-index: 60;
+  box-sizing: border-box;
+  min-width: 14rem;
+  max-width: min(20rem, calc(100vw - 1rem));
+  overflow-y: auto;
+  padding: 0.4rem;
+  border: 1px solid var(--lt-setlist-border);
+  border-radius: 0.5rem;
+  background: var(--lt-setlist-surface-raised);
+  color: var(--lt-setlist-text);
+}
+
+.lt-setlist-junction-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lt-setlist-junction-menu > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--lt-setlist-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lt-setlist-junction-popover button.is-active {
+  border-color: var(--lt-setlist-accent);
+}
+
+.lt-setlist-junction-popover button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lt-setlist-junction-menu > button .material-symbols-outlined {
+  font-size: 1.05rem;
+}
+
+.lt-setlist-junction-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0 0 0.15rem 0.35rem;
+  color: var(--lt-setlist-text-muted);
+  font-size: 0.75rem;
+}
+
+.lt-setlist-junction-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt-setlist-junction-close {
+  display: inline-flex;
+  min-width: 2rem;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--lt-setlist-text-muted);
+  cursor: pointer;
+}
+
+.lt-setlist-junction-seconds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.35rem;
+}
+
+.lt-setlist-junction-seconds button,
+.lt-setlist-junction-stop button {
+  min-width: 2.25rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--lt-setlist-border);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--lt-setlist-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lt-setlist-junction-seconds output {
+  min-width: 3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-setlist-junction-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem 0.35rem 0;
+  border-top: 1px solid var(--lt-setlist-border);
+}
+
+.lt-setlist-junction-hint,
+.lt-setlist-junction-error {
+  margin: 0;
+  padding: 0 0.35rem;
+  color: var(--lt-setlist-text-muted);
+  font-size: 0.72rem;
+}
+
+.lt-setlist-junction-error {
+  color: rgb(var(--lt-c-ff6b6b, 255 107 107));
 }
 
 .lt-setlist-add-song {

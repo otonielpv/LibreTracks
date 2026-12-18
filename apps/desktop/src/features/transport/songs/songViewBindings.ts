@@ -170,7 +170,10 @@ export type LiveViewSettings = Pick<
   | "songTransitionMode"
   | "vampMode"
   | "vampBars"
->;
+> &
+  // Lo que propone el menú de una unión del Setlist; un invitado de red
+  // puede no tenerlo (entonces 4 s).
+  Partial<Pick<AppSettings, "defaultCrossfadeSeconds">>;
 
 /**
  * What a performance view (Live, Setlist) needs: the position by ref (never

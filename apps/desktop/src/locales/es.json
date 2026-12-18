@@ -552,6 +552,12 @@
     "remove": "Quitar"
   },
   "transport": {
+    "crossfadePreview": {
+      "crossfade": "Crossfade",
+      "join": "Unir al medley · crossfade",
+      "glue": "Pegar",
+      "max": "(máx.)"
+    },
     "guidePrompt": {
       "title": "Falta la pista de guía",
       "body": "Con «Solo en saltos» la guía de tu secuencia se silencia mientras la voz anuncia un salto. En estas canciones no hay ninguna pista llamada «Guía», «Guide» o «Cue». Elige cuál es la guía:",
@@ -1789,6 +1795,8 @@
       "crossfadeRemoved": "Fundido entre «{{name}}» y «{{next}}» quitado.",
       "crossfadeOverlapSet": "Crossfade de {{seconds}} s entre «{{name}}» y «{{next}}».",
       "crossfadeOverlapRemoved": "Crossfade entre «{{name}}» y «{{next}}» quitado.",
+      "crossfadeMedleyJoined": "«{{next}}» se une al medley de «{{name}}» con un crossfade de {{seconds}} s.",
+      "crossfadeReorderDropped": "Crossfade quitado al reordenar ({{count}}): {{joins}}.",
       "crossfadeRecovered": "Se han recuperado {{count}} crossfade(s) que una versión anterior había quitado.",
       "crossfadeDropped": "{{count}} crossfade(s) no se pudieron recuperar: {{joins}}.",
       "crossfadeRecoveryDismiss": "Entendido",
@@ -3521,7 +3529,18 @@
       "importPackage": "Importar canción (.ltpkg)",
       "transitionTitle": "Transición entre canciones: {{mode}}",
       "levelSongs": "Nivelar canciones",
-      "transitionMenu": "Transición entre canciones"
+      "transitionMenu": "Transición entre canciones",
+      "junction": {
+        "title": "Unión de «{{from}}» a «{{to}}»",
+        "stop": "Parar",
+        "stopHint": "Al acabar la canción, como entre canciones sueltas:",
+        "medley": "Seguir (medley)",
+        "crossfade": "Crossfade",
+        "less": "Crossfade más corto",
+        "more": "Crossfade más largo",
+        "close": "Cerrar",
+        "noRoom": "Estas canciones son demasiado cortas para un crossfade."
+      }
     },
     "dock": {
       "show": "Mostrar botones",

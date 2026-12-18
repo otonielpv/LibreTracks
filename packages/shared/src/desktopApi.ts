@@ -1344,6 +1344,18 @@ export async function setSongCrossfade(regionId: string, seconds: number | null)
   return invokeCommand<TransportSnapshot>("set_song_crossfade", { regionId, seconds });
 }
 
+/** Qué pasa en la unión antes de `regionId` (Setlist): parar (parte el
+ * medley), seguir (medley pegado) o crossfade de `seconds`. Un deshacer. */
+export type SongJunctionMode = "stop" | "medley" | "crossfade";
+
+export async function setSongJunction(
+  regionId: string,
+  mode: SongJunctionMode,
+  seconds: number | null = null,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_junction", { regionId, mode, seconds });
+}
+
 /** Fundido entre dos canciones seguidas de un medley (0 = quitarlo). Un paso
  * de deshacer. Sin solape: baja la saliente y sube la entrante. */
 export async function setSongTransitionFade(

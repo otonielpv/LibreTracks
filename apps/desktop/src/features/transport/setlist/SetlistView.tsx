@@ -592,6 +592,7 @@ function SetlistViewComponent({
         onTransitionModeChange={performance.onSongTransitionModeChange}
         vampBetweenSongs={performance.vampBetweenSongs}
         onVampBetweenSongsChange={performance.onVampBetweenSongsChange}
+        defaultCrossfadeSeconds={performance.settings.defaultCrossfadeSeconds}
         onSelectRegion={onSelectRegion}
         onCueSong={onCueSong}
         onPlaySong={onPlaySong}

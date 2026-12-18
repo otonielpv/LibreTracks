@@ -1,0 +1,81 @@
+/* Vista previa del crossfade al arrastrar una canción (CrossfadeDragPreview).
+   Sin sombras ni blur: también corre en teléfonos de gama baja. */
+.lt-xf-drag-preview {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  box-sizing: border-box;
+  pointer-events: none;
+  border-inline: 1px solid var(--lt-accent);
+  background: rgb(0 0 0 / 0.25);
+}
+
+.lt-xf-drag-preview[data-kind="crossfade"],
+.lt-xf-drag-preview[data-kind="join"],
+.lt-xf-drag-preview[data-kind="glue"] {
+  display: block;
+}
+
+/* Pegar: solo una línea en la unión. */
+.lt-xf-drag-preview[data-kind="glue"] {
+  border-inline-start: 2px solid var(--lt-accent);
+  border-inline-end: 0;
+  background: transparent;
+}
+
+.lt-xf-drag-preview[data-kind="glue"] .lt-xf-drag-preview-curves {
+  display: none;
+}
+
+.lt-xf-drag-preview-curves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lt-xf-drag-preview-curves path {
+  fill: none;
+  stroke-width: 2;
+}
+
+.lt-xf-drag-preview-curves .is-outgoing {
+  stroke: rgb(var(--lt-c-e9f1ee, 233 241 238) / 0.75);
+}
+
+.lt-xf-drag-preview-curves .is-incoming {
+  stroke: var(--lt-accent);
+}
+
+.lt-xf-drag-preview-label {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 2px;
+  display: inline-flex;
+  gap: 0.3em;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: var(--lt-accent);
+  color: rgb(var(--lt-c-090b0a, 9 11 10));
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-xf-drag-preview-label > .is-crossfade,
+.lt-xf-drag-preview-label > .is-join,
+.lt-xf-drag-preview-label > .is-glue,
+.lt-xf-drag-preview-label > .is-max {
+  display: none;
+}
+
+.lt-xf-drag-preview[data-kind="crossfade"] .is-crossfade,
+.lt-xf-drag-preview[data-kind="join"] .is-join,
+.lt-xf-drag-preview[data-kind="glue"] .is-glue,
+.lt-xf-drag-preview.is-at-max:not([data-kind="glue"]) .is-max {
+  display: inline;
+}
