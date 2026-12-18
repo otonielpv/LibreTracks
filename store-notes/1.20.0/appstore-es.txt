@@ -1,0 +1,17 @@
+Novedades de la 1.20.0
+
+Crossfade entre canciones de un medley: el final de una se funde con el principio de la siguiente durante los segundos que elijas. Cómo: mantén pulsada la canción → «Crossfade con la siguiente».
+
+Biblioteca de cues: importa cues desde .mid o Ableton y arrástralos a tu canción.
+
+Biblioteca comunitaria de cues: panel «Cues» → «Comunidad…».
+
+Anacrusa en la letra y modo enfoque en Setlist.
+
+El Remote ya se puede encender y apagar también en iPhone y iPad.
+
+Importa proyectos de Ableton y Reaper eligiendo su carpeta, y arrastra carpetas y ficheros de la biblioteca con una pulsación larga.
+
+Archivos que faltan: si mueves la carpeta de tus multitracks, elige la nueva y se enlazan todos de una vez.
+
+Correcciones: el medley ya no falla con canciones pegadas, deshacerlo devuelve cada canción a su tempo y el invitado de una sesión de red conserva su rol al reconectar.

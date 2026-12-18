@@ -1,0 +1,17 @@
+What's new in 1.20.0
+
+Crossfade between medley songs: the end of one song melts into the start of the next for as many seconds as you choose. How: long-press the song → "Crossfade into next".
+
+Cue library: import cues from .mid or Ableton and drag them onto your song.
+
+Community cue library: "Cues" panel → "Community…".
+
+Pickup in the lyrics and focus mode in Setlist.
+
+The Remote can now be switched on and off on iPhone and iPad too.
+
+Import Ableton and Reaper projects by picking their folder, and drag library folders and files with a long press.
+
+Missing files: if you move your multitrack folder, pick the new one and everything is relinked at once.
+
+Fixes: medleys no longer fail with back-to-back songs, undoing one gives each song its tempo back and a network session guest keeps their role after reconnecting.
