@@ -4,7 +4,7 @@ import {
   songCountStyleMenuActions,
   type SongCountStyleMenuDeps,
 } from "./songCountStyle";
-import { crossfadeMenuActions, nextSong } from "../crossfade/crossfadeHandlers";
+import { crossfadeMenuActions, nextSong, previousSong } from "../crossfade/crossfadeHandlers";
 import { overlapMenuActions } from "../crossfade/crossfadeOverlapHandlers";
 import { songFadeMenuActions } from "./songFades";
 
@@ -38,6 +38,7 @@ export function songSettingsSubmenus(
       deps.setContextMenu({ x, y, title, actions: actions() });
     });
   const following = region.flowsIntoNext ? nextSong(region, deps.regions ?? []) : null;
+  const previous = previousSong(region, deps.regions ?? []);
   return [
     ...(following
       ? [
@@ -55,6 +56,22 @@ export function songSettingsSubmenus(
               }),
               ...crossfadeMenuActions(region, following, deps),
             ],
+          ),
+        ]
+      : []),
+    ...(previous
+      ? [
+          submenu(t("transport.menu.crossfadePrevious"), () =>
+            overlapMenuActions(previous, region, {
+              ...deps,
+              regions: () => deps.regions ?? [],
+              song: () => deps.song,
+              defaultSeconds: () => deps.defaultCrossfadeSeconds ?? 0,
+              openMenu: (menuTitle, menuActions) => {
+                const { x, y } = deps.nextPosition();
+                deps.setContextMenu({ x, y, title: menuTitle, actions: menuActions });
+              },
+            }),
           ),
         ]
       : []),

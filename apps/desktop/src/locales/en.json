@@ -1452,6 +1452,7 @@
       "tempoRampNoNext": "Ramp (needs another BPM marker after it)",
       "changeRegionWarpSourceBpm": "Change Original BPM",
       "crossfade": "Crossfade into next",
+      "crossfadePrevious": "Crossfade from previous",
       "crossfadeSet": "Fade without overlap: {{seconds}} s",
       "crossfadeRemove": "Remove the fade without overlap",
       "crossfadeOverlapSet": "Overlap with next: {{seconds}} s",

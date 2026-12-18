@@ -30,6 +30,19 @@ export function nextSong(
   return best;
 }
 
+/** La canción anterior a `region` si fluye hacia ella (es quien tiene el crossfade con `region`), o null. */
+export function previousSong(
+  region: SongRegionSummary,
+  regions: SongRegionSummary[],
+): SongRegionSummary | null {
+  let best: SongRegionSummary | null = null;
+  for (const other of regions) {
+    if (other.id === region.id || other.startSeconds >= region.startSeconds) continue;
+    if (!best || other.startSeconds > best.startSeconds) best = other;
+  }
+  return best && best.flowsIntoNext ? best : null;
+}
+
 /**
  * Fundido actual entre `region` y la siguiente: la duración si las dos puntas
  * coinciden, 0 si no hay o si no coinciden (fundidos puestos a mano por

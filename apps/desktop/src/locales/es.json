@@ -1483,6 +1483,7 @@
       "tempoRampNoNext": "Rampa (necesita otra marca de BPM después)",
       "changeRegionWarpSourceBpm": "Cambiar BPM original",
       "crossfade": "Crossfade con la siguiente",
+      "crossfadePrevious": "Crossfade con la anterior",
       "crossfadeSet": "Fundido sin solape: {{seconds}} s",
       "crossfadeRemove": "Quitar el fundido sin solape",
       "crossfadeOverlapSet": "Solapar con la siguiente: {{seconds}} s",
