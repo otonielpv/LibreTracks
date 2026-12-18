@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { CrossfadeDragPreview } from "../crossfade/CrossfadeDragPreview";
+import { CrossfadeShapeHandles } from "../crossfade/CrossfadeShapeHandle";
 
 import { TimelineRulerCanvas, TimelineTrackCanvas } from "./CanvasTimeline";
 import type { TimelineNavigationScheme } from "../Renderer/InputManager";
@@ -1008,6 +1009,12 @@ export function TimelineCanvasPane({
               );
             })}
             <CrossfadeDragPreview elementRef={crossfadePreviewRef} top={LANE_REGIONS.top} height={LANE_REGIONS.height} />
+            <CrossfadeShapeHandles
+              regions={(song?.regions ?? []) as SongRegionSummary[]}
+              pixelsPerSecond={pixelsPerSecond}
+              top={LANE_REGIONS.top}
+              height={LANE_REGIONS.height}
+            />
 
             {selectedTimelineRange ? (
               <div

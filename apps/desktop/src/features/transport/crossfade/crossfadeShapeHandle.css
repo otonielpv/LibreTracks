@@ -1,0 +1,60 @@
+/* Tirador del cruce del crossfade en la regla (CrossfadeShapeHandles).
+   Sin sombras ni blur: también corre en teléfonos de gama baja. */
+.lt-xf-shape {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.lt-xf-shape-curves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: none;
+}
+
+.lt-xf-shape[data-dragging="true"] .lt-xf-shape-curves {
+  display: block;
+}
+
+.lt-xf-shape-curves path {
+  fill: none;
+  stroke-width: 2;
+}
+
+.lt-xf-shape-curves .is-outgoing {
+  stroke: rgb(var(--lt-c-e9f1ee, 233 241 238) / 0.75);
+}
+
+.lt-xf-shape-curves .is-incoming {
+  stroke: var(--lt-accent);
+}
+
+/* Zona de toque de 24 px; el rombo se ve de 10. */
+.lt-xf-shape-handle {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.lt-xf-shape-diamond {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: var(--lt-accent);
+  border: 1px solid rgb(var(--lt-c-090b0a, 9 11 10));
+}
+
+.lt-xf-shape-handle:focus-visible .lt-xf-shape-diamond {
+  outline: 2px solid var(--lt-accent);
+  outline-offset: 2px;
+}
