@@ -6,9 +6,17 @@ import type {
 } from "@libretracks/shared/models";
 
 import { promptDialog } from "../../../shared/dialog/dialogService";
-import { setSongCrossfade } from "../desktopApi";
+import type { CrossfadeCurve } from "@libretracks/shared/models";
+
+import { setSongCrossfade, setSongCrossfadeShape } from "../desktopApi";
 import { formatFadeSeconds, parseFadeSeconds } from "../songs/songFades";
+import { submenuAction } from "../menus/menuSections";
 import type { ContextMenuAction } from "../types";
+import {
+  CROSSFADE_CURVES,
+  CROSSING_PRESETS,
+  shapeOf,
+} from "./crossfadeCurve";
 import {
   clampCrossfadeSeconds,
   crossfadeWarnings,
@@ -30,7 +38,29 @@ export type OverlapCrossfadeDeps = {
   song?: () => SongView | null | undefined;
   /** Crossfade global (ajuste): lo que propone «aplicar a todo el medley». */
   defaultSeconds?: () => number;
+  /** Abre `actions` como un menú de reemplazo (teléfonos, sin sitio para un
+   * flyout): lo usan «Curva ▸» y «Cruce ▸». Sin él, solo el flyout de escritorio. */
+  openMenu?: (title: string, actions: ContextMenuAction[]) => void;
 };
+
+const CURVE_MENU_KEY = {
+  equalPower: "transport.menu.crossfadeCurveEqualPower",
+  linear: "transport.menu.crossfadeCurveLinear",
+  sCurve: "transport.menu.crossfadeCurveSCurve",
+} as const;
+
+const CROSSING_MENU: ReadonlyArray<{ key: string; value: number }> = [
+  { key: "transport.menu.crossfadeCrossingEarly", value: CROSSING_PRESETS.early },
+  { key: "transport.menu.crossfadeCrossingCentre", value: CROSSING_PRESETS.centre },
+  { key: "transport.menu.crossfadeCrossingLate", value: CROSSING_PRESETS.late },
+];
+
+/** La etiqueta del preset más cercano al cruce (para el aviso de estado). */
+function crossingMenuKey(crossing: number): string {
+  return CROSSING_MENU.reduce((best, option) =>
+    Math.abs(option.value - crossing) < Math.abs(best.value - crossing) ? option : best,
+  ).key;
+}
 
 function warningText(t: Translate, warning: CrossfadeWarning): string {
   switch (warning.kind) {
@@ -83,6 +113,23 @@ export function createOverlapCrossfadeHandlers(deps: OverlapCrossfadeDeps) {
     return warnings;
   };
 
+  /** Cambia la curva y el cruce de la unión de `incoming` (un comando, un deshacer). */
+  const setShape = async (incoming: SongRegionSummary, curve: CrossfadeCurve, crossing: number) => {
+    const outgoing = previousSong(incoming, deps.regions());
+    if (!outgoing) return;
+    await deps.runAction(async () => {
+      deps.applyPlaybackSnapshot(await setSongCrossfadeShape(incoming.id, curve, crossing));
+      deps.setStatus(
+        deps.t("transport.status.crossfadeShapeSet", {
+          name: outgoing.name,
+          next: incoming.name,
+          curve: deps.t(CURVE_MENU_KEY[curve]),
+          crossing: deps.t(crossingMenuKey(crossing)),
+        }),
+      );
+    });
+  };
+
   const promptAndSet = async (incoming: SongRegionSummary) => {
     const outgoing = previousSong(incoming, deps.regions());
     if (!outgoing) return;
@@ -122,7 +169,7 @@ export function createOverlapCrossfadeHandlers(deps: OverlapCrossfadeDeps) {
     }
   };
 
-  return { set, promptAndSet, applyToMedley, medleyJunctions };
+  return { set, setShape, promptAndSet, applyToMedley, medleyJunctions };
 }
 
 /** Entradas del submenú «Crossfade ▸» para la unión `outgoing` → `incoming`. */
@@ -148,6 +195,38 @@ export function overlapMenuActions(
       },
     },
   ];
+  if (current > 0) {
+    const shape = shapeOf(incoming);
+    const mark = (checked: boolean, label: string) => `${checked ? "✓ " : ""}${label}`;
+    actions.push(
+      submenuAction(
+        deps.t("transport.menu.crossfadeCurve"),
+        CROSSFADE_CURVES.map((curve) => ({
+          label: mark(shape.curve === curve, deps.t(CURVE_MENU_KEY[curve])),
+          onSelect: async () => {
+            await handlers.setShape(incoming, curve, shape.crossing);
+          },
+        })),
+        () => {},
+      ),
+      submenuAction(
+        deps.t("transport.menu.crossfadeCrossing"),
+        CROSSING_MENU.map((option) => ({
+          label: mark(Math.abs(shape.crossing - option.value) < 0.005, deps.t(option.key)),
+          onSelect: async () => {
+            await handlers.setShape(incoming, shape.curve, option.value);
+          },
+        })),
+        () => {},
+      ),
+    );
+    // Con `openMenu` (teléfono) un toque abre las mismas entradas como menú.
+    for (const entry of actions.slice(-2)) {
+      const entries = entry.submenu ?? [];
+      const title = entry.label.replace(/ ▸$/, "");
+      if (deps.openMenu) entry.onSelect = () => deps.openMenu?.(title, entries);
+    }
+  }
   if (handlers.medleyJunctions(outgoing).length > 1) {
     actions.push({
       label: deps.t("transport.menu.crossfadeOverlapApplyAll", {

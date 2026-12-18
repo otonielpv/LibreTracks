@@ -6,13 +6,37 @@ import {
   junctionBefore,
   planJunctionChange,
   runJunctionOp,
+  runShapeOp,
   type JunctionMode,
 } from "./songJunction";
+import {
+  CROSSFADE_CURVES,
+  CROSSING_PRESETS,
+  crossfadeCurvePaths,
+  shapeOf,
+  type CrossfadeShapeValue,
+} from "./crossfadeCurve";
 import { formatCrossfadeSeconds } from "./crossfadeWindows";
 import { PopoverShell } from "../panels/PopoverShell";
 
 const STEP_SECONDS = 0.5;
 const PRESETS = [2, 4, 8];
+
+const CURVE_LABEL_KEY = {
+  equalPower: "curveEqualPower",
+  linear: "curveLinear",
+  sCurve: "curveSCurve",
+} as const;
+const CURVE_HINT_KEY = {
+  equalPower: "curveHintEqualPower",
+  linear: "curveHintLinear",
+  sCurve: "curveHintSCurve",
+} as const;
+const CROSSING_OPTIONS = [
+  { key: "crossingEarly", value: CROSSING_PRESETS.early },
+  { key: "crossingCentre", value: CROSSING_PRESETS.centre },
+  { key: "crossingLate", value: CROSSING_PRESETS.late },
+] as const;
 
 type Props = {
   regions: readonly SongRegionSummary[];
@@ -63,6 +87,21 @@ export function SetlistJunctionMenu({
       setBusy(false);
     }
   };
+  const shape = shapeOf(junction.incoming);
+  const applyShape = async (next: CrossfadeShapeValue) => {
+    if (busy || (next.curve === shape.curve && Math.abs(next.crossing - shape.crossing) < 1e-3)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onSnapshotApplied(await runShapeOp(junction.incoming.id, next.curve, next.crossing));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const customCrossing = !CROSSING_OPTIONS.some((option) => Math.abs(option.value - shape.crossing) < 0.005);
+  const paths = crossfadeCurvePaths(shape);
   const canCrossfade = junction.maxSeconds > 0;
   const modes: { mode: JunctionMode; label: string; icon: string }[] = [
     { mode: "stop", label: t("setlistView.songs.junction.stop"), icon: "pause" },
@@ -142,6 +181,62 @@ export function SetlistJunctionMenu({
               {value} s
             </button>
           ))}
+        </div>
+      ) : null}
+      {junction.mode === "crossfade" ? (
+        <div className="lt-setlist-junction-shape">
+          <svg
+            className="lt-setlist-junction-curves"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path className="is-outgoing" d={paths.outgoing} vectorEffect="non-scaling-stroke" />
+            <path className="is-incoming" d={paths.incoming} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <span className="lt-setlist-junction-group-title">
+            {t("setlistView.songs.junction.curve")}
+          </span>
+          <div role="radiogroup" aria-label={t("setlistView.songs.junction.curve")} className="lt-setlist-junction-group">
+            {CROSSFADE_CURVES.map((curve) => (
+              <button
+                key={curve}
+                type="button"
+                role="radio"
+                aria-checked={shape.curve === curve}
+                className={shape.curve === curve ? "is-active" : ""}
+                disabled={busy}
+                onClick={() => void applyShape({ curve, crossing: shape.crossing })}
+              >
+                {t(`setlistView.songs.junction.${CURVE_LABEL_KEY[curve]}`)}
+              </button>
+            ))}
+          </div>
+          <span className="lt-setlist-junction-group-title">
+            {t("setlistView.songs.junction.crossing")}
+            {customCrossing ? ` ${Math.round(shape.crossing * 100)} %` : ""}
+          </span>
+          <div role="radiogroup" aria-label={t("setlistView.songs.junction.crossing")} className="lt-setlist-junction-group">
+            {CROSSING_OPTIONS.map((option) => {
+              const active = Math.abs(option.value - shape.crossing) < 0.005;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={active ? "is-active" : ""}
+                  disabled={busy}
+                  onClick={() => void applyShape({ curve: shape.curve, crossing: option.value })}
+                >
+                  {t(`setlistView.songs.junction.${option.key}`)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="lt-setlist-junction-hint">
+            {t(`setlistView.songs.junction.${CURVE_HINT_KEY[shape.curve]}`)}
+          </p>
         </div>
       ) : null}
       {junction.mode === "stop" && stopOptions ? (

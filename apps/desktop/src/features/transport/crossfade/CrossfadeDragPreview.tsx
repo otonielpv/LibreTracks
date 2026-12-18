@@ -5,21 +5,9 @@ import { formatCrossfadeSeconds } from "./crossfadeWindows";
 import type { SongDropOutcome } from "./songDropOutcome";
 import "./crossfadeDragPreview.css";
 
-/** Curva de potencia igual muestreada (la misma que el motor, D5): la saliente
- * cae con cos(πx/2) y la entrante sube con sin(πx/2). Coordenadas 0–100. */
-function curvePath(rising: boolean): string {
-  const points: string[] = [];
-  const steps = 24;
-  for (let step = 0; step <= steps; step += 1) {
-    const x = step / steps;
-    const gain = rising ? Math.sin((Math.PI * x) / 2) : Math.cos((Math.PI * x) / 2);
-    points.push(`${(x * 100).toFixed(2)},${(100 - gain * 100).toFixed(2)}`);
-  }
-  return `M${points.join(" L")}`;
-}
+import { DEFAULT_SHAPE, crossfadeCurvePaths, shapeKey } from "./crossfadeCurve";
 
-const OUTGOING_PATH = curvePath(false);
-const INCOMING_PATH = curvePath(true);
+const DEFAULT_PATHS = crossfadeCurvePaths(DEFAULT_SHAPE);
 
 type Props = {
   elementRef: RefObject<HTMLDivElement | null>;
@@ -45,8 +33,8 @@ export function CrossfadeDragPreview({ elementRef, top, height }: Props) {
       style={{ top, height }}
     >
       <svg className="lt-xf-drag-preview-curves" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <path className="is-outgoing" d={OUTGOING_PATH} vectorEffect="non-scaling-stroke" />
-        <path className="is-incoming" d={INCOMING_PATH} vectorEffect="non-scaling-stroke" />
+        <path className="is-outgoing" d={DEFAULT_PATHS.outgoing} vectorEffect="non-scaling-stroke" />
+        <path className="is-incoming" d={DEFAULT_PATHS.incoming} vectorEffect="non-scaling-stroke" />
       </svg>
       <span className="lt-xf-drag-preview-label">
         <span className="is-crossfade">{t("transport.crossfadePreview.crossfade")}</span>
@@ -79,6 +67,14 @@ export function applyCrossfadeDragPreview(
   element.style.left = `${windowStart * pixelsPerSecond}px`;
   element.style.width = `${width}px`;
   element.classList.toggle("is-at-max", outcome.atMax);
+  // Las curvas solo se reescriben cuando cambia la forma, nunca por pointermove.
+  const key = shapeKey(outcome.shape);
+  if (element.dataset.shape !== key) {
+    element.dataset.shape = key;
+    const paths = crossfadeCurvePaths(outcome.shape);
+    element.querySelector(".is-outgoing")?.setAttribute("d", paths.outgoing);
+    element.querySelector(".is-incoming")?.setAttribute("d", paths.incoming);
+  }
   const seconds = element.querySelector<HTMLElement>(".lt-xf-drag-preview-seconds");
   if (seconds) seconds.textContent = kind === "glue" ? "" : `${formatCrossfadeSeconds(outcome.seconds)} s`;
 }

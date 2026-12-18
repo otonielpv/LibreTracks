@@ -1,5 +1,6 @@
 import type { SectionMarkerSummary, SongRegionSummary, SongView } from "@libretracks/shared/models";
 import { getEffectiveBpmAt } from "@libretracks/shared/models";
+import { isDefaultShape } from "./crossfadeCurve";
 
 /**
  * Cálculos puros del crossfade con solape (plan crossfade, paso 09): ventanas,
@@ -200,10 +201,33 @@ export function formatCrossfadeSeconds(seconds: number): string {
  */
 export function crossfadeLinkSuffix(
   t: (key: string, options?: Record<string, unknown>) => string,
-  incoming: Pick<SongRegionSummary, "crossfadeSeconds"> | null | undefined,
+  incoming: Pick<SongRegionSummary, "crossfadeSeconds" | "crossfadeShape"> | null | undefined,
 ): string {
   const seconds = incoming?.crossfadeSeconds ?? 0;
   if (!(seconds > 0)) return "";
   const text = formatCrossfadeSeconds(seconds);
+  const shape = incoming?.crossfadeShape;
+  if (shape && !isDefaultShape(shape)) {
+    const parts: string[] = [];
+    if (shape.curve !== "equalPower") {
+      parts.push(
+        t(
+          shape.curve === "linear"
+            ? "transport.menu.crossfadeCurveLinear"
+            : "transport.menu.crossfadeCurveSCurve",
+        ).toLowerCase(),
+      );
+    }
+    if (Math.abs(shape.crossing - 0.5) > 0.005) {
+      parts.push(
+        t(
+          shape.crossing < 0.5
+            ? "transport.menu.crossfadeCrossingEarly"
+            : "transport.menu.crossfadeCrossingLate",
+        ).toLowerCase(),
+      );
+    }
+    return ` · ${t("transport.medley.crossfadeBadgeShaped", { seconds: text, shape: parts.join(", ") })}`;
+  }
   return ` · ${t("transport.medley.crossfadeBadge", { seconds: text })}`;
 }

@@ -1,5 +1,6 @@
 import type { SongRegionSummary } from "@libretracks/shared/models";
 
+import { DEFAULT_SHAPE, shapeOf, type CrossfadeShapeValue } from "./crossfadeCurve";
 import { MIN_CROSSFADE_SECONDS, maxCrossfadeSeconds, previousSong } from "./crossfadeWindows";
 
 /** Margen del backend para «soltada justo en el borde» (`plan_song_move`). */
@@ -25,6 +26,8 @@ export type SongDropOutcome = {
   atMax: boolean;
   /** La canción tenía crossfade con la anterior antes de moverla. */
   hadCrossfade: boolean;
+  /** Forma con la que se dibuja la ventana: la de la unión si ya existía, la de por defecto si es nueva. */
+  shape: CrossfadeShapeValue;
 };
 
 export function songDropOutcome(
@@ -40,20 +43,22 @@ export function songDropOutcome(
     seconds: 0,
     atMax: false,
     hadCrossfade: false,
+    shape: DEFAULT_SHAPE,
   };
   if (!region || !outgoing) return none;
   const hadCrossfade = (region.crossfadeSeconds ?? 0) > 0 && Boolean(outgoing.flowsIntoNext);
+  const shape = hadCrossfade ? shapeOf(region) : DEFAULT_SHAPE;
   const overlap = outgoing.endSeconds - startSeconds;
   const max = maxCrossfadeSeconds(outgoing, region);
   const fits = overlap >= MIN_CROSSFADE_SECONDS && max >= MIN_CROSSFADE_SECONDS;
   const seconds = fits ? Math.round(Math.min(overlap, max) * 1000) / 1000 : 0;
   const atMax = fits && overlap > max + 1e-3;
   if (outgoing.flowsIntoNext && overlap > -EDGE_TOLERANCE_SECONDS) {
-    return { kind: fits ? "crossfade" : "glue", outgoing, seconds, atMax, hadCrossfade };
+    return { kind: fits ? "crossfade" : "glue", outgoing, seconds, atMax, hadCrossfade, shape };
   }
   if (!outgoing.flowsIntoNext && fits) {
-    return { kind: "join", outgoing, seconds, atMax, hadCrossfade };
+    return { kind: "join", outgoing, seconds, atMax, hadCrossfade, shape };
   }
-  if (overlap > 0) return { kind: "glue", outgoing, seconds: 0, atMax: false, hadCrossfade };
+  if (overlap > 0) return { kind: "glue", outgoing, seconds: 0, atMax: false, hadCrossfade, shape };
   return { ...none, hadCrossfade };
 }

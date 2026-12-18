@@ -3,6 +3,7 @@ import type { SongRegionSummary } from "@libretracks/shared/models";
 
 const api = vi.hoisted(() => ({
   setSongCrossfade: vi.fn(async () => ({ projectRevision: 2 })),
+  setSongCrossfadeShape: vi.fn(async () => ({ projectRevision: 3 })),
 }));
 const prompt = vi.hoisted(() => ({ promptDialog: vi.fn() }));
 
@@ -92,5 +93,51 @@ describe("crossfade con solape", () => {
     const d = deps(regions, 6);
     createOverlapCrossfadeHandlers(d);
     expect(api.setSongCrossfade).not.toHaveBeenCalled();
+  });
+});
+
+describe("forma del crossfade en el menú de la DAW", () => {
+  const withCrossfade = (extra: Partial<SongRegionSummary> = {}) => [
+    regions[0],
+    region("b", 40, 80, { crossfadeSeconds: 4, ...extra }),
+    regions[2],
+  ];
+
+  it("con crossfade salen Curva y Cruce con tres opciones y la actual marcada", async () => {
+    const list = withCrossfade({ crossfadeShape: { curve: "linear", crossing: 0.65 } });
+    const actions = overlapMenuActions(list[0], list[1], deps(list));
+    const curve = actions.find((a) => a.label === "transport.menu.crossfadeCurve ▸")!;
+    const crossing = actions.find((a) => a.label === "transport.menu.crossfadeCrossing ▸")!;
+    expect(curve.submenu!.map((a) => a.label)).toEqual([
+      "transport.menu.crossfadeCurveEqualPower",
+      "✓ transport.menu.crossfadeCurveLinear",
+      "transport.menu.crossfadeCurveSCurve",
+    ]);
+    expect(crossing.submenu!.map((a) => a.label)).toEqual([
+      "transport.menu.crossfadeCrossingEarly",
+      "transport.menu.crossfadeCrossingCentre",
+      "✓ transport.menu.crossfadeCrossingLate",
+    ]);
+    api.setSongCrossfadeShape.mockClear();
+    await curve.submenu![2].onSelect();
+    expect(api.setSongCrossfadeShape).toHaveBeenLastCalledWith("b", "sCurve", 0.65);
+    await crossing.submenu![0].onSelect();
+    expect(api.setSongCrossfadeShape).toHaveBeenLastCalledWith("b", "linear", 0.35);
+  });
+
+  it("en teléfono, tocar Curva abre las mismas tres opciones como menú", () => {
+    const list = withCrossfade();
+    const openMenu = vi.fn();
+    const actions = overlapMenuActions(list[0], list[1], { ...deps(list), openMenu });
+    void actions.find((a) => a.label === "transport.menu.crossfadeCurve ▸")!.onSelect();
+    expect(openMenu).toHaveBeenCalledTimes(1);
+    expect(openMenu.mock.calls[0][0]).toBe("transport.menu.crossfadeCurve");
+    expect(openMenu.mock.calls[0][1]).toHaveLength(3);
+  });
+
+  it("sin crossfade no salen", () => {
+    const actions = overlapMenuActions(regions[0], regions[1], deps());
+    expect(actions.some((a) => a.label.startsWith("transport.menu.crossfadeCurve "))).toBe(false);
+    expect(actions.some((a) => a.label.startsWith("transport.menu.crossfadeCrossing "))).toBe(false);
   });
 });

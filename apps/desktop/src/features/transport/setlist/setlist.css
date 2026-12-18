@@ -553,6 +553,7 @@
 }
 
 .lt-setlist-junction-seconds button,
+.lt-setlist-junction-group button,
 .lt-setlist-junction-stop button {
   min-width: 2.25rem;
   min-height: 2rem;
@@ -569,6 +570,59 @@
   min-width: 3rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.lt-setlist-junction-shape {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.25rem 0.35rem;
+  border-top: 1px solid var(--lt-setlist-border);
+}
+
+.lt-setlist-junction-curves {
+  grid-row: 1 / span 4;
+  width: 4rem;
+  height: 1.5rem;
+  align-self: start;
+  overflow: visible;
+}
+
+.lt-setlist-junction-curves path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.lt-setlist-junction-curves .is-outgoing {
+  stroke: var(--lt-setlist-text-muted);
+}
+
+.lt-setlist-junction-curves .is-incoming {
+  stroke: var(--lt-setlist-accent);
+}
+
+.lt-setlist-junction-group-title {
+  grid-column: 2;
+  color: var(--lt-setlist-text-muted);
+  font-size: 0.72rem;
+}
+
+.lt-setlist-junction-group {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.lt-setlist-junction-shape .lt-setlist-junction-hint {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+html.lt-mobile .lt-setlist-junction-group button {
+  min-height: 2.25rem;
 }
 
 .lt-setlist-junction-stop {

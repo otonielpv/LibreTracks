@@ -48,6 +48,10 @@ export function songSettingsSubmenus(
                 regions: () => deps.regions ?? [],
                 song: () => deps.song,
                 defaultSeconds: () => deps.defaultCrossfadeSeconds ?? 0,
+                openMenu: (menuTitle, menuActions) => {
+                  const { x, y } = deps.nextPosition();
+                  deps.setContextMenu({ x, y, title: menuTitle, actions: menuActions });
+                },
               }),
               ...crossfadeMenuActions(region, following, deps),
             ],

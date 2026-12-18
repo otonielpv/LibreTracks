@@ -1,6 +1,8 @@
 import type { SongRegionSummary, TransportSnapshot } from "@libretracks/shared/models";
 
-import { setSongJunction } from "../desktopApi";
+import type { CrossfadeCurve } from "@libretracks/shared/models";
+
+import { setSongCrossfadeShape, setSongJunction } from "../desktopApi";
 import { MIN_CROSSFADE_SECONDS, maxCrossfadeSeconds, previousSong } from "./crossfadeWindows";
 
 /**
@@ -59,4 +61,13 @@ export function planJunctionChange(
 
 export function runJunctionOp(op: JunctionOp): Promise<TransportSnapshot> {
   return setSongJunction(op.regionId, op.mode, op.seconds);
+}
+
+/** Cambia la curva y el cruce de la unión (un comando, un deshacer). */
+export function runShapeOp(
+  regionId: string,
+  curve: CrossfadeCurve,
+  crossing: number,
+): Promise<TransportSnapshot> {
+  return setSongCrossfadeShape(regionId, curve, crossing);
 }

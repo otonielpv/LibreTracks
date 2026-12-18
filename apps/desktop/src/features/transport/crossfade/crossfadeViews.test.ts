@@ -40,3 +40,23 @@ describe("vistas con crossfade (paso 09)", () => {
     expect(crossfadeLinkSuffix(t, null)).toBe("");
   });
 });
+
+describe("sufijo con la forma del crossfade", () => {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    options ? `${key}:${options.seconds}:${options.shape ?? ""}` : key;
+
+  it("sin forma o con la de por defecto, el de siempre", () => {
+    expect(crossfadeLinkSuffix(t, { crossfadeSeconds: 4, crossfadeShape: { curve: "equalPower", crossing: 0.5 } })).toBe(
+      " · transport.medley.crossfadeBadge:4:",
+    );
+  });
+
+  it("con otra curva o cruce, lo dice", () => {
+    expect(crossfadeLinkSuffix(t, { crossfadeSeconds: 4, crossfadeShape: { curve: "linear", crossing: 0.5 } })).toBe(
+      " · transport.medley.crossfadeBadgeShaped:4:transport.menu.crossfadecurvelinear",
+    );
+    expect(crossfadeLinkSuffix(t, { crossfadeSeconds: 4, crossfadeShape: { curve: "sCurve", crossing: 0.65 } })).toContain(
+      "crossfadecurvescurve, transport.menu.crossfadecrossinglate",
+    );
+  });
+});

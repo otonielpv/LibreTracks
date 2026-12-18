@@ -14,6 +14,7 @@ import {
   keyChangeNotches,
 } from "../keyChanges/drawKeyChanges";
 import { markerCategory, markerColor } from "../markerKinds";
+import { crossfadeGainsAt, shapeOf } from "../crossfade/crossfadeCurve";
 import { crossfadeWindowRect, crossfadeWindows } from "../crossfade/crossfadeWindows";
 import { formatFadeSeconds } from "../songs/songFades";
 import {
@@ -692,10 +693,13 @@ export function drawRulerMedleyLinks(
   context.restore();
 }
 
+/** Puntos con los que se muestrea cada curva del crossfade en la regla. */
+const RULER_CURVE_STEPS = 24;
+
 /**
- * Dibuja la ventana de cada crossfade entre dos canciones solapadas: un rayado
- * diagonal sobre los bloques de la regla, de la salida de la entrante al final
- * de la saliente, con la duración. Sin crossfade no pinta nada.
+ * Dibuja la ventana de cada crossfade entre dos canciones solapadas: las dos
+ * curvas reales sobre los bloques de la regla, de la salida de la entrante al
+ * final de la saliente. Sin crossfade no pinta nada.
  */
 export function drawRulerCrossfadeWindows(
   context: CanvasRenderingContext2D,
@@ -712,41 +716,52 @@ export function drawRulerCrossfadeWindows(
   for (const window of windows) {
     const rect = crossfadeWindowRect(window, cameraX, pixelsPerSecond, width);
     if (!rect) continue;
-    // Como en Reaper: sobre el tramo donde suenan las dos, una X. La diagonal que
-    // baja es la saliente (su final se apaga); la que sube es la entrante (su
-    // inicio crece). Cada una con su triángulo tenue, así se ve el solape en las
-    // dos canciones sin tapar el nombre.
+    // Sobre el tramo donde suenan las dos, sus curvas REALES (las del motor:
+    // potencia igual, lineal o en S, con su punto de cruce). La que baja es la
+    // saliente; la que sube, la entrante. Cada una con su relleno tenue, así se
+    // ve el solape en las dos canciones sin tapar el nombre.
     const left = rect.left;
     const right = rect.left + rect.width;
     const top = blockTop + 1;
     const bottom = blockTop + blockHeight - 1;
+    const shape = shapeOf(regions.find((entry) => entry.id === window.incomingId));
     context.save();
     context.beginPath();
     context.rect(left, blockTop, rect.width, blockHeight);
     context.clip();
-    // Saliente: triángulo bajo la diagonal que desciende.
+    const traceCurve = (rising: boolean) => {
+      for (let step = 0; step <= RULER_CURVE_STEPS; step += 1) {
+        const x = step / RULER_CURVE_STEPS;
+        const gains = crossfadeGainsAt(x, shape);
+        const px = left + x * rect.width;
+        const py = bottom - (rising ? gains.in : gains.out) * (bottom - top);
+        if (step === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      }
+    };
+    // Saliente: relleno bajo la curva que desciende.
     context.fillStyle = themedRgba(255, 226, 171, 0.16);
     context.beginPath();
-    context.moveTo(left, top);
+    traceCurve(false);
     context.lineTo(right, bottom);
     context.lineTo(left, bottom);
     context.closePath();
     context.fill();
-    // Entrante: triángulo bajo la diagonal que asciende.
+    // Entrante: relleno bajo la curva que asciende.
     context.fillStyle = themedRgba(255, 255, 255, 0.1);
     context.beginPath();
-    context.moveTo(left, bottom);
-    context.lineTo(right, top);
+    traceCurve(true);
     context.lineTo(right, bottom);
+    context.lineTo(left, bottom);
     context.closePath();
     context.fill();
     context.strokeStyle = accentHex();
     context.lineWidth = 1.5;
     context.beginPath();
-    context.moveTo(left, top);
-    context.lineTo(right, bottom);
-    context.moveTo(left, bottom);
-    context.lineTo(right, top);
+    traceCurve(false);
+    context.stroke();
+    context.beginPath();
+    traceCurve(true);
     context.stroke();
     // Bordes de la ventana: de aquí a aquí suenan las dos.
     context.lineWidth = 1;
