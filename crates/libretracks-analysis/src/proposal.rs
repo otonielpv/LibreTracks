@@ -29,6 +29,8 @@ const SAME_POSITION_SECONDS: f64 = 0.0005;
 /// ("Es Él" starts two beats before its bar 1; "Fiesta en el desierto" 61
 /// ms in, enough for the voice guide's count to come in early).
 const SNAP_TO_SONG_START_SECONDS: f64 = 0.03;
+/// A first click closer to the start than this is on it: nothing to move.
+const MIN_ALIGN_SECONDS: f64 = 0.002;
 /// A segment that starts this close to where the previous one's bars end
 /// continues its grid; its marker goes on the grid. Only a few ms: moving
 /// a marker further off the click's downbeat is heard (20 ms offsets for
@@ -86,6 +88,13 @@ pub struct TempoProposal {
     pub current_signature: String,
     /// The song already has exactly these markers.
     pub unchanged: bool,
+    /// How far after the song's start the click's first downbeat falls, when
+    /// the grid was pulled onto the song start (under `SNAP_TO_SONG_START_SECONDS`).
+    /// The bar lines sit at the start, so the click is this late against
+    /// them for the whole song: the app moves the song's audio this much
+    /// earlier when it applies the proposal. 0 when there is nothing to move.
+    #[serde(default)]
+    pub first_click_offset_seconds: f64,
 }
 
 fn value_at<T: Clone>(base: &T, markers: &[(f64, T)], at: f64) -> T {
@@ -369,7 +378,15 @@ pub fn propose_tempo_markers(
             .zip(&existing_inside_signatures)
             .all(|(new, old)| same_positions(new.start_seconds, old.0) && new.signature == old.1);
 
+    let first_click_offset_seconds = placements
+        .first()
+        .filter(|first| first.start <= span.start_seconds + SAME_POSITION_SECONDS)
+        .map(|first| first.grid_start - span.start_seconds)
+        .filter(|offset| *offset > MIN_ALIGN_SECONDS && *offset < SNAP_TO_SONG_START_SECONDS)
+        .unwrap_or(0.0);
+
     TempoProposal {
+        first_click_offset_seconds,
         tempo_markers,
         signature_markers,
         current_bpm: value_at(&existing.bpm, &existing.tempo_markers, span.start_seconds),
@@ -420,6 +437,27 @@ mod tests {
         SongSpan {
             start_seconds: start,
             end_seconds: end,
+        }
+    }
+
+    #[test]
+    fn a_first_click_a_few_ms_after_the_start_is_reported_to_move() {
+        // Digno: the click begins 29 ms in. The grid sits on the start, so the
+        // audio has to move 29 ms earlier to put the click on the bar lines.
+        let late = propose_tempo_markers(
+            &analysis(vec![segment(0.029, 67.5, 4, 100)]),
+            span(100.0, 460.0),
+            &timing(),
+        );
+        assert!((late.first_click_offset_seconds - 0.029).abs() < 1e-9, "{late:?}");
+        // On the start (a ms), or a real pickup: nothing to move.
+        for first in [0.001, 0.5] {
+            let on = propose_tempo_markers(
+                &analysis(vec![segment(first, 67.5, 4, 100)]),
+                span(100.0, 460.0),
+                &timing(),
+            );
+            assert_eq!(on.first_click_offset_seconds, 0.0, "{first}: {on:?}");
         }
     }
 

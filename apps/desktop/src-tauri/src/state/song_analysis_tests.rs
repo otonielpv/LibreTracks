@@ -382,6 +382,7 @@ fn applying_is_one_undo_step() {
             Some("Dm".into()),
             None,
             None,
+            0.0,
             &audio,
         )
         .expect("apply");
@@ -398,4 +399,62 @@ fn applying_is_one_undo_step() {
     assert_eq!(tempo_map(&undone), tempo_map(&song));
     assert_eq!(undone.time_signature_markers, song.time_signature_markers);
     assert_eq!(undone.regions[1].key, None);
+}
+
+
+mod align {
+    use super::*;
+    use crate::state::song_analysis::align_region_audio;
+    use libretracks_core::Clip;
+
+    fn clip(id: &str, start: f64, source: f64, duration: f64) -> Clip {
+        serde_json::from_value(serde_json::json!({
+            "id": id,
+            "trackId": "t",
+            "filePath": "audio/click.wav",
+            "timelineStartSeconds": start,
+            "sourceStartSeconds": source,
+            "durationSeconds": duration,
+            "gain": 1.0,
+            "fadeInSeconds": null,
+            "fadeOutSeconds": null
+        }))
+        .expect("clip")
+    }
+
+    #[test]
+    fn audio_moves_earlier_and_the_head_that_crosses_the_start_is_cut() {
+        let mut song = setlist();
+        song.clips = vec![
+            // The first song's audio starts at 0: it can only be trimmed.
+            clip("first", 0.0, 0.0, 60.0),
+            // Inside the second song (starts at 60): moves.
+            clip("inside", 70.0, 1.0, 10.0),
+            // Starts with the second song: trimmed, the first is not touched.
+            clip("head", 60.0, 2.0, 50.0),
+        ];
+        assert!(align_region_audio(&mut song, "r2", 0.029));
+        let by_id = |id: &str| song.clips.iter().find(|c| c.id == id).cloned().unwrap();
+        let inside = by_id("inside");
+        assert!((inside.timeline_start_seconds - 69.971).abs() < 1e-9);
+        assert_eq!(inside.source_start_seconds, 1.0);
+        let head = by_id("head");
+        assert_eq!(head.timeline_start_seconds, 60.0);
+        assert!((head.source_start_seconds - 2.029).abs() < 1e-9);
+        assert!((head.duration_seconds - 49.971).abs() < 1e-9);
+        // Content stays where it should: the head's source 2.029 plays at 60.
+        let first = by_id("first");
+        assert_eq!(first.timeline_start_seconds, 0.0);
+        assert_eq!(first.source_start_seconds, 0.0);
+    }
+
+    #[test]
+    fn nothing_moves_without_an_offset_or_with_warp() {
+        let mut song = setlist();
+        song.clips = vec![clip("a", 70.0, 0.0, 10.0)];
+        assert!(!align_region_audio(&mut song, "r2", 0.0));
+        song.regions[1].warp_enabled = true;
+        assert!(!align_region_audio(&mut song, "r2", 0.029));
+        assert_eq!(song.clips[0].timeline_start_seconds, 70.0);
+    }
 }

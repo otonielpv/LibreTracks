@@ -114,6 +114,50 @@ pub(super) fn apply_tempo_analysis_to_song(
     Ok(())
 }
 
+/// Move the song's audio `delta` seconds earlier, so its click lands on the
+/// bar lines (the grid sits at the song's start; the click began a few ms
+/// later). What would cross the song's start is cut off its head, so the song
+/// before is not touched and the song still starts where it did. Songs with
+/// an arrangement or warp are left alone: their audio is placed in another
+/// time. Returns whether anything moved.
+pub(super) fn align_region_audio(song: &mut Song, region_id: &str, delta: f64) -> bool {
+    if !(delta > 0.0) || !delta.is_finite() {
+        return false;
+    }
+    let Some(region) = song.regions.iter().find(|region| region.id == region_id) else {
+        return false;
+    };
+    if region.structure.is_some() || region.warp_enabled {
+        return false;
+    }
+    let (start, end) = (region.start_seconds, region.end_seconds);
+    let mut moved = false;
+    song.clips.retain_mut(|clip| {
+        // Only the audio that begins inside the song: one coming in from the
+        // song before (a crossfade) belongs to that song's click.
+        if clip.timeline_start_seconds < start - SAME_POSITION_SECONDS
+            || clip.timeline_start_seconds >= end - SAME_POSITION_SECONDS
+        {
+            return true;
+        }
+        let new_start = clip.timeline_start_seconds - delta;
+        if new_start >= start {
+            clip.timeline_start_seconds = new_start;
+        } else {
+            let cut = start - new_start;
+            if clip.duration_seconds - cut <= SAME_POSITION_SECONDS {
+                return false;
+            }
+            clip.timeline_start_seconds = start;
+            clip.source_start_seconds += cut;
+            clip.duration_seconds -= cut;
+        }
+        moved = true;
+        true
+    });
+    moved
+}
+
 /// A section marker read from the guide track, positioned on the rendered
 /// timeline (view seconds), named in the UI's language.
 #[derive(Debug, Clone)]
@@ -228,6 +272,7 @@ impl DesktopSession {
         key: Option<String>,
         key_changes: Option<Vec<super::KeyChangeInput>>,
         sections: Option<&[AnalysedSection]>,
+        align_seconds: f64,
         audio: &AudioController,
     ) -> Result<TransportSnapshot, DesktopError> {
         let mut song = self
@@ -238,6 +283,8 @@ impl DesktopSession {
         let previous_song = song.clone();
         if let Some((tempo_markers, signature_markers)) = tempo {
             apply_tempo_analysis_to_song(&mut song, region_id, tempo_markers, signature_markers)?;
+            // The grid is at the song's start: put the click on it.
+            align_region_audio(&mut song, region_id, align_seconds);
         }
         if let Some(key) = key.as_deref() {
             apply_key_to_song(&mut song, region_id, key)?;

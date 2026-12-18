@@ -897,7 +897,10 @@ pub async fn analyze_song(
             speech_model.as_deref(),
             &mut on_progress,
         ) {
-            Ok(result) => Ok(result),
+            Ok(result) => {
+                remember_alignment(&result);
+                Ok(result)
+            }
             Err(JobError::Cancelled) => Ok(AnalyzeSongResult::cancelled(job.region_id.clone())),
             Err(JobError::Failed(error)) => Err(error),
         }
@@ -921,6 +924,37 @@ pub struct SectionChange {
     /// a capella": verse is the section, a capella goes in the cue lane).
     #[serde(default)]
     pub category_override: Option<libretracks_core::MarkerCategory>,
+}
+
+/// What the last analysis of each song found about its first click: how many
+/// seconds the audio has to move earlier to put the click on the grid (see
+/// `TempoProposal::first_click_offset_seconds`). Applying the tempo map takes
+/// it, so the review, the batch and the MCP tools all get it without carrying
+/// it through their own payloads. A new analysis of the song replaces it.
+static PENDING_ALIGNMENT: std::sync::Mutex<Vec<(String, f64)>> = std::sync::Mutex::new(Vec::new());
+
+fn remember_alignment(result: &AnalyzeSongResult) {
+    let offset = result
+        .tempo
+        .as_ref()
+        .filter(|_| result.view_scale == 1.0)
+        .map_or(0.0, |tempo| tempo.reading.proposal.first_click_offset_seconds);
+    if let Ok(mut pending) = PENDING_ALIGNMENT.lock() {
+        pending.retain(|(region, _)| *region != result.region_id);
+        if offset > 0.0 {
+            pending.push((result.region_id.clone(), offset));
+        }
+    }
+}
+
+fn take_alignment(region_id: &str) -> f64 {
+    PENDING_ALIGNMENT.lock().map_or(0.0, |mut pending| {
+        let found = pending
+            .iter()
+            .position(|(region, _)| region == region_id)
+            .map(|index| pending.remove(index).1);
+        found.unwrap_or(0.0)
+    })
 }
 
 /// The tempo and meter markers to write inside the song.
@@ -948,6 +982,11 @@ pub fn apply_song_analysis(
         .session
         .lock()
         .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+    let align_seconds = if tempo.is_some() {
+        take_alignment(&region_id)
+    } else {
+        0.0
+    };
     let tempo = tempo.as_ref().map(|change| {
         (
             change.tempo_markers.as_slice(),
@@ -972,6 +1011,7 @@ pub fn apply_song_analysis(
             key,
             key_changes,
             sections.as_deref(),
+            align_seconds,
             &state.audio,
         )
         .map_err(|error| error.to_string())

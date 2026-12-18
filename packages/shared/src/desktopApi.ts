@@ -2040,6 +2040,12 @@ export type TempoProposal = {
   currentSignature: string;
   /** The song already has exactly these markers. */
   unchanged: boolean;
+  /**
+   * Seconds the click's first downbeat falls after the song's start (the bar
+   * lines sit at the start). Applying the tempo map moves the song's audio
+   * this much earlier to put the click on them.
+   */
+  firstClickOffsetSeconds?: number;
 };
 
 /** The tempo map at one level of detail: its segments and its markers. */
