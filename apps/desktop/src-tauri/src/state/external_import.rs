@@ -547,7 +547,7 @@ impl DesktopSession {
         }
 
         if project.regions.is_empty() {
-            next_song.regions.push(SongRegion { crossfade_seconds: None, 
+            next_song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None, 
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -570,7 +570,7 @@ impl DesktopSession {
             });
         } else {
             for imported_region in &project.regions {
-                next_song.regions.push(SongRegion { crossfade_seconds: None, 
+                next_song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None, 
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),

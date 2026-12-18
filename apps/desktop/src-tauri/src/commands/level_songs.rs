@@ -496,7 +496,7 @@ mod tests {
     }
 
     fn region(id: &str, start: f64, end: f64, gain: f64) -> SongRegion {
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

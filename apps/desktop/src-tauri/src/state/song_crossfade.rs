@@ -65,7 +65,10 @@ impl DesktopSession {
                 )));
             }
         }
-        song.regions[index].crossfade_seconds = seconds;
+        match seconds {
+            Some(_) => song.regions[index].crossfade_seconds = seconds,
+            None => song.regions[index].clear_crossfade(),
+        }
 
         // Idempotente: mismo valor = misma sesión = sin historial.
         let current = self.engine.song().ok_or(DesktopError::NoSongLoaded)?;
@@ -206,7 +209,10 @@ impl DesktopSession {
                 region.medley = Some(name.clone());
             }
             if region.id == region_id {
-                region.crossfade_seconds = seconds;
+                match seconds {
+                    Some(_) => region.crossfade_seconds = seconds,
+                    None => region.clear_crossfade(),
+                }
             }
         }
         // Idempotente: lo mismo otra vez = sin historial.
@@ -305,7 +311,7 @@ impl DesktopSession {
                 region.medley = tail_name.clone();
             }
             if region.id == region_id {
-                region.crossfade_seconds = None;
+                region.clear_crossfade();
             }
         }
         self.persist_song_update_carrying_cues(

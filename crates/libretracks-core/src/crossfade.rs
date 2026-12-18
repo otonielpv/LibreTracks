@@ -428,7 +428,7 @@ pub fn reconcile_crossfades(previous: &Song, song: &mut Song) -> Vec<String> {
     }
     for region in &mut song.regions {
         if drop_ids.contains(&region.id) {
-            region.crossfade_seconds = None;
+            region.clear_crossfade();
         }
     }
     expand_crossfades(song);

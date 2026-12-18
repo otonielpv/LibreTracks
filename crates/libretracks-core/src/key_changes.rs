@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn resizing_keeps_each_change_where_it_sounds() {
-        let mut region = SongRegion { crossfade_seconds: None,
+        let mut region = SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             id: "r".into(),

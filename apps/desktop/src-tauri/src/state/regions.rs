@@ -247,7 +247,7 @@ impl DesktopSession {
             sanitize_region_bounds(&song, start_seconds, end_seconds)?;
         let region_index = song.regions.len();
         let region_name = default_region_name(ui_locale(audio).as_deref(), region_index);
-        let region = SongRegion { crossfade_seconds: None, 
+        let region = SongRegion { crossfade_seconds: None, crossfade_shape: None, 
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -351,7 +351,7 @@ impl DesktopSession {
             .map(str::to_string)
             .unwrap_or_else(|| default_region_name(ui_locale(audio).as_deref(), region_index));
 
-        let region = SongRegion { crossfade_seconds: None, 
+        let region = SongRegion { crossfade_seconds: None, crossfade_shape: None, 
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -448,7 +448,7 @@ impl DesktopSession {
         let end_seconds = source_seconds_at_view(&song, end_seconds);
         let (start_seconds, end_seconds) =
             sanitize_region_bounds(&song, start_seconds, end_seconds)?;
-        let mut updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, 
+        let mut updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, crossfade_shape: existing_region.crossfade_shape,
             drum_loop: existing_region.drum_loop.clone(),
             lyrics: existing_region.lyrics.clone(),
             id: existing_region.id.clone(),
@@ -1330,7 +1330,7 @@ impl DesktopSession {
 
         let right_keys = region.key_map_between(split_seconds, region.end_seconds);
         let (right_transpose, right_pitch) = region.pitch_between(split_seconds, region.end_seconds);
-        let right = SongRegion { crossfade_seconds: None, 
+        let right = SongRegion { crossfade_seconds: None, crossfade_shape: None, 
             drum_loop: region.drum_loop.clone(),
             lyrics: region.lyrics.clone(),
             id: format!("region_{}_{}", timestamp_suffix(), song.regions.len()),
@@ -2008,7 +2008,7 @@ pub(super) fn translate_song_region(
         }
     }
 
-    let updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, 
+    let updated_region = SongRegion { crossfade_seconds: existing_region.crossfade_seconds, crossfade_shape: existing_region.crossfade_shape,
         drum_loop: existing_region.drum_loop.clone(),
         lyrics: existing_region.lyrics.clone(),
         id: existing_region.id.clone(),

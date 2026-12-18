@@ -30,7 +30,7 @@ fn marker(id: &str, kind: MarkerKind, variant: Option<u8>, start: f64) -> Marker
 }
 
 fn region(id: &str, start: f64, end: f64, lyrics: Option<RegionLyrics>) -> SongRegion {
-    SongRegion { crossfade_seconds: None,
+    SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: None,
         lyrics,
         key_changes: Vec::new(),

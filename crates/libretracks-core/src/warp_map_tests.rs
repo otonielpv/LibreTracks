@@ -24,7 +24,7 @@ fn song(bpm: f64, tempo_markers: Vec<TempoMarker>, regions: Vec<SongRegion>) -> 
 }
 
 fn region(id: &str, start: f64, end: f64, warp_source_bpm: Option<f64>) -> SongRegion {
-    SongRegion { crossfade_seconds: None,
+    SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),

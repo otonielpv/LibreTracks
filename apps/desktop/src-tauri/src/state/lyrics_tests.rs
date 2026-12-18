@@ -21,7 +21,7 @@ fn session() -> DesktopSession {
         duration_seconds: 20.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion { crossfade_seconds: None,
+        regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: Some(RegionLyrics {
                 links: vec![LyricsLink {

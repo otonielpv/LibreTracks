@@ -362,7 +362,7 @@ fn migrate_v2_song(document: LegacySongDocumentV2) -> Result<Song, ProjectError>
         duration_seconds: document.duration_seconds,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion { crossfade_seconds: None,
+        regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -406,7 +406,7 @@ fn migrate_v3_song(document: LegacySongDocumentV3) -> Result<Song, ProjectError>
         duration_seconds: document.duration_seconds,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion { crossfade_seconds: None,
+        regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -587,7 +587,7 @@ fn fit_regions_to_clips(song: &mut Song) {
                 song.regions[pre_idx].end_seconds = clip_end;
             }
             (None, None) => {
-                song.regions.push(SongRegion { crossfade_seconds: None,
+                song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
                     drum_loop: None,
                     lyrics: None,
                     key_changes: Vec::new(),
@@ -639,7 +639,7 @@ fn fit_regions_to_clips(song: &mut Song) {
             }
         }
         if max_end > min_start {
-            song.regions.push(SongRegion { crossfade_seconds: None,
+            song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -917,7 +917,7 @@ mod tests {
     }
 
     fn region(id: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

@@ -120,6 +120,13 @@ pub struct PitchChange {
 }
 
 impl SongRegion {
+    /// Quita el crossfade con la anterior: los segundos Y la forma (sin
+    /// segundos no hay forma). Todo sitio que borra el crossfade pasa por aquí.
+    pub fn clear_crossfade(&mut self) {
+        self.crossfade_seconds = None;
+        self.crossfade_shape = None;
+    }
+
     /// Transposición que suena en `offset` (segundos de fuente desde el
     /// inicio): la del último cambio de tono en o antes de él, o la de la
     /// canción.
@@ -220,6 +227,17 @@ pub struct SongRegion {
     /// abre las canciones seguidas, sin crossfade. `None` = sin crossfade.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crossfade_seconds: Option<f64>,
+    /// Forma del crossfade con la anterior (plan `crossfade-shape`): curva y
+    /// punto de cruce. `None` = forma por defecto (potencia igual, a la
+    /// mitad) y es lo que se guarda siempre que no haya otra. Sin
+    /// `crossfade_seconds` no hay forma (`clear_crossfade`). Una versión vieja
+    /// la ignora.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::crossfade_shape::tolerant_shape"
+    )]
+    pub crossfade_shape: Option<crate::crossfade_shape::CrossfadeShape>,
     /// Original de la canción y sus arreglos (reordenar, repetir y quitar
     /// secciones). `None` —y lo que deserializan las sesiones de antes— es una
     /// canción sin original capturado. Se omite al guardar, así que una canción

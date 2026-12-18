@@ -833,6 +833,7 @@ mod tests {
     fn region(id: &str, name: &str, start: f64, end: f64) -> libretracks_core::SongRegion {
         libretracks_core::SongRegion {
             crossfade_seconds: None,
+            crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

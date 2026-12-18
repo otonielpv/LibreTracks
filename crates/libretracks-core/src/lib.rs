@@ -10,6 +10,7 @@ pub mod lead_plan;
 pub mod lead_time;
 pub mod lyrics_config;
 pub mod crossfade;
+pub mod crossfade_shape;
 pub mod medley;
 pub mod lyrics_match;
 pub mod lyrics_schedule;
@@ -76,7 +77,7 @@ mod tests {
             duration_seconds: 240.0,
             tempo_markers: vec![],
             time_signature_markers: vec![],
-            regions: vec![SongRegion { crossfade_seconds: None,
+            regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
                 drum_loop: None,
                 lyrics: None,
                 key_changes: Vec::new(),
@@ -186,7 +187,7 @@ mod tests {
     #[test]
     fn allows_regions_beyond_song_duration() {
         let mut song = valid_song();
-        song.regions.push(SongRegion { crossfade_seconds: None,
+        song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -249,7 +250,7 @@ mod tests {
         // valid_song() has region [0, 240). Insert a second region [240, 360)
         // so the boundary is real, then make the clip extend across it.
         let mut song = valid_song();
-        song.regions.push(SongRegion { crossfade_seconds: None,
+        song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -285,7 +286,7 @@ mod tests {
     fn allows_sub_frame_clip_region_boundary_rounding() {
         let mut song = valid_song();
         song.regions[0].end_seconds = 10.0;
-        song.regions.push(SongRegion { crossfade_seconds: None,
+        song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

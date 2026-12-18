@@ -22,7 +22,7 @@ fn song(regions: Vec<SongRegion>) -> Song {
 }
 
 fn region(id: &str, start: f64, medley: Option<&str>) -> SongRegion {
-    SongRegion { crossfade_seconds: None,
+    SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),

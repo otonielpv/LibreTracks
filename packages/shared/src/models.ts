@@ -367,6 +367,11 @@ export function regionTransposeAt(
   return semitones;
 }
 
+export type CrossfadeCurve = "equalPower" | "linear" | "sCurve";
+
+/** Forma de un crossfade: curva y punto de cruce (0,25 a 0,75; 0,5 = a la mitad). */
+export type CrossfadeShape = { curve: CrossfadeCurve; crossing: number };
+
 export type SongRegionSummary = {
   id: string;
   coverImage?: string | null;
@@ -426,6 +431,8 @@ export type SongRegionSummary = {
   flowsIntoNext?: boolean;
   /** Crossfade con la canción anterior del medley, en segundos. Ausente = ninguno. */
   crossfadeSeconds?: number;
+  /** Forma del crossfade con la anterior. Ausente = la de por defecto (Suave, a la mitad). */
+  crossfadeShape?: CrossfadeShape;
 };
 
 /**

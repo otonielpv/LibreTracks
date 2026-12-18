@@ -177,7 +177,7 @@ pub(crate) fn demo_song() -> Song {
         duration_seconds: 12.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion { crossfade_seconds: None,
+        regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -261,7 +261,7 @@ fn demo_song_with_section() -> Song {
 fn demo_song_with_varispeed_region() -> Song {
     let mut song = demo_song();
     song.duration_seconds = 24.0;
-    song.regions = vec![SongRegion { crossfade_seconds: None,
+    song.regions = vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),
@@ -397,7 +397,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
     let mut song = demo_song();
     song.duration_seconds = 18.0;
     song.regions = vec![
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -418,7 +418,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -439,7 +439,7 @@ pub(crate) fn demo_song_with_region_changes_and_sections() -> Song {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -577,7 +577,7 @@ fn hierarchy_song() -> Song {
         duration_seconds: 12.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion { crossfade_seconds: None,
+        regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -1221,7 +1221,7 @@ fn song_to_view_preserves_track_ids_and_parent_ids_verbatim() {
         duration_seconds: 8.0,
         tempo_markers: vec![],
         time_signature_markers: vec![],
-        regions: vec![SongRegion { crossfade_seconds: None,
+        regions: vec![SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4196,7 +4196,7 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
     // error (Reaper region end vs. audio item length mismatch).
     let mut song = demo_song();
     song.regions = vec![
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4217,7 +4217,7 @@ fn reconcile_regions_and_clips_keeps_a_clip_from_crossing_into_the_next_song() {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4427,7 +4427,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
         },
     ];
     song.regions = vec![
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4448,7 +4448,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),
@@ -4469,7 +4469,7 @@ fn changing_warped_region_tempo_keeps_following_song_on_downbeat() {
             pitch_changes: Vec::new(),
             medley: None,
         },
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

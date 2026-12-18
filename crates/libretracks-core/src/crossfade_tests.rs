@@ -410,3 +410,54 @@ fn markers_in_the_window_remember_their_owner_and_survive_a_round_trip() {
         assert!((m.start_seconds - before.start_seconds).abs() < 1e-6, "{}", m.id);
     }
 }
+
+mod shape_invariants {
+    use super::*;
+    use crate::crossfade_shape::{CrossfadeCurve, CrossfadeShape};
+
+    #[test]
+    fn clear_crossfade_removes_seconds_and_shape() {
+        let mut song = file_song();
+        let region = &mut song.regions[1];
+        region.crossfade_seconds = Some(3.0);
+        region.crossfade_shape = CrossfadeShape::normalized(CrossfadeCurve::Linear, 0.35);
+        assert!(region.crossfade_shape.is_some());
+        region.clear_crossfade();
+        assert_eq!(region.crossfade_seconds, None);
+        assert_eq!(region.crossfade_shape, None);
+    }
+
+    #[test]
+    fn region_without_shape_serializes_without_the_key() {
+        let song = file_song();
+        let text = serde_json::to_string(&song).unwrap();
+        assert!(!text.contains("crossfadeShape"));
+    }
+
+    #[test]
+    fn region_shape_round_trips_and_tolerates_junk() {
+        let mut song = file_song();
+        song.regions[1].crossfade_shape = CrossfadeShape::normalized(CrossfadeCurve::Linear, 0.35);
+        let text = serde_json::to_string(&song).unwrap();
+        let back: Song = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.regions[1].crossfade_shape, song.regions[1].crossfade_shape);
+        let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        for junk in [serde_json::json!(null), serde_json::json!(3), serde_json::json!("x")] {
+            value["regions"][1]["crossfadeShape"] = junk;
+            let loaded: Song = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(loaded.regions[1].crossfade_shape, None);
+        }
+    }
+
+    #[test]
+    fn reconcile_drops_the_shape_with_the_seconds() {
+        let mut song = file_song();
+        expand_crossfades(&mut song);
+        let current = song.clone();
+        song.regions[1].crossfade_seconds = Some(500.0); // inválido
+        song.regions[1].crossfade_shape = CrossfadeShape::normalized(CrossfadeCurve::SCurve, 0.6);
+        reconcile_crossfades(&current, &mut song);
+        assert_eq!(song.regions[1].crossfade_seconds, None);
+        assert_eq!(song.regions[1].crossfade_shape, None);
+    }
+}

@@ -734,7 +734,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
         if region.start_seconds < replacement.start_seconds {
             fragment_index += 1;
             let keys = region.key_map_between(region.start_seconds, replacement.start_seconds);
-            next_regions.push(SongRegion { crossfade_seconds: None, 
+            next_regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None, 
                 drum_loop: region.drum_loop.clone(),
                 lyrics: region.lyrics.clone(),
                 id: format!(
@@ -765,7 +765,7 @@ pub(super) fn replace_song_region_range(song: &mut Song, replacement: SongRegion
         if region.end_seconds > replacement.end_seconds {
             fragment_index += 1;
             let keys = region.key_map_between(replacement.end_seconds, region.end_seconds);
-            next_regions.push(SongRegion { crossfade_seconds: None, 
+            next_regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None, 
                 drum_loop: region.drum_loop.clone(),
                 lyrics: region.lyrics.clone(),
                 id: format!(
@@ -961,7 +961,7 @@ mod snap_regions_after_to_downbeats_tests {
     use libretracks_core::SongMaster;
 
     fn region(id: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

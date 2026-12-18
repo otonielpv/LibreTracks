@@ -141,7 +141,7 @@ fn full_structure() -> SongStructure {
 }
 
 fn region_with(structure: Option<SongStructure>) -> SongRegion {
-    SongRegion { crossfade_seconds: None,
+    SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: None,
         lyrics: None,
         key_changes: Vec::new(),

@@ -56,6 +56,7 @@ fn old_version_saves(song_file: &Path, edit: impl FnOnce(&mut Song)) {
     let mut raw: serde_json::Value = serde_json::from_str(&json).unwrap();
     for region in raw["regions"].as_array_mut().into_iter().flatten() {
         region.as_object_mut().unwrap().remove("crossfadeSeconds");
+        region.as_object_mut().unwrap().remove("crossfadeShape");
     }
     let version = raw["version"].clone();
     let mut old: Song = serde_json::from_value(raw).unwrap();
@@ -177,4 +178,31 @@ fn removing_every_crossfade_empties_the_book_so_nothing_comes_back() {
     save_song_to_file(&clean, &plain).unwrap();
     assert!(!book_path(&clean).exists());
     let _ = serialize_song_document(&plain).unwrap();
+}
+
+#[test]
+fn shape_survives_an_old_version_saving_over_the_session() {
+    use libretracks_core::crossfade_shape::{CrossfadeCurve, CrossfadeShape};
+    let file = temp_song_file("shape");
+    let mut working = file_song();
+    expand_crossfades(&mut working);
+    let shape = CrossfadeShape::normalized(CrossfadeCurve::Linear, 0.35);
+    working.regions[1].crossfade_shape = shape;
+    save_song_to_file(&file, &working).unwrap();
+    old_version_saves(&file, |_| {});
+    let (loaded, report) = load_song_from_file_with_recovery(&file).unwrap();
+    assert_eq!(report.recovered.len(), 2);
+    let b = loaded.regions.iter().find(|r| r.id == "b").unwrap();
+    assert_eq!(b.crossfade_seconds, Some(4.0));
+    assert_eq!(b.crossfade_shape, shape);
+    let c = loaded.regions.iter().find(|r| r.id == "c").unwrap();
+    assert_eq!(c.crossfade_shape, None);
+}
+
+#[test]
+fn a_book_from_before_the_shape_still_loads() {
+    let text = r#"{"version":1,"entries":[{"regionId":"b","seconds":4.0,"prevRegionId":"a","signature":"x"}]}"#;
+    let book: CrossfadeBook = serde_json::from_str(text).unwrap();
+    assert_eq!(book.entries[0].shape, None);
+    assert!(!serde_json::to_string(&book).unwrap().contains("shape"));
 }

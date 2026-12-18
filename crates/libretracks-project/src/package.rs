@@ -1553,7 +1553,7 @@ pub fn merge_extracted_song_package(
         .duration_seconds
         .max(furthest_clip_end_offset)
         .max(furthest_video_end_offset);
-    next_song.regions.push(SongRegion { crossfade_seconds: None,
+    next_song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: manifest.region_loop.clone(),
         lyrics: manifest.region_lyrics.clone(),
         id: region_id,
@@ -1787,7 +1787,7 @@ mod tests {
     }
 
     fn region(id: &str, name: &str, start: f64, end: f64) -> SongRegion {
-        SongRegion { crossfade_seconds: None,
+        SongRegion { crossfade_seconds: None, crossfade_shape: None,
             drum_loop: None,
             lyrics: None,
             key_changes: Vec::new(),

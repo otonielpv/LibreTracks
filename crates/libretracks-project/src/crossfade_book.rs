@@ -40,6 +40,10 @@ pub struct CrossfadeBookEntry {
     pub prev_region_id: String,
     /// Firma de la disposición de las dos regiones (ids, duraciones y medley).
     pub signature: String,
+    /// Forma del crossfade (plan `crossfade-shape`). Ausente = por defecto; un
+    /// libro de antes sigue cargando. No sube `CROSSFADE_BOOK_VERSION`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<libretracks_core::crossfade_shape::CrossfadeShape>,
 }
 
 /// Una unión restaurada o descartada, para avisar al usuario (paso 09).
@@ -103,6 +107,7 @@ pub fn book_from_song(song: &Song) -> CrossfadeBook {
             seconds,
             prev_region_id: prev.id.clone(),
             signature: signature(prev, region),
+            shape: region.crossfade_shape,
         });
     }
     CrossfadeBook { version: CROSSFADE_BOOK_VERSION, entries }
@@ -194,6 +199,7 @@ pub fn recover_from_book(song: &mut Song, book: &CrossfadeBook) -> CrossfadeReco
         if fits {
             report.recovered.push(junction(song, entry));
             song.regions[index].crossfade_seconds = Some(entry.seconds);
+            song.regions[index].crossfade_shape = entry.shape;
         } else {
             report.dropped.push(junction(song, entry));
         }
