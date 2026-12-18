@@ -10373,6 +10373,16 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   padding-left: 0.55rem;
 }
 
+/* LIB-13: the status badges (projection, network…) float over the right end
+   of this row. Sized to its content, with that room as end padding, the row
+   scrolls far enough to bring its last group out from under them. As a
+   shrinking flex item the controls overflowed their own box and the padding
+   never reached the scroll extent. */
+.lt-android .lt-timeline-meta > .lt-timeline-controls {
+  flex: 0 0 auto;
+  padding-right: var(--lt-device-status-reserve, 0px);
+}
+
 .lt-android .lt-timeline-meta::-webkit-scrollbar {
   display: none;
 }
