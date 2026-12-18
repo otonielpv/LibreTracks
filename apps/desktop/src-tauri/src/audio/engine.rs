@@ -1108,8 +1108,8 @@ impl AudioController {
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                     crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
-                    crossfade_curve: 0,
-                    crossfade_crossing: 0.5,
+                    crossfade_curve: region_crossfade_shape_fields(frame_rate, &runtime_song, region.0).0,
+                    crossfade_crossing: region_crossfade_shape_fields(frame_rate, &runtime_song, region.0).1,
                 })
                 .collect();
             engine.send_command(&EngineCommand::SetSongRegions {
@@ -1251,8 +1251,8 @@ impl AudioController {
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                     crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
-                    crossfade_curve: 0,
-                    crossfade_crossing: 0.5,
+                    crossfade_curve: region_crossfade_shape_fields(frame_rate, &runtime_song, region.0).0,
+                    crossfade_crossing: region_crossfade_shape_fields(frame_rate, &runtime_song, region.0).1,
                 })
                 .collect();
             let markers = song
@@ -1449,8 +1449,8 @@ impl AudioController {
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                     crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
-                    crossfade_curve: 0,
-                    crossfade_crossing: 0.5,
+                    crossfade_curve: region_crossfade_shape_fields(frame_rate, &runtime_song, region.0).0,
+                    crossfade_crossing: region_crossfade_shape_fields(frame_rate, &runtime_song, region.0).1,
                 })
                 .collect();
             let markers = song
@@ -4228,6 +4228,12 @@ fn session_signature(song: &Song) -> String {
         // El medley decide `flows_into_next`: sin él, poner o quitar un medley
         // con el transporte parado no llegaba al motor.
         region.medley.hash(&mut hasher);
+        // La forma del crossfade con el transporte parado también tiene que
+        // llegar al motor (solo se mezcla si hay forma: sin ella, la firma
+        // sale igual que antes del plan crossfade-shape).
+        if let Some(shape) = region.crossfade_shape {
+            (shape.curve.engine_code(), shape.crossing.to_bits()).hash(&mut hasher);
+        }
     }
     for marker in &song.section_markers {
         marker.id.hash(&mut hasher);
@@ -4283,6 +4289,25 @@ fn region_crossfade_in_frames(
         .map_or(0, |seconds| seconds_to_frames(frame_rate, seconds))
 }
 
+/// Curva (código del motor) y cruce de la forma del crossfade de la región con
+/// id `region.id` (plan crossfade-shape). `(0, 0.5)`, la forma por defecto, si
+/// la región no tiene ventana o no tiene forma.
+fn region_crossfade_shape_fields(
+    frame_rate: f64,
+    runtime: &Song,
+    region: &libretracks_core::SongRegion,
+) -> (i32, f64) {
+    if region_crossfade_in_frames(frame_rate, runtime, region) == 0 {
+        return (0, 0.5);
+    }
+    runtime
+        .regions
+        .iter()
+        .find(|candidate| candidate.id == region.id)
+        .and_then(|candidate| candidate.crossfade_shape)
+        .map_or((0, 0.5), |shape| (shape.curve.engine_code(), shape.crossing))
+}
+
 /// Lo que el motor necesita saber de los crossfades en la sesión completa
 /// (`LoadSession`): la ventana de cada región entrante, en segundos del motor
 /// (sustituye al `crossfadeSeconds` en segundos de fuente, que no sigue el
@@ -4292,9 +4317,22 @@ fn mark_crossfade_in_session_json(project: &mut serde_json::Value, runtime: &Son
     if let Some(regions) = project.get_mut("regions").and_then(|value| value.as_array_mut()) {
         for (index, value) in regions.iter_mut().enumerate() {
             let Some(object) = value.as_object_mut() else { continue };
+            // El motor no lee el objeto `crossfadeShape`: una sola conversion,
+            // aqui, a `crossfadeCurve` / `crossfadeCrossing` (solo con ventana y
+            // forma no por defecto; el resto, sin claves).
+            object.remove("crossfadeShape");
+            object.remove("crossfadeCurve");
+            object.remove("crossfadeCrossing");
             match runtime_crossfade_window_seconds(runtime, index) {
                 Some(seconds) => {
                     object.insert("crossfadeSeconds".to_string(), serde_json::json!(seconds));
+                    if let Some(shape) = runtime.regions.get(index).and_then(|r| r.crossfade_shape) {
+                        object.insert(
+                            "crossfadeCurve".to_string(),
+                            serde_json::json!(shape.curve.engine_code()),
+                        );
+                        object.insert("crossfadeCrossing".to_string(), serde_json::json!(shape.crossing));
+                    }
                 }
                 None => {
                     object.remove("crossfadeSeconds");
@@ -4587,6 +4625,59 @@ mod tests {
         assert!(value["regions"][0].get("crossfadeSeconds").is_none());
         assert_eq!(value["regions"][1]["crossfadeSeconds"], 2.0);
         assert_eq!(value["clips"][0]["ownerRegionId"], "B");
+    }
+
+    // Plan crossfade-shape, paso 03: la forma viaja al motor (directo y offline).
+    fn shaped_runtime() -> Song {
+        let mut song = crossfaded_song();
+        song.regions[1].crossfade_shape = libretracks_core::crossfade_shape::CrossfadeShape::normalized(
+            libretracks_core::crossfade_shape::CrossfadeCurve::Linear,
+            0.35,
+        );
+        song_with_warped_timeline(&song)
+    }
+
+    #[test]
+    fn the_shape_travels_in_the_session_json_and_only_with_a_window() {
+        let runtime = shaped_runtime();
+        assert_eq!(region_crossfade_shape_fields(48_000.0, &runtime, &runtime.regions[0]), (0, 0.5));
+        assert_eq!(region_crossfade_shape_fields(48_000.0, &runtime, &runtime.regions[1]), (1, 0.35));
+        let mut value = serde_json::to_value(&runtime).expect("json");
+        assert!(value["regions"][1].get("crossfadeShape").is_some());
+        mark_crossfade_in_session_json(&mut value, &runtime);
+        assert_eq!(value["regions"][1]["crossfadeCurve"], 1);
+        assert_eq!(value["regions"][1]["crossfadeCrossing"], 0.35);
+        assert!(value["regions"][1].get("crossfadeShape").is_none(), "el motor no lee el objeto");
+        assert!(value["regions"][0].get("crossfadeCurve").is_none());
+
+        // Sin forma (o sin ventana) las dos claves se quitan.
+        let mut plain = runtime.clone();
+        plain.regions[1].crossfade_shape = None;
+        let mut value = serde_json::to_value(&plain).expect("json");
+        value["regions"][1]["crossfadeCurve"] = serde_json::json!(2);
+        mark_crossfade_in_session_json(&mut value, &plain);
+        assert!(value["regions"][1].get("crossfadeCurve").is_none());
+        assert!(value["regions"][1].get("crossfadeCrossing").is_none());
+        let mut windowless = runtime.clone();
+        windowless.regions[1].crossfade_seconds = None;
+        assert_eq!(region_crossfade_shape_fields(48_000.0, &windowless, &windowless.regions[1]), (0, 0.5));
+        let mut value = serde_json::to_value(&windowless).expect("json");
+        mark_crossfade_in_session_json(&mut value, &windowless);
+        assert!(value["regions"][1].get("crossfadeCurve").is_none());
+    }
+
+    #[test]
+    fn a_shape_change_alone_changes_the_session_signature() {
+        let shaped = shaped_runtime();
+        let mut plain = shaped.clone();
+        plain.regions[1].crossfade_shape = None;
+        assert_ne!(session_signature(&shaped), session_signature(&plain));
+        let mut other = shaped.clone();
+        other.regions[1].crossfade_shape = libretracks_core::crossfade_shape::CrossfadeShape::normalized(
+            libretracks_core::crossfade_shape::CrossfadeCurve::Linear,
+            0.65,
+        );
+        assert_ne!(session_signature(&shaped), session_signature(&other));
     }
 
     // Sin crossfade el JSON que ve el motor no cambia (R2).
