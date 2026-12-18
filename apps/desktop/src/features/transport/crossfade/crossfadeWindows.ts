@@ -1,6 +1,7 @@
 import type { CrossfadeShape, SectionMarkerSummary, SongRegionSummary, SongView } from "@libretracks/shared/models";
 import { getEffectiveBpmAt } from "@libretracks/shared/models";
 import { isDefaultShape } from "./crossfadeCurve";
+import { crossfadeShapePreview } from "./crossfadeShapePreview";
 
 /**
  * Cálculos puros del crossfade con solape (plan crossfade, paso 09): ventanas,
@@ -95,7 +96,7 @@ export function crossfadeWindows(regions: readonly SongRegionSummary[]): Crossfa
       startSeconds: incoming.startSeconds,
       endSeconds: incoming.startSeconds + seconds,
       seconds,
-      shape: incoming.crossfadeShape,
+      shape: crossfadeShapePreview(incoming.id) ?? incoming.crossfadeShape,
     });
   }
   return windows;

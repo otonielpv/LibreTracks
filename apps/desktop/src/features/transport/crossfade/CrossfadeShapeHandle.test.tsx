@@ -102,3 +102,24 @@ describe("tirador del cruce", () => {
     expect(api.setSongCrossfadeShape).not.toHaveBeenCalled();
   });
 });
+
+describe("vista previa en los clips", () => {
+  it("el arrastre escribe la forma en vuelo, soltar la mantiene y Escape la quita", async () => {
+    const preview = await import("./crossfadeShapePreview");
+    const { handle } = mount();
+    const v0 = preview.crossfadeShapePreviewVersion();
+    fireEvent(handle, pointer("pointerdown", 50));
+    fireEvent(handle, pointer("pointermove", 60));
+    expect(preview.crossfadeShapePreview("b")).toEqual({ curve: "equalPower", crossing: 0.6 });
+    expect(preview.crossfadeShapePreviewVersion()).toBeGreaterThan(v0);
+    fireEvent.keyDown(handle, { key: "Escape" });
+    expect(preview.crossfadeShapePreview("b")).toBeUndefined();
+  });
+  it("crossfadeWindows aplica la vista previa", async () => {
+    const preview = await import("./crossfadeShapePreview");
+    const { crossfadeWindows } = await import("./crossfadeWindows");
+    preview.setCrossfadeShapePreview("b", { curve: "linear", crossing: 0.4 });
+    expect(crossfadeWindows(regions())[0].shape).toEqual({ curve: "linear", crossing: 0.4 });
+    preview.setCrossfadeShapePreview("b", null);
+  });
+});

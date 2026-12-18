@@ -1,6 +1,7 @@
 import type { MutableRefObject } from "react";
 
 import type { SongView, WaveformSummaryDto } from "../desktopApi";
+import { crossfadeShapePreviewVersion } from "../crossfade/crossfadeShapePreview";
 import type { TimelineClipSummary, TimelineTrackSummary } from "../library/pendingAudioImports";
 import {
   cancelGatedFrame,
@@ -120,6 +121,7 @@ export class TimelineRenderer {
 
   private disposed = false;
 
+  private lastShapePreviewVersion = 0;
   private dirtyBackground = true;
 
   private dirtyTracks = true;
@@ -291,6 +293,12 @@ export class TimelineRenderer {
       const viewport = this.getViewportMetrics(snapshot);
       const previewClipState = snapshot.clipPreviewSecondsRef.current;
       const previewTrackState = snapshot.clipPreviewTrackIdRef.current;
+      const shapePreviewVersion = crossfadeShapePreviewVersion();
+      if (shapePreviewVersion !== this.lastShapePreviewVersion) {
+        this.lastShapePreviewVersion = shapePreviewVersion;
+        this.dirtyBackground = true;
+        this.dirtyTracks = true;
+      }
       const viewportChanged =
         viewport.scrollTop !== this.lastViewportScrollTop || viewport.height !== this.lastViewportHeight;
 

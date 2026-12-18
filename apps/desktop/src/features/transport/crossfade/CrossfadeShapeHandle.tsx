@@ -1,9 +1,10 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SongRegionSummary } from "@libretracks/shared/models";
 
 import { setSongCrossfadeShape } from "../desktopApi";
-import { clampCrossing, crossfadeCurvePaths, shapeOf } from "./crossfadeCurve";
+import { clampCrossing, crossfadeCurvePaths, shapeKey, shapeOf } from "./crossfadeCurve";
+import { crossfadeShapePreview, setCrossfadeShapePreview } from "./crossfadeShapePreview";
 import { crossfadeWindows } from "./crossfadeWindows";
 import "./crossfadeShapeHandle.css";
 
@@ -36,6 +37,7 @@ type Drag = {
   current: number;
   win: HTMLElement;
   handle: HTMLElement;
+  incomingId: string;
 };
 
 /**
@@ -50,10 +52,22 @@ export function CrossfadeShapeHandles({ regions, pixelsPerSecond, top, height }:
   const { t } = useTranslation();
   const dragRef = useRef<Drag | null>(null);
   const windows = crossfadeWindows(regions);
+  // La vista previa de los clips se quita cuando la forma guardada la alcanza.
+  const savedKeys = regions.map((entry) => `${entry.id}:${shapeKey(shapeOf(entry))}`).join("|");
+  useEffect(() => {
+    for (const entry of regions) {
+      const preview = crossfadeShapePreview(entry.id);
+      if (preview && shapeKey(preview) === shapeKey(shapeOf(entry)) && !dragRef.current) {
+        setCrossfadeShapePreview(entry.id, null);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKeys]);
   if (windows.length === 0 || !(pixelsPerSecond > 0)) return null;
 
   const paint = (drag: Drag, crossing: number, curve: string) => {
     drag.handle.style.left = `${crossing * 100}%`;
+    setCrossfadeShapePreview(drag.incomingId, { curve: curve as never, crossing });
     drag.handle.setAttribute("aria-valuenow", String(Math.round(crossing * 100)));
     const paths = crossfadeCurvePaths({ curve: curve as never, crossing });
     drag.win.querySelector(".is-outgoing")?.setAttribute("d", paths.outgoing);
@@ -63,6 +77,7 @@ export function CrossfadeShapeHandles({ regions, pixelsPerSecond, top, height }:
   const cancel = (drag: Drag, curve: string) => {
     drag.win.dataset.dragging = "false";
     paint(drag, drag.initial, curve);
+    setCrossfadeShapePreview(drag.incomingId, null);
     dragRef.current = null;
   };
 
@@ -74,8 +89,14 @@ export function CrossfadeShapeHandles({ regions, pixelsPerSecond, top, height }:
         const paths = crossfadeCurvePaths(shape);
         const label = t("transport.menu.crossfadeCrossing");
         const commit = (crossing: number) => {
-          if (Math.abs(crossing - shape.crossing) < 1e-3) return;
-          void setSongCrossfadeShape(window.incomingId, shape.curve, crossing).catch(() => {});
+          if (Math.abs(crossing - shape.crossing) < 1e-3) {
+            setCrossfadeShapePreview(window.incomingId, null);
+            return;
+          }
+          setCrossfadeShapePreview(window.incomingId, { curve: shape.curve, crossing });
+          void setSongCrossfadeShape(window.incomingId, shape.curve, crossing).catch(() =>
+            setCrossfadeShapePreview(window.incomingId, null),
+          );
         };
         const begin = (event: ReactPointerEvent<HTMLDivElement>) => {
           if (event.button !== 0) return;
@@ -94,6 +115,7 @@ export function CrossfadeShapeHandles({ regions, pixelsPerSecond, top, height }:
             current: shape.crossing,
             win,
             handle,
+            incomingId: window.incomingId,
           };
           win.dataset.dragging = "true";
           handle.setPointerCapture?.(event.pointerId);
