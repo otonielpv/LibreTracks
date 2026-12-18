@@ -64,6 +64,7 @@ function Test-SystemDll {
         "ADVAPI32.DLL",
         "AVRT.DLL",
         "BCRYPT.DLL",
+        "COMBASE.DLL",
         "COMCTL32.DLL",
         "COMDLG32.DLL",
         "CRYPT32.DLL",
