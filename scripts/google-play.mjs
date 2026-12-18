@@ -16,6 +16,13 @@
 //     tracks roll out at once, production is left as a DRAFT so sending it to
 //     review stays a decision made by hand, as with the App Store.
 //
+//   node scripts/google-play.mjs release <track> <notes-file> [--submit] [--version-code N]
+//     Puts an ALREADY uploaded bundle (the pinned versionCode, or --version-code)
+//     on a track WITH its release notes, read from a play-release-notes.txt
+//     (<es-ES>...</es-ES> blocks, 500 characters each). Without --submit the
+//     production release stays a draft; with it the release is completed, which
+//     is what sends it to review in Play Console.
+//
 // Credentials come from PLAY_SERVICE_ACCOUNT_JSON (the whole key file of the
 // github-play-upload service account, invited in Play Console with release
 // permissions). No dependencies on purpose: the key never passes through a
@@ -175,11 +182,62 @@ const upload = async (call, aabPath, track) => {
   }
 };
 
+// Parses the `<es-ES>...</es-ES>` blocks of play-release-notes.txt into the
+// releaseNotes array of the Play API. Play rejects a note over 500 characters.
+const parseReleaseNotes = (text) => {
+  const notes = [];
+  for (const match of text.matchAll(/<([a-z]{2,3}-[A-Za-z0-9]+)>\s*([\s\S]*?)\s*<\/\1>/g)) {
+    const body = match[2].trim();
+    const length = [...body].length;
+    if (length > 500) throw new Error(`Release notes for ${match[1]} are ${length} characters; Play allows 500.`);
+    notes.push({ language: match[1], text: body });
+  }
+  if (!notes.length) throw new Error("No <locale>...</locale> blocks found in the release notes file.");
+  return notes;
+};
+
+const release = async (call, track, notesFile, flags) => {
+  if (!TRACKS.includes(track) || track === "library" || !notesFile) {
+    fail("usage: google-play.mjs release <internal|alpha|beta|production> <notes-file> [--submit] [--version-code N]");
+  }
+  const submit = flags.includes("--submit");
+  const codeFlag = flags.indexOf("--version-code");
+  const versionCode = codeFlag >= 0 ? Number(flags[codeFlag + 1]) : pinnedVersionCode();
+  if (!Number.isInteger(versionCode)) fail("--version-code needs an integer.");
+  const releaseNotes = parseReleaseNotes(readFileSync(notesFile, "utf8"));
+  const versionName = JSON.parse(
+    readFileSync(path.join(repoRoot, "apps/desktop/src-tauri/tauri.conf.json"), "utf8"),
+  ).version;
+  const edit = await call("POST", `${API}/edits`, { json: {} });
+  let committed = false;
+  try {
+    const bundles = await call("GET", `${API}/edits/${edit.id}/bundles`);
+    const known = (bundles.bundles ?? []).map((bundle) => Number(bundle.versionCode));
+    if (!known.includes(versionCode)) {
+      throw new Error(`Play has no bundle with versionCode ${versionCode} (it has ${known.join(", ") || "none"}). Run Android Release first.`);
+    }
+    const status = track === "production" && !submit ? "draft" : "completed";
+    await call("PUT", `${API}/edits/${edit.id}/tracks/${track}`, {
+      json: { track, releases: [{ name: versionName, versionCodes: [String(versionCode)], status, releaseNotes }] },
+    });
+    await call("POST", `${API}/edits/${edit.id}:commit`);
+    committed = true;
+    console.log(`versionCode ${versionCode} (${versionName}) on '${track}' as ${status}, notes in ${releaseNotes.map((n) => n.language).join(", ")}.`);
+    if (status === "completed" && track === "production") console.log("Sent to review: Play publishes it when review passes.");
+    else if (status === "draft") console.log("Left as a draft: send it to review in Play Console, or re-run with submit.");
+  } finally {
+    if (!committed) await call("DELETE", `${API}/edits/${edit.id}`).catch(() => {});
+  }
+};
+
 const [command, ...args] = process.argv.slice(2);
-if (command !== "check" && command !== "upload") fail("usage: google-play.mjs check | upload <file.aab> <track>");
+if (!["check", "upload", "release"].includes(command)) {
+  fail("usage: google-play.mjs check | upload <file.aab> <track> | release <track> <notes-file> [--submit]");
+}
 try {
   const call = client(await accessToken(readServiceAccount()));
   if (command === "check") await check(call);
+  else if (command === "release") await release(call, args[0], args[1], args.slice(2));
   else await upload(call, ...args);
 } catch (error) {
   fail(error.message);

@@ -1340,8 +1340,17 @@ The Play upload goes through `scripts/google-play.mjs` (service account
 and creates the production release as a **draft** in Play Console: paste
 `play-release-notes.txt` into it there. `library` only uploads the AAB (then
 *Production → Create new release → Add from library* by hand), and a testing
-track (`internal`, `alpha`, `beta`) creates a release that rolls out at once. Submitting for review in Play Console /
-App Store Connect is done by hand.
+track (`internal`, `alpha`, `beta`) creates a release that rolls out at once.
+
+**Notes and review from CI.** Copy the three files to `store-notes/<NEW>/`
+(`play-release-notes.txt`, `appstore-es.txt`, `appstore-en.txt`, committed,
+unlike `marketing/`), push, and run *Store Submit* (`store-submit.yml`) from
+that branch with `version`. It picks the build (Play: pinned `versionCode` or
+`android_version_code`; iOS: newest processed build of the version or
+`ios_build`, waiting up to 30 min), attaches the notes and, only with
+`submit` ticked, sends to review (Play: production release `completed`; App
+Store: review submission). With `submit` off the send stays a click in each
+console. Run Android Release / iOS Release first so the builds exist.
 When desktop ships, tag that same commit `v<NEW>` so the three platforms carry
 the same build.
 

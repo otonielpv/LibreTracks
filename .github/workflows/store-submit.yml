@@ -1,0 +1,113 @@
+name: Store Submit (release notes + review)
+
+# Puts the store release notes on a build that is ALREADY uploaded and,
+# optionally, sends it to review. It builds nothing: Android Release and iOS
+# Release upload the binaries; this one picks the build and does the rest that
+# used to be clicked by hand in Play Console and App Store Connect.
+#
+# Notes are read from store-notes/<version>/ (see store-notes/README.md), so
+# commit them to the branch you run this from.
+#
+# Always manual. `submit` off prepares everything and leaves the send to you;
+# on, the release goes to review (Play: status completed on production; App
+# Store: review submission), which is not easily undone.
+#
+# Secrets: PLAY_SERVICE_ACCOUNT_JSON, and for iOS APPLE_API_KEY_BASE64,
+# APPLE_API_KEY, APPLE_API_ISSUER (the ones the build workflows already use).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version whose notes are in store-notes/<version>/, e.g. 1.20.0"
+        required: true
+        type: string
+      platforms:
+        description: Which store
+        type: choice
+        options: [both, android, ios]
+        default: both
+      android_version_code:
+        description: "Play versionCode to release (empty = the one pinned in tauri.android.conf.json)"
+        required: false
+        type: string
+      ios_build:
+        description: "iOS build number (empty = the newest processed build of the version)"
+        required: false
+        type: string
+      submit:
+        description: "Send to review. Off = notes and build only, the send stays manual"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-submit
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Google Play
+    if: inputs.platforms != 'ios'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Release notes and release
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.android_version_code }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          set -euo pipefail
+          conf=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "$conf" != "$VERSION" ]; then
+            echo "::error::tauri.conf.json is $conf, not $VERSION. Run this from the branch/tag of that version."
+            exit 1
+          fi
+          args=(production "store-notes/$VERSION/play-release-notes.txt")
+          [ "$SUBMIT" = "true" ] && args+=(--submit)
+          [ -n "$VERSION_CODE" ] && args+=(--version-code "$VERSION_CODE")
+          node scripts/google-play.mjs release "${args[@]}"
+
+  ios:
+    name: App Store
+    if: inputs.platforms != 'android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Materialize the App Store Connect key
+        env:
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          set -euo pipefail
+          key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
+          echo "$APPLE_API_KEY_BASE64" | base64 --decode > "$key_path"
+          chmod 600 "$key_path"
+          [ -s "$key_path" ] || { echo "::error::APPLE_API_KEY_BASE64 decoded to an empty file."; exit 1; }
+          echo "APPLE_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+      - name: Build, What's New and review
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          VERSION: ${{ inputs.version }}
+          IOS_BUILD: ${{ inputs.ios_build }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          set -euo pipefail
+          args=("$VERSION" "store-notes/$VERSION" --wait 30)
+          [ -n "$IOS_BUILD" ] && args+=(--build "$IOS_BUILD")
+          [ "$SUBMIT" = "true" ] && args+=(--submit)
+          node scripts/app-store.mjs submit "${args[@]}"
+      - name: Scrub key
+        if: always()
+        run: rm -f "$APPLE_API_KEY_PATH"
