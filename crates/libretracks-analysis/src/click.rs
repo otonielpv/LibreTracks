@@ -641,6 +641,11 @@ fn feature_levels(values: &[f64], min_gap: f64) -> Vec<usize> {
     levels
 }
 
+/// How far a hole may be from two periods to hold a quiet beat.
+const QUIET_BEAT_HOLE_TOLERANCE: f64 = 0.15;
+/// How far from the hole's middle that beat's click may be.
+const QUIET_BEAT_MIDDLE_TOLERANCE: f64 = 0.15;
+
 fn classify(onsets: &[Onset]) -> (Vec<Beat>, bool) {
     let n = onsets.len();
     let all_beats = |downbeat: &dyn Fn(usize) -> bool| -> Vec<Beat> {
@@ -731,8 +736,14 @@ fn classify(onsets: &[Onset]) -> (Vec<Beat>, bool) {
     if accent_period.is_some_and(|period| (0.3..=1.5).contains(&period))
         && (beats_per_accent - 2.0).abs() < 0.25
     {
-        let beats = without_stray_offbeats(&accent_times, accent_period.unwrap_or(0.0))
-            .into_iter()
+        let period = accent_period.unwrap_or(0.0);
+        let onset_times: Vec<f64> = onsets.iter().map(|o| o.seconds).collect();
+        let beats = with_quiet_beats(
+            &without_stray_offbeats(&accent_times, period),
+            period,
+            &onset_times,
+        )
+        .into_iter()
             .map(|seconds| Beat {
                 seconds,
                 downbeat: false,
@@ -741,6 +752,38 @@ fn classify(onsets: &[Onset]) -> (Vec<Beat>, bool) {
         return (beats, false);
     }
     (fold_subdivisions(beats, SUBDIVISION_MAX_SECONDS), true)
+}
+
+/// A beat that sounds much quieter than the rest (a muted or ghosted click,
+/// 17 dB down in "Digno (Worthy)") falls in the off-beat class and leaves a
+/// hole of two periods in the beats. `is_gap` then took it for the click
+/// stopping, started a new run there and restarted the bar mid-song. A hole
+/// of two periods with a click of any level where its middle beat belongs is
+/// that beat: it goes back in, on the grid.
+fn with_quiet_beats(times: &[f64], period: f64, onsets: &[f64]) -> Vec<f64> {
+    if !(period > 0.0) {
+        return times.to_vec();
+    }
+    let mut filled: Vec<f64> = Vec::with_capacity(times.len());
+    for (index, &time) in times.iter().enumerate() {
+        if let Some(&previous) = index.checked_sub(1).and_then(|i| times.get(i)) {
+            let hole = time - previous;
+            if (hole - 2.0 * period).abs() <= QUIET_BEAT_HOLE_TOLERANCE * period {
+                let middle = (previous + time) / 2.0;
+                let present = onsets
+                    .iter()
+                    .any(|onset| (onset - middle).abs() <= QUIET_BEAT_MIDDLE_TOLERANCE * period);
+                if present {
+                    // On the grid, not at the quiet click's own time: a
+                    // ghosted click is a few ms off, and that alone would
+                    // split the tempo map there.
+                    filled.push(middle);
+                }
+            }
+        }
+        filled.push(time);
+    }
+    filled
 }
 
 /// An off-beat louder than the rest passes for a beat: "La bondad de Dios"
@@ -1254,6 +1297,25 @@ mod tests {
 
     fn kinds(analysis: &ClickAnalysis) -> Vec<ClickWarningKind> {
         analysis.warnings.iter().map(|w| w.kind).collect()
+    }
+
+    #[test]
+    fn a_quiet_beat_is_not_a_gap() {
+        // Real ("Digno (Worthy)", 67.5 in eighths): the beat at 30.25 s is a
+        // ghosted click 17 dB down, 14 ms early. It fell in the off-beat class,
+        // left a hole of two beats, and the click read as stopped there.
+        let beat = 0.8889;
+        let mut accents: Vec<f64> = (0..34).map(|i| 0.029 + f64::from(i) * beat).collect();
+        let hole_after = *accents.last().unwrap();
+        accents.extend((0..10).map(|i| hole_after + 2.0 * beat + f64::from(i) * beat));
+        let mut onsets = accents.clone();
+        onsets.push(hole_after + beat - 0.014);
+        let filled = with_quiet_beats(&accents, beat, &onsets);
+        assert_eq!(filled.len(), accents.len() + 1);
+        assert_close(filled[34], hole_after + beat, 1.0e-9);
+        // With no click at all in the hole, the click did stop: no beat added.
+        let silent = with_quiet_beats(&accents, beat, &accents);
+        assert_eq!(silent, accents);
     }
 
     #[test]
