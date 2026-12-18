@@ -37,7 +37,7 @@ export function LyricsStatusPill({ api }: { api?: LyricsApi } = {}) {
         <span className="material-symbols-outlined" aria-hidden="true" data-icon={ICONS[tone]}>
           {ICONS[tone]}
         </span>
-        <span>{label}</span>
+        <span className="lt-lyrics-pill-label">{label}</span>
       </button>
       {open ? <LyricsPillPopover onClose={() => setOpen(false)} handlers={handlers} /> : null}
     </div>

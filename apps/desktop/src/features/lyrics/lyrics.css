@@ -342,6 +342,16 @@ button.lt-lyrics-pill.is-error { background: rgb(var(--lt-c-c53030, 197 48 48));
 button.lt-lyrics-pill.is-paused { background: rgb(var(--lt-c-5b5f66, 91 95 102)); }
 button.lt-lyrics-pill.is-connecting { background: rgb(var(--lt-c-3a3f46, 58 63 70)); }
 
+/* LIB-13: on the phone the pill floats over the Live header, and every pixel
+   it takes is reserved away from the song carousel there. Colour and icon
+   carry the state; the popover it opens names it. */
+.lt-mobile .lt-lyrics-pill-label {
+  display: none;
+}
+.lt-mobile button.lt-lyrics-pill {
+  padding: 0 6px;
+}
+
 .lt-lyrics-popover {
   position: absolute;
   top: calc(100% + 4px);

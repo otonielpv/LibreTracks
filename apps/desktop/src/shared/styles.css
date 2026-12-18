@@ -1154,6 +1154,17 @@ html.lt-ios body {
   pointer-events: none;
 }
 
+/* LIB-13: on the phone the main row ends before the clock and the CPU, so
+   badges anchored to it floated ~60 px in from the screen edge, and views
+   reserve everything from their left edge to that edge. Anchored to the whole
+   top bar they sit at the edge and take only their own width. */
+.lt-mobile .lt-topbar-main-row {
+  position: static;
+}
+.lt-mobile .lt-device-status-slot {
+  right: max(0.5rem, var(--lt-safe-area-right, 0px));
+}
+
 .lt-device-status-pill {
   display: inline-flex;
   align-items: center;
