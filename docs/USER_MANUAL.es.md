@@ -445,7 +445,8 @@ Dentro de un medley, la siguiente canción puede empezar **mientras la anterior 
 3. Dentro de la ventana todo sigue a la canción entrante: click, voz guía, marcas, MIDI, cues y letra. La saliente solo aporta su audio y su fundido de máster. Un salto o «siguiente canción» dentro de la ventana aterriza en la entrante y silencia la saliente.
 4. Recibes un aviso (nunca un bloqueo) si los tempos difieren más de un 8 %, si hay marcas de la saliente en la ventana o si la ventana es más larga que la última sección de la saliente.
 5. **Renderizar audio** suena igual que en directo.
-6. En teléfonos y tablets el solape se reduce solo para ahorrar CPU; se cambia en Ajustes → Reproducción → *Crossfade en gama baja*.
+6. **Forma del crossfade.** Por defecto las dos canciones se funden con una curva de potencia igual y se cruzan a la mitad. En una unión con crossfade, abre su menú en el Setlist (el enlace entre dos tarjetas) o haz clic derecho en la canción en la DAW → *Crossfade* y elige una **Curva** (*Suave*, *Lineal* o *En S*) y un **Cruce** (*Sale antes*, *A la mitad*, *Entra antes*), para que, por ejemplo, la saliente baje antes de que entre la otra. La regla dibuja las curvas reales. *Lineal* baja un poco el volumen en el centro. Cambiar la forma es un solo paso de deshacer; quitar el crossfade quita también su forma.
+7. En teléfonos y tablets el solape se reduce solo para ahorrar CPU; se cambia en Ajustes → Reproducción → *Crossfade en gama baja*.
 
 **Versiones anteriores:** una sesión con crossfades abre en una versión anterior sin error y suena seguida (sin solape). Si se guarda allí, LibreTracks restaura los crossfades la próxima vez que la abra, desde el fichero `.ltcrossfade.json` junto a la sesión, y te dice cuántos; si entre medias se movieron canciones, lista las uniones que no se pudieron restaurar. Al copiar la sesión, lleva ese fichero con ella.
 

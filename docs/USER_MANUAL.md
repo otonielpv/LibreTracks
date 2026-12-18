@@ -443,7 +443,8 @@ Inside a medley, the next song can start **while the previous one is still endin
 3. Everything follows the incoming song inside the window: click, voice guide, markers, MIDI, cues and lyrics. The outgoing song only contributes its audio and its master fade. A jump or "next song" inside the window lands on the incoming song and silences the outgoing one.
 4. You get a heads-up (never a block) if the tempos differ by more than 8%, if outgoing markers fall in the window, or if the window is longer than the outgoing song's last section.
 5. **Render audio** sounds the same as live.
-6. On phones and tablets the overlap is reduced automatically to save CPU; change it in Settings → Playback → *Crossfade on low-end devices*.
+6. **Shape of the crossfade.** By default both songs fade with an equal-power curve and cross halfway. In a join with a crossfade, open its menu in the Setlist (the link between two cards) or right-click the song in the DAW → *Crossfade* and pick a **Curve** (*Smooth*, *Linear* or *S-curve*) and a **Crossing** (*Fades out first*, *Halfway*, *Fades in first*), so that for example the outgoing song drops before the other comes in. The ruler shows the real curves. *Linear* dips the volume slightly at the centre. Changing the shape is one undo step; removing the crossfade removes its shape.
+7. On phones and tablets the overlap is reduced automatically to save CPU; change it in Settings → Playback → *Crossfade on low-end devices*.
 
 **Older versions:** a session with crossfades opens in a previous version without error and plays gapless (no overlap). If it is saved there, LibreTracks restores the crossfades the next time it opens it, from the `.ltcrossfade.json` file next to the session, and tells you how many; if songs were moved in between, it lists the joins that could not be restored. Keep that file with the session when copying it.
 
