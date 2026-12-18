@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { handleStats, handleWebhookPost, refreshStoredToken, verifyChallenge, type Deps } from "../src/handler";
 import { mentionsLink } from "../src/match";
 import { hmacSha256Hex } from "../src/signature";
-import { PUBLIC_REPLIES } from "../src/texts";
+import { DM_BLOCKED_REPLY, PUBLIC_REPLIES } from "../src/texts";
 import { handleAdmin } from "../src/admin";
 import type { Env, Rule, Store } from "../src/types";
 
@@ -168,6 +168,17 @@ describe("envío", () => {
     expect(calls).toHaveLength(2); // botón y plan B en texto, ambos rechazados
     expect(calls.some((c) => c.url.endsWith("/replies"))).toBe(false);
     expect(store.sends[0]).toMatchObject({ ok: false, error: "10: nope" });
+  });
+
+  it("si el destinatario no admite mensajes, responde en público con el enlace", async () => {
+    const { d, calls, store, flush } = setup((u) =>
+      u.endsWith("/messages") ? Response.json({ error: { code: 100, message: "cannot receive" } }, { status: 400 }) : Response.json({ ok: true }),
+    );
+    await post(d, comment("c1", "LINK"));
+    await flush();
+    const publics = calls.filter((c) => c.url.endsWith("/replies")).map((c) => JSON.parse(c.init.body as string).message);
+    expect(publics).toEqual([DM_BLOCKED_REPLY]);
+    expect(store.sends[0]).toMatchObject({ ok: false, publicReplyOk: true });
   });
 });
 

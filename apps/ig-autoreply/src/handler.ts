@@ -1,7 +1,7 @@
 import { buttonMessage, refreshToken, sendMessage, sendPublicReply, textMessage } from "./graph";
 import { matchesKeywords } from "./match";
 import { verifySignature, timingSafeEqual } from "./signature";
-import { DEFAULTS } from "./texts";
+import { DEFAULTS, DM_BLOCKED_REPLY } from "./texts";
 import { DEFAULT_RULE_ID, type Env, type Rule, type Store } from "./types";
 
 export const TOKEN_KEY = "ig_access_token";
@@ -72,6 +72,18 @@ async function loadRule(d: Deps, mediaId: string): Promise<EffectiveRule> {
   return effectiveRule(await d.store.getRule(mediaId), await d.store.getRule(DEFAULT_RULE_ID));
 }
 
+/**
+ * ¿El fallo es que Instagram rechaza ESTE destinatario (y no un problema nuestro)?
+ * Token caducado/permisos (190, 10, 200-299), límites (4, 17, 32, 613), red y 5xx no cuentan:
+ * ahí una respuesta pública solo llenaría de ruido los comentarios.
+ */
+export function isDeliveryRefusal(error: string): boolean {
+  if (error.startsWith("network:") || /^HTTP 5\d\d/.test(error)) return false;
+  const code = Number(error.split(":")[0]);
+  if ([190, 102, 10, 4, 17, 32, 341, 368, 613].includes(code) || (code >= 200 && code < 300)) return false;
+  return true;
+}
+
 /** Atiende un comentario: reserva, primer mensaje, respuesta pública y registro. */
 export async function processComment(d: Deps, ownId: string, entryId: string, v: CommentValue, force = false): Promise<void> {
   const commentId = v.id ?? v.comment_id;
@@ -98,6 +110,13 @@ export async function processComment(d: Deps, ownId: string, entryId: string, v:
     dm = await sendMessage(d.env, d.fetchFn, token, to, textMessage(rule.dmText));
   }
   if (!dm.ok) {
+    // El privado no se puede entregar (p. ej. la cuenta no admite solicitudes de mensaje):
+    // damos el enlace en una respuesta pública al comentario.
+    if (isDeliveryRefusal(dm.error)) {
+      const pub = await sendPublicReply(d.env, d.fetchFn, token, commentId, DM_BLOCKED_REPLY);
+      await d.store.recordSend({ commentId, mediaId, now, ok: false, error: `${dm.error}; ${pub.ok ? "enlace enviado en respuesta pública" : `respuesta pública fallida (${pub.error})`}`, publicReplyOk: pub.ok });
+      return;
+    }
     await d.store.recordSend({ commentId, mediaId, now, ok: false, error: dm.error });
     return;
   }

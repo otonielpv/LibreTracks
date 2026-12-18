@@ -23,6 +23,10 @@ export const PUBLIC_REPLIES = [
   "¡Ya lo tienes en privado! Cualquier duda me dices 🎶",
 ] as const;
 
+/** Respuesta pública cuando Instagram no deja enviar el privado (cuenta que no admite solicitudes de mensaje). */
+export const DM_BLOCKED_REPLY =
+  "¡Hola! Instagram no me deja enviarte el mensaje privado 😔 Pero puedes conseguir LibreTracks gratis en 👉 https://libretracks.com/es 🎶 Disponible para Windows, Linux, Mac, Android e iOS.";
+
 /** Valores integrados: lo que se envía si ninguna regla dice otra cosa. */
 export const DEFAULTS = {
   mode: "button" as "button" | "direct",
