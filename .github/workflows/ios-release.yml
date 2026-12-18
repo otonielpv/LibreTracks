@@ -188,6 +188,9 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target-ios-ci
+          # Guardar tambien si el build falla: tras varios fallos seguidos el
+          # siguiente run partia de cero y tardaba 10 min mas.
+          cache-on-failure: true
 
       - name: Install JavaScript dependencies
         run: npm ci
