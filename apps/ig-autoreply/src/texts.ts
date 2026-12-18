@@ -17,10 +17,10 @@ Incluye clic y voz guía, saltos de marca, cambio de tono, análisis de cancione
 Si tienes cualquier duda al instalarlo, respóndeme por aquí y te ayudo 😊`;
 
 export const PUBLIC_REPLIES = [
-  "¡Te lo acabo de enviar por privado! 📩",
-  "¡Listo! Revisa tus mensajes 🙌",
-  "¡Enviado! Si no lo ves, mira en Solicitudes 📩",
-  "¡Ya lo tienes en privado! Cualquier duda me dices 🎶",
+  "¡Te lo acabo de enviar por privado! 📩 Si no te llega, escríbeme por mensaje o búscalo en libretracks.com 🎶",
+  "¡Listo! Revisa tus mensajes 🙌 Si no ves nada, escríbeme por privado o entra en libretracks.com",
+  "¡Enviado! Mira también en Solicitudes 📩 Si no aparece, escríbeme y te lo paso, o búscalo en libretracks.com",
+  "¡Ya lo tienes en privado! 🎶 Si no te ha llegado (a veces Instagram no deja), escríbeme o entra en libretracks.com",
 ] as const;
 
 /** Respuesta pública cuando Instagram no deja enviar el privado (cuenta que no admite solicitudes de mensaje). */
