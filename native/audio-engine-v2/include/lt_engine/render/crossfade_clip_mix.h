@@ -47,6 +47,12 @@ inline bool crossfade_mix_clip(const Song& song, const Clip& clip, Frame t0, int
     Frame curve_end = window.end();
     if (short_mode && owner == window.out)
         curve_end = std::min(curve_end, window.start + std::min(short_frames, window.length));
+    // Plan crossfade-shape: el remapeo del cruce tiene un codo en x = p; los
+    // tramos se parten ahi para no interpolar a traves del. Con la forma por
+    // defecto NO se añade el corte (bit-identidad con antes del plan).
+    Frame knee = 0;
+    if (window.curve != 0 || window.crossing != 0.5f)
+        knee = window.start + crossfade_crossing_frame(window);
     auto gain_at = [&](Frame at) {
         return base_gain * crossfade_owner_gain(window, *owner, at,
                                                 region_gain_at_frame(*owner, at),
@@ -65,6 +71,7 @@ inline bool crossfade_mix_clip(const Song& song, const Clip& clip, Frame t0, int
             Frame n = std::min<Frame>(kStep, f_hi - f);
             const Frame at = t0 + f;
             if (at < curve_end) n = std::min(n, curve_end - at);
+            if (knee > 0 && at < knee) n = std::min(n, knee - at);
             const float g_next = gain_at(at + n);
             const float dg = (g_next - g_prev) / static_cast<float>(n);
             for (int i = 0; i < static_cast<int>(n); ++i) {

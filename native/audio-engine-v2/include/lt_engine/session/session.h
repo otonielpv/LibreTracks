@@ -322,7 +322,15 @@ struct Region {
     // (regiones solapadas), nunca la de fichero. Va al final para no mover los
     // inicializadores posicionales de Region.
     Frame crossfade_in_frames = 0;
+
+    // Plan crossfade-shape: forma de ese crossfade. Curva 0 potencia igual,
+    // 1 lineal, 2 en S; cruce = punto de la ventana (0..1) donde las dos
+    // curvas valen lo mismo. Con (0, 0.5) el motor ejecuta literalmente la
+    // curva de siempre. Van al final, tras crossfade_in_frames.
+    int   crossfade_curve = 0;
+    float crossfade_crossing = 0.5f;
 };
+
 
 // ---------------------------------------------------------------------------
 // Song

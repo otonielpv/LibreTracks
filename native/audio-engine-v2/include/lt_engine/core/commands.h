@@ -297,6 +297,8 @@ struct CmdSetSongRegions {
         int         voice_guide_count_style = -1;   // -1 = follow global
         bool        flows_into_next = false;        // medley: no pause at its end
         Frame       crossfade_in_frames = 0;        // ver Region::crossfade_in_frames
+        int         crossfade_curve = 0;            // ver Region::crossfade_curve
+        float       crossfade_crossing = 0.5f;      // ver Region::crossfade_crossing
     };
     Id song_id;
     std::vector<RegionUpdate> regions;

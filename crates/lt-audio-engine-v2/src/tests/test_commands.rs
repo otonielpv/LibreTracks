@@ -377,6 +377,8 @@ fn set_song_timeline_window_round_trip() {
             voice_guide_count_style: -1,
             flows_into_next: false,
             crossfade_in_frames: 0,
+            crossfade_curve: 0,
+            crossfade_crossing: 0.5,
         }],
         markers: vec![MarkerUpdate { owner_region_id: None,
             id: "section_a".into(),
@@ -841,6 +843,8 @@ fn set_song_regions_round_trips_region_updates() {
             voice_guide_count_style: 1,
             flows_into_next: false,
             crossfade_in_frames: 0,
+            crossfade_curve: 0,
+            crossfade_crossing: 0.5,
         }],
     };
     assert_eq!(round_trip_type(&cmd), "SetSongRegions");
@@ -1039,6 +1043,8 @@ fn region_update_carries_warp_segments_only_when_present() {
         voice_guide_count_style: -1,
         flows_into_next: false,
         crossfade_in_frames: 0,
+            crossfade_curve: 0,
+            crossfade_crossing: 0.5,
     };
     // Sin automatización no se escribe: el motor sigue con su ritmo único.
     let json = serde_json::to_value(&region).unwrap();
@@ -1069,4 +1075,32 @@ fn crossfade_short_command_speaks_the_engines_json() {
         .expect("serialize");
     assert_eq!(json["type"], "SetCrossfadeShort");
     assert_eq!(json["enabled"], true);
+}
+
+#[test]
+fn region_update_without_a_crossfade_shape_serializes_without_its_keys() {
+    let update = RegionUpdate {
+        id: "r".into(),
+        name: "n".into(),
+        start_frame: 0,
+        end_frame: 10,
+        transpose_semitones: 0,
+        warp_enabled: false,
+        warp_source_bpm: 0.0,
+        warp_segments: Vec::new(),
+        pitch_changes: Vec::new(),
+        master_gain: 1.0,
+        fade_in_frames: 0,
+        fade_out_frames: 0,
+        voice_guide_count_style: -1,
+        flows_into_next: false,
+        crossfade_in_frames: 0,
+        crossfade_curve: 0,
+        crossfade_crossing: 0.5,
+    };
+    let text = serde_json::to_string(&update).unwrap();
+    assert!(!text.contains("crossfade_curve") && !text.contains("crossfade_crossing"));
+    let shaped = RegionUpdate { crossfade_curve: 2, crossfade_crossing: 0.35, ..update };
+    let text = serde_json::to_string(&shaped).unwrap();
+    assert!(text.contains("\"crossfade_curve\":2") && text.contains("\"crossfade_crossing\":0.35"));
 }

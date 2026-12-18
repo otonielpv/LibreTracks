@@ -481,6 +481,13 @@ pub struct RegionUpdate {
     /// `Region::crossfade_in_frames` en session.h.
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub crossfade_in_frames: i64,
+    /// Plan crossfade-shape: curva (0 potencia igual, 1 lineal, 2 en S) y
+    /// punto de cruce de la ventana. Con los valores por defecto no se
+    /// serializan, así un comando sin forma no cambia ni un byte.
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub crossfade_curve: i32,
+    #[serde(default = "half", skip_serializing_if = "is_half")]
+    pub crossfade_crossing: f64,
 }
 
 /// Un cambio de tono audible: desde `frame`, la región suena a `semitones`.
@@ -511,6 +518,18 @@ fn default_region_voice_guide_count_style() -> i32 {
 
 fn is_zero_i64(value: &i64) -> bool {
     *value == 0
+}
+
+fn is_zero_i32(value: &i32) -> bool {
+    *value == 0
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+fn is_half(value: &f64) -> bool {
+    *value == 0.5
 }
 
 fn is_false(value: &bool) -> bool {

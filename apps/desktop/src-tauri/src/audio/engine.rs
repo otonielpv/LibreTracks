@@ -1108,6 +1108,8 @@ impl AudioController {
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                     crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
+                    crossfade_curve: 0,
+                    crossfade_crossing: 0.5,
                 })
                 .collect();
             engine.send_command(&EngineCommand::SetSongRegions {
@@ -1249,6 +1251,8 @@ impl AudioController {
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                     crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
+                    crossfade_curve: 0,
+                    crossfade_crossing: 0.5,
                 })
                 .collect();
             let markers = song
@@ -1445,6 +1449,8 @@ impl AudioController {
                     voice_guide_count_style: region_voice_guide_count_style(region.0),
                     flows_into_next: libretracks_core::medley::flows_into_next(song, region.0),
                     crossfade_in_frames: region_crossfade_in_frames(frame_rate, &runtime_song, region.0),
+                    crossfade_curve: 0,
+                    crossfade_crossing: 0.5,
                 })
                 .collect();
             let markers = song

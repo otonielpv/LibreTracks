@@ -25,6 +25,9 @@ struct CrossfadeWindow {
     const Region* in  = nullptr;
     Frame start  = 0;
     Frame length = 0;
+    // Forma (plan crossfade-shape), copiada de la región ENTRANTE.
+    int   curve = 0;
+    float crossing = 0.5f;
     Frame end() const noexcept { return start + length; }
 };
 
@@ -49,7 +52,8 @@ inline bool crossfade_window_in_range(const Song& song, Frame first, Frame last,
             if (!out || r.start_frame > out->start_frame) out = &r;
         }
         if (!out) continue;
-        w = CrossfadeWindow{out, &in, in.start_frame, in.crossfade_in_frames};
+        w = CrossfadeWindow{out, &in, in.start_frame, in.crossfade_in_frames,
+                            in.crossfade_curve, in.crossfade_crossing};
         return true;
     }
     return false;
@@ -68,12 +72,29 @@ struct CrossfadeGains {
     float in  = 0.0f;
 };
 
-/// Curva de potencia igual: out^2 + in^2 = 1 en todo punto.
-inline CrossfadeGains crossfade_gains(Frame pos, Frame length) noexcept {
+/// Curva del crossfade, LA UNICA definicion de la formula (plan
+/// crossfade-shape, 00-DISENO.md §3). Con la forma por defecto (curva 0,
+/// cruce 0.5) es la de potencia igual de siempre, bit a bit: out^2 + in^2 = 1.
+///
+///   y = x < p ? 0.5 x / p : 0.5 + 0.5 (x - p) / (1 - p)      (p = cruce)
+///   potencia igual: out = cos(pi/2 y), in = sin(pi/2 y)
+///   lineal:         out = 1 - y,       in = y
+///   en S:           s = y^2 (3 - 2y); out = cos(pi/2 s), in = sin(pi/2 s)
+inline CrossfadeGains crossfade_gains(Frame pos, Frame length, int curve = 0,
+                                      float crossing = 0.5f) noexcept {
     if (length <= 0) return {0.0f, 1.0f};
     const double x = std::min(1.0, std::max(0.0,
         static_cast<double>(pos) / static_cast<double>(length)));
-    const double angle = x * 1.57079632679489661923;
+    if (curve == 0 && crossing == 0.5f) {
+        const double angle = x * 1.57079632679489661923;
+        return {static_cast<float>(std::cos(angle)), static_cast<float>(std::sin(angle))};
+    }
+    const double p = static_cast<double>(crossing);
+    const double y = x < p ? 0.5 * x / p : 0.5 + 0.5 * (x - p) / (1.0 - p);
+    if (curve == 1)
+        return {static_cast<float>(1.0 - y), static_cast<float>(y)};
+    const double shaped = curve == 2 ? y * y * (3.0 - 2.0 * y) : y;
+    const double angle = shaped * 1.57079632679489661923;
     return {static_cast<float>(std::cos(angle)), static_cast<float>(std::sin(angle))};
 }
 
@@ -96,14 +117,14 @@ inline float crossfade_owner_gain(const CrossfadeWindow& w, const Region& owner,
     }
     const Frame pos = frame - w.start;
     if (&owner == w.in)
-        return crossfade_gains(pos, w.length).in * song_gain;
+        return crossfade_gains(pos, w.length, w.curve, w.crossing).in * song_gain;
     if (&owner == w.out) {
         if (short_mode) {
             const Frame ramp = std::min(short_frames, w.length);
             if (ramp <= 0 || pos >= ramp) return 0.0f;
             return crossfade_gains(pos, ramp).out * song_gain;
         }
-        return crossfade_gains(pos, w.length).out * song_gain;
+        return crossfade_gains(pos, w.length, w.curve, w.crossing).out * song_gain;
     }
     return song_gain;
 }
@@ -165,14 +186,22 @@ inline bool crossfade_landing_is_solo_in(const Session& session, Frame landing) 
     return false;
 }
 
+/// Fotograma de la ventana donde las dos curvas se cruzan: `length / 2` con el
+/// cruce por defecto (la expresion de siempre) y `round(length * cruce)` si no.
+inline Frame crossfade_crossing_frame(const CrossfadeWindow& w) noexcept {
+    if (w.crossing == 0.5f) return w.length / 2;
+    return static_cast<Frame>(std::llround(static_cast<double>(w.length)
+                                           * static_cast<double>(w.crossing)));
+}
+
 /// La región cuyo EQ de máster manda en `frame`: la saliente hasta el punto
-/// medio de la ventana y la entrante desde ahí (D7). Fuera de ventanas, la de
+/// de cruce de la ventana y la entrante desde ahí (D7). Fuera de ventanas, la de
 /// siempre (la primera que cubre el fotograma).
 inline const Region* master_eq_region_at(const Session& session, Frame frame) noexcept {
     CrossfadeWindow w;
     if (crossfade_window_in_range(session, frame, frame + 1, w)
         && crossfade_window_contains(w, frame))
-        return (frame - w.start) < w.length / 2 ? w.out : w.in;
+        return (frame - w.start) < crossfade_crossing_frame(w) ? w.out : w.in;
     for (const auto& song : session.songs)
         for (const auto& region : song.regions)
             if (frame >= region.start_frame && frame < region.end_frame)

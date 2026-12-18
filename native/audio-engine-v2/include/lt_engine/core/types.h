@@ -30,4 +30,15 @@ using Gain = float;
 // to the metronome — everything above ~+8 dB was flattened).
 constexpr Gain kMaxAuxGain = 10.0f;
 
+/// Valores tolerantes de la forma: curva fuera de {0,1,2} -> 0; cruce no
+/// finito -> 0.5; fuera de rango -> acotado a [0.25, 0.75]. Un fichero de una
+/// version futura nunca impide cargar.
+inline int sanitize_crossfade_curve(double curve) noexcept {
+    return (curve == 1.0 || curve == 2.0) ? static_cast<int>(curve) : 0;
+}
+inline float sanitize_crossfade_crossing(double crossing) noexcept {
+    if (!(crossing == crossing) || crossing > 1e300 || crossing < -1e300) return 0.5f;
+    return static_cast<float>(crossing < 0.25 ? 0.25 : (crossing > 0.75 ? 0.75 : crossing));
+}
+
 } // namespace lt

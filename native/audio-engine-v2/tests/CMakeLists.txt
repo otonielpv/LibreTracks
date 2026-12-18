@@ -50,6 +50,7 @@ add_executable(lt_engine_tests
     test_neutral_warp_step06.cpp
     test_crossfade_owner.cpp
     test_mixer_crossfade.cpp
+    test_crossfade_shape.cpp
     test_prerendered_pitch.cpp
     test_mixer_buses_step07.cpp
     test_mixer_grow_during_render.cpp

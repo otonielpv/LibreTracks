@@ -59,6 +59,16 @@ static Frame tolerant_frame(const json& item, const char* key) {
     return (it != item.end() && it->is_number()) ? it->get<Frame>() : static_cast<Frame>(0);
 }
 
+static int tolerant_curve(const json& item, const char* key) {
+    const auto it = item.find(key);
+    return (it != item.end() && it->is_number()) ? sanitize_crossfade_curve(it->get<double>()) : 0;
+}
+
+static float tolerant_crossing(const json& item, const char* key) {
+    const auto it = item.find(key);
+    return (it != item.end() && it->is_number()) ? sanitize_crossfade_crossing(it->get<double>()) : 0.5f;
+}
+
 std::vector<PitchChangePoint> parse_pitch_changes(const json& item) {
     std::vector<PitchChangePoint> changes;
     auto it = item.find("pitch_changes");
@@ -404,6 +414,8 @@ EngineCommand command_from_json(const std::string& raw) {
             region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
             region.flows_into_next = item.value("flows_into_next", false);
             region.crossfade_in_frames = tolerant_frame(item, "crossfade_in_frames");
+            region.crossfade_curve = tolerant_curve(item, "crossfade_curve");
+            region.crossfade_crossing = tolerant_crossing(item, "crossfade_crossing");
             cmd.regions.push_back(std::move(region));
         }
         return cmd;
@@ -523,6 +535,8 @@ EngineCommand command_from_json(const std::string& raw) {
             region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
             region.flows_into_next = item.value("flows_into_next", false);
             region.crossfade_in_frames = tolerant_frame(item, "crossfade_in_frames");
+            region.crossfade_curve = tolerant_curve(item, "crossfade_curve");
+            region.crossfade_crossing = tolerant_crossing(item, "crossfade_crossing");
             cmd.regions.push_back(std::move(region));
         }
         for (const auto& item : j.at("markers")) {
@@ -631,6 +645,8 @@ EngineCommand command_from_json(const std::string& raw) {
                 region.voice_guide_count_style = item.value("voice_guide_count_style", -1);
                 region.flows_into_next = item.value("flows_into_next", false);
                 region.crossfade_in_frames = tolerant_frame(item, "crossfade_in_frames");
+                region.crossfade_curve = tolerant_curve(item, "crossfade_curve");
+                region.crossfade_crossing = tolerant_crossing(item, "crossfade_crossing");
                 cmd.regions.push_back(std::move(region));
             }
         }

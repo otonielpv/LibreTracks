@@ -393,6 +393,13 @@ Result<Session> session_from_project_json(const std::string& project_json,
                     region.crossfade_in_frames = std::max<Frame>(0, seconds_to_frames(
                         value_any<double>(jr, "crossfade_seconds", "crossfadeSeconds", 0.0),
                         engine_sample_rate));
+                    // Forma del crossfade (Rust la escribe ya convertida); tolerante.
+                    for (const char* key : {"crossfade_curve", "crossfadeCurve"})
+                        if (jr.contains(key) && jr[key].is_number())
+                            region.crossfade_curve = sanitize_crossfade_curve(jr[key].get<double>());
+                    for (const char* key : {"crossfade_crossing", "crossfadeCrossing"})
+                        if (jr.contains(key) && jr[key].is_number())
+                            region.crossfade_crossing = sanitize_crossfade_crossing(jr[key].get<double>());
                     region.warp_enabled = value_any<bool>(jr, "warp_enabled", "warpEnabled", false);
                     region.warp_source_bpm = value_any<double>(jr, "warp_source_bpm", "warpSourceBpm", 0.0);
                     // Cambios de tono audibles: Rust los añade en segundos de la
