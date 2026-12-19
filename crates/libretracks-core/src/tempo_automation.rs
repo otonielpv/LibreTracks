@@ -29,6 +29,8 @@ pub enum SpeedEditError {
     /// El tempo pedido (o uno que habría que recolocar) sale de 20–300 BPM.
     BpmOutOfRange,
     MarkerNotFound,
+    /// Una rampa necesita un punto siguiente en la misma canción.
+    NoNextPoint,
     /// Los semitonos pedidos salen del rango que admite el motor.
     SemitonesOutOfRange,
 }
@@ -244,6 +246,73 @@ pub fn set_speed_bpm(
         return Err(SpeedEditError::MarkerNotFound);
     }
     retarget_describing_markers(song, &region.id, &recorded)
+}
+
+/// Rampa en el carril de tempo: desde ese punto (una marca o el arranque de
+/// una canción) el tempo que SUENA desliza hasta el del punto siguiente de la
+/// MISMA canción, y el audio con él (segmento inclinado de la envolvente de
+/// tempo de Ableton).
+///
+/// Para que el audio deslice, los dos extremos tienen que ser puntos de
+/// velocidad: una rampa que acaba en una marca que solo describe la grabación
+/// conserva el ritmo (ver `warp_map`), así que el destino se convierte, sin
+/// cambiar lo que suena. El arranque de la canción gana una marca si no la
+/// tenía (el tempo base de la sesión no puede llevar rampa). Detrás del
+/// destino nada cambia: allí rige su ritmo, igual que antes.
+pub fn set_speed_ramp(
+    song: &mut Song,
+    source_seconds: f64,
+    ramp: bool,
+    new_id: &dyn Fn(&str) -> String,
+) -> Result<(), SpeedEditError> {
+    let index = region_index_at(song, source_seconds).ok_or(SpeedEditError::OutsideSong)?;
+    let region = song.regions[index].clone();
+    let at_start = source_seconds <= region.start_seconds + EPS;
+    let at = if at_start { region.start_seconds } else { source_seconds };
+    let marker_at = |song: &Song| {
+        song.tempo_markers
+            .iter()
+            .position(|marker| (marker.start_seconds - at).abs() < EPS)
+    };
+
+    if !ramp {
+        if let Some(position) = marker_at(song) {
+            song.tempo_markers[position].ramp = false;
+        }
+        return Ok(());
+    }
+
+    let next_at = song
+        .tempo_markers
+        .iter()
+        .map(|marker| marker.start_seconds)
+        .filter(|start| *start > at + EPS && *start < region.end_seconds - EPS)
+        .fold(f64::INFINITY, f64::min);
+    if !next_at.is_finite() {
+        return Err(SpeedEditError::NoNextPoint);
+    }
+
+    ensure_region_warp(song, index);
+    pin_next_region_tempo(song, &region, new_id);
+    if at_start {
+        if marker_at(song).is_none() {
+            let bpm = effective_bpm_at(song, at);
+            song.tempo_markers.push(TempoMarker {
+                id: new_id("start"),
+                start_seconds: at,
+                bpm,
+                ramp: false,
+                source_bpm: None,
+            });
+        }
+    } else if insert_speed_marker(song, at, new_id)?.is_none() {
+        return Err(SpeedEditError::MarkerNotFound);
+    }
+    insert_speed_marker(song, next_at, new_id)?;
+    sort_markers(song);
+    let position = marker_at(song).ok_or(SpeedEditError::MarkerNotFound)?;
+    song.tempo_markers[position].ramp = true;
+    Ok(())
 }
 
 /// Quita el cambio de velocidad de una marca: vuelve a describir la

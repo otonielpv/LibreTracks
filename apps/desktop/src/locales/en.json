@@ -2481,6 +2481,8 @@
       "fromSection": "Key from this section"
     },
     "tempoLane": {
+      "ramp": "Ramp to the next point ({{from}} → {{to}} BPM)",
+      "rampNoNext": "Ramp (needs another point after it in this song)",
       "trackName": "Tempo",
       "trackHeaderAria": "Tempo automation lane",
       "trackMeta": "Audio speed",

@@ -9,16 +9,17 @@ import {
   moveSongSpeedPoint,
   setSongSpeedBpm,
   setSongClickTempoAt,
+  setSongSpeedRamp,
   setSongTempoMarkerSpeed,
 } from "../desktopApi";
 import { parseBpmDraft } from "../tempo/tempoFieldInput";
-import { formatTempoBpm, type TempoEnvelopePoint } from "../tempo/tempoEnvelope";
+import { formatTempoBpm, tempoEnvelopePoints, type TempoEnvelopePoint } from "../tempo/tempoEnvelope";
+import { lanePointBeforeSeconds, tempoLaneRampItem } from "../tempo/tempoLaneRamp";
 import { formatSemitoneLabel, type PitchEnvelopePoint } from "../tempo/pitchEnvelope";
 import { getEffectiveBpmAt, regionTransposeAt, transposeKey, type SectionMarkerSummary } from "@libretracks/shared/models";
-import { tempoRampAction } from "../tempo/tempoRampAction";
 import type { ContextMenuAction } from "../types";
 import { useTimelineUIStore } from "../uiStore";
-import { formatMusicalPosition } from "../helpers";
+import { formatClock, formatMusicalPosition } from "../helpers";
 import { openAddKeyChangePicker } from "../keyChanges/keyChangeMenus";
 import { musicalPositionToSeconds, parseMusicalPosition } from "../mobile/musicalPosition";
 import type { TimelineMenuDeps } from "./timelineMenus";
@@ -79,6 +80,23 @@ export function createTempoLaneMenus(
     await applyTempoLaneEdit(() => insertSongSpeedPoint(seconds, bpm), bpm ?? null);
   }
 
+  /** Rampa desde un punto hasta el siguiente de su canción: el audio desliza. */
+  async function tempoLaneSetRamp(point: TempoEnvelopePoint, ramp: boolean) {
+    const ref = point.marker ? { markerId: point.marker.id } : { regionId: point.regionId };
+    await applyTempoLaneEdit(() => setSongSpeedRamp(ref, ramp), null);
+    const d = getDeps();
+    d.setStatus(
+      d.t(ramp ? "transport.status.tempoRampOn" : "transport.status.tempoRampOff", {
+        time: formatClock(point.seconds),
+      }),
+    );
+  }
+
+  function lanePoints(): TempoEnvelopePoint[] {
+    const song = getDeps().songRef.current;
+    return song ? tempoEnvelopePoints(song) : [];
+  }
+
   /** Menú de la regla: el tempo del clic y la rejilla. Solo mueve la
    * cuadrícula, el clic y la voz guía; la velocidad del audio se cambia en
    * el carril de tempo (cada punto deja también su marca de BPM en la regla,
@@ -131,8 +149,8 @@ export function createTempoLaneMenus(
         await tempoLaneSetBpm(point, nextBpm);
       },
     });
+    actions.push(tempoLaneRampItem(lanePoints(), point, t, tempoLaneSetRamp));
     if (marker) {
-      actions.push(tempoRampAction(marker, { ...d, song: d.songRef.current }));
       actions.push({
         label: t(marker.sourceBpm ? "transport.tempoLane.clearSpeed" : "transport.tempoLane.makeSpeed"),
         onSelect: () =>
@@ -238,7 +256,11 @@ export function createTempoLaneMenus(
     const insideSong = (d.songRef.current?.regions ?? []).some(
       (region) => seconds >= region.startSeconds && seconds < region.endSeconds,
     );
+    // Clic derecho sobre el tramo entre dos puntos: su rampa, lo primero.
+    const points = lanePoints();
+    const rampFrom = lanePointBeforeSeconds(points, seconds);
     return [
+      ...(rampFrom ? [tempoLaneRampItem(points, rampFrom, t, tempoLaneSetRamp)] : []),
       {
         label: insideSong ? t("transport.tempoLane.addPoint") : t("transport.tempoLane.outsideSong"),
         disabled: !insideSong,
@@ -407,6 +429,7 @@ export function createTempoLaneMenus(
     tempoLaneSetBpm,
     tempoLaneMovePoint,
     tempoLaneInsertPoint,
+    tempoLaneSetRamp,
     rulerTempoItems,
     tempoLanePointMenu,
     tempoLaneEmptyMenu,

@@ -272,3 +272,73 @@ fn a_pitch_change_can_be_retuned_and_moved_within_its_song() {
     assert_eq!(update_pitch_change(&mut song, &id, Some(20), None), Err(SpeedEditError::SemitonesOutOfRange));
     assert_eq!(update_pitch_change(&mut song, "nope", Some(1), None), Err(SpeedEditError::MarkerNotFound));
 }
+
+#[test]
+fn a_ramp_from_the_song_start_glides_the_audio_to_the_next_point() {
+    // Grabación constante a 120; punto a 60 en el segundo 30. Con rampa desde
+    // el arranque, los 60 tiempos hasta el punto suenan de 120 a 60: duran
+    // 120·60/(120+60) = 40 s, y el audio frena de 1× a 0,5×.
+    let mut song = song(120.0, vec![], vec![region("a", 0.0, 60.0, None)]);
+    insert_speed_marker(&mut song, 30.0, &ids).unwrap();
+    set_speed_bpm(&mut song, 30.0, 60.0, &ids).unwrap();
+    assert!(close(warp_timeline_seconds_at(&song, 30.0), 30.0));
+
+    set_speed_ramp(&mut song, 0.0, true, &ids).unwrap();
+    let start = marker(&song, 0.0);
+    assert!(start.ramp, "el arranque gana una marca con rampa");
+    assert!(close(start.bpm, 120.0));
+    let map = WarpMap::build(&song);
+    assert!(close(map.view_at_source(30.0), 40.0));
+    assert!(close(map.ratio_at_view(0.0), 1.0));
+    assert!((map.ratio_at_view(39.999) - 0.5).abs() < 1e-3);
+    // Detrás del punto, lo de antes: 0,5×.
+    assert!(close(map.ratio_at_view(45.0), 0.5));
+
+    set_speed_ramp(&mut song, 0.0, false, &ids).unwrap();
+    assert!(close(warp_timeline_seconds_at(&song, 30.0), 30.0));
+}
+
+#[test]
+fn a_ramp_from_a_later_song_start_stays_inside_that_song() {
+    let mut song = song(
+        120.0,
+        vec![],
+        vec![region("a", 0.0, 60.0, None), region("b", 60.0, 120.0, None)],
+    );
+    insert_speed_marker(&mut song, 90.0, &ids).unwrap();
+    set_speed_bpm(&mut song, 90.0, 60.0, &ids).unwrap();
+    set_speed_ramp(&mut song, 60.0, true, &ids).unwrap();
+    assert!(marker(&song, 60.0).ramp);
+    let map = WarpMap::build(&song);
+    assert!(close(map.view_at_source(60.0), 60.0), "la primera canción no se mueve");
+    assert!(close(map.view_at_source(90.0), 100.0));
+    // El último punto de la canción no tiene a dónde ir: la canción
+    // siguiente no cuenta.
+    assert_eq!(set_speed_ramp(&mut song, 90.0, true, &ids), Err(SpeedEditError::NoNextPoint));
+    assert_eq!(set_speed_ramp(&mut song, 130.0, true, &ids), Err(SpeedEditError::OutsideSong));
+}
+
+#[test]
+fn a_ramp_turns_both_ends_into_speed_points_without_moving_anything_yet() {
+    // Dos marcas que solo describen la grabación (constante a 120). Activar la
+    // rampa las convierte en puntos de velocidad (si no, una rampa que acaba en
+    // una marca descriptiva conserva el ritmo y el audio no desliza). Con los
+    // dos al mismo tempo no cambia nada de lo que suena; luego se arrastra.
+    let mut song = song(
+        120.0,
+        vec![tempo(20.0, 120.0), tempo(40.0, 120.0)],
+        vec![region("a", 0.0, 60.0, Some(120.0))],
+    );
+    let before = WarpMap::build(&song).view_at_source(50.0);
+    set_speed_ramp(&mut song, 20.0, true, &ids).unwrap();
+    assert!(marker(&song, 20.0).ramp);
+    assert!(marker(&song, 20.0).source_bpm.is_some());
+    assert!(marker(&song, 40.0).source_bpm.is_some(), "el destino es punto de velocidad");
+    assert!(close(WarpMap::build(&song).view_at_source(50.0), before));
+    // Bajar el destino a 60 hace frenar el audio a lo largo de la rampa.
+    set_speed_bpm(&mut song, 40.0, 60.0, &ids).unwrap();
+    let map = WarpMap::build(&song);
+    let from = map.view_at_source(20.0);
+    assert!(close(map.ratio_at_view(from), 1.0));
+    assert!((map.ratio_at_view(map.view_at_source(40.0) - 1e-3) - 0.5).abs() < 1e-3);
+}

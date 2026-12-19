@@ -22,6 +22,7 @@ pub(super) fn speed_error(error: SpeedEditError) -> DesktopError {
             SpeedEditError::OutsideSong => "tempo automation only works inside a song",
             SpeedEditError::BpmOutOfRange => "song bpm must be between 20.0 and 300.0",
             SpeedEditError::MarkerNotFound => "tempo marker not found",
+            SpeedEditError::NoNextPoint => "a tempo ramp needs a next point in the same song",
             SpeedEditError::SemitonesOutOfRange => "transpose semitones must be between -12 and 12",
         }
         .into(),
@@ -113,6 +114,23 @@ impl DesktopSession {
         let previous_song = song.clone();
         let source = source_position(&song, point)?;
         tempo_automation::set_speed_bpm(&mut song, source, bpm, &new_marker_id)
+            .map_err(speed_error)?;
+        self.commit_speed_edit(&previous_song, song, audio)
+    }
+
+    /// Rampa del carril de tempo desde un punto (marca o arranque de canción)
+    /// hasta el siguiente de la misma canción: el audio desliza de un tempo al
+    /// otro. Un solo paso de deshacer.
+    pub fn set_song_speed_ramp(
+        &mut self,
+        point: &SpeedPointRef,
+        ramp: bool,
+        audio: &AudioController,
+    ) -> Result<TransportSnapshot, DesktopError> {
+        let mut song = self.engine.song().cloned().ok_or(DesktopError::NoSongLoaded)?;
+        let previous_song = song.clone();
+        let source = source_position(&song, point)?;
+        tempo_automation::set_speed_ramp(&mut song, source, ramp, &new_marker_id)
             .map_err(speed_error)?;
         self.commit_speed_edit(&previous_song, song, audio)
     }

@@ -281,3 +281,41 @@ fn realigning_after_a_speed_edit_never_overlaps_touching_songs() {
         assert!(pair[1].start_seconds >= pair[0].end_seconds, "{} pisa {}", pair[1].id, pair[0].id);
     }
 }
+
+#[test]
+fn a_ramp_from_the_song_start_in_the_tempo_lane_undoes_in_one_step() {
+    let mut session = session_with(base_song(), vec![]);
+    let audio = AudioController::default();
+    let base_bpm = libretracks_core::effective_bpm_at(&song_of(&session), 24.0);
+    session
+        .insert_song_speed_point(24.0, Some(base_bpm / 2.0), &audio)
+        .expect("insert");
+    let before = song_of(&session);
+    let region = before
+        .regions
+        .iter()
+        .find(|region| region.start_seconds <= 24.0 && region.end_seconds > 24.0)
+        .expect("canción del punto")
+        .clone();
+    let view_before = warp_timeline_seconds_at(&before, 24.0);
+
+    session
+        .set_song_speed_ramp(
+            &SpeedPointRef { marker_id: None, region_id: Some(region.id.clone()) },
+            true,
+            &audio,
+        )
+        .expect("ramp");
+    let song = song_of(&session);
+    let start = song
+        .tempo_markers
+        .iter()
+        .find(|marker| (marker.start_seconds - region.start_seconds).abs() < 1e-6)
+        .expect("marca en el arranque");
+    assert!(start.ramp, "la rampa sale del arranque de la canción");
+    // De tempo base a la mitad, en vez de a tempo base hasta el punto: tarda más.
+    assert!(warp_timeline_seconds_at(&song, 24.0) > view_before + 0.1);
+
+    session.undo_action(&audio).expect("undo");
+    assert_eq!(song_of(&session), before, "un solo deshacer lo devuelve todo");
+}

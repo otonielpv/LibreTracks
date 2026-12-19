@@ -1310,6 +1310,23 @@ pub fn set_song_speed_bpm(
         .map_err(|error| error.to_string())
 }
 
+/// Rampa del carril de tempo desde un punto hasta el siguiente de su canción.
+#[tauri::command(async)]
+pub fn set_song_speed_ramp(
+    point: crate::state::SpeedPointRef,
+    ramp: bool,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .set_song_speed_ramp(&point, ramp, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
 /// Convierte una marca de tempo en punto de velocidad o la devuelve a
 /// describir la grabación.
 #[tauri::command(async)]

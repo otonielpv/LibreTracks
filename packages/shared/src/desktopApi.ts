@@ -1246,6 +1246,15 @@ export async function setSongSpeedBpm(
   return invokeCommand<TransportSnapshot>("set_song_speed_bpm", { point, bpm });
 }
 
+/** Rampa del carril de tempo desde un punto (marca o arranque de canción)
+ * hasta el siguiente de su canción: el audio desliza de un tempo al otro. */
+export async function setSongSpeedRamp(
+  point: SpeedPointRef,
+  ramp: boolean,
+): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("set_song_speed_ramp", { point, ramp });
+}
+
 /** Convierte una marca de tempo en punto de velocidad, o la devuelve a solo
  * describir la grabación (el audio vuelve al ritmo anterior). */
 export async function setSongTempoMarkerSpeed(

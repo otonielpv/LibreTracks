@@ -2484,6 +2484,8 @@
       "fromSection": "Tom a partir desta seção"
     },
     "tempoLane": {
+      "ramp": "Rampa até o próximo ponto ({{from}} → {{to}} BPM)",
+      "rampNoNext": "Rampa (precisa de outro ponto depois nesta música)",
       "trackName": "Andamento",
       "trackHeaderAria": "Linha de automação de andamento",
       "trackMeta": "Velocidade do áudio",

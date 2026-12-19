@@ -1455,6 +1455,28 @@ export const testDesktopApiMock = {
     });
     return clone(buildSnapshot());
   },
+  setSongSpeedRamp: async (point: { markerId?: string; regionId?: string }, ramp: boolean) => {
+    // Como el backend: el arranque de una canción sin marca gana una.
+    const region = point.regionId ? state.song.regions.find((item) => item.id === point.regionId) : undefined;
+    const startMarker = region
+      ? state.song.tempoMarkers.find((marker) => Math.abs(marker.startSeconds - region.startSeconds) < 1e-3)
+      : undefined;
+    const targetId = point.markerId ?? startMarker?.id;
+    const tempoMarkers = state.song.tempoMarkers.map((marker) =>
+      marker.id === targetId ? { ...marker, ramp } : marker,
+    );
+    if (region && !startMarker && ramp) {
+      tempoMarkers.push({
+        id: `tempo-start-${region.id}`,
+        startSeconds: region.startSeconds,
+        bpm: getEffectiveBpmAt(state.song, region.startSeconds),
+        ramp: true,
+      });
+      tempoMarkers.sort((left, right) => left.startSeconds - right.startSeconds);
+    }
+    replaceSong({ ...state.song, tempoMarkers });
+    return clone(buildSnapshot());
+  },
   setSongTempoMarkerSpeed: async (markerId: string, changesSpeed: boolean) => {
     replaceSong({
       ...state.song,

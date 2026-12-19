@@ -7,6 +7,7 @@ import type { TimelineMenus } from "../menus/timelineMenus";
 import { clampSemitones, formatSemitoneLabel, pitchEnvelopePoints } from "../tempo/pitchEnvelope";
 import { parseBpmDraft } from "../tempo/tempoFieldInput";
 import { formatTempoBpm, tempoEnvelopePoints, type TempoEnvelopePoint } from "../tempo/tempoEnvelope";
+import { laneRampIsOn } from "../tempo/tempoLaneRamp";
 
 type Props = {
   song: SongView;
@@ -78,7 +79,7 @@ function SongChangesSectionComponent({ song, region, menus }: Props) {
           <li key={point.key} className="lt-song-changes-row" data-tempo-point={point.key}>
             <span className="lt-song-changes-position">{position(point.seconds)}</span>
             <BpmInput point={point} onCommit={(bpm) => void menus.tempoLaneSetBpm(point, bpm)} />
-            <span className="lt-setlist-settings-unit">BPM{point.ramp ? " ↗" : ""}</span>
+            <span className="lt-setlist-settings-unit">BPM{laneRampIsOn(point) ? " ↗" : ""}</span>
             <button
               type="button"
               className="lt-setlist-settings-button"

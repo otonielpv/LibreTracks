@@ -785,6 +785,7 @@ pub fn run() {
             commands::settings::list_custom_voice_cues,
             commands::settings::open_custom_cues_folder,
             commands::timeline::set_song_speed_bpm,
+            commands::timeline::set_song_speed_ramp,
             commands::timeline::set_song_tempo_marker_speed,
             commands::timeline::move_song_speed_point,
             commands::timeline::update_song_time_signature,
