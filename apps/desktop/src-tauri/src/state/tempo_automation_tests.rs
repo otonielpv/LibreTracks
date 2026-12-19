@@ -319,3 +319,35 @@ fn a_ramp_from_the_song_start_in_the_tempo_lane_undoes_in_one_step() {
     session.undo_action(&audio).expect("undo");
     assert_eq!(song_of(&session), before, "un solo deshacer lo devuelve todo");
 }
+
+#[test]
+fn a_ramp_from_the_last_point_of_a_song_speeds_its_end_into_the_next_song() {
+    // r2 (8-40 s) frena a 60 en el 24; r3 arranca a 120. La rampa desde el 24
+    // acelera el final de r2 hasta 120: r3 suena antes y a su velocidad.
+    let mut session = session_with(base_song(), vec![]);
+    let audio = AudioController::default();
+    session.insert_song_speed_point(24.0, Some(60.0), &audio).expect("insert");
+    let before = song_of(&session);
+    let marker_id = before
+        .tempo_markers
+        .iter()
+        .find(|marker| (marker.start_seconds - 24.0).abs() < 1e-6)
+        .expect("punto del 24")
+        .id
+        .clone();
+    let r3_view_before = warp_timeline_seconds_at(&before, 40.0);
+
+    session
+        .set_song_speed_ramp(&SpeedPointRef { marker_id: Some(marker_id), region_id: None }, true, &audio)
+        .expect("rampa hacia la canción siguiente");
+    let song = song_of(&session);
+    let r3 = song.regions.iter().find(|region| region.id == "r3").expect("r3");
+    assert!(
+        warp_timeline_seconds_at(&song, r3.start_seconds) < r3_view_before - 1.0,
+        "el final de r2 dura menos"
+    );
+    close(libretracks_core::effective_bpm_at(&song, r3.start_seconds), 120.0, "r3 a su tempo");
+
+    session.undo_action(&audio).expect("undo");
+    assert_eq!(song_of(&session), before, "un solo deshacer lo devuelve todo");
+}

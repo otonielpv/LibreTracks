@@ -378,8 +378,13 @@ fn push_region_segments(
         .filter(|marker| marker.start_seconds > start + EPS && marker.start_seconds < end - EPS)
         .collect();
 
+    // Una rampa que sale de la canción hacia el tempo de la siguiente (la del
+    // carril de tempo): el audio del final desliza con ella.
+    let leaves_region = |span: &TempoSpan| span.is_ramp() && span.end >= end - EPS;
+    let start_ramps_out = inside.is_empty() && leaves_region(&span_at(spans, song.bpm, start));
+
     // Sin marcas de velocidad: un solo ritmo, la recta de siempre.
-    if !inside.iter().any(|marker| marker.source_bpm.is_some_and(valid_bpm)) {
+    if !start_ramps_out && !inside.iter().any(|marker| marker.source_bpm.is_some_and(valid_bpm)) {
         if (base_ratio - 1.0).abs() < f64::EPSILON {
             return;
         }
@@ -428,7 +433,16 @@ fn push_region_segments(
         let s0 = if valid_bpm(s0) { s0 } else { t0 };
         // Una rampa que termina en una marca de velocidad desliza también el
         // tempo de la grabación hasta el suyo; si no, conserva el ritmo.
-        let s1 = if span.is_ramp() {
+        // Si sale de la canción desde un punto de velocidad (o su arranque), la
+        // grabación sigue a su tempo y es el audio el que acelera hasta el de
+        // la canción siguiente.
+        let from_speed_point = a <= start + EPS
+            || marker_at(a)
+                .and_then(|marker| marker.source_bpm)
+                .is_some_and(valid_bpm);
+        let s1 = if span.is_ramp() && b >= end - EPS && leaves_region(&span) && from_speed_point {
+            s0
+        } else if span.is_ramp() {
             let ends_at_speed_marker = (span.end - b).abs() <= EPS;
             match marker_at(b).and_then(|marker| marker.source_bpm) {
                 Some(bpm) if ends_at_speed_marker && valid_bpm(bpm) => bpm,

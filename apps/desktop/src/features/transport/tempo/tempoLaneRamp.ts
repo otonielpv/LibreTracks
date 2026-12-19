@@ -7,21 +7,22 @@ import {
 
 /**
  * La rampa en el carril de tempo: desde un punto hasta el SIGUIENTE PUNTO DE
- * SU CANCIÓN (la regla, en cambio, encadena con la siguiente marca de toda la
- * sesión). Vale también para el arranque de la canción aunque no tenga marca:
- * el backend (`set_song_speed_ramp`) se la crea y convierte el destino en
- * punto de velocidad para que el audio deslice de verdad.
+ * SU CANCIÓN; desde el último, hasta el tempo con el que arranca la canción
+ * siguiente, al que llega justo al final de esta (el audio del final acelera
+ * o frena hacia ella). Vale también para el arranque de la canción aunque no
+ * tenga marca: el backend (`set_song_speed_ramp`) se la crea y convierte el
+ * destino en punto de velocidad para que el audio deslice de verdad.
  */
 
-/** El punto en el que acaba una rampa desde `point`, o null si es el último
- * de su canción. */
+/** El punto en el que acaba una rampa desde `point` (`crosses`: el arranque
+ * de la canción siguiente), o null si no hay ninguno después. */
 export function nextLanePoint(
   points: TempoEnvelopePoint[],
   point: TempoEnvelopePoint,
-): TempoEnvelopePoint | null {
+): { point: TempoEnvelopePoint; crosses: boolean } | null {
   const index = points.findIndex((item) => item.key === point.key);
   const next = index >= 0 ? points[index + 1] : undefined;
-  return next && next.regionId === point.regionId ? next : null;
+  return next ? { point: next, crosses: next.regionId !== point.regionId } : null;
 }
 
 /** Si la rampa de este punto está puesta. Un arranque sin marca nunca la
@@ -30,8 +31,8 @@ export function laneRampIsOn(point: TempoEnvelopePoint): boolean {
   return point.marker?.ramp === true;
 }
 
-/** El punto del que sale el tramo de la curva bajo `seconds`, si ese tramo
- * acaba en otro punto de la misma canción (donde una rampa tiene sentido). */
+/** El punto del que sale el tramo de la curva bajo `seconds`, si hay un
+ * punto después (en su canción o el arranque de la siguiente). */
 export function lanePointBeforeSeconds(
   points: TempoEnvelopePoint[],
   seconds: number,
@@ -55,7 +56,10 @@ export function tempoLaneRampItem(
   const on = laneRampIsOn(point);
   return {
     label: next
-      ? t("transport.tempoLane.ramp", { from: formatTempoBpm(point.bpm), to: formatTempoBpm(next.bpm) })
+      ? t(next.crosses ? "transport.tempoLane.rampNextSong" : "transport.tempoLane.ramp", {
+          from: formatTempoBpm(point.bpm),
+          to: formatTempoBpm(next.point.bpm),
+        })
       : t("transport.tempoLane.rampNoNext"),
     swatch: on ? "var(--lt-accent)" : undefined,
     disabled: !next && !on,

@@ -2482,7 +2482,8 @@
     },
     "tempoLane": {
       "ramp": "Ramp to the next point ({{from}} → {{to}} BPM)",
-      "rampNoNext": "Ramp (needs another point after it in this song)",
+      "rampNoNext": "Ramp (no song after this one)",
+      "rampNextSong": "Ramp into the next song ({{from}} → {{to}} BPM)",
       "trackName": "Tempo",
       "trackHeaderAria": "Tempo automation lane",
       "trackMeta": "Audio speed",
@@ -2497,8 +2498,6 @@
       "clickTempoStatus": "Click set to {{bpm}} BPM from here (the audio doesn't change).",
       "setBpm": "Change BPM…",
       "bpmPrompt": "Tempo from this point (BPM)",
-      "ramp": "Ramp to the next point",
-      "noRamp": "Remove the ramp",
       "makeSpeed": "Change the audio speed from here",
       "clearSpeed": "Go back to the previous speed",
       "deletePoint": "Delete point",

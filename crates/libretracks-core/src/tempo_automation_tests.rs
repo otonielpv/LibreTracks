@@ -312,8 +312,7 @@ fn a_ramp_from_a_later_song_start_stays_inside_that_song() {
     let map = WarpMap::build(&song);
     assert!(close(map.view_at_source(60.0), 60.0), "la primera canción no se mueve");
     assert!(close(map.view_at_source(90.0), 100.0));
-    // El último punto de la canción no tiene a dónde ir: la canción
-    // siguiente no cuenta.
+    // El último punto de la última canción no tiene a dónde ir.
     assert_eq!(set_speed_ramp(&mut song, 90.0, true, &ids), Err(SpeedEditError::NoNextPoint));
     assert_eq!(set_speed_ramp(&mut song, 130.0, true, &ids), Err(SpeedEditError::OutsideSong));
 }
@@ -342,3 +341,34 @@ fn a_ramp_turns_both_ends_into_speed_points_without_moving_anything_yet() {
     assert!(close(map.ratio_at_view(from), 1.0));
     assert!((map.ratio_at_view(map.view_at_source(40.0) - 1e-3) - 0.5).abs() < 1e-3);
 }
+
+#[test]
+fn the_last_point_of_a_song_ramps_its_audio_into_the_next_song_tempo() {
+    // «a» se frena a 60 en el 40; la rampa desde ahí no tiene otro punto en
+    // «a»: va hasta el tempo de «b» (120) y llega justo al final de «a». El
+    // audio del final de «a» acelera de la mitad a su velocidad grabada.
+    for (gap, b_start) in [("pegadas", 60.0), ("con hueco", 65.0)] {
+        let mut song = song(
+            120.0,
+            vec![],
+            vec![region("a", 0.0, 60.0, Some(120.0)), region("b", b_start, 120.0, Some(120.0))],
+        );
+        insert_speed_marker(&mut song, 40.0, &ids).unwrap();
+        set_speed_bpm(&mut song, 40.0, 60.0, &ids).unwrap();
+        let flat = WarpMap::build(&song).view_at_source(60.0);
+        set_speed_ramp(&mut song, 40.0, true, &ids).unwrap();
+        assert!(marker(&song, 40.0).ramp, "{gap}");
+        assert!(close(marker(&song, 60.0).bpm, 120.0), "{gap}: la rampa acaba en el tempo de «b»");
+        let map = WarpMap::build(&song);
+        let from = map.view_at_source(40.0);
+        let end = map.view_at_source(60.0);
+        assert!(close(map.ratio_at_view(from), 0.5), "{gap}");
+        assert!((map.ratio_at_view(end - 1e-3) - 1.0).abs() < 1e-3, "{gap}: el audio acelera hasta su velocidad");
+        // 20 s de grabación a 60→120 BPM de media 90: 26,67 s en vez de 40.
+        assert!((end - from - 80.0 / 3.0).abs() < 1e-6, "{gap}: {}", end - from);
+        assert!(end < flat, "{gap}: el final de «a» llega antes");
+        let b = song.regions.iter().find(|region| region.id == "b").unwrap();
+        assert!(close(map.ratio_at_view(map.view_at_source(b.start_seconds + 1.0)), 1.0), "{gap}: «b» no cambia");
+    }
+}
+

@@ -9,6 +9,8 @@ import {
 
 type SongBounds = Pick<SongRegionSummary, "startSeconds" | "endSeconds">;
 
+const REGION_EPS = 1e-4;
+
 export type TempoPoint = { seconds: number; bpm: number; marker: TempoMarkerSummary | null; ramp: boolean };
 
 /**
@@ -17,15 +19,22 @@ export type TempoPoint = { seconds: number; bpm: number; marker: TempoMarkerSumm
  * same `TempoMarker.ramp` the engine reads); the last point holds to the end.
  */
 export function songTempoPoints(song: SongView, region: SongBounds): TempoPoint[] {
+  // Same tolerance as the backend (`EPS` in libretracks-core tempo_automation):
+  // a marker a hair before the song's start is that song's start, not the last
+  // point of the song before (canciones pegadas: 373.33625 vs 373.3362500000003).
   const inside = (song.tempoMarkers ?? [])
-    .filter((marker) => marker.startSeconds >= region.startSeconds && marker.startSeconds < region.endSeconds)
+    .filter(
+      (marker) =>
+        marker.startSeconds >= region.startSeconds - REGION_EPS &&
+        marker.startSeconds < region.endSeconds - REGION_EPS,
+    )
     .sort((left, right) => left.startSeconds - right.startSeconds);
   const points: TempoPoint[] = [];
   const atStart = inside[0] && Math.abs(inside[0].startSeconds - region.startSeconds) < 1e-3 ? inside[0] : null;
   if (!atStart) {
     // The tempo coming in from before the song (or the session's base).
     const before = (song.tempoMarkers ?? [])
-      .filter((marker) => marker.startSeconds < region.startSeconds)
+      .filter((marker) => marker.startSeconds < region.startSeconds - REGION_EPS)
       .sort((left, right) => right.startSeconds - left.startSeconds)[0];
     points.push({
       seconds: region.startSeconds,

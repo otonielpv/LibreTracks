@@ -39,8 +39,11 @@ export function createTempoLaneMenus(
   async function applyTempoLaneEdit(
     call: () => Promise<TransportSnapshot>,
     bpm: number | null,
+    doneStatus?: string,
   ) {
     const d = getDeps();
+    // Un fallo lo pinta runAction en la barra de estado: el aviso de éxito va
+    // DENTRO para no taparlo.
     await d.runAction(async () => {
       const nextSnapshot = await call();
       d.optimisticallyAppliedRevisionsRef.current.add(nextSnapshot.projectRevision);
@@ -49,6 +52,7 @@ export function createTempoLaneMenus(
       if (bpm != null) {
         d.setStatus(d.t("transport.tempoLane.statusChanged", { bpm: formatTempoBpm(bpm) }));
       }
+      if (doneStatus) d.setStatus(doneStatus);
     });
   }
 
@@ -83,10 +87,11 @@ export function createTempoLaneMenus(
   /** Rampa desde un punto hasta el siguiente de su canción: el audio desliza. */
   async function tempoLaneSetRamp(point: TempoEnvelopePoint, ramp: boolean) {
     const ref = point.marker ? { markerId: point.marker.id } : { regionId: point.regionId };
-    await applyTempoLaneEdit(() => setSongSpeedRamp(ref, ramp), null);
-    const d = getDeps();
-    d.setStatus(
-      d.t(ramp ? "transport.status.tempoRampOn" : "transport.status.tempoRampOff", {
+    const { t } = getDeps();
+    await applyTempoLaneEdit(
+      () => setSongSpeedRamp(ref, ramp),
+      null,
+      t(ramp ? "transport.status.tempoRampOn" : "transport.status.tempoRampOff", {
         time: formatClock(point.seconds),
       }),
     );

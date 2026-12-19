@@ -282,18 +282,50 @@ pub fn set_speed_ramp(
         return Ok(());
     }
 
-    let next_at = song
+    let next_inside = song
         .tempo_markers
         .iter()
         .map(|marker| marker.start_seconds)
         .filter(|start| *start > at + EPS && *start < region.end_seconds - EPS)
         .fold(f64::INFINITY, f64::min);
-    if !next_at.is_finite() {
+    // Sin otro punto en la canción, la rampa va hasta el tempo con el que
+    // arranca la SIGUIENTE canción y llega a él justo al final de esta: el
+    // final de la canción acelera (o frena) hacia la siguiente.
+    let crosses = !next_inside.is_finite();
+    let next_song_start = song
+        .regions
+        .iter()
+        .map(|other| other.start_seconds)
+        .filter(|start| *start >= region.end_seconds - EPS)
+        .fold(f64::INFINITY, f64::min);
+    if crosses && !next_song_start.is_finite() {
         return Err(SpeedEditError::NoNextPoint);
     }
 
     ensure_region_warp(song, index);
     pin_next_region_tempo(song, &region, new_id);
+    let next_at = if crosses {
+        // Canciones con hueco: una marca en el final de esta, al tempo de la
+        // siguiente, para que la rampa acabe ahí y no a medio hueco.
+        let end = region.end_seconds;
+        if !song
+            .tempo_markers
+            .iter()
+            .any(|marker| (marker.start_seconds - end).abs() < EPS)
+        {
+            let bpm = effective_bpm_at(song, next_song_start);
+            song.tempo_markers.push(TempoMarker {
+                id: new_id("end"),
+                start_seconds: end,
+                bpm,
+                ramp: false,
+                source_bpm: None,
+            });
+        }
+        end
+    } else {
+        next_inside
+    };
     if at_start {
         if marker_at(song).is_none() {
             let bpm = effective_bpm_at(song, at);
@@ -308,7 +340,9 @@ pub fn set_speed_ramp(
     } else if insert_speed_marker(song, at, new_id)?.is_none() {
         return Err(SpeedEditError::MarkerNotFound);
     }
-    insert_speed_marker(song, next_at, new_id)?;
+    if !crosses {
+        insert_speed_marker(song, next_at, new_id)?;
+    }
     sort_markers(song);
     let position = marker_at(song).ok_or(SpeedEditError::MarkerNotFound)?;
     song.tempo_markers[position].ramp = true;

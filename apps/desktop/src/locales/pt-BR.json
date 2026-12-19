@@ -2485,7 +2485,8 @@
     },
     "tempoLane": {
       "ramp": "Rampa até o próximo ponto ({{from}} → {{to}} BPM)",
-      "rampNoNext": "Rampa (precisa de outro ponto depois nesta música)",
+      "rampNoNext": "Rampa (não há música depois)",
+      "rampNextSong": "Rampa até a próxima música ({{from}} → {{to}} BPM)",
       "trackName": "Andamento",
       "trackHeaderAria": "Linha de automação de andamento",
       "trackMeta": "Velocidade do áudio",
@@ -2500,8 +2501,6 @@
       "clickTempoStatus": "Click definido em {{bpm}} BPM a partir daqui (o áudio não muda).",
       "setBpm": "Alterar BPM…",
       "bpmPrompt": "Andamento a partir deste ponto (BPM)",
-      "ramp": "Rampa até o próximo ponto",
-      "noRamp": "Remover a rampa",
       "makeSpeed": "Mudar a velocidade do áudio a partir daqui",
       "clearSpeed": "Voltar à velocidade anterior",
       "deletePoint": "Excluir ponto",

@@ -95,7 +95,9 @@ export function tempoEnvelopeSegments(points: TempoEnvelopePoint[]): TempoEnvelo
     const next = points[index + 1];
     const sameRegion = next && next.regionId === point.regionId;
     const toSeconds = sameRegion ? next.seconds : point.regionEndSeconds;
-    const toBpm = sameRegion && point.ramp ? next.bpm : point.bpm;
+    // El último punto con rampa llega al final de su canción al tempo con el
+    // que arranca la siguiente.
+    const toBpm = next && point.ramp ? next.bpm : point.bpm;
     if (toSeconds > point.seconds) {
       segments.push({ fromSeconds: point.seconds, toSeconds, fromBpm: point.bpm, toBpm });
     }

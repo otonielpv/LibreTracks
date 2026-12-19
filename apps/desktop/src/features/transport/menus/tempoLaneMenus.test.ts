@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SongView } from "@libretracks/shared/models";
 
-import { tempoEnvelopePoints } from "../tempo/tempoEnvelope";
+import { tempoEnvelopePoints, tempoEnvelopeSegments } from "../tempo/tempoEnvelope";
 import { createTempoLaneMenus } from "./tempoLaneMenus";
 import type { TimelineMenuDeps } from "./timelineMenus";
 
@@ -111,19 +111,87 @@ describe("rampas en el carril de tempo", () => {
     expect(deps.optimisticallyAppliedRevisionsRef.current.has(7)).toBe(true);
   });
 
-  it("el último punto de una canción no tiene rampa: la canción siguiente no cuenta", () => {
+  it("el último punto de una canción hace rampa hasta el tempo de la siguiente", async () => {
     const { menus, points } = rampSetup();
     const last = points.find((point) => point.key === "p30")!;
     const item = menus.tempoLanePointMenu(last).find((action) => action.label.startsWith("transport.tempoLane.ramp"));
+    expect(item?.label).toBe("transport.tempoLane.rampNextSong 60→90");
+    expect(item?.disabled).toBe(false);
+    await item?.onSelect();
+    expect(api.setSongSpeedRamp).toHaveBeenCalledWith({ markerId: "p30" }, true);
+  });
+
+  it("el último punto de la última canción no tiene a dónde ir", () => {
+    const { menus, points } = rampSetup();
+    const item = menus.tempoLanePointMenu(points[points.length - 1]).find((action) => action.label.startsWith("transport.tempoLane.ramp"));
     expect(item?.label).toBe("transport.tempoLane.rampNoNext");
     expect(item?.disabled).toBe(true);
+  });
+
+  it("con la rampa puesta, el último tramo llega al tempo de la canción siguiente", () => {
+    const ramped = {
+      ...rampSong,
+      tempoMarkers: [
+        { id: "p30", startSeconds: 30, bpm: 60, sourceBpm: 120, ramp: true },
+        { id: "o60", startSeconds: 60, bpm: 90 },
+      ],
+    } as unknown as SongView;
+    const segment = tempoEnvelopeSegments(tempoEnvelopePoints(ramped)).find((item) => item.fromSeconds === 30);
+    expect(segment).toEqual({ fromSeconds: 30, toSeconds: 60, fromBpm: 60, toBpm: 90 });
   });
 
   it("clic derecho sobre el tramo entre dos puntos: su rampa va primero", async () => {
     const { menus } = rampSetup();
     const items = menus.tempoLaneEmptyMenu(15);
     expect(items[0].label).toBe("transport.tempoLane.ramp 120→60");
-    // Tras el último punto de la canción no hay tramo hasta otro punto.
-    expect(menus.tempoLaneEmptyMenu(45)[0].label).not.toMatch(/ramp/);
+    // Tras el último punto de la canción, la rampa va a la siguiente.
+    expect(menus.tempoLaneEmptyMenu(45)[0].label).toBe("transport.tempoLane.rampNextSong 60→90");
+  });
+
+  it("canciones pegadas: la marca de arranque un pelo antes es de la canción siguiente", () => {
+    // Caso real: «Digno» acaba en 373.3362500000003 y la marca de 98 de
+    // «Gracia Sublime» está en 373.33625. No es el último punto de «Digno»
+    // (el backend no la cuenta ahí y la rampa fallaba).
+    const end = 373.3362500000003;
+    const glued = {
+      ...song,
+      tempoMarkers: [
+        { id: "final", startSeconds: 362.67, bpm: 67.5, sourceBpm: 67.5 },
+        { id: "gracia", startSeconds: 373.33625, bpm: 98 },
+        { id: "late", startSeconds: 647.76, bpm: 98, sourceBpm: 98 },
+      ],
+      regions: [
+        { id: "digno", name: "Digno", startSeconds: 0, endSeconds: end, transposeSemitones: 0 },
+        { id: "gracia", name: "Gracia", startSeconds: end, endSeconds: 658.64, transposeSemitones: 0 },
+      ],
+    } as unknown as SongView;
+    const points = tempoEnvelopePoints(glued);
+    expect(points.map((point) => [point.regionId, point.key])).toEqual([
+      ["digno", "start:digno"],
+      ["digno", "final"],
+      ["gracia", "start:gracia"],
+      ["gracia", "late"],
+    ]);
+    const { menus, deps } = rampSetup();
+    deps.songRef.current = glued;
+    // Su rampa es la de «hasta la siguiente canción», de 67.5 a 98.
+    const item = menus.tempoLanePointMenu(points[1]).find((action) => action.label.startsWith("transport.tempoLane.ramp"));
+    expect(item?.label).toBe("transport.tempoLane.rampNextSong 67.5→98");
+  });
+
+  it("si el backend rechaza la rampa, su error no se tapa con «rampa puesta»", async () => {
+    const { menus, deps, points } = rampSetup();
+    api.setSongSpeedRamp.mockRejectedValueOnce(new Error("a tempo ramp needs a next point in the same song"));
+    deps.runAction = async (work: () => Promise<void>) => {
+      try {
+        await work();
+      } catch (error) {
+        deps.setStatus(`error: ${(error as Error).message}`);
+      }
+    };
+    const item = menus.tempoLanePointMenu(points[0]).find((action) => action.label.startsWith("transport.tempoLane.ramp"));
+    await item?.onSelect();
+    expect(deps.setStatus).toHaveBeenCalledTimes(1);
+    expect(deps.setStatus).toHaveBeenLastCalledWith(expect.stringMatching(/^error:/));
   });
 });
