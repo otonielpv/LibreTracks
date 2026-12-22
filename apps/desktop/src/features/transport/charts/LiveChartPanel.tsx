@@ -57,6 +57,7 @@ import { LyricsFollowMenu, useGeneralFollowStore } from "./LyricsFollowMenu";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { ChartStyleMenu, useChartStyleStore } from "./ChartStyleMenu";
 import { chartStyleVars } from "./chartStyle";
+import { DismissibleError } from "../../../shared/DismissibleError";
 import "./LiveChartPanel.css";
 import { barSecondsAtFor } from "../setlist/songMapModel";
 
@@ -508,13 +509,13 @@ export const LiveChartPanel = memo(function LiveChartPanel({
     if (startEditing) openEditorRef.current();
   }, [startEditing]);
 
-  const errorMessage = (cause: unknown) => {
+  const errorMessage = (cause: unknown, fileName: string) => {
     const message = cause instanceof Error ? cause.message : String(cause);
     if (message === "chart-pdf-no-text") return t("liveChart.pdfNoText");
     if (message.startsWith("chart-file-too-large:")) {
       return t("liveChart.fileTooLarge", { size: message.split(":")[1] });
     }
-    return t("liveChart.importFailed", { error: message });
+    return t("liveChart.importUnreadable", { name: fileName });
   };
 
   const importFile = async (file: File) => {
@@ -535,7 +536,7 @@ export const LiveChartPanel = memo(function LiveChartPanel({
         initialImport: { imported: { title: region.name, text } },
       });
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(errorMessage(cause, file.name));
     } finally {
       setBusy(false);
     }
@@ -693,7 +694,7 @@ export const LiveChartPanel = memo(function LiveChartPanel({
         </div>
       ) : null}
 
-      {error ? <p className="lt-live-chart-error" role="alert">{error}</p> : null}
+      <DismissibleError message={error} onDismiss={() => setError(null)} />
 
       {!region ? (
         <div className="lt-live-chart-empty">

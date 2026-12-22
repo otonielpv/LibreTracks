@@ -84,14 +84,14 @@ describe("OneShotPadEditor", () => {
     failNextImportForTest("sample too long: 40.0 s, limit 30 s");
     renderPad();
     fireEvent.click(screen.getByRole("button", { name: "Import file…" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("This sample lasts 40.0 s and the limit is 30 s.");
+    expect((await screen.findByRole("alert")).textContent).toContain("This sample lasts 40.0 s and the limit is 30 s.");
     await act(async () => {
       await i18n.changeLanguage("es");
     });
     failNextImportForTest("sample bank over memory limit: 120.0 MB > 96.0 MB");
     fireEvent.click(screen.getByRole("button", { name: "Importar archivo…" }));
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toBe(
+      expect(screen.getByRole("alert").textContent).toContain(
         "Los sonidos ocupan 120.0 MB y el límite es 96.0 MB. Usa muestras más cortas o menos sonidos.",
       ),
     );

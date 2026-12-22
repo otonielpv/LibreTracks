@@ -610,6 +610,48 @@ fn ensure_space_for_pad_install<R: std::io::Read + std::io::Seek>(
         .map_err(|error| error.to_string())
 }
 
+/// Write one pad key from a picked file. Goes through a temp file next to it:
+/// a bad pick must not cost the user the audio the key already had, and a
+/// half-written key would play as a cut-off pad.
+fn write_pad_key(src: &Path, dst: &Path, is_wav: bool) -> Result<(), String> {
+    let tmp = dst.with_extension("tmp");
+    let written = if is_wav {
+        // Copied as is, so check that it is audio and not just the extension.
+        probe_audio(src).and_then(|_| {
+            fs::copy(src, &tmp)
+                .map(|_| ())
+                .map_err(|e| format!("copy {dst:?}: {e}"))
+        })
+    } else {
+        decode_to_wav16(src, &tmp)
+    }
+    .and_then(|_| fs::rename(&tmp, dst).map_err(|e| format!("write {dst:?}: {e}")));
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    written
+}
+
+/// Open `src` as audio. The frontend turns the "probe" error into "this file is
+/// not audio" (`formatTransportError.ts`).
+fn probe_audio(src: &Path) -> Result<symphonia::core::probe::ProbeResult, String> {
+    use symphonia::core::io::MediaSourceStream;
+
+    let file = fs::File::open(src).map_err(|e| format!("open {src:?}: {e}"))?;
+    let mut hint = symphonia::core::probe::Hint::new();
+    if let Some(ext) = src.extension().and_then(|v| v.to_str()) {
+        hint.with_extension(ext);
+    }
+    symphonia::default::get_probe()
+        .format(
+            &hint,
+            MediaSourceStream::new(Box::new(file), Default::default()),
+            &Default::default(),
+            &Default::default(),
+        )
+        .map_err(|e| format!("probe {src:?}: {e}"))
+}
+
 /// Decode a compressed audio file (MP3/…) to a 16-bit PCM WAV at its native
 /// sample rate, mirroring the engine's normal decoding-cache format (Ableton
 /// style: WAV int16, half the size of float32). Pre-decoding at download time
@@ -619,26 +661,8 @@ fn ensure_space_for_pad_install<R: std::io::Read + std::io::Seek>(
 pub(crate) fn decode_to_wav16(src: &Path, dst: &Path) -> Result<(), String> {
     use symphonia::core::audio::{AudioBufferRef, Signal};
     use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
-    use symphonia::core::formats::FormatOptions;
-    use symphonia::core::io::MediaSourceStream;
-    use symphonia::core::meta::MetadataOptions;
-    use symphonia::core::probe::Hint;
 
-    let file = fs::File::open(src).map_err(|e| format!("open {src:?}: {e}"))?;
-    let mut hint = Hint::new();
-    if let Some(ext) = src.extension().and_then(|v| v.to_str()) {
-        hint.with_extension(ext);
-    }
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
-    let probed = symphonia::default::get_probe()
-        .format(
-            &hint,
-            mss,
-            &FormatOptions::default(),
-            &MetadataOptions::default(),
-        )
-        .map_err(|e| format!("probe {src:?}: {e}"))?;
-    let mut format = probed.format;
+    let mut format = probe_audio(src)?.format;
     let track = format
         .default_track()
         .or_else(|| {
@@ -1003,7 +1027,6 @@ pub async fn assign_pad_key(
         return Err(format!("source file not found: {source_path}"));
     }
     let dst = dir.join(format!("{stem}.wav"));
-    let stem = (*stem).to_string();
 
     // Decode/copy off the async runtime; it's CPU-heavy for compressed sources.
     let result = tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -1014,18 +1037,7 @@ pub async fn assign_pad_key(
         let needed = if is_wav { source_bytes } else { source_bytes.saturating_mul(5) };
         libretracks_project::ensure_free_space(&dst, needed, PAD_SPACE_HEADROOM)
             .map_err(|error| error.to_string())?;
-        let written = if is_wav {
-            fs::copy(&src, &dst)
-                .map(|_| ())
-                .map_err(|e| format!("copy {stem}.wav: {e}"))
-        } else {
-            decode_to_wav16(&src, &dst)
-        };
-        if written.is_err() {
-            // A half-written key would play as a cut-off pad.
-            let _ = fs::remove_file(&dst);
-        }
-        written
+        write_pad_key(&src, &dst, is_wav)
     })
     .await
     .map_err(|e| format!("assign task panicked: {e}"))?;
@@ -1332,6 +1344,39 @@ mod tests {
         assert_eq!(entry.keys_present, 1);
         assert!(entry.keys_present_mask[9], "A present");
         assert!(!entry.installed, "1/12 keys is not a full install");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_that_is_not_audio_keeps_the_key_as_it_was() {
+        let dir = unique_tmp("bad-pick");
+        fs::create_dir_all(&dir).unwrap();
+        let dst = dir.join("A.wav");
+        fs::write(&dst, b"previous").unwrap();
+        for (name, is_wav) in [("Desktop.ini", false), ("fake.wav", true)] {
+            let src = dir.join(name);
+            fs::write(&src, b"[.ShellClassInfo]").unwrap();
+            let error = write_pad_key(&src, &dst, is_wav).unwrap_err();
+            assert!(error.starts_with("probe \""), "{error}");
+            assert_eq!(fs::read(&dst).unwrap(), b"previous");
+        }
+        assert!(!dir.join("A.tmp").exists());
+
+        let src = dir.join("real.wav");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(&src, spec).unwrap();
+        for _ in 0..480 {
+            writer.write_sample(0i16).unwrap();
+        }
+        writer.finalize().unwrap();
+        write_pad_key(&src, &dst, true).unwrap();
+        assert_eq!(fs::read(&dst).unwrap(), fs::read(&src).unwrap());
 
         let _ = fs::remove_dir_all(&dir);
     }

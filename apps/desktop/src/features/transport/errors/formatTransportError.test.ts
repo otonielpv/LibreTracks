@@ -37,6 +37,24 @@ const song = {
 } as SongView;
 
 describe("formatTransportError", () => {
+  it("explains a template or a project that is not one", () => {
+    const say = (raw: string) => formatTransportError(raw, translator(es));
+    expect(say("audio command failed: el archivo no es una plantilla válida: json error: x")).toContain(".lttemplate");
+    expect(say("audio command failed: No se pudo leer el .als: invalid gzip header")).toContain(".als");
+  });
+
+  it("names a picked file that is not audio, without its private path", () => {
+    const ios =
+      'probe "/private/var/mobile/Containers/Data/Application/09EC/Library/Caches/com.libretracks.app/import-staging/0/Desktop.ini": unsupported feature: core (probe): no suitable format reader found';
+    const windows = 'probe "C:\\\\Users\\\\x\\\\Desktop.ini": end of stream';
+    for (const raw of [ios, windows]) {
+      const message = formatTransportError(new Error(raw), translator(es));
+      expect(message).toContain("«Desktop.ini»");
+      expect(message).toContain("WAV");
+      expect(message).not.toMatch(/private|Users|probe/);
+    }
+  });
+
   it("explains a pad key that failed to load instead of a raw engine error", () => {
     const message = formatTransportError(
       "audio command failed: pad clip failed to load: pad 'organic' key 3 in '/x/pads'",

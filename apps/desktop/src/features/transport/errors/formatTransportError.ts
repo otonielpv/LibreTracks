@@ -377,6 +377,27 @@ export function formatTransportError(
   if (lower.includes("unsupported song format version")) {
     return t("transport.errors.unsupportedProjectVersion");
   }
+  // `decode_to_wav16` (pads and drum sounds) could not make audio out of the
+  // file: name it, never show the private path of its copy.
+  const notAudio = raw.match(/(?:probe|no audio track in|missing sample rate in|make decoder) "([^"]*)"/);
+  if (notAudio) {
+    return t("transport.errors.notAudioFile", {
+      name: notAudio[1].split(/[\\/]/).pop(),
+    });
+  }
+  if (lower.includes("no es una plantilla válida")) {
+    return t("transport.errors.notATemplate");
+  }
+  if (lower.includes("no contiene audio importable")) {
+    return t("transport.errors.externalProjectEmpty");
+  }
+  if (
+    lower.includes("invalid gzip header") ||
+    lower.includes("no es un proyecto de ableton") ||
+    lower.includes("formato no soportado. usa un .rpp")
+  ) {
+    return t("transport.errors.notExternalProject");
+  }
   if (lower.includes("unsupported audio format")) {
     return t("transport.errors.unsupportedAudioFormat");
   }

@@ -11,6 +11,7 @@ import {
   getRhythmPacksCatalog,
   listenToRhythmPackProgress,
 } from "../desktopApi";
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatRhythmError } from "./rhythmErrors";
 import { useRhythmStore } from "./rhythmStore";
 
@@ -101,11 +102,7 @@ export function PackCatalog({ onInstalled, confirm }: { onInstalled?: () => void
           </div>
         );
       })}
-      {error ? (
-        <p className="lt-sample-picker__error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <DismissibleError message={error} onDismiss={() => setError(null)} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import type { CueEntryKind, CueItem, CuePack } from "../desktopApi";
 import { editPackRules, openApplyCuesToAll } from "./applyCuesActions";
 import { startCuePointerDrag } from "./cueDrop";
 import { clearCueDropMarker, showCueDropMarker } from "./cueDropMarker";
-import { pickCueFiles, previewCueFiles } from "./cueFiles";
+import { importCueFiles } from "./cueFiles";
 import { resolveCueDropTarget, type TimelineDrop } from "./cueDropTarget";
 import { useCueLibraryStore } from "./cueLibraryStore";
 import { ReferenceCuesExport } from "../reference/ReferenceCuesExport";
@@ -169,7 +169,7 @@ export function CueLibraryPanel({ resolveDrop, isMidiTrack }: CueLibraryPanelPro
         <button
           type="button"
           className="lt-folder-library-add"
-          onClick={() => void pickCueFiles().then((paths) => previewCueFiles(paths))}
+          onClick={() => void importCueFiles()}
         >
           {t("cues.import.button")}
         </button>

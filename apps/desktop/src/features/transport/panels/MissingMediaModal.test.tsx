@@ -151,11 +151,8 @@ describe("pantalla de archivos que faltan", () => {
     // El texto exacto lo decide `formatUserFacingError`, que traduce los
     // errores conocidos; lo que este test fija es que el fallo SALE por
     // pantalla en vez de dejar el modal cargando para siempre.
-    const status = await screen.findByText(
-      (_content, element) =>
-        element?.className.includes("lt-update-check-status--error") ?? false,
-    );
-    expect(status.textContent).toBeTruthy();
+    const error = await screen.findByRole("alert");
+    expect(error.textContent).toBeTruthy();
   });
 
   it("busca en una carpeta, enlaza de golpe y cuenta lo que hizo (LIB-14)", async () => {

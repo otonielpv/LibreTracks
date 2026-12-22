@@ -17,6 +17,7 @@ import {
   isMobileApp,
   type PadDownloadProgressEvent,
 } from "../desktopApi";
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatUserFacingError } from "../errors/formatTransportError";
 import { pickFilesForImport } from "../library/mobileFilePicker";
 import { useDismissOnBack } from "../mobile/backNavigation";
@@ -242,8 +243,12 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
         // iOS/Android document providers do not reliably return a persistent
         // filesystem path. Stream the chosen file into our private cache, then
         // let the backend decode/copy it into the pad's permanent directory.
-        const [file] = await pickFilesForImport(false);
-        if (file) path = await file.stage(true);
+        try {
+          const [file] = await pickFilesForImport(false);
+          if (file) path = await file.stage(true);
+        } catch (e) {
+          setError(formatError(e));
+        }
       } else {
         const picked = await open({
           multiple: false,
@@ -334,7 +339,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
         </header>
 
         <div className="lt-settings-modal-body lt-pad-manager-body">
-          {error && <p className="lt-pad-manager-error">{error}</p>}
+          <DismissibleError message={error} onDismiss={() => setError(null)} />
 
           <div className="lt-pad-manager-tabs" role="tablist">
             <button

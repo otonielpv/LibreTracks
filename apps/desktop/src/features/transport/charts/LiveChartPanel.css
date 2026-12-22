@@ -163,13 +163,6 @@
   opacity: 0.4;
 }
 
-.lt-live-chart-error {
-  margin: 0;
-  padding: 0.4rem 0.65rem;
-  color: rgb(var(--lt-c-ffb3ba, 255 179 186));
-  font-size: 0.75rem;
-}
-
 .lt-live-chart-empty {
   flex: 1 1 auto;
   display: flex;

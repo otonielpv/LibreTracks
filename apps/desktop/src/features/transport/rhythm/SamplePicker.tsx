@@ -10,6 +10,7 @@ import type { DrumSampleRef, RhythmSampleEntry, UserSampleKind } from "@libretra
 import { importUserSample, isMobileApp, listRhythmSamples } from "../desktopApi";
 import { pickFilesForImport } from "../library/mobileFilePicker";
 import { PackCatalog } from "./PackCatalog";
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatRhythmError } from "./rhythmErrors";
 
 const AUDIO_EXTENSIONS = ["wav", "flac", "mp3", "ogg", "m4a", "aac"];
@@ -70,10 +71,10 @@ export function SamplePicker({ kind, value, onPick, pickPath }: SamplePickerProp
 
   const importFile = async () => {
     setError(null);
-    const path = await (pickPath ?? (() => pickAudioPath(t("rhythm.picker.audioFilter"))))();
-    if (!path) return;
-    setBusy(true);
     try {
+      const path = await (pickPath ?? (() => pickAudioPath(t("rhythm.picker.audioFilter"))))();
+      if (!path) return;
+      setBusy(true);
       const sample = await importUserSample(path, kind);
       await refresh();
       onPick(sample, sample.file.replace(/\.[^.]+$/, ""));
@@ -112,11 +113,7 @@ export function SamplePicker({ kind, value, onPick, pickPath }: SamplePickerProp
         {t("rhythm.packs.open")}
       </button>
       {packsOpen ? <PackCatalog onInstalled={() => void refresh()} /> : null}
-      {error ? (
-        <p className="lt-sample-picker__error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <DismissibleError message={error} onDismiss={() => setError(null)} />
     </div>
   );
 }

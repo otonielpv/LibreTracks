@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 
-import type { TransportSnapshot } from "@libretracks/shared/models";
+import type { SkippedImport, TransportSnapshot } from "@libretracks/shared/models";
 import type { FolderRelinkResult } from "@libretracks/shared/desktopApi";
 import {
   importStagedAudioFiles,
@@ -11,6 +11,7 @@ import {
   resolveMissingFile,
 } from "@libretracks/shared/desktopApi";
 
+import { alertDialog } from "../../../shared/dialog/dialogService";
 import { pickFilesForImport } from "./mobileFilePicker";
 
 /**
@@ -32,6 +33,8 @@ export type MissingMediaHandlerDeps = {
   setStatus: (message: string) => void;
   /** `t` de i18next, ya ligada. */
   savedMessage: () => string;
+  /** El archivo elegido no se pudo leer. */
+  skippedMessage: (skipped: SkippedImport[]) => string;
   /** Mensaje tras quitar de la sesión un fichero que falta. */
   removedMessage: () => string;
 };
@@ -45,6 +48,7 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
     setStatus,
     savedMessage,
     removedMessage,
+    skippedMessage,
   } = deps;
 
   /** Cola común: repuntar, publicar, refrescar y avisar de que se guardó. */
@@ -77,15 +81,12 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
 
         await runAction(
           async () => {
-            const stagedPayload = {
-              fileName: picked.name,
-              sourcePath: await picked.stage(true),
-            };
             const importedAssets = await importStagedAudioFiles([
-              stagedPayload,
+              { fileName: picked.name, sourcePath: await picked.stage(true) },
             ]);
             const relocated = importedAssets.assets[0];
             if (!relocated) {
+              void alertDialog(skippedMessage(importedAssets.skipped));
               return;
             }
             await relink(missingPath, relocated.filePath);

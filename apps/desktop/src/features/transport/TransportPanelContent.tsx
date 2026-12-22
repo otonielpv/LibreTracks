@@ -421,6 +421,7 @@ import { useSoundingTransposeChange } from "./tempo/useSoundingTransposeChange";
 import { createRegionTempoHandler } from "./tempo/regionTempoHandler";
 import { AndroidBackGuard } from "./mobile/AndroidBackGuard";
 import { MissingMediaModal } from "./panels/MissingMediaModal";
+import { skippedImportsMessage } from "./library/importPipeline";
 import { createMissingMediaHandlers } from "./library/missingMediaHandlers";
 import { DismissOnBack } from "./mobile/DismissOnBack";
 import { getEffectiveTempoMarkerAt } from "./tempo/tempoMarkers";
@@ -2150,6 +2151,7 @@ export function TransportPanelContent() {
           setStatus,
           savedMessage: () => t("transport.status.projectSaved"),
           removedMessage: () => t("transport.missingMedia.removed"),
+          skippedMessage: (skipped) => skippedImportsMessage(skipped, t),
         }),
       [
         applyPlaybackSnapshot,

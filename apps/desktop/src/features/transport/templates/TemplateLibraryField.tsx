@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DismissibleError } from "../../../shared/DismissibleError";
+import { formatUserFacingError } from "../errors/formatTransportError";
 import { useSongTemplateList } from "../hooks/useSongTemplateList";
 
 /**
@@ -31,7 +33,7 @@ export function TemplateLibraryField({ disabled }: { disabled: boolean }) {
       if (text) setMessage({ text, isError: false });
     } catch (error) {
       setMessage({
-        text: error instanceof Error ? error.message : String(error),
+        text: formatUserFacingError(error, t),
         isError: true,
       });
     } finally {
@@ -87,8 +89,10 @@ export function TemplateLibraryField({ disabled }: { disabled: boolean }) {
           ))}
         </ul>
       )}
-      {message ? (
-        <small role={message.isError ? "alert" : "status"}>{message.text}</small>
+      {message?.isError ? (
+        <DismissibleError message={message.text} onDismiss={() => setMessage(null)} />
+      ) : message ? (
+        <small role="status">{message.text}</small>
       ) : (
         <small>{t("songTemplates.libraryHint")}</small>
       )}

@@ -1,5 +1,8 @@
 import { open } from "@tauri-apps/plugin-dialog";
 
+import { alertDialog } from "../../../shared/dialog/dialogService";
+import i18n from "../../../shared/i18n";
+import { formatStorageError, formatTransportError } from "../errors/formatTransportError";
 import { isMobileApp, readCueFiles } from "../desktopApi";
 import { isCueFilePath } from "../library/dragDrop";
 import { pickFilesForImport } from "../library/mobileFilePicker";
@@ -16,6 +19,39 @@ export function cueFileStem(path: string): string {
   return dot > 0 ? name.slice(0, dot) : name;
 }
 
+/** Los ficheros que no se pudieron importar, por su nombre y no por su ruta. */
+function reportUnreadableCues(names: string[], error?: unknown) {
+  if (error) console.error("[lt] cue import failed:", error);
+  void alertDialog(
+    formatStorageError(String(error ?? ""), i18n.t) ??
+      i18n.t("cues.importError", {
+        files: names.map((name) => name.split(/[\\/]/).pop()).join(", "),
+      }),
+  );
+}
+
+/** Lee los ficheros; si no se puede, lo cuenta y devuelve `null`. */
+async function readOrReport(paths: string[]) {
+  try {
+    return await readCueFiles(paths);
+  } catch (error) {
+    reportUnreadableCues(paths, error);
+    return null;
+  }
+}
+
+/** «Importar…» del panel: elegir y abrir el diálogo de importación. */
+export async function importCueFiles() {
+  let paths: string[];
+  try {
+    paths = await pickCueFiles();
+  } catch (error) {
+    await alertDialog(formatTransportError(error, i18n.t));
+    return;
+  }
+  await previewCueFiles(paths);
+}
+
 /**
  * «Importar…» del panel. Escritorio: diálogo nativo. Móvil: el selector de
  * documentos (`.ltcues` no tiene tipo MIME conocido, así que no se
@@ -27,6 +63,9 @@ export async function pickCueFiles(): Promise<string[]> {
     const accepted = files.filter((file) =>
       CUE_FILE_FILTER.includes(file.name.split(".").pop()?.toLowerCase() ?? ""),
     );
+    if (accepted.length < files.length) {
+      reportUnreadableCues(files.filter((file) => !accepted.includes(file)).map((file) => file.name));
+    }
     const paths: string[] = [];
     for (const [index, file] of accepted.entries()) {
       paths.push(await file.stage(index === 0));
@@ -49,7 +88,8 @@ export async function previewCueFiles(
   dropSeconds?: number | null,
 ) {
   if (paths.length === 0) return;
-  const preview = await readCueFiles(paths);
+  const preview = await readOrReport(paths);
+  if (!preview) return;
   useCueImportStore.getState().show({
     preview,
     defaultName: preview.packName?.trim() || cueFileStem(paths[0]),
@@ -65,7 +105,8 @@ export async function previewCueFiles(
 export async function placeCueFilesAt(paths: string[], drop: TimelineDrop, targetTrackId: string | null) {
   const handlers = useCueLibraryStore.getState().handlers;
   if (!handlers) return;
-  const preview = await readCueFiles(paths);
+  const preview = await readOrReport(paths);
+  if (!preview) return;
   await handlers.place(
     preview.items.map((item) => ({ item, atSeconds: Math.max(0, drop.dropSeconds) })),
     targetTrackId,
