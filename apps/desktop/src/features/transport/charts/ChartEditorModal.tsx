@@ -30,6 +30,7 @@ import { SaveToPlanningCenterDialog } from "../../chartSources/SaveToPlanningCen
 import { useChartSourcesAvailable } from "../../chartSources/useChartSourcesAvailable";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { SimpleLyricsEditor } from "./simple/SimpleLyricsEditor";
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { markerBars } from "./markerBars";
 import { readEditorMode, storeEditorMode, type ChartEditorMode } from "./simple/editorMode";
 
@@ -266,7 +267,7 @@ export function ChartEditorModal({
           ? t("liveChart.pdfNoText")
           : message.startsWith("chart-file-too-large:")
             ? t("liveChart.fileTooLarge", { size: message.split(":")[1] })
-            : t("liveChart.importFailed", { error: message }),
+            : t("liveChart.importUnreadable", { name: file.name }),
       );
     }
   };
@@ -542,7 +543,7 @@ export function ChartEditorModal({
           </div>
           </>
           )}
-          {error ? <p className="lt-render-warning" role="alert">{error}</p> : null}
+          <DismissibleError message={error} onDismiss={() => setError(null)} />
         </div>
 
         <div className="lt-inline-actions lt-chart-editor-actions">

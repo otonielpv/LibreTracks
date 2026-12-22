@@ -24,13 +24,18 @@ vi.mock("../desktopApi", async (importOriginal) => ({
   },
 }));
 vi.mock("../library/mobileFilePicker", () => picker);
+const alertDialog = vi.hoisted(() => vi.fn());
+vi.mock("../../../shared/dialog/dialogService", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  alertDialog,
+}));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 import type { CueItem } from "../desktopApi";
 import { classifyDroppedPaths } from "../library/dragDrop";
 import { useApplyCuesStore } from "./applyCuesStore";
 import { CueImportDialog } from "./CueImportDialog";
-import { pickCueFiles, routeCueDrop, type CueDropContext } from "./cueFiles";
+import { pickCueFiles, previewCueFiles, routeCueDrop, type CueDropContext } from "./cueFiles";
 import { useCueImportStore, resetCueImportStore } from "./cueImportStore";
 import { createCueLibraryHandlers } from "./cueLibraryHandlers";
 import { resetCueLibraryStore, useCueLibraryStore } from "./cueLibraryStore";
@@ -69,6 +74,7 @@ describe("cue files: drop, import and picker", () => {
     Object.values(api).forEach((fn) => fn.mockReset());
     Object.values(picker).forEach((fn) => fn.mockReset());
     mobile.value = false;
+    alertDialog.mockReset();
     resetCueLibraryStore();
     resetCueImportStore();
     useApplyCuesStore.setState({ target: null, editing: null });
@@ -203,15 +209,21 @@ describe("cue files: drop, import and picker", () => {
     expect(routeCueDrop(context({ paths: ["C:/x/a.mid", "C:/x/a.wav"] }))).toBe(false);
   });
 
-  it("C6: the mobile picker stages only cue files and returns their paths", async () => {
+  it("C6: the mobile picker returns the paths of the cue files only", async () => {
     mobile.value = true;
-    const mid = new File(["x"], "a.mid");
-    const txt = new File(["x"], "notes.txt");
-    const ltcues = new File(["x"], "p.ltcues");
     picker.pickFilesForImport.mockResolvedValue(
-      [mid, txt, ltcues].map((file) => ({ name: file.name, stage: async () => `staged/${file.name}` })),
+      ["a.mid", "notes.txt", "p.ltcues"].map((name) => ({ name, stage: async () => `staged/${name}` })),
     );
     expect(await pickCueFiles()).toEqual(["staged/a.mid", "staged/p.ltcues"]);
     expect(picker.pickFilesForImport).toHaveBeenCalledWith(true);
+    expect(alertDialog).toHaveBeenCalledOnce();
+    expect(alertDialog.mock.calls[0][0]).toContain("notes.txt");
+  });
+
+  it("a damaged file is reported by its name instead of failing in silence", async () => {
+    api.readCueFiles.mockRejectedValue("cabecera MIDI inválida");
+    await previewCueFiles(["C:/x/broken.mid"]);
+    expect(alertDialog.mock.calls[0][0]).toMatch(/broken\.mid/);
+    expect(alertDialog.mock.calls[0][0]).not.toMatch(/C:|cabecera/);
   });
 });

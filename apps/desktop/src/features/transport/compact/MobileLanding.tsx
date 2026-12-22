@@ -20,6 +20,7 @@ import {
   type RecentSessionEntry,
 } from "../recentSessions";
 import { useTemplateCatalogStore } from "../templates/templateCatalogStore";
+import { formatUserFacingError } from "../errors/formatTransportError";
 import { CloudLandingButton } from "../cloud";
 import { alertDialog, confirmDialog } from "../../../shared/dialog/dialogService";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
@@ -380,7 +381,7 @@ export function MobileLanding({
                   void import("../templates/templateTransfer")
                     .then(({ importTemplateWithChoice }) => importTemplateWithChoice())
                     .catch((error: unknown) => {
-                      void alertDialog(error instanceof Error ? error.message : String(error));
+                      void alertDialog(formatUserFacingError(error, t));
                     })
                     .finally(() => setImportingTemplate(false));
                 }}

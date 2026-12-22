@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { MidiBinding } from "@libretracks/shared/models";
 
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { getMidiInputs, getMidiOutputs, isTauriApp } from "../desktopApi";
 import {
   applyControllerProfile,
@@ -39,6 +40,7 @@ export function ControllerProfilesPanel({
     outputs: [],
   });
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -92,11 +94,13 @@ export function ControllerProfilesPanel({
   };
 
   const importFile = (file: File) => {
+    setError(null);
     void file.text().then((text) => {
       try {
         apply(parseControllerProfile(text));
-      } catch (error) {
-        setMessage(t("midiMap.profileInvalid", { reason: String((error as Error).message) }));
+      } catch {
+        setMessage(null);
+        setError(t("midiMap.profileInvalid", { name: file.name }));
       }
     });
   };
@@ -160,6 +164,7 @@ export function ControllerProfilesPanel({
           {t(`midiMap.profileNotes.${selected.id}`, { defaultValue: selected.notes })}
         </small>
       ) : null}
+      <DismissibleError message={error} onDismiss={() => setError(null)} />
       {message ? (
         <p className="lt-midi-profiles-message" aria-live="polite">
           {message}

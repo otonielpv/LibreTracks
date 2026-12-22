@@ -52,5 +52,9 @@ export async function chordProFromFile(file: File): Promise<string> {
     }
     return serializeChordPro(doc);
   }
-  return chordProFromText(await file.text());
+  const text = await file.text();
+  // A picture or an audio file picked by mistake would fill the editor with
+  // garbage: no song sheet has NUL characters.
+  if (text.includes("\0")) throw new Error("chart-file-not-text");
+  return chordProFromText(text);
 }

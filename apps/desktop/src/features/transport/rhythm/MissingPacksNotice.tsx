@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { RegionLoop } from "@libretracks/shared/models";
 
 import { downloadRhythmPack, listRhythmSamples } from "../desktopApi";
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatRhythmError } from "./rhythmErrors";
 import { useRhythmStore } from "./rhythmStore";
 
@@ -70,7 +71,7 @@ export function MissingPacksNotice({ songLoop }: { songLoop: RegionLoop | null |
           </button>
         </div>
       ))}
-      {error ? <span className="lt-sample-picker__error">{error}</span> : null}
+      <DismissibleError message={error} onDismiss={() => setError(null)} />
     </div>
   );
 }

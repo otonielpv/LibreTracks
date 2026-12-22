@@ -7,6 +7,7 @@ import type {
 } from "@libretracks/shared/desktopApi";
 import { getMissingMedia, isAndroidApp } from "@libretracks/shared/desktopApi";
 
+import { DismissibleError } from "../../../shared/DismissibleError";
 import { confirmDialog } from "../../../shared/dialog/dialogService";
 import { formatUserFacingError } from "../errors/formatTransportError";
 import { useDismissOnBack } from "../mobile/backNavigation";
@@ -251,11 +252,7 @@ export function MissingMediaModal({
         </header>
 
         <div className="lt-missing-media-body">
-          {error ? (
-            <p className="lt-update-check-status lt-update-check-status--error">
-              {error}
-            </p>
-          ) : null}
+          <DismissibleError message={error} onDismiss={() => setError(null)} />
 
           {/* Android: su selector de carpetas da un árbol content:// que el
               backend no puede recorrer con std::fs; allí queda «Buscar…». */}
