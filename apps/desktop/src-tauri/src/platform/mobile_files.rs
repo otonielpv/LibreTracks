@@ -57,6 +57,34 @@ pub fn pick_files(app: &AppHandle, title: &str) -> Vec<FilePath> {
     rx.recv().ok().flatten().unwrap_or_default()
 }
 
+/// The document picker for pads, drum sounds, cues and missing files. An empty
+/// vec means cancelled.
+///
+/// `audio_only` greys out photos and videos. It still lets generic types
+/// through: some providers report a WAV or a FLAC as plain bytes, and a strict
+/// `audio/*` would make those impossible to choose.
+pub fn pick_import_files(app: &AppHandle, multiple: bool, audio_only: bool) -> Vec<FilePath> {
+    let mut dialog = app.dialog().file();
+    if audio_only {
+        // The plugin takes MIME types among the extensions (anything with '/').
+        dialog = dialog.add_filter(
+            "Audio",
+            &["audio/*", "application/ogg", "application/octet-stream"],
+        );
+    }
+    let (tx, rx) = mpsc::channel();
+    if multiple {
+        dialog.pick_files(move |files| {
+            let _ = tx.send(files.unwrap_or_default());
+        });
+    } else {
+        dialog.pick_file(move |file| {
+            let _ = tx.send(file.into_iter().collect());
+        });
+    }
+    rx.recv().unwrap_or_default()
+}
+
 /// SAF "create document" dialog (the system save-as UI: Downloads, Drive,
 /// SD…). Blocks until the user picks a destination or cancels.
 ///

@@ -26,10 +26,6 @@ import {
   saveProjectAs,
 } from "../desktopApi";
 import { nextPaint } from "../library/pendingAudioImports";
-import {
-  pickFilesViaWebView,
-  stageFileForImport,
-} from "../library/mobileFilePicker";
 import { rememberRecentSession } from "../recentSessions";
 import type { SidebarTab } from "../types";
 import {

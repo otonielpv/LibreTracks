@@ -712,6 +712,7 @@
       "usedBy": "Used by: {{tracks}}",
       "useCandidate": "Use the one in {{folder}}",
       "locate": "Browse…",
+      "locateTitle": "Locate the missing file",
       "searchFolder": "Search a folder…",
       "searchFolderHint": "If you moved your multitracks, pick the new folder: everything is relinked at once, subfolders included.",
       "searchSongFolder": "Search the song's folder…",

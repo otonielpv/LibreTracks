@@ -10,8 +10,6 @@ const api = vi.hoisted(() => ({
   saveCuePack: vi.fn(),
   placeCueItems: vi.fn(),
   listCueLibrary: vi.fn(),
-}));
-const picker = vi.hoisted(() => ({
   pickFilesForImport: vi.fn(),
 }));
 const mobile = vi.hoisted(() => ({ value: false }));
@@ -23,7 +21,6 @@ vi.mock("../desktopApi", async (importOriginal) => ({
     return mobile.value;
   },
 }));
-vi.mock("../library/mobileFilePicker", () => picker);
 const alertDialog = vi.hoisted(() => vi.fn());
 vi.mock("../../../shared/dialog/dialogService", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -72,7 +69,6 @@ function context(over: Partial<CueDropContext> & { at?: Element | null }): CueDr
 describe("cue files: drop, import and picker", () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset());
-    Object.values(picker).forEach((fn) => fn.mockReset());
     mobile.value = false;
     alertDialog.mockReset();
     resetCueLibraryStore();
@@ -211,11 +207,11 @@ describe("cue files: drop, import and picker", () => {
 
   it("C6: the mobile picker returns the paths of the cue files only", async () => {
     mobile.value = true;
-    picker.pickFilesForImport.mockResolvedValue(
-      ["a.mid", "notes.txt", "p.ltcues"].map((name) => ({ name, stage: async () => `staged/${name}` })),
+    api.pickFilesForImport.mockResolvedValue(
+      ["a.mid", "notes.txt", "p.ltcues"].map((name) => ({ name, path: `staged/${name}` })),
     );
     expect(await pickCueFiles()).toEqual(["staged/a.mid", "staged/p.ltcues"]);
-    expect(picker.pickFilesForImport).toHaveBeenCalledWith(true);
+    expect(api.pickFilesForImport).toHaveBeenCalledWith(true, false);
     expect(alertDialog).toHaveBeenCalledOnce();
     expect(alertDialog.mock.calls[0][0]).toContain("notes.txt");
   });

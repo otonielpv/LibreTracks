@@ -3,9 +3,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { alertDialog } from "../../../shared/dialog/dialogService";
 import i18n from "../../../shared/i18n";
 import { formatStorageError, formatTransportError } from "../errors/formatTransportError";
-import { isMobileApp, readCueFiles } from "../desktopApi";
+import { isMobileApp, pickFilesForImport, readCueFiles } from "../desktopApi";
 import { isCueFilePath } from "../library/dragDrop";
-import { pickFilesForImport } from "../library/mobileFilePicker";
 import { useCueImportStore } from "./cueImportStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
 import type { TimelineDrop } from "./cueDropTarget";
@@ -59,18 +58,14 @@ export async function importCueFiles() {
  */
 export async function pickCueFiles(): Promise<string[]> {
   if (isMobileApp) {
-    const files = await pickFilesForImport(true);
+    const files = await pickFilesForImport(true, false);
     const accepted = files.filter((file) =>
       CUE_FILE_FILTER.includes(file.name.split(".").pop()?.toLowerCase() ?? ""),
     );
     if (accepted.length < files.length) {
       reportUnreadableCues(files.filter((file) => !accepted.includes(file)).map((file) => file.name));
     }
-    const paths: string[] = [];
-    for (const [index, file] of accepted.entries()) {
-      paths.push(await file.stage(index === 0));
-    }
-    return paths;
+    return accepted.map((file) => file.path);
   }
   const picked = await open({
     multiple: true,

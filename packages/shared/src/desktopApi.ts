@@ -1745,7 +1745,7 @@ export async function importAudioFilesFromPaths(
 }
 
 /**
- * Android: consume files staged via stage_imported_audio_chunk. They are
+ * Mobile: consume files staged by pickFilesForImport. They are
  * MOVED into the session's audio/ folder (relative-path registration, like
  * the bytes import) instead of referencing the ephemeral staged path.
  */
@@ -1767,11 +1767,19 @@ export async function pickLibraryAudioDocuments(): Promise<PickedAudioBatch> {
   return invokeCommand<PickedAudioBatch>("pick_library_audio_documents");
 }
 
-/** iOS: pick files from the Files app; private copies, empty when cancelled. */
-export async function pickFilesForImportIos(
+/** A picked file: its name and a private copy the backend can read. */
+export type PickedImportFile = { name: string; path: string };
+
+/**
+ * Mobile: the system's document picker (iOS Files, Android documents) for pads,
+ * drum sounds, cues and missing files. Private copies, empty when cancelled.
+ * `audioOnly` greys out photos and videos on Android; iOS never offers them.
+ */
+export async function pickFilesForImport(
   multiple: boolean,
-): Promise<{ name: string; path: string }[]> {
-  return invokeCommand<{ name: string; path: string }[]>("pick_files_for_import", { multiple });
+  audioOnly: boolean,
+): Promise<PickedImportFile[]> {
+  return invokeCommand<PickedImportFile[]>("pick_files_for_import", { multiple, audioOnly });
 }
 
 /** Android: import the batch a previous `pickLibraryAudioDocuments` parked. */

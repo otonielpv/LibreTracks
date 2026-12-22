@@ -715,6 +715,7 @@
       "usedBy": "Lo usan: {{tracks}}",
       "useCandidate": "Usar el de {{folder}}",
       "locate": "Buscar…",
+      "locateTitle": "Localizar el archivo que falta",
       "searchFolder": "Buscar en una carpeta…",
       "searchFolderHint": "Si moviste tus multitracks, elige la carpeta nueva: se enlazan todos de una vez, también los de sus subcarpetas.",
       "searchSongFolder": "Buscar en la carpeta de la canción…",

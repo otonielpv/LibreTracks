@@ -14,7 +14,6 @@ import {
   pickLibraryAudioDocuments,
 } from "../desktopApi";
 import { confirmDialog } from "../../../shared/dialog/dialogService";
-import { pickFilesViaWebView, stageFileForImport } from "./mobileFilePicker";
 import { useTransportStore } from "../store";
 
 vi.mock("../desktopApi", () => ({
@@ -30,10 +29,6 @@ vi.mock("../desktopApi", () => ({
 vi.mock("../../../shared/dialog/dialogService", () => ({
   confirmDialog: vi.fn(async () => false),
   alertDialog: vi.fn(async () => {}),
-}));
-vi.mock("./mobileFilePicker", () => ({
-  pickFilesViaWebView: vi.fn(async () => []),
-  stageFileForImport: vi.fn(async () => "/staged/file.wav"),
 }));
 
 function asset(fileName: string): LibraryAssetSummary {

@@ -659,7 +659,6 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "split_song_region",
     "split_track_channels",
     "split_video_clips",
-    "stage_imported_audio_chunk",
     "start_collect_files_into_session",
     "start_import_library_assets_from_dialog",
     "start_import_song_package_from_path",

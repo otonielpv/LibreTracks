@@ -15,11 +15,11 @@ import {
   listenToPadDownloadProgress,
   renameUserPad,
   isMobileApp,
+  pickFilesForImport,
   type PadDownloadProgressEvent,
 } from "../desktopApi";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatUserFacingError } from "../errors/formatTransportError";
-import { pickFilesForImport } from "../library/mobileFilePicker";
 import { useDismissOnBack } from "../mobile/backNavigation";
 
 type Props = {
@@ -241,11 +241,11 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
       let path: string | null = null;
       if (isMobileApp) {
         // iOS/Android document providers do not reliably return a persistent
-        // filesystem path. Stream the chosen file into our private cache, then
-        // let the backend decode/copy it into the pad's permanent directory.
+        // filesystem path. The picker leaves a copy in our private cache, and
+        // the backend decodes/copies it into the pad's permanent directory.
         try {
-          const [file] = await pickFilesForImport(false);
-          if (file) path = await file.stage(true);
+          const [file] = await pickFilesForImport(false, true);
+          if (file) path = file.path;
         } catch (e) {
           setError(formatError(e));
         }

@@ -67,14 +67,10 @@ describe("iOS permission texts", () => {
     const src = resolve(srcTauri, "../src");
     const offenders = (readdirSync(src, { recursive: true }) as string[])
       .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-      .filter((file) => !file.endsWith("mobileFilePicker.ts"))
       .filter((file) => {
         const code = readFileSync(join(src, file), "utf8");
-        return (
-          /pickFilesViaWebView\(/.test(code) ||
-          [...code.matchAll(/type\s*=\s*"file"/g)].some(
-            (match) => !/accept\s*=/.test(code.slice(match.index, match.index + 200)),
-          )
+        return [...code.matchAll(/type\s*=\s*"file"/g)].some(
+          (match) => !/accept\s*=/.test(code.slice(match.index, match.index + 200)),
         );
       });
     expect(offenders).toEqual([]);

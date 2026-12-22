@@ -418,8 +418,10 @@ pub(crate) async fn authorize_on_mobile(
         .ok_or(CloudError::Cancelled)
 }
 
-/// Android opens the SYSTEM browser through the opener plugin and the redirect
-/// comes back as a deep link.
+/// Android shows the page in a Custom Tab, the browser's own tab over the app
+/// (not a WebView, so Google accepts it), and the redirect comes back as a deep
+/// link, which also closes the tab. Without a browser that can do it, the page
+/// opens in the system browser.
 #[cfg(target_os = "android")]
 pub(crate) async fn authorize_on_mobile(
     app: &AppHandle,
@@ -436,14 +438,51 @@ pub(crate) async fn authorize_on_mobile(
         .lock()
         .map_err(|_| CloudError::Network("the deep link slot is poisoned".into()))? = Some(sender);
 
-    app.opener()
-        .open_url(authorization_url, None::<&str>)
-        .map_err(|e| CloudError::Network(format!("could not open the browser: {e}")))?;
+    let in_app = app
+        .opener()
+        .open_url(authorization_url.clone(), Some("inAppBrowser"))
+        .is_ok();
+    if !in_app {
+        app.opener()
+            .open_url(authorization_url, None::<&str>)
+            .map_err(|e| CloudError::Network(format!("could not open the browser: {e}")))?;
+    }
 
-    tokio::time::timeout(SIGN_IN_TIMEOUT, receiver)
-        .await
-        .map_err(|_| CloudError::Network("the sign-in timed out".into()))?
-        .map_err(|_| CloudError::Network("the sign-in was interrupted".into()))
+    let redirect = async {
+        tokio::time::timeout(SIGN_IN_TIMEOUT, receiver)
+            .await
+            .map_err(|_| CloudError::Network("the sign-in timed out".into()))?
+            .map_err(|_| CloudError::Network("the sign-in was interrupted".into()))
+    };
+    if !in_app {
+        return redirect.await;
+    }
+    // `biased`: a redirect that arrived together with the return wins.
+    tokio::select! {
+        biased;
+        result = redirect => result,
+        _ = tab_closed() => Err(CloudError::Cancelled),
+    }
+}
+
+/// Resolves once the app is back on screen after the Custom Tab covered it.
+///
+/// Closing the tab sends nothing, and without this the button would keep
+/// waiting for [`SIGN_IN_TIMEOUT`]. The redirect also brings the app back, so
+/// it gets a moment to arrive first.
+#[cfg(target_os = "android")]
+async fn tab_closed() {
+    use crate::platform::android_visibility::app_in_background;
+
+    const POLL: Duration = Duration::from_millis(250);
+    const REDIRECT_GRACE: Duration = Duration::from_secs(3);
+    while !app_in_background() {
+        tokio::time::sleep(POLL).await;
+    }
+    while app_in_background() {
+        tokio::time::sleep(POLL).await;
+    }
+    tokio::time::sleep(REDIRECT_GRACE).await;
 }
 
 /// Mobile signs in through a private URI scheme rather than a loopback socket,

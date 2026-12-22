@@ -39,7 +39,6 @@ import {
   type PendingAudioImport,
   type TimelineTrackSummary,
 } from "./pendingAudioImports";
-import { pickFilesViaWebView, stageFileForImport } from "./mobileFilePicker";
 import { previewCueFiles, routeCueDrop } from "../cues/cueFiles";
 import { droppedFilePaths, isCueFilePath } from "./dragDrop";
 import { AUTOMATION_TRACK_ID } from "./pendingAudioImports";

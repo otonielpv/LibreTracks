@@ -712,6 +712,7 @@
       "usedBy": "Usado por: {{tracks}}",
       "useCandidate": "Usar o que está em {{folder}}",
       "locate": "Procurar…",
+      "locateTitle": "Localizar o arquivo que falta",
       "searchFolder": "Procurar em uma pasta…",
       "searchFolderHint": "Se você moveu seus multitracks, escolha a pasta nova: tudo é reconectado de uma vez, inclusive as subpastas.",
       "searchSongFolder": "Procurar na pasta da música…",

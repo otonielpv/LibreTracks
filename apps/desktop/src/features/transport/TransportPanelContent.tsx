@@ -2152,6 +2152,8 @@ export function TransportPanelContent() {
           savedMessage: () => t("transport.status.projectSaved"),
           removedMessage: () => t("transport.missingMedia.removed"),
           skippedMessage: (skipped) => skippedImportsMessage(skipped, t),
+          locateTitle: () => t("transport.missingMedia.locateTitle"),
+          filterName: (isVideo) => t(isVideo ? "nativeDialogs.filterVideo" : "pads.audioFilter"),
         }),
       [
         applyPlaybackSnapshot,

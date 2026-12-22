@@ -873,7 +873,7 @@ pub fn import_audio_files_from_bytes_to_library(
 
 /// Android staged-import variant: like the bytes import above — the asset is
 /// moved INTO the session's audio/ folder and registered by RELATIVE path —
-/// but the source is a staged temp file (see `stage_imported_audio_chunk`)
+/// but the source is a staged temp file (see `pick_files_for_import`)
 /// that gets consumed (rename, or copy+delete across filesystems).
 ///
 /// This must NOT go through `import_audio_files_from_paths_to_library`: that

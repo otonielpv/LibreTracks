@@ -5,6 +5,7 @@ import type { FolderRelinkResult } from "@libretracks/shared/desktopApi";
 import {
   importStagedAudioFiles,
   isMobileApp,
+  pickFilesForImport,
   pickLibraryPlace,
   relinkMissingFromFolder,
   removeMissingFile,
@@ -12,7 +13,9 @@ import {
 } from "@libretracks/shared/desktopApi";
 
 import { alertDialog } from "../../../shared/dialog/dialogService";
-import { pickFilesForImport } from "./mobileFilePicker";
+import { isVideoFilePath, SUPPORTED_VIDEO_EXTENSIONS } from "./dragDrop";
+
+const AUDIO_EXTENSIONS = ["wav", "flac", "mp3", "ogg", "m4a", "aac", "aif", "aiff"];
 
 /**
  * Volver a enlazar el audio que la sesión referencia y no está.
@@ -33,6 +36,9 @@ export type MissingMediaHandlerDeps = {
   setStatus: (message: string) => void;
   /** `t` de i18next, ya ligada. */
   savedMessage: () => string;
+  /** Título del diálogo de escritorio y nombre de su filtro. */
+  locateTitle: () => string;
+  filterName: (isVideo: boolean) => string;
   /** El archivo elegido no se pudo leer. */
   skippedMessage: (skipped: SkippedImport[]) => string;
   /** Mensaje tras quitar de la sesión un fichero que falta. */
@@ -48,6 +54,8 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
     setStatus,
     savedMessage,
     removedMessage,
+    locateTitle,
+    filterName,
     skippedMessage,
   } = deps;
 
@@ -65,16 +73,15 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
      *
      * Android: el diálogo nativo devuelve un `content://`, no una ruta, y el
      * motor no sabe abrirlo — apuntar al fichero correcto "no hacía nada"
-     * porque el clip quedaba repuntado a un URI ilegible. Se usa el selector
-     * del WebView y se trae el FICHERO a la carpeta `audio/` de la sesión
+     * porque el clip quedaba repuntado a un URI ilegible. El selector de
+     * documentos deja una copia privada y se trae el FICHERO a la carpeta `audio/` de la sesión
      * (el mismo camino por etapas que un import de biblioteca), y luego se
-     * repunta el clip a esa copia. El selector sólo se abre dentro de la
-     * ventana del gesto del usuario, así que tiene que ir ANTES de cualquier
-     * await.
+     * repunta el clip a esa copia.
      */
     async locateMissingFile(missingPath: string) {
+      const isVideo = isVideoFilePath(missingPath);
       if (isMobileApp) {
-        const [picked] = await pickFilesForImport(false);
+        const [picked] = await pickFilesForImport(false, !isVideo);
         if (!picked) {
           return;
         }
@@ -82,7 +89,7 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
         await runAction(
           async () => {
             const importedAssets = await importStagedAudioFiles([
-              { fileName: picked.name, sourcePath: await picked.stage(true) },
+              { fileName: picked.name, sourcePath: picked.path },
             ]);
             const relocated = importedAssets.assets[0];
             if (!relocated) {
@@ -101,7 +108,13 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
           const selectedPath = await open({
             multiple: false,
             directory: false,
-            title: "Locate missing audio file",
+            title: locateTitle(),
+            filters: [
+              {
+                name: filterName(isVideo),
+                extensions: isVideo ? [...SUPPORTED_VIDEO_EXTENSIONS] : AUDIO_EXTENSIONS,
+              },
+            ],
           });
           if (typeof selectedPath !== "string") {
             return;
