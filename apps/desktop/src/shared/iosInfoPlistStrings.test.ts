@@ -54,6 +54,14 @@ describe("iOS permission texts", () => {
     }
   });
 
+  // Every web file input offers "Take Photo or Video" on iOS, and iOS kills an
+  // app that opens the camera without these (App Review, 1.20.0).
+  it("cover the camera and the microphone", () => {
+    expect(usageKeysInPlist()).toEqual(
+      expect.arrayContaining(["NSCameraUsageDescription", "NSMicrophoneUsageDescription"]),
+    );
+  });
+
   it("the Spanish texts are actually translated", () => {
     const english = stringsFile("en");
     for (const [key, value] of stringsFile("es")) {

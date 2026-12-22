@@ -78,6 +78,7 @@ impl Drop for TransferGuard {
 ///
 /// Someone who closes the consent tab never comes back, and without a bound the
 /// loopback listener would hold a task and a port for the life of the process.
+#[cfg(not(target_os = "ios"))]
 pub(crate) const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 
 // ── DTOs ─────────────────────────────────────────────────────────────────────
@@ -397,17 +398,62 @@ pub fn register_deep_link_handler(app: &AppHandle) {
     });
 }
 
-/// Mobile signs in through a deep link rather than a loopback socket, which
-/// Google deprecated for the Android and iOS client types.
+/// Show the consent page and wait for the redirect, as a raw URL. Shared by the
+/// clouds and Planning Center.
 ///
-/// The browser is the SYSTEM browser, opened through the opener plugin. Google
-/// rejects an embedded WebView outright with `disallowed_useragent`, so this is
-/// not a stylistic choice.
+/// iOS uses its own sign-in sheet over the app: App Review rejects sending the
+/// user out to Safari (guideline 4, 1.20.0). The sheet hands the redirect back
+/// itself, so neither the deep link nor a timeout is involved: it always ends,
+/// at the latest when the user closes it.
+#[cfg(target_os = "ios")]
+pub(crate) async fn authorize_on_mobile(
+    app: &AppHandle,
+    authorization_url: String,
+    redirect_uri: &str,
+) -> Result<String, CloudError> {
+    let scheme = redirect_uri.split(':').next().unwrap_or_default().to_string();
+    libretracks_ios_folder_picker::web_auth(app.clone(), authorization_url, scheme)
+        .await
+        .map_err(CloudError::Network)?
+        .ok_or(CloudError::Cancelled)
+}
+
+/// Android opens the SYSTEM browser through the opener plugin and the redirect
+/// comes back as a deep link.
+#[cfg(target_os = "android")]
+pub(crate) async fn authorize_on_mobile(
+    app: &AppHandle,
+    authorization_url: String,
+    _redirect_uri: &str,
+) -> Result<String, CloudError> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    // Replaces any abandoned attempt: the old receiver is gone, so its sender
+    // would fail anyway, and leaving it would make THIS sign-in the one that
+    // never receives anything.
+    *pending_redirect()
+        .lock()
+        .map_err(|_| CloudError::Network("the deep link slot is poisoned".into()))? = Some(sender);
+
+    app.opener()
+        .open_url(authorization_url, None::<&str>)
+        .map_err(|e| CloudError::Network(format!("could not open the browser: {e}")))?;
+
+    tokio::time::timeout(SIGN_IN_TIMEOUT, receiver)
+        .await
+        .map_err(|_| CloudError::Network("the sign-in timed out".into()))?
+        .map_err(|_| CloudError::Network("the sign-in was interrupted".into()))
+}
+
+/// Mobile signs in through a private URI scheme rather than a loopback socket,
+/// which Google deprecated for the Android and iOS client types.
+///
+/// Never an embedded WebView: Google rejects one outright with
+/// `disallowed_useragent`. See [`authorize_on_mobile`].
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[tauri::command]
 pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
-
     use libretracks_cloud::redirect::parse_redirect_str;
     use libretracks_cloud::token::exchange_code;
 
@@ -423,25 +469,9 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<(), Strin
     // socket. Passing 0 keeps one signature for every platform.
     let session = provider.begin_sign_in(0).map_err(|e| e.to_string())?;
 
-    let (sender, receiver) = tokio::sync::oneshot::channel();
-    {
-        let mut slot = pending_redirect()
-            .lock()
-            .map_err(|_| "the deep link slot is poisoned".to_string())?;
-        // Replaces any abandoned attempt: the old receiver is gone, so its
-        // sender would fail anyway, and leaving it would make THIS sign-in the
-        // one that never receives anything.
-        *slot = Some(sender);
-    }
-
-    app.opener()
-        .open_url(oauth.authorization_url(&session), None::<&str>)
-        .map_err(|e| format!("could not open the browser: {e}"))?;
-
-    let raw = tokio::time::timeout(SIGN_IN_TIMEOUT, receiver)
+    let raw = authorize_on_mobile(&app, oauth.authorization_url(&session), session.redirect_uri())
         .await
-        .map_err(|_| "the sign-in timed out".to_string())?
-        .map_err(|_| "the sign-in was interrupted".to_string())?;
+        .map_err(describe)?;
 
     let params = parse_redirect_str(&raw).map_err(describe)?;
     // Never skip. Only the flow that started this sign-in knows the state.

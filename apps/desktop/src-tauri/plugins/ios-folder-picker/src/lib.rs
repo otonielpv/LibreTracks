@@ -77,6 +77,19 @@ struct SecureStoreNameArgs<'a> {
     name: &'a str,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WebAuthArgs<'a> {
+    url: &'a str,
+    callback_scheme: &'a str,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WebAuthResponse {
+    callback_url: Option<String>,
+}
+
 pub struct IosFolderPicker<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> IosFolderPicker<R> {
@@ -252,6 +265,31 @@ pub async fn present_bluetooth_midi<R: Runtime>(app: AppHandle<R>) -> Result<(),
     })
     .await
     .map_err(|error| format!("iOS Bluetooth MIDI worker failed: {error}"))?
+}
+
+/// Show a provider's consent page in iOS' sign-in sheet
+/// (`ASWebAuthenticationSession`) and return the redirect it ends on, or `None`
+/// when the user closes the sheet. Same main-queue rule as the pickers.
+pub async fn web_auth<R: Runtime>(
+    app: AppHandle<R>,
+    url: String,
+    callback_scheme: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<IosFolderPicker<R>>()
+            .0
+            .run_mobile_plugin::<WebAuthResponse>(
+                "webAuth",
+                WebAuthArgs {
+                    url: &url,
+                    callback_scheme: &callback_scheme,
+                },
+            )
+            .map(|response| response.callback_url)
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("iOS sign-in worker failed: {error}"))?
 }
 
 /// Hand iOS a request for the "rate this app" sheet. iOS alone decides whether

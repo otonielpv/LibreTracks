@@ -121,6 +121,13 @@ describe("chart source handlers", () => {
     await handlers.connect();
     expect(useChartSourceStore.getState().error).toEqual({ code: "network", message: "offline" });
   });
+
+  it("closing the sign-in sheet leaves no error", async () => {
+    api.signInPco.mockRejectedValue({ code: "network", message: "the transfer was cancelled" });
+    const handlers = createChartSourceHandlers({ api: api as unknown as ChartSourceApi, store: useChartSourceStore });
+    await handlers.connect();
+    expect(useChartSourceStore.getState()).toMatchObject({ connecting: false, error: null });
+  });
 });
 
 describe("chart source texts", () => {

@@ -79,7 +79,11 @@ export function createChartSourceHandlers({ api, store }: ChartSourceHandlerDeps
         await api.signInPco();
         await refreshStatus();
       } catch (cause) {
-        store.setState({ error: toPcoError(cause) });
+        const error = toPcoError(cause);
+        // Closing the sign-in (iOS shows it as a sheet) is not a failure.
+        const closed =
+          typeof error !== "string" && error.code === "network" && error.message.includes("was cancelled");
+        if (!closed) store.setState({ error });
       } finally {
         store.setState({ connecting: false });
         signingIn = null;
