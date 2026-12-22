@@ -16,7 +16,9 @@ use libretracks_pco::{
     PcoPlanItem, PcoServiceType, PcoSong, PlanningCenterOAuth,
 };
 
-use super::cloud::{token_store_for_key, SIGN_IN_TIMEOUT};
+use super::cloud::token_store_for_key;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use super::cloud::SIGN_IN_TIMEOUT;
 
 const KEYCHAIN_KEY: &str = "planning-center";
 
@@ -94,16 +96,17 @@ pub async fn pco_status(app: AppHandle) -> Result<PcoStatus, PcoError> {
     })
 }
 
-/// Sign in: the system browser, the redirect back, the token to the store.
+/// Sign in: the consent page (system browser, or iOS' sign-in sheet), the redirect back, the token to the store.
 #[tauri::command]
 pub async fn pco_sign_in(app: AppHandle) -> Result<(), PcoError> {
     use libretracks_cloud::token::exchange_code;
-    use tauri_plugin_opener::OpenerExt;
 
     let oauth = oauth()?;
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let (session, params) = {
+        use tauri_plugin_opener::OpenerExt;
+
         let listener = libretracks_cloud::loopback::LoopbackListener::bind_first_free(
             &libretracks_pco::oauth::LOOPBACK_PORTS,
         )
@@ -123,17 +126,13 @@ pub async fn pco_sign_in(app: AppHandle) -> Result<(), PcoError> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let (session, params) = {
         let session = libretracks_pco::oauth::begin(0).map_err(unexpected)?;
-        let (sender, receiver) = tokio::sync::oneshot::channel();
-        *super::cloud::pending_redirect()
-            .lock()
-            .map_err(|_| unexpected("the deep link slot is poisoned"))? = Some(sender);
-        app.opener()
-            .open_url(oauth.authorization_url(&session), None::<&str>)
-            .map_err(unexpected)?;
-        let raw = tokio::time::timeout(SIGN_IN_TIMEOUT, receiver)
-            .await
-            .map_err(|_| unexpected("the sign-in timed out"))?
-            .map_err(|_| unexpected("the sign-in was interrupted"))?;
+        let raw = super::cloud::authorize_on_mobile(
+            &app,
+            oauth.authorization_url(&session),
+            session.redirect_uri(),
+        )
+        .await
+        .map_err(PcoError::from)?;
         let params = libretracks_cloud::redirect::parse_redirect_str(&raw).map_err(PcoError::from)?;
         (session, params)
     };

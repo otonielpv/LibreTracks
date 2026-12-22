@@ -162,6 +162,16 @@ for scheme in com.libretracks.app db-zja1w62v8or5jkw; do
 done
 
 
+# ── Permission texts ───────────────────────────────────────────────────────
+# iOS kills the app when it opens the camera or the microphone without one, and
+# every web file input offers "Take Photo or Video" (rejection of 1.20.0).
+for key in NSCameraUsageDescription NSMicrophoneUsageDescription; do
+  if ! /usr/libexec/PlistBuddy -c "Print :$key" "$plist" > /dev/null 2>&1; then
+    echo "::error::The IPA has no $key, so iOS kills the app when a file menu opens the camera." >&2
+    exit 1
+  fi
+done
+
 # Declared once in Info.ios.plist so App Store Connect stops asking about
 # export compliance on every single submission.
 encryption="$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$plist" 2>/dev/null || echo '<absent>')"

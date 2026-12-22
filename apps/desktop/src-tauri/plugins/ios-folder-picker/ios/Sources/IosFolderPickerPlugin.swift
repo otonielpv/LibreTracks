@@ -1,3 +1,4 @@
+import AuthenticationServices
 import CoreAudioKit
 import Foundation
 import ObjectiveC.runtime
@@ -167,6 +168,13 @@ private final class OrientationLockedDocumentPicker: UIDocumentPickerViewControl
       preferredOrientation = .portrait
     }
   }
+}
+
+private struct WebAuthArgs: Decodable {
+  /// The provider's consent page.
+  let url: String
+  /// Scheme of the redirect that ends the sign-in, without "://".
+  let callbackScheme: String
 }
 
 private struct SecureStoreSetArgs: Decodable {
@@ -629,6 +637,54 @@ final class IosFolderPickerPlugin: Plugin {
     }
   }
 
+  // MARK: - Account sign-in
+  //
+  // The provider's consent page in Apple's own sign-in sheet, over the app.
+  // App Review rejects leaving for Safari (guideline 4, 1.20.0), and Google
+  // rejects a plain WKWebView (disallowed_useragent); this is the one both
+  // accept. The redirect comes back here, not through the deep link.
+
+  private var webAuthSession: ASWebAuthenticationSession?
+
+  /// Resolves `callbackUrl` with the whole redirect, or null when the user
+  /// closes the sheet.
+  @objc public func webAuth(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(WebAuthArgs.self)
+    guard let url = URL(string: args.url) else {
+      invoke.reject("The sign-in URL is not valid")
+      return
+    }
+    DispatchQueue.main.async {
+      // One sheet at a time: an earlier attempt resolves as cancelled.
+      self.webAuthSession?.cancel()
+      // A failed start() may or may not call the completion handler too.
+      var answered = false
+      let session = ASWebAuthenticationSession(
+        url: url,
+        callbackURLScheme: args.callbackScheme
+      ) { callback, error in
+        guard !answered else { return }
+        answered = true
+        if let callback = callback {
+          invoke.resolve(["callbackUrl": callback.absoluteString])
+        } else if let error = error as? ASWebAuthenticationSessionError,
+          error.code == .canceledLogin
+        {
+          invoke.resolve(["callbackUrl": NSNull()])
+        } else {
+          invoke.reject(error?.localizedDescription ?? "The sign-in returned nothing")
+        }
+      }
+      session.presentationContextProvider = self
+      self.webAuthSession = session
+      if !session.start() && !answered {
+        answered = true
+        self.diagnostic("FAILED: the sign-in sheet did not start")
+        invoke.reject("The sign-in sheet could not open")
+      }
+    }
+  }
+
   private var bluetoothMidiInvoke: Invoke?
   private var bluetoothMidiNavigation: UINavigationController?
 
@@ -814,6 +870,12 @@ final class IosFolderPickerPlugin: Plugin {
 extension IosFolderPickerPlugin: UIAdaptivePresentationControllerDelegate {
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     finishBluetoothMidi()
+  }
+}
+
+extension IosFolderPickerPlugin: ASWebAuthenticationPresentationContextProviding {
+  func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    activeViewController()?.view.window ?? ASPresentationAnchor()
   }
 }
 

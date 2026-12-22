@@ -266,7 +266,8 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       await get().refreshStatus();
       await get().refreshQuota();
     } catch (error) {
-      set({ error: messageOf(error) });
+      // Closing the sign-in (iOS shows it as a sheet) is not a failure.
+      if (!isCloudTransferCancellation(error)) set({ error: messageOf(error) });
     } finally {
       set({ connecting: null });
     }
