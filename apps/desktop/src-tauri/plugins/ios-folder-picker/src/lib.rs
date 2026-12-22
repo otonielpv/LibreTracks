@@ -46,6 +46,7 @@ struct PickDocumentsResponse {
 struct PickDocumentsArgs<'a> {
     kind: &'a str,
     reference: bool,
+    multiple: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -115,11 +116,20 @@ impl<R: Runtime> IosFolderPicker<R> {
             .map_err(|error| error.to_string())
     }
 
-    pub fn pick_documents(&self, kind: &str, reference: bool) -> Result<Vec<PickedDocument>, String> {
+    pub fn pick_documents(
+        &self,
+        kind: &str,
+        reference: bool,
+        multiple: bool,
+    ) -> Result<Vec<PickedDocument>, String> {
         self.0
             .run_mobile_plugin::<PickDocumentsResponse>(
                 "pickDocuments",
-                PickDocumentsArgs { kind, reference },
+                PickDocumentsArgs {
+                    kind,
+                    reference,
+                    multiple,
+                },
             )
             .map(|response| response.files)
             .map_err(|error| error.to_string())
@@ -214,17 +224,18 @@ pub async fn pick_video<R: Runtime>(app: AppHandle<R>, from_library: bool) -> Re
         .map_err(|error| format!("iOS video picker worker failed: {error}"))?
 }
 
-/// Audio (`kind` "audio") or video ("video") documents from Files, several at
-/// once. `reference`: the originals, kept readable by a security-scoped
+/// Audio (`kind` "audio", which also lets any other data file through) or video
+/// ("video") documents from Files, several at once if `multiple`. `reference`: the originals, kept readable by a security-scoped
 /// bookmark; otherwise copies under tmp that the caller moves. Empty when
 /// cancelled. Off the main thread, for the reason given on [`pick_folder`].
 pub async fn pick_documents<R: Runtime>(
     app: AppHandle<R>,
     kind: &'static str,
     reference: bool,
+    multiple: bool,
 ) -> Result<Vec<PickedDocument>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<IosFolderPicker<R>>().pick_documents(kind, reference)
+        app.state::<IosFolderPicker<R>>().pick_documents(kind, reference, multiple)
     })
     .await
     .map_err(|error| format!("iOS document picker worker failed: {error}"))?

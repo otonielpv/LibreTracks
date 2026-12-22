@@ -11,7 +11,7 @@ import {
   resolveMissingFile,
 } from "@libretracks/shared/desktopApi";
 
-import { pickFilesViaWebView, stageFileForImport } from "./mobileFilePicker";
+import { pickFilesForImport } from "./mobileFilePicker";
 
 /**
  * Volver a enlazar el audio que la sesión referencia y no está.
@@ -70,8 +70,7 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
      */
     async locateMissingFile(missingPath: string) {
       if (isMobileApp) {
-        const files = await pickFilesViaWebView();
-        const picked = files[0];
+        const [picked] = await pickFilesForImport(false);
         if (!picked) {
           return;
         }
@@ -80,7 +79,7 @@ export function createMissingMediaHandlers(deps: MissingMediaHandlerDeps) {
           async () => {
             const stagedPayload = {
               fileName: picked.name,
-              sourcePath: await stageFileForImport(picked, true),
+              sourcePath: await picked.stage(true),
             };
             const importedAssets = await importStagedAudioFiles([
               stagedPayload,

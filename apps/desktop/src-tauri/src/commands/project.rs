@@ -2215,7 +2215,7 @@ pub async fn pick_library_audio_documents(app: AppHandle) -> Result<PickedAudioB
     static NEXT_BATCH: AtomicU64 = AtomicU64::new(1);
 
     let referenced = reference_imported_audio(&app);
-    let documents = libretracks_ios_folder_picker::pick_documents(app, "audio", referenced).await?;
+    let documents = libretracks_ios_folder_picker::pick_documents(app, "audio", referenced, true).await?;
     if documents.is_empty() {
         return Ok(PickedAudioBatch::default());
     }
@@ -2235,6 +2235,66 @@ pub async fn pick_library_audio_documents(app: AppHandle) -> Result<PickedAudioB
         batch_id,
         file_names,
     })
+}
+
+/// A file picked by [`pick_files_for_import`]: its name and a private copy.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PickedImportFile {
+    pub name: String,
+    pub path: String,
+}
+
+/// iOS: pick files from the Files app for the pads, the drum sounds, the cues
+/// and missing audio. The WebView chooser also offered the photo library and
+/// the camera there (App Review, 1.20.0).
+///
+/// The copies end where `stage_imported_audio_chunk` leaves the WebView's, so
+/// whatever imports them next sees no difference and the next pick clears them.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn pick_files_for_import(app: AppHandle, multiple: bool) -> Result<Vec<PickedImportFile>, String> {
+    let documents =
+        libretracks_ios_folder_picker::pick_documents(app.clone(), "audio", false, multiple).await?;
+    if documents.is_empty() {
+        return Ok(Vec::new());
+    }
+    let staging_root = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| error.to_string())?
+        .join("import-staging");
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = std::fs::remove_dir_all(&staging_root);
+        documents
+            .into_iter()
+            .enumerate()
+            .map(|(index, document)| {
+                // One folder each: two picked files may share a name.
+                let dir = staging_root.join(index.to_string());
+                std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+                let source = std::path::PathBuf::from(&document.path);
+                let target = dir.join(source.file_name().unwrap_or_default());
+                if std::fs::rename(&source, &target).is_err() {
+                    std::fs::copy(&source, &target).map_err(|error| error.to_string())?;
+                    let _ = std::fs::remove_file(&source);
+                }
+                Ok(PickedImportFile {
+                    name: document.name,
+                    path: target.to_string_lossy().into_owned(),
+                })
+            })
+            .collect()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Android uses the WebView chooser and the desktop its own dialogs.
+#[cfg(not(target_os = "ios"))]
+#[tauri::command]
+pub async fn pick_files_for_import(multiple: bool) -> Result<Vec<PickedImportFile>, String> {
+    let _ = multiple;
+    Err("pick_files_for_import is only available on iOS".into())
 }
 
 /// iOS: import a batch parked by [`pick_library_audio_documents`].

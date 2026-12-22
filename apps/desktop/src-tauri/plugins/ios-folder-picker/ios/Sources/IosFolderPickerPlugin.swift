@@ -112,6 +112,7 @@ private struct PickDocumentsArgs: Decodable {
   /// Use the originals where they are (security-scoped, bookmarked like the
   /// session folders) instead of copies the system makes under tmp.
   let reference: Bool
+  let multiple: Bool
 }
 
 /// The Files picker for documents to import, several at once.
@@ -486,7 +487,7 @@ final class IosFolderPickerPlugin: Plugin {
       }
       self.videoPickerDelegate = delegate
       picker.delegate = delegate
-      picker.allowsMultipleSelection = true
+      picker.allowsMultipleSelection = args.multiple
       picker.modalPresentationStyle = .fullScreen
       picker.lockOrientation(to: presenter)
       presenter.present(picker, animated: true)

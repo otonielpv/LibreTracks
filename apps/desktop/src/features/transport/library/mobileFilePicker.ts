@@ -8,6 +8,8 @@
  * `import_audio_files_from_bytes` pipeline the web drag-drop flow already
  * uses, which copies them into the session's audio/ folder.
  */
+import { isIOSApp, pickFilesForImportIos } from "@libretracks/shared/desktopApi";
+
 // Slice size for staging picked files to the Rust side. Small enough that
 // the WebView's JS heap never holds more than one slice per file (low-RAM
 // phones OOM-killed the renderer when whole songs were read into a single
@@ -118,4 +120,28 @@ export function pickFilesViaWebView(
 
     input.click();
   });
+}
+
+export type PickedImportFile = {
+  name: string;
+  /** Path of a private copy the backend can read. */
+  stage: (isFirstOfBatch: boolean) => Promise<string>;
+};
+
+/**
+ * Files for the pads, the drum sounds, the cues and missing audio.
+ *
+ * iOS opens the Files app directly: the WebView chooser also offers the photo
+ * library and the camera, which make no sense for any of them.
+ */
+export async function pickFilesForImport(multiple: boolean): Promise<PickedImportFile[]> {
+  if (isIOSApp) {
+    const files = await pickFilesForImportIos(multiple);
+    return files.map(({ name, path }) => ({ name, stage: async () => path }));
+  }
+  const files = await pickFilesViaWebView(undefined, multiple);
+  return files.map((file) => ({
+    name: file.name,
+    stage: (isFirstOfBatch) => stageFileForImport(file, isFirstOfBatch),
+  }));
 }

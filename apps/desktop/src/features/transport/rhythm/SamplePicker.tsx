@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { DrumSampleRef, RhythmSampleEntry, UserSampleKind } from "@libretracks/shared/models";
 
 import { importUserSample, isMobileApp, listRhythmSamples } from "../desktopApi";
-import { pickFilesViaWebView, stageFileForImport } from "../library/mobileFilePicker";
+import { pickFilesForImport } from "../library/mobileFilePicker";
 import { PackCatalog } from "./PackCatalog";
 import { formatRhythmError } from "./rhythmErrors";
 
@@ -23,8 +23,8 @@ export function sampleKey(sample: DrumSampleRef | null | undefined): string {
 /** Ruta elegida por el usuario: diálogo nativo o, en móvil, el de documentos. */
 async function pickAudioPath(filterName: string): Promise<string | null> {
   if (isMobileApp) {
-    const [file] = await pickFilesViaWebView(undefined, false);
-    return file ? stageFileForImport(file, true) : null;
+    const [file] = await pickFilesForImport(false);
+    return file ? file.stage(true) : null;
   }
   const picked = await open({
     multiple: false,
