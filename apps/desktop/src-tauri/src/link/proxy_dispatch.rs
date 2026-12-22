@@ -239,6 +239,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "append_picker_diagnostic",
     "apply_cue_pack",
     "assign_pad_key",
+    "pick_files_for_import",
     "cancel_app_close",
     "cancel_marker_jump",
     "capture_cue_items",

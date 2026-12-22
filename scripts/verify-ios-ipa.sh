@@ -163,14 +163,12 @@ done
 
 
 # ── Permission texts ───────────────────────────────────────────────────────
-# iOS kills the app when it opens the camera or the microphone without one, and
-# every web file input offers "Take Photo or Video" (rejection of 1.20.0).
-for key in NSCameraUsageDescription NSMicrophoneUsageDescription; do
-  if ! /usr/libexec/PlistBuddy -c "Print :$key" "$plist" > /dev/null 2>&1; then
-    echo "::error::The IPA has no $key, so iOS kills the app when a file menu opens the camera." >&2
-    exit 1
-  fi
-done
+# iOS kills the app when it opens the camera without one, and the song cover
+# picker offers "Take Photo" (rejection of 1.20.0).
+if ! /usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$plist" > /dev/null 2>&1; then
+  echo "::error::The IPA has no NSCameraUsageDescription, so iOS kills the app when the song cover picker opens the camera." >&2
+  exit 1
+fi
 
 # Declared once in Info.ios.plist so App Store Connect stops asking about
 # export compliance on every single submission.

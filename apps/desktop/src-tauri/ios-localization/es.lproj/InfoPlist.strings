@@ -5,8 +5,6 @@
 
 "NSBluetoothAlwaysUsageDescription" = "LibreTracks usa el Bluetooth para conectar pedaleras y controladores MIDI inalámbricos, para que puedas arrancar canciones y saltar entre secciones con el pie.";
 
-"NSCameraUsageDescription" = "LibreTracks usa la cámara solo cuando eliges hacer una foto o un vídeo desde un menú de archivos, por ejemplo para fotografiar la carátula de un disco y ponerla de portada de una canción.";
-
-"NSMicrophoneUsageDescription" = "LibreTracks usa el micrófono solo para grabar el sonido de un vídeo que eliges hacer con la cámara desde un menú de archivos, por ejemplo para añadirlo a una canción.";
+"NSCameraUsageDescription" = "LibreTracks usa la cámara solo cuando eliges hacer una foto para la portada de una canción, por ejemplo de la carátula de un disco.";
 
 "NSLocalNetworkUsageDescription" = "LibreTracks usa la red local para enviar y recibir MIDI por Wi-Fi con un ordenador u otro dispositivo (sesión MIDI de red), por ejemplo para controlar luces, y para enviar la letra a ProPresenter, FreeShow u Holyrics en tu red.";

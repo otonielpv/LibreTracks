@@ -12,8 +12,7 @@ const api = vi.hoisted(() => ({
   listCueLibrary: vi.fn(),
 }));
 const picker = vi.hoisted(() => ({
-  pickFilesViaWebView: vi.fn(),
-  stageFileForImport: vi.fn(),
+  pickFilesForImport: vi.fn(),
 }));
 const mobile = vi.hoisted(() => ({ value: false }));
 
@@ -209,9 +208,10 @@ describe("cue files: drop, import and picker", () => {
     const mid = new File(["x"], "a.mid");
     const txt = new File(["x"], "notes.txt");
     const ltcues = new File(["x"], "p.ltcues");
-    picker.pickFilesViaWebView.mockResolvedValue([mid, txt, ltcues]);
-    picker.stageFileForImport.mockImplementation(async (file: File) => `staged/${file.name}`);
+    picker.pickFilesForImport.mockResolvedValue(
+      [mid, txt, ltcues].map((file) => ({ name: file.name, stage: async () => `staged/${file.name}` })),
+    );
     expect(await pickCueFiles()).toEqual(["staged/a.mid", "staged/p.ltcues"]);
-    expect(picker.pickFilesViaWebView).toHaveBeenCalledWith(undefined, true);
+    expect(picker.pickFilesForImport).toHaveBeenCalledWith(true);
   });
 });

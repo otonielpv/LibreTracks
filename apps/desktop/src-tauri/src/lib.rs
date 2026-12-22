@@ -573,6 +573,7 @@ pub fn run() {
             commands::project::pick_external_project_path,
             #[cfg(any(target_os = "android", target_os = "ios"))]
             commands::project::pick_library_audio_documents,
+            commands::project::pick_files_for_import,
             #[cfg(any(target_os = "android", target_os = "ios"))]
             commands::project::import_picked_library_audio,
             commands::project::pick_library_files,

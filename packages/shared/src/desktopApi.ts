@@ -1758,6 +1758,13 @@ export async function pickLibraryAudioDocuments(): Promise<PickedAudioBatch> {
   return invokeCommand<PickedAudioBatch>("pick_library_audio_documents");
 }
 
+/** iOS: pick files from the Files app; private copies, empty when cancelled. */
+export async function pickFilesForImportIos(
+  multiple: boolean,
+): Promise<{ name: string; path: string }[]> {
+  return invokeCommand<{ name: string; path: string }[]>("pick_files_for_import", { multiple });
+}
+
 /** Android: import the batch a previous `pickLibraryAudioDocuments` parked. */
 export async function importPickedLibraryAudio(
   batchId: string,

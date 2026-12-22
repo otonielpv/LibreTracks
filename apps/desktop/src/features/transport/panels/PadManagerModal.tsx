@@ -18,10 +18,7 @@ import {
   type PadDownloadProgressEvent,
 } from "../desktopApi";
 import { formatUserFacingError } from "../errors/formatTransportError";
-import {
-  pickFilesViaWebView,
-  stageFileForImport,
-} from "../library/mobileFilePicker";
+import { pickFilesForImport } from "../library/mobileFilePicker";
 import { useDismissOnBack } from "../mobile/backNavigation";
 
 type Props = {
@@ -245,8 +242,8 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
         // iOS/Android document providers do not reliably return a persistent
         // filesystem path. Stream the chosen file into our private cache, then
         // let the backend decode/copy it into the pad's permanent directory.
-        const [file] = await pickFilesViaWebView(undefined, false);
-        if (file) path = await stageFileForImport(file, true);
+        const [file] = await pickFilesForImport(false);
+        if (file) path = await file.stage(true);
       } else {
         const picked = await open({
           multiple: false,

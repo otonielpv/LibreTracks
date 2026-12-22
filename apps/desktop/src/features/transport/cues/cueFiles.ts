@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import { isMobileApp, readCueFiles } from "../desktopApi";
 import { isCueFilePath } from "../library/dragDrop";
-import { pickFilesViaWebView, stageFileForImport } from "../library/mobileFilePicker";
+import { pickFilesForImport } from "../library/mobileFilePicker";
 import { useCueImportStore } from "./cueImportStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
 import type { TimelineDrop } from "./cueDropTarget";
@@ -18,18 +18,18 @@ export function cueFileStem(path: string): string {
 
 /**
  * «Importar…» del panel. Escritorio: diálogo nativo. Móvil: el selector de
- * documentos del WebView (`.ltcues` no tiene tipo MIME conocido, así que no se
+ * documentos (`.ltcues` no tiene tipo MIME conocido, así que no se
  * filtra por `accept` y se valida por extensión).
  */
 export async function pickCueFiles(): Promise<string[]> {
   if (isMobileApp) {
-    const files = await pickFilesViaWebView(undefined, true);
+    const files = await pickFilesForImport(true);
     const accepted = files.filter((file) =>
       CUE_FILE_FILTER.includes(file.name.split(".").pop()?.toLowerCase() ?? ""),
     );
     const paths: string[] = [];
     for (const [index, file] of accepted.entries()) {
-      paths.push(await stageFileForImport(file, index === 0));
+      paths.push(await file.stage(index === 0));
     }
     return paths;
   }

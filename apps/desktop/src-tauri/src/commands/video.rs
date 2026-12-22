@@ -942,7 +942,7 @@ pub async fn pick_and_add_videos(app: AppHandle, source: Option<String>) -> Resu
     // setting), through a security-scoped bookmark; or the system's copies.
     let reference = crate::commands::project::reference_imported_audio(&app);
     let documents =
-        libretracks_ios_folder_picker::pick_documents(app.clone(), "video", reference).await?;
+        libretracks_ios_folder_picker::pick_documents(app.clone(), "video", reference, true).await?;
     if documents.is_empty() {
         return Ok(false);
     }
