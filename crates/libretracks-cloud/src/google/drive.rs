@@ -32,9 +32,7 @@ pub use crate::AccessTokens;
 
 const PROVIDER: &str = "Google Drive";
 
-const FILES_ENDPOINT: &str = "https://www.googleapis.com/drive/v3/files";
-const UPLOAD_ENDPOINT: &str = "https://www.googleapis.com/upload/drive/v3/files";
-const ABOUT_ENDPOINT: &str = "https://www.googleapis.com/drive/v3/about";
+const GOOGLE_APIS: &str = "https://www.googleapis.com";
 const FOLDER_MIME: &str = "application/vnd.google-apps.folder";
 
 /// Chunk rules for Drive's resumable upload.
@@ -83,6 +81,8 @@ pub async fn forget_cached_folders() {
 pub struct DriveClient {
     http: reqwest::Client,
     tokens: Box<dyn AccessTokens>,
+    /// Google's API host. Only tests point it elsewhere.
+    base: String,
 }
 
 impl DriveClient {
@@ -90,7 +90,19 @@ impl DriveClient {
         let http = reqwest::Client::builder()
             .build()
             .map_err(|e| CloudError::Network(e.to_string()))?;
-        Ok(Self { http, tokens })
+        Ok(Self {
+            http,
+            tokens,
+            base: GOOGLE_APIS.to_string(),
+        })
+    }
+
+    fn files_url(&self) -> String {
+        format!("{}/drive/v3/files", self.base)
+    }
+
+    fn upload_url(&self) -> String {
+        format!("{}/upload/drive/v3/files", self.base)
     }
 
     async fn auth(&self) -> Result<String, CloudError> {
@@ -148,7 +160,7 @@ impl DriveClient {
     ) -> Result<Option<String>, CloudError> {
         let response = self
             .http
-            .get(FILES_ENDPOINT)
+            .get(self.files_url())
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .query(&[
                 ("q", folder_search_query(name, parent)),
@@ -174,7 +186,7 @@ impl DriveClient {
 
         let response = self
             .http
-            .post(FILES_ENDPOINT)
+            .post(self.files_url())
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .query(&[("fields", "id")])
             .json(&body)
@@ -197,7 +209,7 @@ impl DriveClient {
 
         let response = self
             .http
-            .post(UPLOAD_ENDPOINT)
+            .post(self.upload_url())
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .header("X-Upload-Content-Length", total.to_string())
             .query(&[("uploadType", "resumable")])
@@ -228,28 +240,34 @@ impl CloudStorage for DriveClient {
 
     async fn list(&self, folder: RemoteFolder) -> Result<Vec<RemoteFile>, CloudError> {
         let folder_id = self.folder_id(folder).await?;
-        let response = self
-            .http
-            .get(FILES_ENDPOINT)
-            .header(reqwest::header::AUTHORIZATION, self.auth().await?)
-            .query(&[
+        let mut files = Vec::new();
+        let mut page_token: Option<String> = None;
+        // Drive may cut a page short whatever the size asked for, so the only
+        // sign of the end is a page with no token.
+        loop {
+            let mut query = vec![
                 ("q", children_query(&folder_id)),
                 (
                     "fields",
-                    "files(id,name,size,modifiedTime)".to_string(),
+                    "nextPageToken,files(id,name,size,modifiedTime)".to_string(),
                 ),
                 ("orderBy", "modifiedTime desc".to_string()),
-                ("pageSize", "200".to_string()),
-            ])
-            .send()
-            .await
-            .map_err(net)?;
+                ("pageSize", "1000".to_string()),
+            ];
+            if let Some(token) = page_token.take() {
+                query.push(("pageToken", token));
+            }
+            let response = self
+                .http
+                .get(self.files_url())
+                .header(reqwest::header::AUTHORIZATION, self.auth().await?)
+                .query(&query)
+                .send()
+                .await
+                .map_err(net)?;
 
-        let listing: FileListing = transfer::parse(PROVIDER, response).await?;
-        Ok(listing
-            .files
-            .into_iter()
-            .map(|f| RemoteFile {
+            let listing: FileListing = transfer::parse(PROVIDER, response).await?;
+            files.extend(listing.files.into_iter().map(|f| RemoteFile {
                 id: f.id,
                 name: f.name.unwrap_or_default(),
                 // Drive reports size as a string, and omits it entirely for
@@ -257,14 +275,18 @@ impl CloudStorage for DriveClient {
                 // but defaulting to 0 keeps one odd entry from failing a list.
                 size_bytes: f.size.and_then(|s| s.parse().ok()).unwrap_or(0),
                 modified: f.modified_time,
-            })
-            .collect())
+            }));
+            page_token = listing.next_page_token;
+            if page_token.is_none() {
+                return Ok(files);
+            }
+        }
     }
 
     async fn quota(&self) -> Result<Quota, CloudError> {
         let response = self
             .http
-            .get(ABOUT_ENDPOINT)
+            .get(format!("{}/drive/v3/about", self.base))
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .query(&[("fields", "storageQuota")])
             .send()
@@ -385,7 +407,7 @@ impl CloudStorage for DriveClient {
     ) -> Result<(), CloudError> {
         let request = self
             .http
-            .get(format!("{FILES_ENDPOINT}/{file_id}"))
+            .get(format!("{}/{file_id}", self.files_url()))
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .query(&[("alt", "media")]);
         let response = transfer::send_cancellable(request, cancelled).await?;
@@ -398,7 +420,7 @@ impl CloudStorage for DriveClient {
     async fn delete(&self, file_id: &str) -> Result<(), CloudError> {
         let response = self
             .http
-            .delete(format!("{FILES_ENDPOINT}/{file_id}"))
+            .delete(format!("{}/{file_id}", self.files_url()))
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .send()
             .await
@@ -469,7 +491,10 @@ pub(crate) fn resume_offset(range_header: Option<&str>) -> Option<u64> {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct FileListing {
+    #[serde(default)]
+    next_page_token: Option<String>,
     #[serde(default)]
     files: Vec<FileEntry>,
 }
@@ -602,5 +627,50 @@ mod tests {
             serde_json::from_str(r#"{"storageQuota":{"usage":"12345"}}"#).unwrap();
         assert_eq!(about.storage_quota.usage.as_deref(), Some("12345"));
         assert!(about.storage_quota.limit.is_none());
+    }
+
+    // ── Against a fake Drive ────────────────────────────────────────────────
+
+    use crate::test_server::{self, Response};
+
+    struct FixedToken;
+
+    #[async_trait]
+    impl AccessTokens for FixedToken {
+        async fn access_token(&self) -> Result<String, CloudError> {
+            Ok("token".into())
+        }
+    }
+
+    /// The folder ids are cached for the whole process, so every fake Drive
+    /// here answers the same one to every folder search.
+    async fn client_at(base: String) -> DriveClient {
+        let mut client = DriveClient::new(Box::new(FixedToken)).unwrap();
+        client.base = base;
+        client
+    }
+
+    fn is_folder_search(target: &str) -> bool {
+        target.starts_with("/drive/v3/files?") && target.contains("mimeType")
+    }
+
+    /// Only the first page used to be read: with enough songs the oldest ones
+    /// vanished from the list.
+    #[tokio::test]
+    async fn a_listing_reads_every_page() {
+        let base = test_server::serve(|req, _| match req.target.as_str() {
+            t if is_folder_search(t) => Response::json(200, r#"{"files":[{"id":"folder"}]}"#),
+            t if t.contains("pageToken=second") => {
+                Response::json(200, r#"{"files":[{"id":"b","name":"Vieja.ltpkg","size":"2"}]}"#)
+            }
+            _ => Response::json(
+                200,
+                r#"{"nextPageToken":"second","files":[{"id":"a","name":"Nueva.ltpkg","size":"1"}]}"#,
+            ),
+        })
+        .await;
+        let files = client_at(base).await.list(RemoteFolder::Songs).await.unwrap();
+        let ids: Vec<&str> = files.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b"]);
     }
 }
