@@ -1,11 +1,40 @@
 import { describe, expect, it } from "vitest";
 
+import type { SongView } from "@libretracks/shared/models";
+
+import { useSongStore } from "../transport/songStore";
 import { answerChartOp } from "./chartOpAnswers";
 
 describe("mcp chart bridge", () => {
   it("answers with the result and keeps the request id", () => {
     const reply = answerChartOp({ id: "7", op: "parts", input: { chart: null, markers: [] } });
     expect(reply).toEqual({ id: "7", ok: true, value: { hasChart: false, sections: [], parts: [] } });
+  });
+
+  it("names a song to upload as the app's own export does, or says it is not loaded", () => {
+    const request = {
+      id: "1",
+      op: "song_package_name",
+      input: { chart: null, markers: [], regionId: "r1" },
+    };
+    useSongStore.setState({ song: null });
+    expect(answerChartOp(request)).toMatchObject({ ok: false });
+    useSongStore.setState({
+      song: {
+        bpm: 72,
+        timeSignature: "4/4",
+        tempoMarkers: [],
+        regions: [
+          { id: "r1", name: "Tu hijo soy", startSeconds: 0, endSeconds: 60, key: "G", transposeSemitones: 2 },
+        ],
+      } as unknown as SongView,
+    });
+    expect(answerChartOp(request)).toEqual({
+      id: "1",
+      ok: true,
+      value: { fileName: "Tu hijo soy [72bpm A 4-4].ltpkg" },
+    });
+    useSongStore.setState({ song: null });
   });
 
   it("turns a failure into an error the assistant can read, never a throw", () => {

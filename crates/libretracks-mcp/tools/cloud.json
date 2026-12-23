@@ -1,0 +1,173 @@
+{
+  "tools": [
+    {
+      "name": "list_cloud_songs",
+      "title": "List cloud songs",
+      "description": "Songs (.ltpkg) in the user's connected Google Drive, OneDrive and Dropbox, newest first. Google Drive only shows files that LibreTracks uploaded. The user connects accounts in the app.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words of the title."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google-drive",
+              "onedrive",
+              "dropbox"
+            ],
+            "description": "Which account, when several are connected."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "role": "viewer",
+      "set": "repertoire",
+      "commands": []
+    },
+    {
+      "name": "upload_song_to_cloud",
+      "title": "Upload song to the cloud",
+      "description": "Upload a song of the open session ('song') or a .ltpkg file ('path') to the user's cloud. A file with the same name is updated in place. If only the title matches it uploads nothing and returns the candidates: repeat with replaceFileId, or asNewFile. Uploads run one at a time; the call waits its turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song of the open session: name, number or id."
+          },
+          "path": {
+            "type": "string",
+            "description": ".ltpkg file inside the allowed folders."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google-drive",
+              "onedrive",
+              "dropbox"
+            ],
+            "description": "Which account, when several are connected."
+          },
+          "replaceFileId": {
+            "type": "string",
+            "description": "Cloud file to update in place."
+          },
+          "asNewFile": {
+            "type": "boolean",
+            "description": "Keep the existing files and add another one."
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "export_region_as_package_at"
+      ]
+    },
+    {
+      "name": "download_cloud_song",
+      "title": "Download cloud song",
+      "description": "Bring a song from the user's cloud into the open session as a new song (at the end, or at insertAtSeconds). With 'folder' it only saves the .ltpkg file there.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "File id, file name or title from list_cloud_songs."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google-drive",
+              "onedrive",
+              "dropbox"
+            ],
+            "description": "Which account, when several are connected."
+          },
+          "folder": {
+            "type": "string",
+            "description": "Allowed folder to save the file in instead of importing it."
+          },
+          "insertAtSeconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "import_song_package"
+      ]
+    },
+    {
+      "name": "delete_cloud_song",
+      "title": "Delete cloud song",
+      "description": "Move one song of the user's cloud to that service's trash or deleted files. Other devices lose it too: only when the user asked to delete that song. If several match it deletes nothing and returns the candidates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "File id, file name or title from list_cloud_songs."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google-drive",
+              "onedrive",
+              "dropbox"
+            ],
+            "description": "Which account, when several are connected."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "song"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": []
+    }
+  ]
+}

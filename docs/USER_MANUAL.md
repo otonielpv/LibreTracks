@@ -532,6 +532,8 @@ If you arm the wrong section, press `Esc` immediately. If there is no marker for
 
 `Export session` saves the whole setlist (songs, arrangements, medleys, tempos, keys and EQ) in **one compressed `.ltset` file** (a zip inside). When exporting you can **upload it to your** Dropbox, OneDrive or Google Drive account. To get it back on another computer: `Import` → **choose from what you have uploaded** (or open the `.ltset` from disk).
 
+If you ask for several uploads or downloads in a row, they run one after another and the notice says how many are waiting. `Cancel` stops only the one in progress.
+
 ### Clean up session data
 
 `Settings` → `Storage` → **Clean up session data** shows the library audio no song uses (nor anything undo could bring back) and how much space it takes. `Delete unused audio…` shows the list and asks before deleting. That makes the session lighter to export or upload. Right above, `Clear cache` empties the decoded-audio cache.
@@ -693,7 +695,8 @@ LibreTracks can let an AI (Claude Code, Claude Desktop, Cursor) prepare your set
 ### What it can and cannot do
 
 - It can: read the session, create and order songs, import stems from the library folders, mark sections, set tempo and key, edit track volume, pan and EQ, write lyrics and chords, and place MIDI and automation cues.
-- It cannot: delete your files, read folders you did not allow, see your passwords or sign in to other services for you. While the music is playing it cannot edit (unless you allow it), so a live set is safe.
+- It can also use the cloud accounts you already connected (Google Drive, OneDrive, Dropbox): see your songs, bring them into the session, upload a song updating the file that was there instead of duplicating it, and delete one, which goes to that service's trash.
+- It cannot: delete the files on your computer, read folders you did not allow, see your passwords or sign in to other services for you. While the music is playing it cannot edit (unless you allow it), so a live set is safe.
 - The access token is like a password to your session. LibreTracks never shows it on screen and only copies it when you ask. **Regenerate** disconnects everyone.
 
 ### If something goes wrong
@@ -707,6 +710,7 @@ LibreTracks can let an AI (Claude Code, Claude Desktop, Cursor) prepare your set
 - "Create a session with these five songs from my stems folder and order them like this."
 - "Mark sections, tempo and key of each song."
 - "Put the lyrics and chords of this text on the second song."
+- "Get the song 'Santo' from my Drive, fix the chorus lyrics and upload it again."
 - "Place a ProPresenter next-slide cue at the start of every section."
 
 ## 8. Troubleshooting

@@ -14,6 +14,11 @@ General rules: look before you change (get_session_overview, get_song), use name
 3. analyze_song to propose tempo, key and sections; apply_song_analysis only with the user's approval.
 4. set_track_mix for a first balance.
 
+## Update songs in the cloud
+1. list_cloud_songs to see what is there.
+2. For each song: open_session or download_cloud_song, wait until get_app_state says audio.ready, edit, then upload_song_to_cloud.
+3. When it answers alreadyThere, repeat with the replaceFileId of the file you started from.
+
 ## Lyrics and chords
 1. get_song_chart to see what exists.
 2. set_song_chart for a whole text, or set_section_lyrics for one section at a time.

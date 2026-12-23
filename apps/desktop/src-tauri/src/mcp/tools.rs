@@ -168,6 +168,9 @@ async fn dispatch(
             if let Some(result) = transport_tool(app, role, other, &args).await {
                 return result;
             }
+            if let Some(result) = super::cloud::cloud_tool(app, runtime, role, other, &args).await {
+                return result;
+            }
             match edit_tool(app, runtime, other, &args, role).await {
                 Some(result) => result,
                 None => ToolResult::error(format!("Tool '{other}' is not implemented yet")),
@@ -1012,7 +1015,7 @@ async fn transport_tool(app: &AppHandle, role: Role, name: &str, args: &Value) -
 
 /// Run the steps of a plan, in order, through `exec::run_command`, and leave
 /// one undo step behind however many commands it took (D11).
-async fn run_plan(
+pub(super) async fn run_plan(
     app: &AppHandle,
     role: Role,
     plan: Plan,

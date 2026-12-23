@@ -17,6 +17,21 @@ import { buildPackageFileName } from "./packageNaming";
  */
 
 /**
+ * The package name of a song, with the values a musician would recognise, not
+ * the raw stored ones: the key is the region key AFTER its transposition, and
+ * the tempo is the one in force where the song actually starts, which a tempo
+ * marker may have changed from the project default.
+ */
+export function songPackageFileName(song: SongView | null, regionId: string): string {
+  const region = song?.regions.find((candidate) => candidate.id === regionId);
+  return buildPackageFileName(region?.name ?? "cancion", ".ltpkg", {
+    bpm: region ? getEffectiveBpmAt(song, region.startSeconds) : null,
+    key: regionEffectiveKey(region),
+    timeSignature: song?.timeSignature,
+  });
+}
+
+/**
  * Song export: the destination is asked *after* the mode.
  *
  * A `.ltpkg` is a single song, so the mode barely changes what an upload costs,
@@ -33,16 +48,7 @@ export function confirmSongExport(
   ) => Promise<void> | void,
 ) {
   return (regionId: string, includeAudio: boolean, includeVideo = false) => {
-    const region = song?.regions.find((candidate) => candidate.id === regionId);
-    // The values a musician would recognise, not the raw stored ones: the key
-    // is the region key AFTER its transposition, and the tempo is the one in
-    // force where the song actually starts, which a tempo marker may have
-    // changed from the project default.
-    const fileName = buildPackageFileName(region?.name ?? "cancion", ".ltpkg", {
-      bpm: region ? getEffectiveBpmAt(song, region.startSeconds) : null,
-      key: regionEffectiveKey(region),
-      timeSignature: song?.timeSignature,
-    });
+    const fileName = songPackageFileName(song, regionId);
     void exportAskingWhere("song", fileName, (path) =>
       runExport(regionId, includeAudio, path, includeVideo),
     );

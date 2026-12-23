@@ -1,5 +1,8 @@
 import { runChartOp, type ChartOpInput } from "@libretracks/shared/charts/mcpChartOps";
 
+import { songPackageFileName } from "../transport/cloud/exportWiring";
+import { getSong } from "../transport/songStore";
+
 /**
  * The lyrics and chords operations the assistant asks the app for. Rust
  * emits `mcp:chart-op` with a request id; the chart logic (one ChordPro
@@ -12,10 +15,21 @@ export type ChartOpRequest = { id: string; op: string; input: ChartOpInput };
 
 export type ChartOpReply = { id: string; ok: boolean; value?: unknown; error?: string };
 
+/** What each operation computes. Uploading a song names it like the app does. */
+function runOp({ op, input }: ChartOpRequest): unknown {
+  if (op !== "song_package_name") return runChartOp(op, input);
+  const song = getSong();
+  const regionId = String(input.regionId);
+  if (!song?.regions.some((region) => region.id === regionId)) {
+    throw new Error("The app is still loading that song. Try again in a moment.");
+  }
+  return { fileName: songPackageFileName(song, regionId) };
+}
+
 /** Compute the answer to one request; never throws. */
 export function answerChartOp(request: ChartOpRequest): ChartOpReply {
   try {
-    return { id: request.id, ok: true, value: runChartOp(request.op, request.input) };
+    return { id: request.id, ok: true, value: runOp(request) };
   } catch (error) {
     return { id: request.id, ok: false, error: error instanceof Error ? error.message : String(error) };
   }

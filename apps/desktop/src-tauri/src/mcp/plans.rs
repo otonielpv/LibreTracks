@@ -402,15 +402,21 @@ pub fn import_external_project(song: Option<&Song>, args: &Value, guard: &PathGu
 
 pub fn import_song_package(song: Option<&Song>, args: &Value, guard: &PathGuard) -> Planned {
     let path = guard.check(text(args, "path")?).map_err(ToolResult::error)?;
+    Ok(import_package_at(song, args, &path))
+}
+
+/// Import a package from a path already known to be allowed: at
+/// `insertAtSeconds`, or after the last song.
+pub fn import_package_at(song: Option<&Song>, args: &Value, path: &std::path::Path) -> Plan {
     let at = args
         .get("insertAtSeconds")
         .and_then(Value::as_f64)
         .unwrap_or_else(|| song.map_or(0.0, |s| s.regions.iter().map(|r| r.end_seconds).fold(0.0, f64::max)));
-    Ok(one(
+    one(
         "import_song_package",
         json!({"packagePath": path.to_string_lossy(), "insertAtSeconds": at}),
         json!({"package": path.to_string_lossy(), "insertAtSeconds": at}),
-    ))
+    )
 }
 
 pub fn export_song_package(song: &Song, args: &Value, guard: &PathGuard) -> Planned {

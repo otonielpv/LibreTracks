@@ -534,6 +534,8 @@ Si armas la sección equivocada, pulsa `Esc` inmediatamente. Si no existe una ma
 
 `Exportar sesión` guarda todo el setlist (canciones, arreglos, medleys, tempos, tonos y EQ) en **un solo archivo comprimido `.ltset`** (por dentro es un zip). Al exportar puedes elegir **subirlo a tu cuenta** de Dropbox, OneDrive o Google Drive. Para recuperarlo en otro equipo: `Importar` → **elegir de lo que tienes subido** (o abrir el `.ltset` desde el disco).
 
+Si pides varias subidas o descargas seguidas, se hacen una detrás de otra y el aviso dice cuántas esperan. `Cancelar` para solo la que está en marcha.
+
 ### Limpiar datos de la sesión
 
 `Ajustes` → `Almacenamiento` → **Limpiar datos de la sesión** muestra el audio de la biblioteca que ninguna canción usa (ni lo que se podría recuperar con deshacer) y cuánto ocupa. `Borrar audio sin usar…` te enseña la lista y pide confirmación antes de borrar. Así la sesión pesa menos al exportarla o subirla a la nube. Justo encima, `Vaciar caché` borra la caché de audio decodificado.
@@ -697,7 +699,8 @@ LibreTracks puede dejar que una IA (Claude Code, Claude Desktop, Cursor) te prep
 ### Qué puede y qué no
 
 - Puede: leer la sesión, crear y ordenar canciones, importar stems de las carpetas de la biblioteca, marcar secciones, poner tempo y tonalidad, ajustar volumen, pan y EQ de las pistas, escribir letra y acordes y colocar cues MIDI y de automatización.
-- No puede: borrar tus ficheros, leer carpetas que no hayas permitido, ver tus contraseñas ni iniciar sesión en otros servicios por ti. Mientras suena la música no puede editar (salvo que lo permitas), así que un directo está a salvo.
+- También puede usar las cuentas de nube que ya tengas conectadas (Google Drive, OneDrive, Dropbox): ver tus canciones, bajarlas a la sesión, subir una canción actualizando el archivo que ya estaba en vez de duplicarlo, y borrar una, que va a la papelera de ese servicio.
+- No puede: borrar los ficheros de tu ordenador, leer carpetas que no hayas permitido, ver tus contraseñas ni iniciar sesión en otros servicios por ti. Mientras suena la música no puede editar (salvo que lo permitas), así que un directo está a salvo.
 - El token de acceso es como la contraseña de tu sesión. LibreTracks nunca lo muestra en pantalla y solo lo copia cuando lo pides. **Regenerar** desconecta a todos.
 
 ### Si algo sale mal
@@ -711,6 +714,7 @@ LibreTracks puede dejar que una IA (Claude Code, Claude Desktop, Cursor) te prep
 - «Crea una sesión con estas cinco canciones desde mi carpeta de stems y ordénalas así.»
 - «Marca las secciones, el tempo y la tonalidad de cada canción.»
 - «Pon la letra y los acordes de este texto en la segunda canción.»
+- «Baja de mi Drive la canción "Santo", corrige la letra del coro y vuelve a subirla.»
 - «Pon un cue de ProPresenter de siguiente diapositiva al inicio de cada sección.»
 
 ## 7. Solucion de problemas

@@ -612,6 +612,12 @@ pub(crate) async fn upload_package(
     })
 }
 
+/// Delete a file so that the user can still get it back from the provider's
+/// website.
+pub(crate) async fn trash_file(app: &AppHandle, provider: &str, file_id: &str) -> Result<(), String> {
+    storage(app, provider)?.trash(file_id).await.map_err(describe)
+}
+
 /// Download a package into `dest_dir`, after the transfers already in line,
 /// returning the local path it landed on.
 #[tauri::command]
