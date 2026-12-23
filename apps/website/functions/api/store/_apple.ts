@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import { appStoreConnectJwt } from "./_crypto";
+import { appStoreConnectJwt } from "./_crypto.ts";
 
 export const APP_STORE_ID = "6811346212";
 /** First month on the App Store. */
@@ -21,35 +21,55 @@ export const APPLE_COUNTRIES = [
 export type CountryRating = { count: number; average: number };
 export type AppleRatings = Record<string, CountryRating>;
 
+/** What store_cache keeps under `appleRatings`. */
+export type AppleRatingsCache = {
+  countries: AppleRatings;
+  /** Countries that did not answer in the last refresh, with the reason. */
+  failed: Record<string, string>;
+};
+
+/** Rows written before `failed` existed are the bare country map. */
+export function readAppleRatings(cached: unknown): AppleRatings {
+  if (!cached || typeof cached !== "object") return {};
+  return "countries" in cached ? (cached as AppleRatingsCache).countries : (cached as AppleRatings);
+}
+
+const LOOKUP_ATTEMPTS = 2;
+
 /**
  * Reads the public iTunes Lookup API per storefront. A country that fails
- * keeps its previous value, so one bad answer never shrinks the total.
+ * keeps its previous value, so one bad answer never shrinks the total, and is
+ * listed in `failed` so the caller retries soon. Apple sometimes answers 403
+ * to Cloudflare; swallowing that froze the count for a month (Nov-Dec 2026).
  */
-export async function fetchAppleRatings(previous: AppleRatings): Promise<AppleRatings> {
-  const next: AppleRatings = { ...previous };
-  await Promise.all(
-    APPLE_COUNTRIES.map(async (country) => {
-      try {
-        const response = await fetch(
-          `https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=${country}`,
-          { cf: { cacheTtl: 3600 } } as RequestInit,
-        );
-        if (!response.ok) return;
-        const data = (await response.json()) as {
-          resultCount: number;
-          results: { userRatingCount?: number; averageUserRating?: number }[];
-        };
-        const app = data.results?.[0];
-        if (!app) return;
-        const count = app.userRatingCount ?? 0;
-        if (count > 0) next[country] = { count, average: app.averageUserRating ?? 0 };
-        else delete next[country];
-      } catch {
-        // Keep the previous value for this country.
-      }
-    }),
-  );
-  return next;
+export async function fetchAppleRatings(previous: AppleRatings): Promise<AppleRatingsCache> {
+  const countries: AppleRatings = { ...previous };
+  const failed: Record<string, string> = {};
+  const lookup = async (country: string) => {
+    try {
+      const response = await fetch(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=${country}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as {
+        results?: { userRatingCount?: number; averageUserRating?: number }[];
+      };
+      const app = data.results?.[0];
+      if (!app) throw new Error("no result");
+      const count = app.userRatingCount ?? 0;
+      if (count > 0) countries[country] = { count, average: app.averageUserRating ?? 0 };
+      else delete countries[country];
+      delete failed[country];
+    } catch (error) {
+      failed[country] = error instanceof Error ? error.message : String(error);
+    }
+  };
+  let pending = APPLE_COUNTRIES;
+  // Stay under the 50 subrequests per invocation: retry only a few.
+  for (let attempt = 0; attempt < LOOKUP_ATTEMPTS && pending.length; attempt += 1) {
+    await Promise.all(pending.map(lookup));
+    pending = Object.keys(failed).slice(0, 10);
+  }
+  if (Object.keys(failed).length) console.warn("store stats: App Store lookups failed", JSON.stringify(failed));
+  return { countries, failed };
 }
 
 export type AppleEnv = {

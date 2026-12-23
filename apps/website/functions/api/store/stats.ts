@@ -16,7 +16,7 @@
  */
 
 import seed from "../../../src/data/storeReviews.json";
-import { type AppleEnv, type AppleRatings, fetchAppleRatings, syncAppleDownloads } from "./_apple";
+import { type AppleEnv, fetchAppleRatings, readAppleRatings, syncAppleDownloads } from "./_apple";
 import { type GithubEnv, fetchGithubDownloads } from "./_github";
 import { type PlayEnv, syncPlayBucket, syncPlayReviewsApi } from "./_play";
 
@@ -33,7 +33,7 @@ type SourceKey = "appleRatings" | "appleDownloads" | "github" | "playReviews" | 
 const SOURCES: Record<SourceKey, { ttl: number; refresh: (env: Env, previous: unknown) => Promise<unknown> }> = {
   appleRatings: {
     ttl: 6 * HOUR,
-    refresh: (_env, previous) => fetchAppleRatings((previous as AppleRatings) ?? {}),
+    refresh: (_env, previous) => fetchAppleRatings(readAppleRatings(previous)),
   },
   appleDownloads: {
     ttl: 6 * HOUR,
@@ -77,7 +77,10 @@ async function refreshOne(env: Env, key: SourceKey, previous: unknown, now: numb
   try {
     const value = await source.refresh(env, previous);
     const pending = (value as { pending?: boolean } | null)?.pending === true;
-    const fetchedAt = pending ? Date.now() - source.ttl + CONTINUE_AFTER : Date.now();
+    // Partly failed: keep what arrived, but try again soon, not after a whole TTL.
+    const failed = Object.keys((value as { failed?: object } | null)?.failed ?? {}).length > 0;
+    const wait = pending ? CONTINUE_AFTER : failed ? RETRY_AFTER : source.ttl;
+    const fetchedAt = Date.now() - source.ttl + wait;
     await db
       .prepare("UPDATE store_cache SET json = ?, fetched_at = ? WHERE key = ?")
       .bind(JSON.stringify(value), fetchedAt, key)
@@ -148,7 +151,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .all<{ review_id: string; rating: number; submitted_day: string; author: string | null; language: string | null; text: string }>(),
   ]);
 
-  const appleCountries = (read("appleRatings") as AppleRatings | null) ?? {};
+  const appleCountries = readAppleRatings(read("appleRatings"));
   const appleParts = Object.values(appleCountries);
   const appstoreRatings = {
     count: appleParts.reduce((total, part) => total + part.count, 0),
