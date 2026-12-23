@@ -25,7 +25,10 @@ A MIDI cue sends notes, controllers or program changes through a MIDI track (por
 Play, pause, stop, seek and jumps are Controller tools and the Transport set is off until the user turns it on. While the music plays, editing tools are blocked to protect a live set: stop first.
 
 ## cloud
-The user's Google Drive, OneDrive and Dropbox, connected in the app (you cannot sign in). list_cloud_songs, upload_song_to_cloud, download_cloud_song and delete_cloud_song work with .ltpkg songs. Uploading updates the file with the same name in place; if only the title matches (another tempo or key) nothing is uploaded and you get the candidates: use replaceFileId for the same song edited, asNewFile for another arrangement, and ask when unsure. Transfers run one at a time and wait their turn. Deleting moves the file to that service's trash.
+The user's Google Drive, OneDrive and Dropbox, connected in the app (you cannot sign in). list_cloud_files, upload_to_cloud, download_from_cloud and delete_cloud_file work with songs (.ltpkg), whole sessions (.ltset) and templates (.lttemplate); say which with kind. Downloading a session replaces the open one. Uploading updates the file with the same name in place; if only the title matches (another tempo or key) nothing is uploaded and you get the candidates: use replaceFileId for the same song edited, asNewFile for another arrangement, and ask when unsure. Transfers run one at a time and wait their turn. Deleting moves the file to that service's trash.
+
+## export
+Files are written inside the allowed folders and an existing one is only replaced with overwrite. export_song_package and export_session_package keep everything editable (videos only with includeVideo). export_reference is a read-only version with one mixed WAV per song. render_audio writes WAV, FLAC or MP3: a rehearsal mix without one instrument, separate tracks, or one file per song. save_session_template keeps the structure without songs. export_cue_pack shares a pack of cues. A reference or a render has to play every song through the mixer, so it takes a while. Any of the packages can then be uploaded with upload_to_cloud and its path.
 
 ## jobs
 Long work (analysis, import, render, cloud transfers) answers with a jobId after a few seconds: poll it with get_job until it finishes.

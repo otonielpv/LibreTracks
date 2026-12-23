@@ -1,6 +1,6 @@
 import { runChartOp, type ChartOpInput } from "@libretracks/shared/charts/mcpChartOps";
 
-import { songPackageFileName } from "../transport/cloud/exportWiring";
+import { sessionPackageFileName, songPackageFileName } from "../transport/cloud/exportWiring";
 import { getSong } from "../transport/songStore";
 
 /**
@@ -15,13 +15,14 @@ export type ChartOpRequest = { id: string; op: string; input: ChartOpInput };
 
 export type ChartOpReply = { id: string; ok: boolean; value?: unknown; error?: string };
 
-/** What each operation computes. Uploading a song names it like the app does. */
+/** What each operation computes. Uploads are named like the app names them. */
 function runOp({ op, input }: ChartOpRequest): unknown {
-  if (op !== "song_package_name") return runChartOp(op, input);
+  if (op !== "package_name") return runChartOp(op, input);
   const song = getSong();
+  if (song && input.regionId == null) return { fileName: sessionPackageFileName(song) };
   const regionId = String(input.regionId);
   if (!song?.regions.some((region) => region.id === regionId)) {
-    throw new Error("The app is still loading that song. Try again in a moment.");
+    throw new Error("The app is still loading the session. Try again in a moment.");
   }
   return { fileName: songPackageFileName(song, regionId) };
 }

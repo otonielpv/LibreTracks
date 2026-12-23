@@ -203,6 +203,13 @@ pub fn read_cue_files(paths: Vec<String>) -> Result<crate::cue_import::CueImport
     crate::cue_import::read_cue_files(&paths)
 }
 
+/// `export_cue_pack` directo a un fichero, sin diálogo. Para el asistente de IA.
+#[tauri::command(async)]
+pub fn export_cue_pack_at(pack: CuePack, write_path: String) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(&pack).map_err(|error| error.to_string())?;
+    std::fs::write(write_path, bytes).map_err(|error| error.to_string())
+}
+
 /// Exporta un pack como `.ltcues` (D14) con el diálogo de guardar de la
 /// plataforma. `false` si el usuario cancela. Escribe en esta máquina, así que
 /// en sesiones de red es `local`.

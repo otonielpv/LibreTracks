@@ -32,6 +32,15 @@ export function songPackageFileName(song: SongView | null, regionId: string): st
 }
 
 /**
+ * Just the title. A set spans many songs, each with its own tempo, key and
+ * meter; the project's bpm and timeSignature are only those of the first
+ * song, so naming the set after them would mislabel all the rest.
+ */
+export function sessionPackageFileName(session: Pick<SongView, "title"> | null): string {
+  return buildPackageFileName(session?.title ?? "sesion", ".ltset", {});
+}
+
+/**
  * Song export: the destination is asked *after* the mode.
  *
  * A `.ltpkg` is a single song, so the mode barely changes what an upload costs,
@@ -68,10 +77,7 @@ export function confirmSessionExport<TMode>(
 ) {
   return (mode: TMode, includeVideo = false) => {
     closeModal();
-    // Just the title. A set spans many songs, each with its own tempo, key
-    // and meter; the project's bpm and timeSignature are only those of the
-    // first song, so naming the set after them would mislabel all the rest.
-    const fileName = buildPackageFileName(session?.title ?? "sesion", ".ltset", {});
+    const fileName = sessionPackageFileName(session);
     void finishExportWithChoice(fileName, (path) => runExport(mode, path, includeVideo));
   };
 }

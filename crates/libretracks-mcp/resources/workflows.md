@@ -15,9 +15,14 @@ General rules: look before you change (get_session_overview, get_song), use name
 4. set_track_mix for a first balance.
 
 ## Update songs in the cloud
-1. list_cloud_songs to see what is there.
-2. For each song: open_session or download_cloud_song, wait until get_app_state says audio.ready, edit, then upload_song_to_cloud.
+1. list_cloud_files to see what is there.
+2. For each song: open_session or download_from_cloud, wait until get_app_state says audio.ready, edit, then upload_to_cloud.
 3. When it answers alreadyThere, repeat with the replaceFileId of the file you started from.
+
+## Send material to the band
+1. get_app_state until audio.ready is true.
+2. render_audio for each musician with withoutTracks (their instrument) and includeClick if they want it.
+3. export_reference if they use LibreTracks and only need to follow; export_session_package or upload_to_cloud with wholeSession to move the set to another device.
 
 ## Lyrics and chords
 1. get_song_chart to see what exists.

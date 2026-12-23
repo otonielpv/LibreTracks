@@ -765,6 +765,120 @@
       "commands": [
         "set_pad_volume_realtime"
       ]
+    },
+    {
+      "name": "render_audio",
+      "title": "Render audio",
+      "description": "Render audio to a new file: a song, or with scope 'session' (one file) or 'songs' (a .zip with one file per song). Mute and solo do not count: choose with tracks or withoutTracks, for example a rehearsal mix without the drums. separateTracks writes one file per track in a .zip. Wait until audio.ready. It never replaces a file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "song",
+              "session",
+              "songs"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "File to write, inside the allowed folders. Its extension is added if missing."
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these tracks or folders."
+          },
+          "withoutTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Everything but these tracks or folders."
+          },
+          "separateTracks": {
+            "type": "boolean"
+          },
+          "fileType": {
+            "type": "string",
+            "enum": [
+              "wav",
+              "flac",
+              "mp3"
+            ],
+            "description": "By default the one in the path, or wav."
+          },
+          "bitDepth": {
+            "type": "integer",
+            "enum": [
+              16,
+              24,
+              32
+            ],
+            "description": "24 by default; 32 is wav only."
+          },
+          "mp3Bitrate": {
+            "type": "integer",
+            "enum": [
+              128,
+              192,
+              256,
+              320
+            ]
+          },
+          "sampleRate": {
+            "type": "integer",
+            "enum": [
+              44100,
+              48000,
+              88200,
+              96000
+            ]
+          },
+          "mono": {
+            "type": "boolean"
+          },
+          "normalize": {
+            "type": "boolean"
+          },
+          "applyMixer": {
+            "type": "boolean",
+            "description": "Volume, pan and song master as in playback (default true)."
+          },
+          "includeClick": {
+            "type": "boolean",
+            "description": "Include the click."
+          },
+          "includeVoiceGuide": {
+            "type": "boolean"
+          },
+          "applyAutomation": {
+            "type": "boolean",
+            "description": "Play the song's automation into the render (jumps, scenes, pad). Not with scope session."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "render_song_audio_at"
+      ]
     }
   ]
 }

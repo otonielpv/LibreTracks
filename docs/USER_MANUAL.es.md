@@ -701,7 +701,8 @@ LibreTracks puede dejar que una IA (Claude Code, Claude Desktop, Cursor) te prep
 ### Qué puede y qué no
 
 - Puede: leer la sesión, crear y ordenar canciones, importar stems de las carpetas de la biblioteca, marcar secciones, poner tempo y tonalidad, ajustar volumen, pan y EQ de las pistas, escribir letra y acordes y colocar cues MIDI y de automatización.
-- También puede usar las cuentas de nube que ya tengas conectadas (Google Drive, OneDrive, Dropbox): ver tus canciones, bajarlas a la sesión, subir una canción actualizando el archivo que ya estaba en vez de duplicarlo, y borrar una, que va a la papelera de ese servicio.
+- También puede usar las cuentas de nube que ya tengas conectadas (Google Drive, OneDrive, Dropbox): ver tus canciones, sesiones y plantillas, bajarlas, subirlas actualizando el archivo que ya estaba en vez de duplicarlo, y borrar una, que va a la papelera de ese servicio. Si lo que sube lleva vídeos y va a actualizar un archivo, antes te pregunta si los incluye.
+- Y exportar a las carpetas permitidas: una canción (`.ltpkg`), la sesión entera (`.ltset`), una versión de referencia, una plantilla, un pack de cues (`.ltcues`) o el audio renderizado (WAV, FLAC o MP3, con las pistas que le digas). No reemplaza un archivo que ya existe sin que se lo pidas, y un audio renderizado no lo reemplaza nunca.
 - No puede: borrar los ficheros de tu ordenador, leer carpetas que no hayas permitido, ver tus contraseñas ni iniciar sesión en otros servicios por ti. Mientras suena la música no puede editar (salvo que lo permitas), así que un directo está a salvo.
 - El token de acceso es como la contraseña de tu sesión. LibreTracks nunca lo muestra en pantalla y solo lo copia cuando lo pides. **Regenerar** desconecta a todos.
 
@@ -717,6 +718,8 @@ LibreTracks puede dejar que una IA (Claude Code, Claude Desktop, Cursor) te prep
 - «Marca las secciones, el tempo y la tonalidad de cada canción.»
 - «Pon la letra y los acordes de este texto en la segunda canción.»
 - «Baja de mi Drive la canción "Santo", corrige la letra del coro y vuelve a subirla.»
+- «Sube la sesión entera a mi Drive.»
+- «Hazme un MP3 de cada canción sin la batería y con el click.»
 - «Pon un cue de ProPresenter de siguiente diapositiva al inicio de cada sección.»
 
 ## 7. Solucion de problemas

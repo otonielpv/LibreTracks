@@ -14,7 +14,7 @@ describe("mcp chart bridge", () => {
   it("names a song to upload as the app's own export does, or says it is not loaded", () => {
     const request = {
       id: "1",
-      op: "song_package_name",
+      op: "package_name",
       input: { chart: null, markers: [], regionId: "r1" },
     };
     useSongStore.setState({ song: null });
@@ -33,6 +33,12 @@ describe("mcp chart bridge", () => {
       id: "1",
       ok: true,
       value: { fileName: "Tu hijo soy [72bpm A 4-4].ltpkg" },
+    });
+    expect(answerChartOp({ ...request, input: { ...request.input, regionId: "nope" } })).toMatchObject({ ok: false });
+    useSongStore.setState((state) => ({ song: { ...state.song!, title: "Domingo: noche" } }));
+    expect(answerChartOp({ ...request, input: { ...request.input, regionId: null } })).toMatchObject({
+      ok: true,
+      value: { fileName: expect.stringMatching(/^Domingo.*noche\.ltset$/) },
     });
     useSongStore.setState({ song: null });
   });

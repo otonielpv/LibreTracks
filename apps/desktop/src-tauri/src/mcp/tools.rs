@@ -168,6 +168,9 @@ async fn dispatch(
             if let Some(result) = transport_tool(app, role, other, &args).await {
                 return result;
             }
+            if let Some(result) = super::exports::export_tool(app, runtime, role, other, &args).await {
+                return result;
+            }
             if let Some(result) = super::cloud::cloud_tool(app, runtime, role, other, &args).await {
                 return result;
             }
@@ -253,7 +256,6 @@ async fn edit_tool(
             | "apply_song_arrangement"
             | "save_song_arrangement"
             | "delete_song_arrangement"
-            | "export_song_package"
             | "import_stems_to_song"
     );
     if !wants_song {
@@ -272,7 +274,6 @@ async fn edit_tool(
         "apply_song_arrangement" => plans::apply_arrangement(&song, args),
         "save_song_arrangement" => plans::save_arrangement(&song, args),
         "delete_song_arrangement" => plans::delete_arrangement(&song, args),
-        "export_song_package" => plans::export_song_package(&song, args, guard),
         _ => {
             // import_stems_to_song: a folder or a list of files, both checked.
             let files: Result<Vec<PathBuf>, ToolResult> = if let Some(folder) = arg_str(args, "folder") {

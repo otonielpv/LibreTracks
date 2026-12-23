@@ -8,6 +8,7 @@ pub mod cloud;
 pub mod cues;
 pub mod lyrics_timing;
 pub mod exec;
+pub mod exports;
 pub mod musical;
 pub mod plans;
 pub mod resolve;

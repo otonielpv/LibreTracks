@@ -216,7 +216,14 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "start_create_song_from_template_named_at"
         | "start_import_external_project_from_path"
         | "create_clips_with_auto_tracks"
-        | "export_region_as_package_at" => Some(ProxyAccess::HostOnly),
+        | "export_region_as_package_at"
+        | "export_session_package_at"
+        | "import_session_package_at"
+        | "export_reference_at"
+        | "save_session_as_template_at"
+        | "render_song_audio_at"
+        | "export_cue_pack_at"
+        | "video_export_payload" => Some(ProxyAccess::HostOnly),
         _ => None,
     }
 }
@@ -291,6 +298,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "engine_v2_shutdown",
     "exit_app",
     "export_cue_pack",
+    "export_cue_pack_at",
     "fade_out_and_stop",
     "fetch_latest_release",
     "forget_library_place",
@@ -513,6 +521,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "start_create_song_named_at",
     "start_import_external_project_from_path",
     "start_import_session_package_from_dialog",
+    "import_session_package_at",
     "start_open_project_from_dialog",
     "start_open_project_from_path",
     "start_save_project_as",
@@ -592,6 +601,7 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "duplicate_ruler_markers",
     "duplicate_video_clips",
     "export_reference_package",
+    "export_reference_at",
     "export_reference_session",
     "export_region_as_package",
     "export_region_as_package_at",
@@ -605,7 +615,6 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "import_audio_files_from_paths",
     "import_external_project",
     "import_picked_library_audio",
-    "import_session_package_at",
     "import_song_package",
     "import_staged_audio_files",
     "import_video_files",
@@ -630,6 +639,7 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "place_video_clips",
     "remove_missing_file",
     "render_song_audio",
+    "render_song_audio_at",
     "reorder_mix_scenes",
     "reset_arrangement_block",
     "resolve_missing_file",
@@ -914,6 +924,13 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "start_import_external_project_from_path",
     "create_clips_with_auto_tracks",
     "export_region_as_package_at",
+    "export_session_package_at",
+    "import_session_package_at",
+    "export_reference_at",
+    "save_session_as_template_at",
+    "render_song_audio_at",
+    "export_cue_pack_at",
+    "video_export_payload",
 ];
 
 /// Run a proxied command with the guest's arguments, exactly as the host's
@@ -2416,6 +2433,41 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             .map_err(|error| error.to_string())?
         }
         "export_region_as_package_at" => into_value_result(crate::commands::project::export_region_as_package_at(app.clone(), arg(&args, "regionId")?, arg(&args, "writePath")?, arg(&args, "includeAudio")?, arg(&args, "includeVideo")?, app.state()).await),
+        "export_session_package_at" => into_value_result(crate::commands::project::export_session_package_at(app.clone(), arg(&args, "writePath")?, arg(&args, "includeAudio")?, arg(&args, "prepared")?, arg(&args, "includeVideo")?, arg(&args, "quiet")?, app.state()).await),
+        "import_session_package_at" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::import_session_package_at(app.clone(), arg(&args, "packagePath")?, arg(&args, "targetSongDir")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "export_reference_at" => into_value_result(crate::commands::reference_export::export_reference_at(app.clone(), arg(&args, "regionId")?, arg(&args, "includeClick")?, arg(&args, "writePath")?, app.state(), app.state()).await),
+        "save_session_as_template_at" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::save_session_as_template_at(app.state(), arg(&args, "templatePath")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "render_song_audio_at" => into_value_result(crate::commands::render::render_song_audio_at(app.clone(), arg(&args, "request")?, arg(&args, "writePath")?, app.state(), app.state()).await),
+        "export_cue_pack_at" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::cue_library::export_cue_pack_at(arg(&args, "pack")?, arg(&args, "writePath")?))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "video_export_payload" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::project::video_export_payload(arg(&args, "regionId")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
         _ => Err(format!("notProxied:{command}")),
     }
 }

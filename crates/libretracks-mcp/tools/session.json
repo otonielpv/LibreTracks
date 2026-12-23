@@ -249,7 +249,7 @@
     {
       "name": "export_song_package",
       "title": "Export song package",
-      "description": "Write one song as a .ltpkg package to a path inside the allowed folders.",
+      "description": "Write one song as a .ltpkg package. videosNotIncluded says how many videos stayed out.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -258,10 +258,20 @@
             "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
           },
           "path": {
-            "type": "string"
+            "type": "string",
+            "description": "File to write, inside the allowed folders. Its extension is added if missing."
           },
           "includeAudio": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Carry the audio files (default true); false only points to them on this computer."
+          },
+          "includeVideo": {
+            "type": "boolean",
+            "description": "Carry its videos too (off by default)."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Replace the file if it exists (only if the user wants that)."
           }
         },
         "additionalProperties": false,
@@ -272,13 +282,171 @@
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true
+        "destructiveHint": true,
+        "idempotentHint": false
       },
       "role": "editor",
       "set": "repertoire",
       "commands": [
-        "export_region_as_package_at"
+        "export_region_as_package_at",
+        "video_export_payload"
+      ]
+    },
+    {
+      "name": "export_session_package",
+      "title": "Export session package",
+      "description": "Write the whole open session (every song, mix, cues, lyrics) as one .ltset package, to open it on another device. videosNotIncluded says how many videos stayed out.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File to write, inside the allowed folders. Its extension is added if missing."
+          },
+          "includeAudio": {
+            "type": "boolean",
+            "description": "Carry the audio files (default true); false only points to them on this computer."
+          },
+          "optimizedAudio": {
+            "type": "boolean",
+            "description": "Audio already prepared: a much larger file that opens faster on slow devices."
+          },
+          "includeVideo": {
+            "type": "boolean",
+            "description": "Carry its videos too (off by default)."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Replace the file if it exists (only if the user wants that)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "export_session_package_at",
+        "video_export_payload"
+      ]
+    },
+    {
+      "name": "import_session_package",
+      "title": "Import session package",
+      "description": "Unpack a .ltset session package (inside the allowed folders) in a new folder and open it. Replaces the open session: save first if needed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the new folder; the file name by default."
+          },
+          "parentFolder": {
+            "type": "string",
+            "description": "Allowed folder to create it in; the app's songs folder by default."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "import_session_package_at"
+      ]
+    },
+    {
+      "name": "export_reference",
+      "title": "Export reference version",
+      "description": "Write a read-only reference version of a song (.ltpkg) or of the whole session (.ltset): each song becomes a single mixed WAV plus its marks, tempo, lyrics and MIDI, without the separate tracks. Give 'song' or wholeSession.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "type": "string",
+            "description": "Song by name, position (\"3\", \"the third\", \"last\") or id."
+          },
+          "wholeSession": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string",
+            "description": "File to write, inside the allowed folders. Its extension is added if missing."
+          },
+          "includeClick": {
+            "type": "boolean",
+            "description": "Include the click."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Replace the file if it exists (only if the user wants that)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "export_reference_at"
+      ]
+    },
+    {
+      "name": "save_session_template",
+      "title": "Save session as template",
+      "description": "Keep the structure of the open session (tracks, folders, routing; no songs or audio) as a template. Without 'path' it joins the app's templates under 'name'; with 'path' it writes a .lttemplate file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Template name; the session's by default."
+          },
+          "path": {
+            "type": "string",
+            "description": "File to write, inside the allowed folders. Its extension is added if missing."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Replace the file if it exists (only if the user wants that)."
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false
+      },
+      "role": "editor",
+      "set": "repertoire",
+      "commands": [
+        "save_session_as_template_at"
       ]
     },
     {

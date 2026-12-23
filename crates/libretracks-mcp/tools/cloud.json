@@ -1,12 +1,21 @@
 {
   "tools": [
     {
-      "name": "list_cloud_songs",
-      "title": "List cloud songs",
-      "description": "Songs (.ltpkg) in the user's connected Google Drive, OneDrive and Dropbox, newest first. Google Drive only shows files that LibreTracks uploaded or the user added in the cloud panel. The user connects accounts in the app.",
+      "name": "list_cloud_files",
+      "title": "List cloud files",
+      "description": "Songs (.ltpkg), whole sessions (.ltset) or templates (.lttemplate) in the user's connected Google Drive, OneDrive and Dropbox, newest first. Google Drive only shows files that LibreTracks uploaded or the user added in the cloud panel. The user connects accounts in the app.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "song",
+              "session",
+              "template"
+            ],
+            "description": "What kind of file; song by default."
+          },
           "query": {
             "type": "string",
             "description": "Words of the title."
@@ -43,9 +52,9 @@
       "commands": []
     },
     {
-      "name": "upload_song_to_cloud",
-      "title": "Upload song to the cloud",
-      "description": "Upload a song of the open session ('song') or a .ltpkg file ('path') to the user's cloud. A file with the same name is updated in place. If only the title matches it uploads nothing and returns the candidates: repeat with replaceFileId, or asNewFile. Uploads run one at a time; the call waits its turn.",
+      "name": "upload_to_cloud",
+      "title": "Upload to the cloud",
+      "description": "Upload to the user's cloud one of: a song of the open session, the wholeSession, a saved template, or a package file by path. A file with the same name is updated in place. If only the title matches it uploads nothing and returns the candidates: repeat with replaceFileId, or asNewFile. Uploads run one at a time; the call waits its turn.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -53,9 +62,21 @@
             "type": "string",
             "description": "Song of the open session: name, number or id."
           },
+          "wholeSession": {
+            "type": "boolean",
+            "description": "The whole open session as one .ltset."
+          },
+          "template": {
+            "type": "string",
+            "description": "Name from list_session_templates."
+          },
           "path": {
             "type": "string",
-            "description": ".ltpkg file inside the allowed folders."
+            "description": ".ltpkg, .ltset or .lttemplate file inside the allowed folders."
+          },
+          "includeVideo": {
+            "type": "boolean",
+            "description": "Carry its videos too (off by default)."
           },
           "provider": {
             "type": "string",
@@ -86,19 +107,30 @@
       "role": "editor",
       "set": "repertoire",
       "commands": [
-        "export_region_as_package_at"
+        "export_region_as_package_at",
+        "export_session_package_at",
+        "video_export_payload"
       ]
     },
     {
-      "name": "download_cloud_song",
-      "title": "Download cloud song",
-      "description": "Bring a song from the user's cloud into the open session as a new song (at the end, or at insertAtSeconds). With 'folder' it only saves the .ltpkg file there.",
+      "name": "download_from_cloud",
+      "title": "Download from the cloud",
+      "description": "Bring a file from the user's cloud. A song joins the open session (at the end, or at insertAtSeconds). A session is unpacked in a new folder and REPLACES the open session: save first if needed. A template is added to the templates. With 'folder' it only saves the file there.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "song": {
+          "file": {
             "type": "string",
-            "description": "File id, file name or title from list_cloud_songs."
+            "description": "File id, file name or title from list_cloud_files."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "song",
+              "session",
+              "template"
+            ],
+            "description": "What kind of file; song by default."
           },
           "provider": {
             "type": "string",
@@ -111,39 +143,57 @@
           },
           "folder": {
             "type": "string",
-            "description": "Allowed folder to save the file in instead of importing it."
+            "description": "Allowed folder to save the file in instead of opening it."
           },
           "insertAtSeconds": {
             "type": "number",
             "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "Session only: name of its new folder."
+          },
+          "parentFolder": {
+            "type": "string",
+            "description": "Session only: allowed folder to create it in; the app's songs folder by default."
           }
         },
         "additionalProperties": false,
         "required": [
-          "song"
+          "file"
         ]
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false
       },
       "role": "editor",
       "set": "repertoire",
       "commands": [
-        "import_song_package"
+        "import_song_package",
+        "import_session_package_at"
       ]
     },
     {
-      "name": "delete_cloud_song",
-      "title": "Delete cloud song",
-      "description": "Move one song of the user's cloud to that service's trash or deleted files. Other devices lose it too: only when the user asked to delete that song. If several match it deletes nothing and returns the candidates.",
+      "name": "delete_cloud_file",
+      "title": "Delete cloud file",
+      "description": "Move one song, session or template of the user's cloud to that service's trash or deleted files. Other devices lose it too: only when the user asked to delete that file. If several match it deletes nothing and returns the candidates.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "song": {
+          "file": {
             "type": "string",
-            "description": "File id, file name or title from list_cloud_songs."
+            "description": "File id, file name or title from list_cloud_files."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "song",
+              "session",
+              "template"
+            ],
+            "description": "What kind of file; song by default."
           },
           "provider": {
             "type": "string",
@@ -157,7 +207,7 @@
         },
         "additionalProperties": false,
         "required": [
-          "song"
+          "file"
         ]
       },
       "annotations": {

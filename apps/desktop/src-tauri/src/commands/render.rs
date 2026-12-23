@@ -229,6 +229,30 @@ pub async fn render_song_audio(
     state: State<'_, DesktopState>,
     settings_store: State<'_, AppSettingsStore>,
 ) -> Result<RenderSongAudioResult, String> {
+    render_to(app, request, None, state, settings_store).await
+}
+
+/// `render_song_audio` straight to a file, without the save dialog. For the
+/// AI assistant.
+#[tauri::command]
+pub async fn render_song_audio_at(
+    app: AppHandle,
+    request: RenderSongAudioRequest,
+    write_path: String,
+    state: State<'_, DesktopState>,
+    settings_store: State<'_, AppSettingsStore>,
+) -> Result<RenderSongAudioResult, String> {
+    render_to(app, request, Some(write_path.into()), state, settings_store).await
+}
+
+/// Without `write_path`, asks where to save.
+async fn render_to(
+    app: AppHandle,
+    request: RenderSongAudioRequest,
+    write_path: Option<PathBuf>,
+    state: State<'_, DesktopState>,
+    settings_store: State<'_, AppSettingsStore>,
+) -> Result<RenderSongAudioResult, String> {
     if request.track_ids.is_empty() && !request.include_metronome && !request.include_voice_guide {
         return Err("Selecciona al menos una pista".to_string());
     }
@@ -285,8 +309,12 @@ pub async fn render_song_audio(
         (request.file_type.extension(), request.file_type.filter_label())
     };
     let suggested = format!("{base_name}.{extension}");
-    let Some(target) = pick_render_target(&app, &suggested, filter, extension).await? else {
-        return Ok(RenderSongAudioResult::not_saved(false));
+    let target = match write_path {
+        Some(path) => ExportTarget::Path(path),
+        None => match pick_render_target(&app, &suggested, filter, extension).await? {
+            Some(target) => target,
+            None => return Ok(RenderSongAudioResult::not_saved(false)),
+        },
     };
 
     let settings = settings_store

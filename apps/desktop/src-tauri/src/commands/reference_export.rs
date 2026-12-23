@@ -17,7 +17,7 @@ use libretracks_project::SessionPackageAudio;
 use tauri::{AppHandle, Manager, State};
 
 use crate::audio::automation::{save_automation, AutomationDocument, AUTOMATION_FILE_NAME};
-use crate::commands::project::pick_export_target_async;
+use crate::commands::project::{pick_export_target_async, ExportTarget};
 use crate::commands::render::{
     engine_renderer, render_cancelled, render_region_mix_wav, sanitize_file_name, ActiveRender,
     JobError, MixWavJob,
@@ -295,6 +295,7 @@ async fn start(
     settings_store: State<'_, AppSettingsStore>,
     scope: ReferenceScope,
     include_click: bool,
+    write_path: Option<PathBuf>,
 ) -> Result<bool, String> {
     let Some(active) = ActiveRender::acquire() else {
         return Err("Ya hay un renderizado en curso".to_string());
@@ -320,16 +321,22 @@ async fn start(
         }
         ReferenceScope::Session => (song.title.clone(), "ltset", "LibreTracks Set", "nativeDialogs.exportSession"),
     };
-    let Some(target) = pick_export_target_async(
-        &app,
-        &crate::infra::ui_text::ui_text(title_key),
-        filter,
-        &[extension],
-        &format!("{}.{extension}", sanitize_file_name(&suggested_name)),
-    )
-    .await?
-    else {
-        return Ok(false);
+    let target = match write_path {
+        Some(path) => ExportTarget::Path(path),
+        None => {
+            let picked = pick_export_target_async(
+                &app,
+                &crate::infra::ui_text::ui_text(title_key),
+                filter,
+                &[extension],
+                &format!("{}.{extension}", sanitize_file_name(&suggested_name)),
+            )
+            .await?;
+            match picked {
+                Some(target) => target,
+                None => return Ok(false),
+            }
+        }
     };
 
     let settings = settings_store.current().map_err(|error| error.to_string())?;
@@ -404,7 +411,7 @@ pub async fn export_reference_package(
     state: State<'_, DesktopState>,
     settings_store: State<'_, AppSettingsStore>,
 ) -> Result<bool, String> {
-    start(app, state, settings_store, ReferenceScope::Song(region_id), include_click).await
+    start(app, state, settings_store, ReferenceScope::Song(region_id), include_click, None).await
 }
 
 /// Exporta la sesión entera como `.ltset` de referencia.
@@ -415,7 +422,22 @@ pub async fn export_reference_session(
     state: State<'_, DesktopState>,
     settings_store: State<'_, AppSettingsStore>,
 ) -> Result<bool, String> {
-    start(app, state, settings_store, ReferenceScope::Session, include_click).await
+    start(app, state, settings_store, ReferenceScope::Session, include_click, None).await
+}
+
+/// Las dos anteriores directas a un fichero, sin diálogo (sin `region_id`, la
+/// sesión entera). Para el asistente de IA.
+#[tauri::command]
+pub async fn export_reference_at(
+    app: AppHandle,
+    region_id: Option<String>,
+    include_click: bool,
+    write_path: String,
+    state: State<'_, DesktopState>,
+    settings_store: State<'_, AppSettingsStore>,
+) -> Result<bool, String> {
+    let scope = region_id.map_or(ReferenceScope::Session, ReferenceScope::Song);
+    start(app, state, settings_store, scope, include_click, Some(write_path.into())).await
 }
 
 #[cfg(test)]

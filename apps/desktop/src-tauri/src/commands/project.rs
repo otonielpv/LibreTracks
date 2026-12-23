@@ -3287,7 +3287,9 @@ fn session_audio_mode(
 }
 
 /// `export_session_package` but writes straight to `write_path` — used by the
-/// E2E automation seam, which cannot pilot the dialog. Not wired into any UI.
+/// E2E automation seam, which cannot pilot the dialog, and the AI assistant.
+/// `quiet` sends no progress: the window takes the terminal event as the end
+/// of its OWN export, and would upload a file it is still writing.
 #[tauri::command]
 pub async fn export_session_package_at(
     app: AppHandle,
@@ -3295,6 +3297,7 @@ pub async fn export_session_package_at(
     include_audio: bool,
     prepared: Option<bool>,
     include_video: Option<bool>,
+    quiet: Option<bool>,
     state: State<'_, DesktopState>,
 ) -> Result<bool, String> {
     let (song_dir, song, sidecars) = {
@@ -3319,8 +3322,14 @@ pub async fn export_session_package_at(
     // `done` event before it uploads, so a command that never sends one leaves
     // a finished 120 MB package on disk and two indicators frozen at 0%.
     // Anything that exports must report the same way, whoever called it.
+    let quiet = quiet.unwrap_or(false);
+    let report = move |app: &AppHandle, percent: u8, message: String, done: bool, error: Option<String>| {
+        if !quiet {
+            crate::state::emit_session_export_progress(app, percent, message, done, error);
+        }
+    };
     let worker_app = app.clone();
-    crate::state::emit_session_export_progress(
+    report(
         &app,
         2,
         "Preparando exportacion...".into(),
@@ -3345,7 +3354,7 @@ pub async fn export_session_package_at(
                     } else {
                         format!("Empaquetando sesion... {done}/{total}")
                     };
-                    crate::state::emit_session_export_progress(
+                    report(
                         &worker_app,
                         percent.min(98),
                         message,
@@ -3362,7 +3371,7 @@ pub async fn export_session_package_at(
 
     match result {
         Ok(_) => {
-            crate::state::emit_session_export_progress(
+            report(
                 &app,
                 100,
                 "Sesion exportada.".into(),
@@ -3373,7 +3382,7 @@ pub async fn export_session_package_at(
         }
         Err(message) => {
             crate::infra::error_log::write_error(&format!("session export failed: {message}"));
-            crate::state::emit_session_export_progress(
+            report(
                 &app,
                 100,
                 "La exportacion fallo.".into(),

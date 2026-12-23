@@ -419,20 +419,6 @@ pub fn import_package_at(song: Option<&Song>, args: &Value, path: &std::path::Pa
     )
 }
 
-pub fn export_song_package(song: &Song, args: &Value, guard: &PathGuard) -> Planned {
-    let region = song_of(song, args)?;
-    let path = guard.check(text(args, "path")?).map_err(ToolResult::error)?;
-    Ok(one(
-        "export_region_as_package_at",
-        json!({
-            "regionId": region.id, "writePath": path.to_string_lossy(),
-            "includeAudio": args.get("includeAudio").and_then(Value::as_bool).unwrap_or(true),
-            "includeVideo": false,
-        }),
-        json!({"song": region.name, "package": path.to_string_lossy()}),
-    ))
-}
-
 fn file_entry(path: &std::path::Path) -> Value {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
     json!({"fileName": name, "sourcePath": path.to_string_lossy()})

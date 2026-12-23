@@ -1,4 +1,4 @@
-//! Songs in the user's own cloud, for the assistant. The accounts are the ones
+//! Songs, sessions and templates in the user's own cloud, for the assistant. The accounts are the ones
 //! connected in the app: it can use them, never connect or disconnect them.
 //! Transfers go through the same line as the window's (`cloud_queue`).
 
@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use super::bridge::UiBridge;
-use super::exec::run_command;
+use super::exports::{self, arg, flag};
 use super::plans;
 use super::resolve::resolve_song;
 use super::summary::{DEFAULT_PAGE, MAX_PAGE};
@@ -37,18 +37,56 @@ impl CloudSong {
     }
 }
 
-fn is_package(name: &str) -> bool {
-    name.to_ascii_lowercase().ends_with(".ltpkg")
+/// What the cloud keeps, each in its own folder and with its extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Song,
+    Session,
+    Template,
+}
+
+impl Kind {
+    const ALL: [Kind; 3] = [Kind::Song, Kind::Session, Kind::Template];
+
+    fn from_args(args: &Value) -> Kind {
+        match arg(args, "kind") {
+            Some("session") => Kind::Session,
+            Some("template") => Kind::Template,
+            _ => Kind::Song,
+        }
+    }
+
+    fn of_file(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|kind| kind.owns(name))
+    }
+
+    fn folder(self) -> &'static str {
+        match self {
+            Kind::Song => "songs",
+            Kind::Session => "sessions",
+            Kind::Template => "templates",
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Kind::Song => ".ltpkg",
+            Kind::Session => ".ltset",
+            Kind::Template => ".lttemplate",
+        }
+    }
+
+    fn owns(self, name: &str) -> bool {
+        name.to_ascii_lowercase().ends_with(self.extension())
+    }
 }
 
 /// The title in a package name: no extension and no `[120bpm Am 4-4]`, which a
 /// file named by hand does not have.
 fn title_of(file_name: &str) -> &str {
-    let base = if is_package(file_name) {
-        &file_name[..file_name.len() - ".ltpkg".len()]
-    } else {
-        file_name
-    };
+    let base = Kind::of_file(file_name).map_or(file_name, |kind| {
+        &file_name[..file_name.len() - kind.extension().len()]
+    });
     let base = base.trim();
     match base.strip_suffix(']').and_then(|open| open.rfind('[')) {
         Some(at) if at > 0 => base[..at].trim_end(),
@@ -90,7 +128,7 @@ fn pick<'a>(songs: &'a [CloudSong], query: &str) -> Result<&'a CloudSong, ToolRe
         }
     }
     let close: Vec<&CloudSong> = songs.iter().filter(|s| has_words(&s.file.name, query)).collect();
-    Err(choose("notFound", &close, "Use list_cloud_songs to see what is there."))
+    Err(choose("notFound", &close, "Use list_cloud_files to see what is there."))
 }
 
 fn has_words(name: &str, query: &str) -> bool {
@@ -111,7 +149,7 @@ fn upload_target(
         return match songs.iter().find(|s| s.file.id == id) {
             Some(song) => Ok(Some(song.file.id.clone())),
             None => Err(ToolResult::error(format!(
-                "There is no song with fileId '{id}' in that account"
+                "There is no file with fileId '{id}' in that account"
             ))),
         };
     }
@@ -152,21 +190,14 @@ fn accounts(statuses: &[CloudStatus], wanted: Option<&str>) -> Result<Vec<String
     Ok(connected)
 }
 
-fn arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
-    args.get(key)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-}
-
-/// The songs of those accounts, newest first. One account failing does not
+/// The files of one kind in those accounts, newest first. One account failing does not
 /// hide the others; it is reported next to them.
-async fn songs_in(app: &AppHandle, accounts: &[String]) -> (Vec<CloudSong>, Vec<String>) {
+async fn files_in(app: &AppHandle, accounts: &[String], kind: Kind) -> (Vec<CloudSong>, Vec<String>) {
     let mut songs = Vec::new();
     let mut problems = Vec::new();
     for provider in accounts {
-        match api::cloud_list(app.clone(), provider.clone(), "songs".into()).await {
-            Ok(files) => songs.extend(files.into_iter().filter(|f| is_package(&f.name)).map(|file| CloudSong {
+        match api::cloud_list(app.clone(), provider.clone(), kind.folder().into()).await {
+            Ok(files) => songs.extend(files.into_iter().filter(|f| kind.owns(&f.name)).map(|file| CloudSong {
                 provider: provider.clone(),
                 file,
             })),
@@ -185,7 +216,7 @@ pub async fn cloud_tool(
     name: &str,
     args: &Value,
 ) -> Option<ToolResult> {
-    if !["list_cloud_songs", "upload_song_to_cloud", "download_cloud_song", "delete_cloud_song"].contains(&name) {
+    if !["list_cloud_files", "upload_to_cloud", "download_from_cloud", "delete_cloud_file"].contains(&name) {
         return None;
     }
     Some(run(app, runtime, role, name, args).await.unwrap_or_else(|failure| failure))
@@ -200,12 +231,13 @@ async fn run(
 ) -> Result<ToolResult, ToolResult> {
     let statuses = api::cloud_status(app.clone()).await.map_err(ToolResult::error)?;
     let accounts = accounts(&statuses, arg(args, "provider"))?;
-    if name == "upload_song_to_cloud" {
+    if name == "upload_to_cloud" {
         return upload(app, runtime, role, args, &accounts).await;
     }
 
-    let (songs, problems) = songs_in(app, &accounts).await;
-    if name == "list_cloud_songs" {
+    let kind = Kind::from_args(args);
+    let (songs, problems) = files_in(app, &accounts, kind).await;
+    if name == "list_cloud_files" {
         if songs.is_empty() && !problems.is_empty() {
             return Err(ToolResult::error(problems.join("; ")));
         }
@@ -216,15 +248,15 @@ async fn run(
     if !problems.is_empty() {
         return Err(ToolResult::error(problems.join("; ")));
     }
-    let query = arg(args, "song").ok_or_else(|| ToolResult::error("Missing required text argument 'song'"))?;
+    let query = arg(args, "file").ok_or_else(|| ToolResult::error("Missing required text argument 'file'"))?;
     let song = pick(&songs, query)?;
-    if name == "delete_cloud_song" {
+    if name == "delete_cloud_file" {
         api::trash_file(app, &song.provider, &song.file.id)
             .await
             .map_err(ToolResult::error)?;
         return Ok(ToolResult::ok(json!({"ok": true, "movedToTrash": song.to_json()})));
     }
-    download(app, runtime, role, args, song).await
+    download(app, runtime, role, args, kind, song).await
 }
 
 fn listing(songs: &[CloudSong], problems: &[String], args: &Value) -> ToolResult {
@@ -243,7 +275,7 @@ fn listing(songs: &[CloudSong], problems: &[String], args: &Value) -> ToolResult
     ToolResult::ok(json!({
         "total": found.len(),
         "offset": offset,
-        "songs": page,
+        "files": page,
         "accountsThatFailed": problems,
     }))
 }
@@ -261,45 +293,33 @@ async fn upload(
             accounts.join(", ")
         )));
     };
-    let (song, path) = (arg(args, "song"), arg(args, "path"));
-    let file: Option<PathBuf> = match (song, path) {
-        (Some(_), None) => None,
-        (None, Some(path)) => Some(runtime.paths.check(path).map_err(ToolResult::error)?),
-        _ => return Err(ToolResult::error("Give either 'song' or 'path'")),
-    };
+    let source = source_of(app, runtime, args).await?;
     // The name first: when it needs the user's choice, nothing is exported.
-    let (name, region_id) = match &file {
-        Some(path) => {
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
-            if !is_package(&name) || !path.is_file() {
-                return Err(ToolResult::error("'path' must be an existing .ltpkg file"));
-            }
-            (name, None)
-        }
-        None => {
-            let (session, _) = load_song(app).map_err(ToolResult::error)?;
-            let region = resolve_song(&session, song.unwrap_or_default()).map_err(resolve_failure)?;
-            let named = app
-                .state::<UiBridge>()
-                .call(app, "song_package_name", json!({"regionId": region.id}))
-                .await
-                .map_err(ToolResult::error)?;
-            let name = libretracks_cloud::portable_name(named["fileName"].as_str().unwrap_or_default());
-            (name, Some(region.id.clone()))
-        }
-    };
-
-    let (songs, problems) = songs_in(app, accounts).await;
+    let name = source.name.as_str();
+    let kind = Kind::of_file(name).ok_or_else(|| ToolResult::error("Only .ltpkg, .ltset and .lttemplate files"))?;
+    let (songs, problems) = files_in(app, accounts, kind).await;
     if !problems.is_empty() {
         return Err(ToolResult::error(problems.join("; ")));
     }
-    let as_new = args.get("asNewFile").and_then(Value::as_bool).unwrap_or(false);
-    let replace = upload_target(&songs, &name, arg(args, "replaceFileId"), as_new)?;
+    let replace = upload_target(&songs, name, arg(args, "replaceFileId"), flag(args, "asNewFile", false))?;
 
-    let uploaded = match (file, region_id) {
-        (Some(path), _) => api::upload_package(app, provider, &path, replace.as_deref()).await,
-        (None, Some(region_id)) => export_and_upload(app, role, provider, &name, &region_id, replace.as_deref()).await,
-        (None, None) => Err("nothing to upload".into()),
+    let mut videos_left_out = 0;
+    let uploaded = match &source.content {
+        Content::File(path) => api::upload_package(app, provider, path, replace.as_deref()).await,
+        Content::Session { region_id } => {
+            let region_id = region_id.as_deref();
+            let videos = exports::video_count(app, role, region_id).await?;
+            let choice = args.get("includeVideo").and_then(Value::as_bool);
+            if videos > 0 && choice.is_none() && replace.is_some() {
+                return Err(ToolResult::error(format!(
+                    "Nothing was uploaded. This has {videos} video(s), and the cloud file that would be updated may carry them. Repeat with includeVideo true or false; ask the user."
+                )));
+            }
+            if choice != Some(true) {
+                videos_left_out = videos;
+            }
+            export_and_upload(app, role, provider, name, region_id, args, replace.as_deref()).await
+        }
     }
     .map_err(ToolResult::error)?;
     let done = CloudSong {
@@ -310,7 +330,68 @@ async fn upload(
         "ok": true,
         "updatedInPlace": replace.is_some(),
         "uploaded": done.to_json(),
+        "videosNotIncluded": videos_left_out,
     })))
+}
+
+/// What an upload takes, and the name it has in the cloud.
+struct Source {
+    name: String,
+    content: Content,
+}
+
+enum Content {
+    File(PathBuf),
+    /// Exported from the open session: one song, or all of it.
+    Session { region_id: Option<String> },
+}
+
+async fn source_of(app: &AppHandle, runtime: &Arc<McpRuntime>, args: &Value) -> Result<Source, ToolResult> {
+    let session = flag(args, "wholeSession", false);
+    match (arg(args, "song"), session, arg(args, "template"), arg(args, "path")) {
+        (None, false, None, Some(path)) => file_source(runtime.paths.check(path).map_err(ToolResult::error)?),
+        (None, false, Some(name), None) => {
+            let known = crate::state::list_default_templates(app);
+            match known.iter().find(|t| same(&t.name, name) || t.path == name) {
+                Some(template) => file_source(PathBuf::from(&template.path)),
+                None => Err(ToolResult::error(format!(
+                    "No template '{name}'. Templates: {}",
+                    known.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")
+                ))),
+            }
+        }
+        (Some(query), false, None, None) => {
+            let (open, _) = load_song(app).map_err(ToolResult::error)?;
+            let id = resolve_song(&open, query).map_err(resolve_failure)?.id.clone();
+            session_source(app, Some(id)).await
+        }
+        (None, true, None, None) => {
+            load_song(app).map_err(ToolResult::error)?;
+            session_source(app, None).await
+        }
+        _ => Err(ToolResult::error("Give exactly one of 'song', wholeSession: true, 'template' or 'path'")),
+    }
+}
+
+fn file_source(path: PathBuf) -> Result<Source, ToolResult> {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+    if Kind::of_file(&name).is_none() || !path.is_file() {
+        return Err(ToolResult::error("'path' must be an existing .ltpkg, .ltset or .lttemplate file"));
+    }
+    Ok(Source { name, content: Content::File(path) })
+}
+
+/// Named like the app's own export does.
+async fn session_source(app: &AppHandle, region_id: Option<String>) -> Result<Source, ToolResult> {
+    let named = app
+        .state::<UiBridge>()
+        .call(app, "package_name", json!({"regionId": region_id}))
+        .await
+        .map_err(ToolResult::error)?;
+    Ok(Source {
+        name: libretracks_cloud::portable_name(named["fileName"].as_str().unwrap_or_default()),
+        content: Content::Session { region_id },
+    })
 }
 
 async fn export_and_upload(
@@ -318,24 +399,18 @@ async fn export_and_upload(
     role: Role,
     provider: &str,
     name: &str,
-    region_id: &str,
+    region_id: Option<&str>,
+    args: &Value,
     replace: Option<&str>,
 ) -> Result<CloudFile, String> {
     let staged = Path::new(&api::cloud_staging_dir(app.clone()).await?).join(name);
-    let result = async {
-        run_command(
-            app,
-            role,
-            "export_region_as_package_at",
-            json!({
-                "regionId": region_id, "writePath": staged.to_string_lossy(),
-                "includeAudio": true, "includeVideo": false,
-            }),
-        )
-        .await?;
-        api::upload_package(app, provider, &staged, replace).await
-    }
-    .await;
+    // A cloud package is for another device: always with its audio.
+    let mut options = args.clone();
+    options["includeAudio"] = json!(true);
+    let result = match exports::write_package(app, role, region_id, &staged, &options).await {
+        Ok(()) => api::upload_package(app, provider, &staged, replace).await,
+        Err(error) => Err(error),
+    };
     let _ = api::cloud_discard_staged(app.clone(), staged.to_string_lossy().into_owned()).await;
     result
 }
@@ -345,6 +420,7 @@ async fn download(
     runtime: &Arc<McpRuntime>,
     role: Role,
     args: &Value,
+    kind: Kind,
     song: &CloudSong,
 ) -> Result<ToolResult, ToolResult> {
     let fetch = |folder: String| {
@@ -372,19 +448,37 @@ async fn download(
         return Ok(ToolResult::ok(json!({"ok": true, "savedTo": path})));
     }
 
+    let title = title_of(&song.file.name);
     // Before a long download, not after it.
-    load_song(app).map_err(ToolResult::error)?;
+    match kind {
+        Kind::Song => {
+            load_song(app).map_err(ToolResult::error)?;
+        }
+        Kind::Session => {
+            exports::session_folder(app, runtime, args, title)?;
+        }
+        Kind::Template => {}
+    }
     let staging = api::cloud_staging_dir(app.clone()).await.map_err(ToolResult::error)?;
     let staged = Path::new(&staging).join(libretracks_cloud::portable_name(&song.file.name));
     let result = match fetch(staging).await {
         Err(error) => ToolResult::error(error),
-        Ok(_) => {
-            // Read now: the session may have grown while it downloaded.
-            let session = load_song(app).ok().map(|(s, _)| s);
-            let mut plan = plans::import_package_at(session.as_ref(), args, &staged);
-            plan.info["package"] = json!(song.file.name);
-            run_plan(app, role, plan, None).await
-        }
+        Ok(_) => match kind {
+            Kind::Song => {
+                // Read now: the session may have grown while it downloaded.
+                let session = load_song(app).ok().map(|(s, _)| s);
+                let mut plan = plans::import_package_at(session.as_ref(), args, &staged);
+                plan.info["package"] = json!(song.file.name);
+                run_plan(app, role, plan, None).await
+            }
+            Kind::Session => exports::open_package(app, runtime, role, args, &staged, title)
+                .await
+                .unwrap_or_else(|failure| failure),
+            Kind::Template => match exports::keep_template(app, &staged, title) {
+                Ok(template) => ToolResult::ok(json!({"ok": true, "template": template})),
+                Err(error) => ToolResult::error(error),
+            },
+        },
     };
     let _ = api::cloud_discard_staged(app.clone(), staged.to_string_lossy().into_owned()).await;
     Ok(result)
@@ -416,6 +510,21 @@ mod tests {
         assert_eq!(title_of("tu-hijo-soy-barak.ltpkg"), "tu-hijo-soy-barak");
         assert_eq!(title_of("[72bpm].ltpkg"), "[72bpm]");
         assert_eq!(title_of("Canción.LTPKG"), "Canción");
+        assert_eq!(title_of("Domingo.ltset"), "Domingo");
+        assert_eq!(title_of("Banda.lttemplate"), "Banda");
+    }
+
+    #[test]
+    fn each_kind_keeps_to_its_own_files() {
+        assert_eq!(Kind::of_file("Domingo.LTSET"), Some(Kind::Session));
+        assert_eq!(Kind::of_file("mezcla.wav"), None);
+        assert_eq!(Kind::from_args(&json!({"kind": "template"})), Kind::Template);
+        assert_eq!(Kind::from_args(&json!({})), Kind::Song);
+        // The folder of the kind is where the uploader puts that extension.
+        for kind in Kind::ALL {
+            let folder = libretracks_cloud::RemoteFolder::for_path(Path::new(&format!("x{}", kind.extension())));
+            assert_eq!(folder.map(|f| format!("{f:?}").to_lowercase()), Some(kind.folder().to_string()));
+        }
     }
 
     #[test]

@@ -697,7 +697,8 @@ LibreTracks can let an AI (Claude Code, Claude Desktop, Cursor) prepare your set
 ### What it can and cannot do
 
 - It can: read the session, create and order songs, import stems from the library folders, mark sections, set tempo and key, edit track volume, pan and EQ, write lyrics and chords, and place MIDI and automation cues.
-- It can also use the cloud accounts you already connected (Google Drive, OneDrive, Dropbox): see your songs, bring them into the session, upload a song updating the file that was there instead of duplicating it, and delete one, which goes to that service's trash.
+- It can also use the cloud accounts you already connected (Google Drive, OneDrive, Dropbox): see your songs, sessions and templates, download them, upload them updating the file that was there instead of duplicating it, and delete one, which goes to that service's trash. If what it uploads has videos and would update a file, it asks first whether to include them.
+- And export to the allowed folders: a song (`.ltpkg`), the whole session (`.ltset`), a reference version, a template, a cue pack (`.ltcues`) or rendered audio (WAV, FLAC or MP3, with the tracks you say). It does not replace an existing file unless you ask, and it never replaces one with rendered audio.
 - It cannot: delete the files on your computer, read folders you did not allow, see your passwords or sign in to other services for you. While the music is playing it cannot edit (unless you allow it), so a live set is safe.
 - The access token is like a password to your session. LibreTracks never shows it on screen and only copies it when you ask. **Regenerate** disconnects everyone.
 
@@ -713,6 +714,8 @@ LibreTracks can let an AI (Claude Code, Claude Desktop, Cursor) prepare your set
 - "Mark sections, tempo and key of each song."
 - "Put the lyrics and chords of this text on the second song."
 - "Get the song 'Santo' from my Drive, fix the chorus lyrics and upload it again."
+- "Upload the whole session to my Drive."
+- "Make me an MP3 of each song without the drums and with the click."
 - "Place a ProPresenter next-slide cue at the start of every section."
 
 ## 8. Troubleshooting
