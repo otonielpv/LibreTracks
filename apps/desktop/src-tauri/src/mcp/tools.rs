@@ -1021,6 +1021,7 @@ async fn run_plan(
     let depth = undo_depth(app);
     let mut applied: Vec<&str> = Vec::new();
     let mut extra = json!({});
+    let loads_audio = plan.steps.iter().any(|step| matches!(step, Step::ProjectWork { .. }));
     for step in plan.steps {
         let outcome = match step {
             Step::Command { command, args } => {
@@ -1065,6 +1066,15 @@ async fn run_plan(
     }
     collapse_undo(app, depth);
     let mut out = json!({"ok": true, "applied": applied, "result": plan.info, "extra": extra});
+    if loads_audio {
+        // The session is open and editable, but its audio keeps decoding in
+        // the background: say so, or "ok" reads as "everything is loaded".
+        let audio = snapshot(app, role).await.map(|s| audio_state(&s)).unwrap_or(Value::Null);
+        if audio["ready"] == false {
+            out["next"] = json!("The session is open and can be edited now. Its audio is still being prepared: before playing, analyzing or rendering, call get_app_state until audio.ready is true.");
+        }
+        out["audio"] = audio;
+    }
     if let Some((before, region_id)) = report {
         if let Ok((after, _)) = load_song(app) {
             if let Some(region) = after.regions.iter().find(|r| r.id == region_id) {
@@ -1122,6 +1132,18 @@ async fn snapshot(app: &AppHandle, role: Role) -> Option<Value> {
         .ok()
 }
 
+/// How far the open session's audio is (the app's "Preparing audio" notice).
+fn audio_state(snapshot: &Value) -> Value {
+    let sources = &snapshot["sources"];
+    json!({
+        "ready": sources["sourcesReady"],
+        "percent": sources["sourcesProgressPercent"].as_f64().map(|p| p.round()),
+        "files": sources["sourcesTotal"],
+        "filesReady": sources["sourcesReadyCount"],
+        "filesFailed": sources["sourcesFailedCount"],
+    })
+}
+
 async fn app_state(app: &AppHandle, runtime: &Arc<McpRuntime>, role: Role) -> ToolResult {
     let snap = snapshot(app, role).await;
     let song_dir = load_song(app).ok().and_then(|(_, dir)| dir);
@@ -1131,6 +1153,7 @@ async fn app_state(app: &AppHandle, runtime: &Arc<McpRuntime>, role: Role) -> To
         "sessionName": song_dir.as_deref().and_then(Path::file_name).and_then(|n| n.to_str()),
         "playbackState": snap.as_ref().and_then(|s| s["playbackState"].as_str()),
         "positionSeconds": snap.as_ref().and_then(|s| s["positionSeconds"].as_f64()),
+        "audio": snap.as_ref().map(audio_state),
         "assistantRole": role,
         "paused": runtime.is_paused(),
     }))
@@ -1218,6 +1241,23 @@ mod tests {
         let one = manual(Some("  Naming "));
         assert!(one["text"].as_str().unwrap().contains("Chorus 2"));
         assert_eq!(manual(Some("nope"))["error"], "unknown topic");
+    }
+
+    // Built from the real type, so renaming a field there fails here.
+    #[test]
+    fn the_audio_state_says_what_is_still_loading() {
+        let sources = crate::models::SourceReadinessSummary {
+            sources_total: 39,
+            sources_ready_count: 10,
+            sources_loading_count: 29,
+            sources_progress_percent: 25.6,
+            ..Default::default()
+        };
+        let audio = audio_state(&json!({"sources": sources}));
+        assert_eq!(
+            audio,
+            json!({"ready": false, "percent": 26.0, "files": 39, "filesReady": 10, "filesFailed": 0})
+        );
     }
 
     #[test]

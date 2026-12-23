@@ -3,7 +3,7 @@
     {
       "name": "open_session",
       "title": "Open session",
-      "description": "Open an existing session by the path of its .ltsession file (inside the allowed folders). Replaces the open session: save first if needed.",
+      "description": "Open an existing session by the path of its .ltsession file (inside the allowed folders). Replaces the open session: save first if needed. Answers when the session can be edited; its audio may still be loading (see audio.ready here and in get_app_state).",
       "inputSchema": {
         "type": "object",
         "properties": {

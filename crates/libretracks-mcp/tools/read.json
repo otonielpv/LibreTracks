@@ -3,7 +3,7 @@
     {
       "name": "get_app_state",
       "title": "App state",
-      "description": "Where things stand: app version, whether a session is open, transport state and position, the assistant's role and whether playing blocks edits. Call this first.",
+      "description": "Where things stand: app version, whether a session is open, transport state and position, whether the audio has finished loading (audio.ready), the assistant's role and whether playing blocks edits. Call this first.",
       "inputSchema": {
         "type": "object",
         "properties": {},
