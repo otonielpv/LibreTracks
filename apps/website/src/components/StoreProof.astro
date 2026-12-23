@@ -8,8 +8,10 @@
  * HTML, then refreshed in the browser because the site is only redeployed at
  * each release. See src/lib/storeStats.ts.
  */
-import { loadStoreStats, pickQuotes, type StoreReview } from "../lib/storeStats";
+import { loadStoreStats } from "../lib/storeStats";
+import { pickQuotes, starPercent } from "../lib/storeQuotes";
 import { storeLinks } from "../lib/storeLinks";
+import StoreQuote from "./StoreQuote.astro";
 import "../styles/store-proof.css";
 
 interface Props {
@@ -26,9 +28,6 @@ const links = storeLinks(lang);
 const locale = lang === "es" ? "es-ES" : lang === "pt" ? "pt-BR" : "en-US";
 const number = new Intl.NumberFormat(locale, { useGrouping: "always" } as Intl.NumberFormatOptions);
 const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const countries = new Intl.DisplayNames([locale], { type: "region" });
-// Review dates are plain days (YYYY-MM-DD): format in UTC so they never shift.
-const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 const picked = pickQuotes(stats.reviews.items, lang, quotes);
 
 const L = (en: string, es: string, pt: string) => (lang === "es" ? es : lang === "pt" ? pt : en);
@@ -36,21 +35,22 @@ const average = decimal.format(stats.ratings.average);
 
 const copy = {
   eyebrow: L("Rated by musicians", "Valorada por músicos", "Avaliado por músicos"),
+  // [before, after] the average, which is refreshed in the browser.
   title: L(
-    `Rated ${average} out of 5 on the App Store and Google Play`,
-    `Valorada con ${average} sobre 5 en App Store y Google Play`,
-    `Nota ${average} de 5 na App Store e no Google Play`,
-  ),
+    "Rated | out of 5 on the App Store and Google Play",
+    "Valorada con | sobre 5 en App Store y Google Play",
+    "Nota | de 5 na App Store e no Google Play",
+  ).split("|"),
   ratings: L("ratings", "valoraciones", "avaliações"),
   downloads: L("downloads", "descargas", "downloads"),
   reviews: L("written reviews", "reseñas escritas", "avaliações escritas"),
   storeRatings: (count: number) =>
     `${number.format(count)} ${count === 1 ? L("rating", "valoración", "avaliação") : L("ratings", "valoraciones", "avaliações")}`,
   ratingsWord: L("ratings", "valoraciones", "avaliações"),
-  inCountries: (count: number) =>
-    count > 1 ? L(`in ${count} countries`, `en ${count} países`, `em ${count} países`) : "",
+  /** [before, after] the number of countries, which is refreshed in the browser. */
+  inCountries: L("in | countries", "en | países", "em | países").split("|"),
   playUser: L("Google Play user", "Usuario de Google Play", "Usuário do Google Play"),
-  starsLabel: (value: string) => L(`${value} out of 5 stars`, `${value} de 5 estrellas`, `${value} de 5 estrelas`),
+  starsLabel: L("{} out of 5 stars", "{} de 5 estrellas", "{} de 5 estrelas"),
   note: L(
     "Real ratings from both stores, added up across every country. Downloads are first installs from the App Store and Google Play plus desktop installer downloads from GitHub.",
     "Valoraciones reales de las dos tiendas, sumando todos los países. Las descargas son primeras instalaciones en App Store y Google Play más las descargas del instalador de escritorio en GitHub.",
@@ -62,13 +62,7 @@ const copy = {
   next: L("More reviews", "Más reseñas", "Mais avaliações"),
 };
 
-function source(review: StoreReview): string {
-  if (review.store === "play") return "Google Play";
-  const country = review.country ? countries.of(review.country) : undefined;
-  return country ? `App Store · ${country}` : "App Store";
-}
-
-const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) * 100))}%`;
+const card = { locale, playUser: copy.playUser, starsLabel: copy.starsLabel };
 ---
 
 <section
@@ -80,13 +74,13 @@ const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) 
   <div class:list={{ "site-shell": !embedded }}>
     <div class="section-heading store-proof-head">
       <p class="eyebrow">{copy.eyebrow}</p>
-      <h2 id="store-proof-title">{copy.title}</h2>
+      <h2 id="store-proof-title">{copy.title[0]}<span data-stat="ratings.average" data-format="decimal">{average}</span>{copy.title[1]}</h2>
     </div>
 
     <div class="store-proof-figures">
       <div class="store-proof-figure store-proof-rating">
         <span class="store-proof-value" data-stat="ratings.average" data-format="decimal">{average}</span>
-        <span class="store-proof-stars" role="img" aria-label={copy.starsLabel(average)}>
+        <span class="store-proof-stars" role="img" aria-label={copy.starsLabel.replace("{}", average)}>
           <span class="store-proof-stars-fill" style={`width: ${starPercent(stats.ratings.average)}`} data-stat-stars></span>
         </span>
         <span class="store-proof-label">
@@ -107,7 +101,10 @@ const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) 
               <b data-stat="ratings.appstore.average" data-format="decimal">{decimal.format(stats.ratings.appstore.average)}</b> ★
             </span>
             <span class="store-proof-store-detail">
-              <b data-stat="ratings.appstore.count">{number.format(stats.ratings.appstore.count)}</b> {copy.ratingsWord} {copy.inCountries(stats.ratings.appstore.countries)}
+              <b data-stat="ratings.appstore.count">{number.format(stats.ratings.appstore.count)}</b> {copy.ratingsWord}
+              {stats.ratings.appstore.countries > 1 && (
+                <Fragment> {copy.inCountries[0]}<span data-stat="ratings.appstore.countries">{number.format(stats.ratings.appstore.countries)}</span>{copy.inCountries[1]}</Fragment>
+              )}
             </span>
           </a>
         </li>
@@ -124,26 +121,17 @@ const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) 
     </div>
 
     {picked.length > 0 && (
-      <div class="store-proof-carousel" data-carousel>
+      <div
+        class="store-proof-carousel"
+        data-carousel
+        data-lang={lang}
+        data-limit={Number.isFinite(quotes) ? quotes : undefined}
+        data-play-user={copy.playUser}
+        data-stars-label={copy.starsLabel}
+      >
+      <template data-quote-template><StoreQuote {...card} /></template>
       <ul class="store-proof-quotes" data-carousel-track tabindex="0" aria-label={copy.reviewsLabel}>
-        {picked.map((review) => (
-          <li>
-            <figure>
-              <span class="store-proof-stars store-proof-stars-small" role="img" aria-label={copy.starsLabel(String(review.rating))}>
-                <span class="store-proof-stars-fill" style={`width: ${starPercent(review.rating)}`}></span>
-              </span>
-              <blockquote lang={review.language ?? undefined}>
-                {review.title && <p class="store-proof-quote-title">{review.title}</p>}
-                <p>{review.text}</p>
-              </blockquote>
-              <figcaption>
-                <span class="store-proof-author">{review.author ?? copy.playUser}</span>
-                <span class="store-proof-source">{source(review)}</span>
-                <time class="store-proof-source" datetime={review.date}>{day.format(new Date(review.date))}</time>
-              </figcaption>
-            </figure>
-          </li>
-        ))}
+        {picked.map((review) => <StoreQuote review={review} {...card} />)}
       </ul>
         <div class="store-proof-carousel-nav">
           <button type="button" class="store-proof-carousel-button" data-carousel-prev aria-label={copy.previous}>‹</button>
@@ -157,12 +145,46 @@ const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) 
 </section>
 
 <script>
+  import { pickQuotes, quoteFormatter, starPercent, type StoreReview } from "../lib/storeQuotes";
+
   // The page is static and only redeployed at each release; refresh the
-  // figures from the Function so they follow the stores between releases.
+  // figures and the reviews from the Function so they follow the stores
+  // between releases.
   type Stats = Record<string, unknown>;
 
   const read = (stats: Stats, path: string): unknown =>
     path.split(".").reduce<unknown>((value, key) => (value as Stats | undefined)?.[key], stats);
+
+  /** Redraws the review cards when the live reviews are not the built ones. */
+  function refreshQuotes(section: HTMLElement, reviews: unknown, locale: string) {
+    const carousel = section.querySelector<HTMLElement>("[data-carousel]");
+    const track = carousel?.querySelector<HTMLElement>("[data-carousel-track]");
+    const template = carousel?.querySelector<HTMLTemplateElement>("[data-quote-template]");
+    if (!carousel || !track || !template || !Array.isArray(reviews)) return;
+    const { lang = "en", limit, playUser = "", starsLabel = "" } = carousel.dataset;
+    const picked = pickQuotes(reviews as StoreReview[], lang, limit ? Number(limit) : Infinity);
+    if (!picked.length) return;
+    const format = quoteFormatter(locale);
+    const cards = picked.map((review) => {
+      const card = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const part = (name: string) => card.querySelector<HTMLElement>(`[data-quote-${name}]`)!;
+      part("stars").setAttribute("aria-label", starsLabel.replace("{}", String(review.rating)));
+      (part("stars").firstElementChild as HTMLElement).style.width = starPercent(review.rating);
+      if (review.language) card.querySelector("blockquote")!.lang = review.language;
+      if (review.title) part("title").textContent = review.title;
+      else part("title").remove();
+      part("text").textContent = review.text;
+      part("author").textContent = review.author ?? playUser;
+      part("source").textContent = format.source(review);
+      part("date").textContent = format.date(review);
+      part("date").setAttribute("datetime", review.date);
+      return card;
+    });
+    const words = (nodes: Iterable<Element>) => Array.from(nodes, (node) => node.textContent?.replace(/\s+/g, "")).join("|");
+    if (words(cards) === words(track.children)) return;
+    track.replaceChildren(...cards);
+    track.dispatchEvent(new Event("scroll"));
+  }
 
   async function refresh() {
     const sections = document.querySelectorAll<HTMLElement>("[data-store-proof]");
@@ -185,6 +207,7 @@ const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) 
         const average = read(stats, "ratings.average");
         const fill = section.querySelector<HTMLElement>("[data-stat-stars]");
         if (fill && typeof average === "number" && average > 0) fill.style.width = `${(average / 5) * 100}%`;
+        refreshQuotes(section, read(stats, "reviews.items"), locale);
       }
     } catch {
       // Keep the build-time figures.

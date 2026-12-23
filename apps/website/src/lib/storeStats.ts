@@ -13,18 +13,7 @@
  */
 import snapshot from "../data/storeStatsSnapshot.json";
 import seed from "../data/storeReviews.json";
-
-export type StoreReview = {
-  id: string;
-  store: "appstore" | "play";
-  author: string | null;
-  rating: number;
-  date: string;
-  language: string | null;
-  country?: string;
-  title?: string;
-  text: string;
-};
+import type { StoreReview } from "./storeQuotes";
 
 export type StoreStats = {
   updatedAt: string;
@@ -77,22 +66,4 @@ export function loadStoreStats(): Promise<StoreStats> {
     }
   })();
   return pending;
-}
-
-/** Reviews to quote: 4 stars or more with any text, the page's language first, then the longest. */
-export function pickQuotes(reviews: StoreReview[], lang: string, limit: number): StoreReview[] {
-  const language = lang === "pt" ? "es" : lang;
-  const good = reviews.filter((review) => review.rating >= 4 && review.text.trim().length > 0);
-  const score = (review: StoreReview) =>
-    (review.language === language ? 1000 : 0) + Math.min(review.text.length, 400) + (review.title ? 40 : 0);
-  const sorted = good.slice().sort((a, b) => score(b) - score(a));
-  // Alternate stores so both show up.
-  const appstore = sorted.filter((review) => review.store === "appstore");
-  const play = sorted.filter((review) => review.store === "play");
-  const mixed: StoreReview[] = [];
-  while (mixed.length < limit && (appstore.length || play.length)) {
-    const next = (mixed.length % 2 === 0 ? appstore.shift() ?? play.shift() : play.shift() ?? appstore.shift())!;
-    mixed.push(next);
-  }
-  return mixed;
 }

@@ -1,5 +1,5 @@
 {
-  "$comment": "Reseñas reales copiadas literalmente de App Store Connect y de la API de Google Play. No corregir ortografía ni editar el texto. Las de Play se siguen acumulando solas en D1; este fichero es la semilla y la copia de seguridad. Las de Play sin autor vienen de los CSV mensuales de Play Console, que no traen el nombre.",
+  "$comment": "Reseñas reales copiadas literalmente de App Store Connect y de la API de Google Play. No corregir ortografía ni editar el texto. Las nuevas de las dos tiendas se acumulan solas en D1 (functions/api/store); este fichero es la semilla y la copia de seguridad, no hace falta añadirlas aquí. Las de Play sin autor vienen de los CSV mensuales de Play Console, que no traen el nombre.",
   "reviews": [
     {
       "id": "appstore-co-ronpmusic-2026-11-23",

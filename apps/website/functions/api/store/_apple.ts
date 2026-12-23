@@ -21,12 +21,18 @@ export const APPLE_COUNTRIES = [
 export type CountryRating = { count: number; average: number };
 export type AppleRatings = Record<string, CountryRating>;
 
-/** What store_cache keeps under `appleRatings`. */
-export type AppleRatingsCache = {
-  countries: AppleRatings;
-  /** Countries that did not answer in the last refresh, with the reason. */
+/** How far a round over the storefronts has got. Kept in store_cache. */
+export type AppleProgress = {
+  /** When each country last answered (ms). */
+  checked: Record<string, number>;
+  /** Countries that did not answer in the last batch, with the reason. */
   failed: Record<string, string>;
+  /** More countries are due: go on soon instead of after a whole TTL. */
+  pending: boolean;
 };
+
+/** What store_cache keeps under `appleRatings`. */
+export type AppleRatingsCache = AppleProgress & { countries: AppleRatings };
 
 /** Rows written before `failed` existed are the bare country map. */
 export function readAppleRatings(cached: unknown): AppleRatings {
@@ -34,42 +40,168 @@ export function readAppleRatings(cached: unknown): AppleRatings {
   return "countries" in cached ? (cached as AppleRatingsCache).countries : (cached as AppleRatings);
 }
 
-const LOOKUP_ATTEMPTS = 2;
+/**
+ * Countries per invocation. Do not move these reads to itunes.apple.com
+ * (/lookup, /rss/customerreviews): it answers 403 to Cloudflare unless
+ * somebody else has just asked for the same URL and it is in Apple's cache,
+ * so it looks fine right after trying it by hand and then fails.
+ */
+export const APPLE_BATCH = 7;
+/** Below the 6 h TTL, since the batches of a round are spread over minutes. */
+const RECHECK_AFTER = 4 * 3_600_000;
 
 /**
- * Reads the public iTunes Lookup API per storefront. A country that fails
- * keeps its previous value, so one bad answer never shrinks the total, and is
- * listed in `failed` so the caller retries soon. Apple sometimes answers 403
- * to Cloudflare; swallowing that froze the count for a month (Nov-Dec 2026).
+ * Fetches one page per storefront, for the batch of countries that have waited
+ * longest, and hands it to `use`. A country that fails keeps its old data and
+ * its place at the front of the queue. Asking for all of them at once and
+ * swallowing the 403s froze the rating count for a month (Nov-Dec 2026).
  */
-export async function fetchAppleRatings(previous: AppleRatings): Promise<AppleRatingsCache> {
-  const countries: AppleRatings = { ...previous };
+async function eachCountry(
+  previous: unknown,
+  url: (country: string) => string,
+  use: (country: string, body: string) => void,
+): Promise<AppleProgress> {
+  const checked = { ...(previous as Partial<AppleProgress> | null)?.checked };
+  const now = Date.now();
+  const due = APPLE_COUNTRIES.filter((country) => now - (checked[country] ?? 0) > RECHECK_AFTER).sort(
+    (a, b) => (checked[a] ?? 0) - (checked[b] ?? 0),
+  );
   const failed: Record<string, string> = {};
-  const lookup = async (country: string) => {
-    try {
-      const response = await fetch(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=${country}`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = (await response.json()) as {
-        results?: { userRatingCount?: number; averageUserRating?: number }[];
-      };
-      const app = data.results?.[0];
-      if (!app) throw new Error("no result");
-      const count = app.userRatingCount ?? 0;
-      if (count > 0) countries[country] = { count, average: app.averageUserRating ?? 0 };
+  await Promise.all(
+    due.slice(0, APPLE_BATCH).map(async (country) => {
+      try {
+        const response = await fetch(url(country));
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        use(country, await response.text());
+        checked[country] = now;
+      } catch (error) {
+        failed[country] = error instanceof Error ? error.message : String(error);
+      }
+    }),
+  );
+  if (Object.keys(failed).length) console.warn("store stats: App Store requests failed", JSON.stringify(failed));
+  return { checked, failed, pending: due.length > APPLE_BATCH };
+}
+
+/**
+ * Reads the rating count per storefront from the lookup the App Store itself
+ * uses. A country that fails, or answers without a count, keeps its previous
+ * value, so one bad answer never shrinks the total.
+ */
+export async function fetchAppleRatings(previous: unknown): Promise<AppleRatingsCache> {
+  const countries: AppleRatings = { ...readAppleRatings(previous) };
+  type Lookup = { results?: Record<string, { userRating?: { ratingCount?: number; value?: number } }> };
+  const progress = await eachCountry(
+    previous,
+    (country) =>
+      "https://uclient-api.itunes.apple.com/WebObjects/MZStorePlatform.woa/wa/lookup" +
+      `?version=2&id=${APP_STORE_ID}&p=lockup&caller=P6&platform=iphone&cc=${country}`,
+    (country, body) => {
+      const rating = (JSON.parse(body) as Lookup).results?.[APP_STORE_ID]?.userRating;
+      if (typeof rating?.ratingCount !== "number") throw new Error("no rating count");
+      if (rating.ratingCount > 0) countries[country] = { count: rating.ratingCount, average: rating.value ?? 0 };
       else delete countries[country];
-      delete failed[country];
-    } catch (error) {
-      failed[country] = error instanceof Error ? error.message : String(error);
-    }
-  };
-  let pending = APPLE_COUNTRIES;
-  // Stay under the 50 subrequests per invocation: retry only a few.
-  for (let attempt = 0; attempt < LOOKUP_ATTEMPTS && pending.length; attempt += 1) {
-    await Promise.all(pending.map(lookup));
-    pending = Object.keys(failed).slice(0, 10);
+    },
+  );
+  return { countries, ...progress };
+}
+
+export type AppleReview = {
+  id: string;
+  store: "appstore";
+  country: string;
+  author: string;
+  rating: number;
+  date: string;
+  language: string;
+  title?: string;
+  text: string;
+};
+
+/** What store_cache keeps under `appleReviews`. */
+export type AppleReviewsCache = AppleProgress & { items: AppleReview[] };
+
+// No one-letter words: some people s p a c e  o u t their titles.
+const COMMON_WORDS: Record<string, RegExp> = {
+  es: /\b(el|la|los|las|es|una|muy|para|con|que|mejor|gracias|excelente|aplicaci[oó]n|buena)\b/giu,
+  pt: /\b(os|um|uma|muito|para|com|que|melhor|obrigad[oa]|excelente|aplicativo|boa|não)\b/giu,
+  en: /\b(the|is|an|and|very|for|with|to|it|this|best|great|thanks|good)\b/giu,
+};
+const COUNTRY_LANGUAGE: Record<string, string> = {
+  br: "pt", pt: "pt", us: "en", gb: "en", ca: "en", au: "en", de: "de", fr: "fr", it: "it",
+};
+
+/** Apple does not say the language: count common words, else trust the country. */
+export function guessLanguage(text: string, country: string): string {
+  const home = COUNTRY_LANGUAGE[country] ?? "es";
+  let best = home;
+  let most = text.match(COMMON_WORDS[home] ?? /$^/g)?.length ?? 0;
+  for (const [language, words] of Object.entries(COMMON_WORDS)) {
+    const count = text.match(words)?.length ?? 0;
+    if (count > most) [best, most] = [language, count];
   }
-  if (Object.keys(failed).length) console.warn("store stats: App Store lookups failed", JSON.stringify(failed));
-  return { countries, failed };
+  return best;
+}
+
+type PageReview = {
+  id: string;
+  title?: string;
+  contents: string;
+  rating: number;
+  reviewerName: string;
+  date: string;
+};
+type ProductPage = {
+  data: { data: { shelfMapping?: { allProductReviews?: { items: { review?: PageReview }[] } } } }[];
+};
+
+/**
+ * Reads the reviews in the public App Store page of each storefront. Reviews
+ * already known are kept, since the page only carries some of them; one its
+ * author edited is replaced.
+ */
+export async function fetchAppleReviews(previous: AppleReviewsCache | null): Promise<AppleReviewsCache> {
+  const items = new Map((previous?.items ?? []).map((review) => [review.id, review]));
+  const progress = await eachCountry(
+    previous,
+    (country) => `https://apps.apple.com/${country}/app/id${APP_STORE_ID}?see-all=reviews`,
+    (country, body) => {
+      const json = /<script[^>]*id="serialized-server-data"[^>]*>(.*?)<\/script>/s.exec(body)?.[1];
+      const shelves = json && (JSON.parse(json) as ProductPage).data?.[0]?.data?.shelfMapping;
+      if (!shelves) throw new Error("unexpected page");
+      for (const { review } of shelves.allProductReviews?.items ?? []) {
+        if (!review) continue;
+        const title = review.title?.trim();
+        const text = review.contents.trim();
+        items.set(`appstore-${review.id}`, {
+          id: `appstore-${review.id}`,
+          store: "appstore",
+          country: country.toUpperCase(),
+          author: review.reviewerName.trim(),
+          rating: review.rating,
+          date: review.date.slice(0, 10),
+          language: guessLanguage(`${title ?? ""} ${text}`, country),
+          ...(title ? { title } : {}),
+          text,
+        });
+      }
+    },
+  );
+  return { items: [...items.values()], ...progress };
+}
+
+/**
+ * Live reviews plus the seeded ones the pages do not carry. An account can
+ * only review an app once per storefront, so country and author identify it.
+ */
+export function mergeAppleReviews<T extends { country?: string; author: string | null }>(
+  live: AppleReview[],
+  seeded: T[],
+): (AppleReview | T)[] {
+  const key = (review: { country?: string; author: string | null }) =>
+    `${review.country}/${review.author?.toLowerCase()}`;
+  const known = new Set(live.map(key));
+  return [...live, ...seeded.filter((review) => !known.has(key(review)))];
 }
 
 export type AppleEnv = {
