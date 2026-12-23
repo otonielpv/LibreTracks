@@ -6,7 +6,6 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import seed from "../../../src/data/storeReviews.json" with { type: "json" };
 import {
   APPLE_BATCH,
   APPLE_COUNTRIES,
@@ -16,6 +15,10 @@ import {
   mergeAppleReviews,
   readAppleRatings,
 } from "./_apple.ts";
+
+// Read, not imported: Cloudflare's build also parses this file, with an esbuild
+// that does not know `import ... with { type: "json" }` and fails the deploy.
+const seed = JSON.parse(readFileSync(join(import.meta.dirname, "../../../src/data/storeReviews.json"), "utf8"));
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
