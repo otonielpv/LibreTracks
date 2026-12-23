@@ -14,6 +14,8 @@ use crate::CloudError;
 pub struct RedirectParams {
     pub code: String,
     pub state: String,
+    /// Files the user chose in Google's picker; empty for an ordinary sign-in.
+    pub picked_file_ids: Vec<String>,
 }
 
 /// Pull `code` and `state` out of a redirect URL.
@@ -24,17 +26,29 @@ pub struct RedirectParams {
 pub fn parse_redirect_url(url: &Url) -> Result<RedirectParams, CloudError> {
     let mut code = None;
     let mut state = None;
+    let mut picked_file_ids = Vec::new();
     for (key, value) in url.query_pairs() {
         match key.as_ref() {
             "code" => code = Some(value.into_owned()),
             "state" => state = Some(value.into_owned()),
+            "picked_file_ids" => picked_file_ids.extend(
+                value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string),
+            ),
             "error" => return Err(CloudError::Cancelled),
             _ => {}
         }
     }
 
     match (code, state) {
-        (Some(code), Some(state)) => Ok(RedirectParams { code, state }),
+        (Some(code), Some(state)) => Ok(RedirectParams {
+            code,
+            state,
+            picked_file_ids,
+        }),
         _ => Err(CloudError::Network(
             "the redirect carried no authorization code".into(),
         )),
@@ -90,6 +104,15 @@ mod tests {
             parse_redirect_str("db-zja1w62v8or5jkw://2/token?code=abc-DEF&state=s2").unwrap();
         assert_eq!(dropbox.code, "abc-DEF");
         assert_eq!(dropbox.state, "s2");
+    }
+
+    #[test]
+    fn the_files_chosen_in_the_picker_come_with_the_code() {
+        let picked =
+            parse_redirect_str("http://127.0.0.1:1/?state=s&code=c&picked_file_ids=a1%2Cb2,").unwrap();
+        assert_eq!(picked.picked_file_ids, ["a1", "b2"]);
+        let plain = parse_redirect_str("http://127.0.0.1:1/?state=s&code=c").unwrap();
+        assert!(plain.picked_file_ids.is_empty());
     }
 
     #[test]

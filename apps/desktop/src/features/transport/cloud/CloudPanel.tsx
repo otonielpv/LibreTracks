@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // Transfer progress is subscribed once by CloudToast, which is always mounted.
 import { type CloudFolder, type CloudProviderId, type CloudStatus } from "../desktopApi";
+import { AddFromDrive } from "./AddFromDrive";
 import { CloudFileFilters } from "./CloudFileFilters";
 import { filterCloudFiles, NO_FILTERS, withMeta } from "./cloudFileFilter";
 import { describePackageMeta } from "./packageNaming";
@@ -196,6 +197,13 @@ export function CloudPanel() {
     }
   }, [isOpen, connected, firstConnected, setProvider]);
 
+  const loadAccount = useCallback(async () => {
+    await refreshQuota();
+    for (const folder of FOLDERS) {
+      await refreshFiles(folder);
+    }
+  }, [refreshQuota, refreshFiles]);
+
   useEffect(() => {
     if (!isOpen || !connected) {
       return;
@@ -204,13 +212,8 @@ export function CloudPanel() {
     // the LibreTracks folder, and Drive listings are eventually consistent, so
     // both could miss a folder the other had just created and make a second
     // one. The backend caches ids now, but there is no reason to race it.
-    void (async () => {
-      await refreshQuota();
-      for (const folder of FOLDERS) {
-        await refreshFiles(folder);
-      }
-    })();
-  }, [isOpen, connected, provider, refreshQuota, refreshFiles]);
+    void loadAccount();
+  }, [isOpen, connected, provider, loadAccount]);
 
   if (!isOpen) {
     return null;
@@ -368,6 +371,10 @@ export function CloudPanel() {
                       : t("common.cancel", { defaultValue: "Cancelar" })}
                   </button>
                 </div>
+              ) : null}
+
+              {provider === "google-drive" ? (
+                <AddFromDrive onAdded={() => void loadAccount()} />
               ) : null}
 
               <CloudFileFilters

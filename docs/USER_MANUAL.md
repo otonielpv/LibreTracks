@@ -534,6 +534,8 @@ If you arm the wrong section, press `Esc` immediately. If there is no marker for
 
 If you ask for several uploads or downloads in a row, they run one after another and the notice says how many are waiting. `Cancel` stops only the one in progress.
 
+Google Drive only lets LibreTracks see what the app itself uploads. If you uploaded songs yourself from the Drive website, open the cloud panel on a computer and press **Add files from my Drive**: choose them once in Google's window and they show in the list. They must be in the `LibreTracks/Songs` folder of your Drive (`Sessions` for sessions, `Templates` for templates).
+
 ### Clean up session data
 
 `Settings` → `Storage` → **Clean up session data** shows the library audio no song uses (nor anything undo could bring back) and how much space it takes. `Delete unused audio…` shows the list and asks before deleting. That makes the session lighter to export or upload. Right above, `Clear cache` empties the decoded-audio cache.

@@ -3,7 +3,7 @@
     {
       "name": "list_cloud_songs",
       "title": "List cloud songs",
-      "description": "Songs (.ltpkg) in the user's connected Google Drive, OneDrive and Dropbox, newest first. Google Drive only shows files that LibreTracks uploaded. The user connects accounts in the app.",
+      "description": "Songs (.ltpkg) in the user's connected Google Drive, OneDrive and Dropbox, newest first. Google Drive only shows files that LibreTracks uploaded or the user added in the cloud panel. The user connects accounts in the app.",
       "inputSchema": {
         "type": "object",
         "properties": {

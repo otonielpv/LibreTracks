@@ -460,6 +460,7 @@ pub fn run() {
             commands::cloud::cloud_discard_staged,
             commands::cloud::cloud_status,
             commands::cloud::cloud_connect,
+            commands::cloud::cloud_pick_drive_files,
             commands::cloud::cloud_disconnect,
             commands::cloud::cloud_quota,
             commands::cloud::cloud_list,

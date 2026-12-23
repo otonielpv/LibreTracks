@@ -536,6 +536,8 @@ Si armas la sección equivocada, pulsa `Esc` inmediatamente. Si no existe una ma
 
 Si pides varias subidas o descargas seguidas, se hacen una detrás de otra y el aviso dice cuántas esperan. `Cancelar` para solo la que está en marcha.
 
+Google Drive solo deja ver a LibreTracks lo que sube la propia app. Si subiste canciones por tu cuenta desde la web de Drive, abre el panel de la nube en el ordenador y pulsa **Añadir archivos de mi Drive**: las eliges una vez en la ventana de Google y salen en la lista. Tienen que estar en la carpeta `LibreTracks/Songs` de tu Drive (`Sessions` para sesiones, `Templates` para plantillas).
+
 ### Limpiar datos de la sesión
 
 `Ajustes` → `Almacenamiento` → **Limpiar datos de la sesión** muestra el audio de la biblioteca que ninguna canción usa (ni lo que se podría recuperar con deshacer) y cuánto ocupa. `Borrar audio sin usar…` te enseña la lista y pide confirmación antes de borrar. Así la sesión pesa menos al exportarla o subirla a la nube. Justo encima, `Vaciar caché` borra la caché de audio decodificado.

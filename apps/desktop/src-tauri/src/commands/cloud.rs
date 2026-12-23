@@ -290,11 +290,65 @@ pub async fn cloud_status(app: AppHandle) -> Result<Vec<CloudStatus>, String> {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<(), String> {
+    let provider = provider_from(&provider)?;
+    desktop_sign_in(&app, provider, |session| {
+        provider.oauth().authorization_url(session)
+    })
+    .await
+    .map(|_| ())
+}
+
+/// What became of the files chosen in Google's picker, by name.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedCloudFiles {
+    /// They show in the lists from now on.
+    pub added: Vec<String>,
+    /// Packages outside the app's folders, which the lists do not show.
+    pub elsewhere: Vec<String>,
+    pub not_packages: Vec<String>,
+}
+
+/// Let the user choose files of their Drive that LibreTracks did not upload,
+/// in Google's own picker, so the app may see them. Desktop only: Google's
+/// mobile picker is another mechanism.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub async fn cloud_pick_drive_files(app: AppHandle) -> Result<PickedCloudFiles, String> {
+    use libretracks_cloud::google::{drive::DriveClient, oauth::picker_url};
+
+    let provider = CloudProvider::GoogleDrive;
+    let ids = desktop_sign_in(&app, provider, picker_url).await?;
+    let picked = DriveClient::new(Box::new(token_manager(&app, provider)?))
+        .map_err(describe)?
+        .check_picked(&ids)
+        .await
+        .map_err(describe)?;
+    Ok(PickedCloudFiles {
+        added: picked.added,
+        elsewhere: picked.elsewhere,
+        not_packages: picked.not_packages,
+    })
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn cloud_pick_drive_files() -> Result<PickedCloudFiles, String> {
+    Err("choosing files of Google Drive is only available on a computer".into())
+}
+
+/// Open `url_for`'s page in the browser, wait for the redirect and keep the
+/// token. Returns the files chosen on the way, if the page had a picker.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+async fn desktop_sign_in(
+    app: &AppHandle,
+    provider: CloudProvider,
+    url_for: impl FnOnce(&libretracks_cloud::oauth::AuthSession) -> String,
+) -> Result<Vec<String>, String> {
     use tauri_plugin_opener::OpenerExt;
 
     use libretracks_cloud::token::exchange_code;
 
-    let provider = provider_from(&provider)?;
     // Checked before anything is opened. Failing here shows a plain "cloud not
     // configured in this build"; failing after the consent screen shows an
     // opaque OAuth error to someone who already granted access.
@@ -312,7 +366,7 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<(), Strin
         .map_err(|e| e.to_string())?;
 
     app.opener()
-        .open_url(oauth.authorization_url(&session), None::<&str>)
+        .open_url(url_for(&session), None::<&str>)
         .map_err(|e| format!("could not open the browser: {e}"))?;
 
     let params = tokio::time::timeout(SIGN_IN_TIMEOUT, listener.wait_for_redirect())
@@ -330,9 +384,12 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<(), Strin
         .await
         .map_err(describe)?;
 
-    token_manager(&app, provider)?
+    // Whoever signed in may be another account, with other folder ids.
+    provider.forget_cached_state().await;
+    token_manager(app, provider)?
         .adopt(&token)
-        .map_err(describe)
+        .map_err(describe)?;
+    Ok(params.picked_file_ids)
 }
 
 /// Where a sign-in in progress is waiting for its redirect.

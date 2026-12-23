@@ -249,6 +249,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "clear_pad_key",
     "cloud_cancel_transfer",
     "cloud_connect",
+    "cloud_pick_drive_files",
     "cloud_delete",
     "cloud_discard_staged",
     "cloud_disconnect",

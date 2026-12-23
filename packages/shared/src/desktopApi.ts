@@ -4329,6 +4329,22 @@ export async function listCloudFiles(
   return invokeCommand<CloudFile[]>("cloud_list", { provider, folder });
 }
 
+/** What became of the files chosen in Google's picker, by name. */
+export type PickedCloudFiles = {
+  added: string[];
+  /** Packages outside the app's folders, which the lists do not show. */
+  elsewhere: string[];
+  notPackages: string[];
+};
+
+/**
+ * Open Google's file picker in the browser, so the app may see packages the
+ * user uploaded to their Drive by other means. Computer only.
+ */
+export async function pickDriveFiles(): Promise<PickedCloudFiles> {
+  return invokeCommand<PickedCloudFiles>("cloud_pick_drive_files");
+}
+
 /** Upload a package or template, filed under Songs, Sessions or Templates by its extension. */
 export async function uploadToCloud(
   provider: CloudProviderId,

@@ -122,7 +122,7 @@ async fn sign_in(provider: CloudProvider) -> Result<(), Box<dyn Error>> {
     println!("Redirect enviada: {}", session.redirect_uri());
     open_in_browser(&oauth.authorization_url(&session));
 
-    let RedirectParams { code, state } = listener.wait_for_redirect().await?;
+    let RedirectParams { code, state, .. } = listener.wait_for_redirect().await?;
     session.verify_state(&state)?;
     let token = exchange_code(oauth.as_ref(), &session, &code).await?;
     store(provider).save(&token)?;

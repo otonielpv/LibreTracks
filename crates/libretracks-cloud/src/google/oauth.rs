@@ -94,6 +94,21 @@ impl OAuthProvider for GoogleOAuth {
     }
 }
 
+/// The sign-in page with Google's file picker in it, for desktop.
+///
+/// Files the user uploaded from Google's website are invisible to `drive.file`
+/// until they choose them here: picking grants access to those files and
+/// nothing else, so the scope stays as narrow as it was. Needs the Google
+/// Picker API enabled in the project the client id belongs to.
+/// <https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker>
+pub fn picker_url(session: &AuthSession) -> String {
+    let mut url = Url::parse(&GoogleOAuth.authorization_url(session)).expect("built from a valid URL");
+    url.query_pairs_mut()
+        .append_pair("trigger_onepick", "true")
+        .append_pair("allow_multiple", "true");
+    url.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +146,18 @@ mod tests {
         let params = params_of(&GoogleOAuth.authorization_url(&session));
         assert_eq!(params["access_type"], "offline");
         assert_eq!(params["prompt"], "consent");
+    }
+
+    /// The picker must never become a way to ask for more than `drive.file`.
+    #[test]
+    fn the_picker_asks_for_files_with_the_same_narrow_scope() {
+        let session = begin(51763).unwrap();
+        let params = params_of(&picker_url(&session));
+        assert_eq!(params["trigger_onepick"], "true");
+        assert_eq!(params["allow_multiple"], "true");
+        assert_eq!(params["scope"], DRIVE_SCOPE);
+        assert_eq!(params["prompt"], "consent");
+        assert_eq!(params["state"], session.state());
     }
 
     #[test]

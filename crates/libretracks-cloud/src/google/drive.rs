@@ -5,8 +5,9 @@
 //! Which means every query below only ever sees files this app created. That is
 //! not a filter we apply — Google simply does not return the rest — so there is
 //! no risk of a wrong query exposing the user's other files, and equally no way
-//! to find a file the user dropped into the folder by hand. See the module note
-//! in [`super`].
+//! to find a file the user dropped into the folder by hand until they choose it
+//! in Google's picker ([`super::oauth::picker_url`]). See the module note in
+//! [`super`].
 //!
 //! # Why the upload is a state machine and not one POST
 //!
@@ -78,6 +79,17 @@ pub async fn forget_cached_folders() {
     folder_cache().lock().await.clear();
 }
 
+/// The names of the files chosen in Google's picker, by what became of them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PickedFiles {
+    /// In the app's folders: they show in its lists from now on.
+    pub added: Vec<String>,
+    /// Packages in some other folder of the user's Drive.
+    pub elsewhere: Vec<String>,
+    /// Not something LibreTracks opens.
+    pub not_packages: Vec<String>,
+}
+
 pub struct DriveClient {
     http: reqwest::Client,
     tokens: Box<dyn AccessTokens>,
@@ -119,6 +131,37 @@ impl DriveClient {
     /// Folders are addressed by id from here on. The user is free to rename or
     /// move `LibreTracks` in their Drive and everything keeps working; only
     /// trashing it forces a fresh one.
+    /// Which of the files chosen in Google's picker will show in the app. The
+    /// lists read the app's own folders, so a package kept anywhere else in the
+    /// Drive is reported instead of silently missing.
+    pub async fn check_picked(&self, ids: &[String]) -> Result<PickedFiles, CloudError> {
+        let mut picked = PickedFiles::default();
+        for id in ids {
+            let response = self
+                .http
+                .get(format!("{}/{id}", self.files_url()))
+                .header(reqwest::header::AUTHORIZATION, self.auth().await?)
+                .query(&[("fields", "id,name,parents")])
+                .send()
+                .await
+                .map_err(net)?;
+            let file: FileEntry = transfer::parse(PROVIDER, response).await?;
+            let name = file.name.unwrap_or_default();
+            match RemoteFolder::for_path(Path::new(&name)) {
+                None => picked.not_packages.push(name),
+                Some(folder) => {
+                    let home = self.folder_id(folder).await?;
+                    if file.parents.contains(&home) {
+                        picked.added.push(name);
+                    } else {
+                        picked.elsewhere.push(name);
+                    }
+                }
+            }
+        }
+        Ok(picked)
+    }
+
     pub async fn folder_id(&self, folder: RemoteFolder) -> Result<String, CloudError> {
         let key = folder.folder_name();
         let mut cache = folder_cache().lock().await;
@@ -538,6 +581,8 @@ struct FileEntry {
     size: Option<String>,
     #[serde(default)]
     modified_time: Option<String>,
+    #[serde(default)]
+    parents: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -734,6 +779,28 @@ mod tests {
                 .unwrap();
             assert_eq!(done.id, id);
         }
+    }
+
+    #[tokio::test]
+    async fn picked_files_are_told_apart_by_where_they_are() {
+        let base = test_server::serve(|req, _| match req.target.split('?').next().unwrap() {
+            "/drive/v3/files/in" => {
+                Response::json(200, r#"{"id":"in","name":"tu-hijo-soy.ltpkg","parents":["folder"]}"#)
+            }
+            "/drive/v3/files/out" => {
+                Response::json(200, r#"{"id":"out","name":"Otra.ltpkg","parents":["root"]}"#)
+            }
+            "/drive/v3/files/pdf" => {
+                Response::json(200, r#"{"id":"pdf","name":"letra.pdf","parents":["folder"]}"#)
+            }
+            _ => Response::json(200, r#"{"files":[{"id":"folder"}]}"#),
+        })
+        .await;
+        let ids = ["in", "out", "pdf"].map(String::from);
+        let picked = client_at(base).await.check_picked(&ids).await.unwrap();
+        assert_eq!(picked.added, ["tu-hijo-soy.ltpkg"]);
+        assert_eq!(picked.elsewhere, ["Otra.ltpkg"]);
+        assert_eq!(picked.not_packages, ["letra.pdf"]);
     }
 
     #[tokio::test]

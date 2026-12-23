@@ -572,6 +572,16 @@
       "sessions": "Sessões",
       "templates": "Modelos",
       "cancelling": "Cancelando…",
+      "addFromDrive": {
+        "hint": "O Google só deixa o LibreTracks ver o que o próprio app envia. Se você enviou músicas pelo site do Drive, escolha-as aqui uma vez e elas aparecerão na lista.",
+        "button": "Adicionar arquivos do meu Drive",
+        "waiting": "Escolha no navegador…",
+        "added_one": "{{count}} arquivo adicionado à lista.",
+        "added_other": "{{count}} arquivos adicionados à lista.",
+        "added_many": "{{count}} arquivos adicionados à lista.",
+        "elsewhere": "Estão em outra pasta do seu Drive, por isso não aparecem na lista: {{names}}. Mova-os para LibreTracks/Songs (ou Sessions, ou Templates) para vê-los.",
+        "notPackages": "Não são arquivos do LibreTracks: {{names}}."
+      },
       "waiting_one": "{{count}} na fila",
       "waiting_other": "{{count}} na fila",
       "waiting_many": "{{count}} na fila",
