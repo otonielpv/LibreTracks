@@ -29,7 +29,9 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace lt {
@@ -143,15 +145,20 @@ public:
     // default" selection (the Android norm) that reopen lands on whatever
     // AAudio now considers default, i.e. the interface just plugged in.
     void onErrorAfterClose(oboe::AudioStream* /*stream*/, oboe::Result error) override {
-        last_error_ = std::string("oboe stream closed: ") + oboe::convertToText(error);
-        error_flag_.store(true, std::memory_order_relaxed);
+        // An atomic code, not a std::string: device_info() reads it from
+        // another thread while this one writes.
+        last_error_.store(error, std::memory_order_relaxed);
+        error_flag_.store(true, std::memory_order_release);
     }
 
     double take_gap_max_ms()  { return gap_max_ms_.exchange(0.0, std::memory_order_relaxed); }
     double take_work_max_ms() { return work_max_ms_.exchange(0.0, std::memory_order_relaxed); }
 
-    bool        has_error()  const { return error_flag_.load(std::memory_order_relaxed); }
-    std::string last_error() const { return last_error_; }
+    bool        has_error()  const { return error_flag_.load(std::memory_order_acquire); }
+    std::string last_error() const {
+        return std::string("oboe stream closed: ")
+             + oboe::convertToText(last_error_.load(std::memory_order_relaxed));
+    }
 
 private:
     AudioRenderCallback* render_cb_;
@@ -160,18 +167,54 @@ private:
     std::atomic<double>  callback_duration_ms_{0.0};
     std::atomic<int>     callback_count_{0};
     std::atomic<bool>    error_flag_{false};
-    std::string          last_error_;
+    std::atomic<oboe::Result> last_error_{oboe::Result::OK};
     std::chrono::steady_clock::time_point last_callback_end_{};
     std::atomic<double>  gap_max_ms_{0.0};
     std::atomic<double>  work_max_ms_{0.0};
 };
 
 // ---------------------------------------------------------------------------
+// Closed streams stay alive for a while before being freed.
+//
+// When AAudio disconnects us, Oboe handles it on a detached thread that calls
+// into the stream and then into the adaptor. That thread keeps a shared_ptr to
+// the AAudio stream only: when Oboe wraps it in a FilterAudioStream (rate or
+// format conversion), nothing keeps the wrapper alive, and close_device()
+// could free it while the thread was still inside it (SIGSEGV under
+// FilterAudioStream::onErrorAfterClose, Google Play, Dec 2026). Oboe offers no
+// way to join that thread, so the pair is parked well past the milliseconds it
+// needs. A closed stream holds no device and very little memory.
+// ---------------------------------------------------------------------------
+struct RetiredStream {
+    // Declared first so it is destroyed last: the stream points at it.
+    std::shared_ptr<OboeCallbackAdaptor>  adaptor;
+    std::shared_ptr<oboe::AudioStream>    stream;
+    std::chrono::steady_clock::time_point retired_at;
+};
+
+void retire_stream(std::shared_ptr<oboe::AudioStream> stream,
+                   std::shared_ptr<OboeCallbackAdaptor> adaptor) {
+    constexpr auto kKeepAlive = std::chrono::seconds(30);
+    // Leaked on purpose: it must outlive the manager and static destructors.
+    static auto* mutex = new std::mutex();
+    static auto* retired = new std::vector<RetiredStream>();
+
+    const auto now = std::chrono::steady_clock::now();
+    std::lock_guard<std::mutex> lock(*mutex);
+    retired->erase(std::remove_if(retired->begin(), retired->end(),
+                                  [&](const RetiredStream& entry) {
+                                      return now - entry.retired_at > kKeepAlive;
+                                  }),
+                   retired->end());
+    retired->push_back({std::move(adaptor), std::move(stream), now});
+}
+
+// ---------------------------------------------------------------------------
 // AudioDeviceManager::Impl
 // ---------------------------------------------------------------------------
 struct AudioDeviceManager::Impl {
     std::shared_ptr<oboe::AudioStream>   stream;
-    std::unique_ptr<OboeCallbackAdaptor> adaptor;
+    std::shared_ptr<OboeCallbackAdaptor> adaptor;
 
     int         sample_rate = 0;
     int         buffer_size = 0;
@@ -228,7 +271,7 @@ Result<void> AudioDeviceManager::open_device(const DeviceOpenRequest& request,
     // ready for the first attempt.
     impl_->want_stream.store(true, std::memory_order_relaxed);
 
-    impl_->adaptor = std::make_unique<OboeCallbackAdaptor>(callback);
+    impl_->adaptor = std::make_shared<OboeCallbackAdaptor>(callback);
 
     oboe::AudioStreamBuilder builder;
 
@@ -285,8 +328,8 @@ Result<void> AudioDeviceManager::open_device(const DeviceOpenRequest& request,
         ->setChannelCount(kOutputChannels)
         ->setUsage(oboe::Usage::Media)
         ->setContentType(oboe::ContentType::Music)
-        ->setDataCallback(impl_->adaptor.get())
-        ->setErrorCallback(impl_->adaptor.get());
+        ->setDataCallback(impl_->adaptor)
+        ->setErrorCallback(impl_->adaptor);
 
     // Honor an explicit sample-rate request (the engine re-parses the session
     // to the actual rate afterwards either way); otherwise take the device's
@@ -335,8 +378,8 @@ Result<void> AudioDeviceManager::open_device(const DeviceOpenRequest& request,
         impl_->last_error =
             std::string("oboe requestStart failed: ") + oboe::convertToText(start_result);
         impl_->stream->close();
-        impl_->stream.reset();
-        impl_->adaptor.reset();
+        retire_stream(std::exchange(impl_->stream, nullptr),
+                      std::exchange(impl_->adaptor, nullptr));
         return Result<void>::err(impl_->last_error);
     }
 
@@ -371,9 +414,10 @@ Result<void> AudioDeviceManager::close_device() {
     if (impl_->stream) {
         impl_->stream->stop();
         impl_->stream->close();
-        impl_->stream.reset();
+        // Not freed here: Oboe's error thread may still be inside it.
+        retire_stream(std::exchange(impl_->stream, nullptr),
+                      std::exchange(impl_->adaptor, nullptr));
     }
-    // The stream is fully torn down before the adaptor it points at dies.
     impl_->adaptor.reset();
     impl_->open_device_id.clear();
     impl_->want_stream.store(false, std::memory_order_relaxed);

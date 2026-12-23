@@ -111,6 +111,7 @@ pub(crate) use template_catalog::import_template_into_catalog;
 mod song_reorder;
 mod song_structure;
 mod structure_guard;
+pub mod command_guard;
 pub mod reference_guard;
 mod song_info;
 mod tempo_automation;

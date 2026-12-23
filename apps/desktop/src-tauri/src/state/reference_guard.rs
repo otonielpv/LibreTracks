@@ -266,7 +266,7 @@ pub fn gate<R: tauri::Runtime>(
                 .reject(blocked_command_error(&command).to_string());
             return true;
         }
-        inner(invoke)
+        super::command_guard::run(&command, invoke, &inner)
     }
 }
 

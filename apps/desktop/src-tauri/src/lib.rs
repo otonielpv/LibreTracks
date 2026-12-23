@@ -300,6 +300,9 @@ pub fn run() {
             // Letra en proyección (plan lyrics-sync): worker de envío y
             // ajustes de lyrics.json.
             lyrics::initialize(app.handle());
+            // Android: los comandos que llegaron antes esperaban a este punto.
+            // Va antes de abrir el audio, que tarda segundos.
+            state::command_guard::mark_startup_ready();
             {
                 // Cambio de tono preparado: cuando la cola termina, el motor
                 // recibe las pistas con el audio recién preparado. La canción
