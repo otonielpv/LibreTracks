@@ -104,6 +104,14 @@ describe("matching a sheet to the song's markers", () => {
     expect(sections(sheet("Pre-coro"), ["Puente"])).toEqual([null]);
   });
 
+  it("an interlude and an instrumental are not crossed when the sheet has both", () => {
+    const doc = sheet("Verso", "Interludio", "Coro", "Instrumental");
+    expect(sections(doc, ["Verso", "Instrumental", "Coro", "Interludio"])).toEqual([0, 3, 2, 1]);
+    expect(sections(doc, ["Interludio", "Interludio", "Instrumental", "Interludio"])).toEqual([1, 1, 3, 1]);
+    // Still the same part when the sheet only has the other name.
+    expect(sections(sheet("Verso", "Instrumental"), ["Interludio", "Instrumental"])).toEqual([1, 1]);
+  });
+
   it("C10: an early choice does not drag the rest, the bridge always gets its section", () => {
     // After the bridge the song plays a chorus: the closest one written before
     // where the reading stands is "Coro final" (going back to it is the

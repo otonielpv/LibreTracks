@@ -74,20 +74,34 @@ const NONE_LYRICLESS_COST = 2.5;
 /** A sung section without a section is a hole in the lyrics. */
 const NONE_MISSING_COST = 20;
 
-type Meaning = { family: string | null; number: number | null; lyricless: boolean };
+type Meaning = { kind: string | null; family: string | null; number: number | null; lyricless: boolean };
 
 /** What a marker names: its kind, or for a custom marker ("Coro 2", "Puente")
  * what its name says as a header. A name like "C" or "A2" means nothing. */
 function markerMeaning(marker: SectionMarkerSummary): Meaning {
   const kind = marker.kind && marker.kind !== "custom" ? marker.kind : null;
   if (kind) {
-    return { family: sectionFamily(kind), number: marker.variant ?? null, lyricless: isLyricless(kind) };
+    return { kind, family: sectionFamily(kind), number: marker.variant ?? null, lyricless: isLyricless(kind) };
   }
   const header = parseSectionHeader(marker.name);
   return {
+    kind: header?.kind ?? null,
     family: sectionFamily(header?.kind),
     number: header?.number ?? marker.variant ?? null,
     lyricless: isLyricless(header?.kind),
+  };
+}
+
+/** Whether a section can be the part a marker names. The family joins names of
+ * the same part ("Interludio" plays the sheet's "Instrumental"), but only while
+ * the sheet has none of the marker's own kind: with both written, they are two
+ * parts and must not be crossed. */
+function partMatcher(doc: ChartDoc) {
+  const kinds = new Set<string | null>(doc.sections.map((section) => section.kind));
+  return (meaning: Meaning, section: number) => {
+    const { kind } = doc.sections[section];
+    if (!meaning.family) return false;
+    return kinds.has(meaning.kind) ? kind === meaning.kind : sectionFamily(kind) === meaning.family;
   };
 }
 
@@ -138,6 +152,7 @@ export function resolveSourceSequence(doc: ChartDoc, labels: readonly string[]):
  */
 function alignWithSequence(meanings: readonly Meaning[], sequence: ReadonlyArray<number | null>, doc: ChartDoc) {
   const GAP = -1;
+  const isPart = partMatcher(doc);
   const rows = meanings.length;
   const columns = sequence.length;
   const score = (row: number, column: number): number | null => {
@@ -145,7 +160,7 @@ function alignWithSequence(meanings: readonly Meaning[], sequence: ReadonlyArray
     const section = sequence[column];
     if (!meaning.family || section === null) return null;
     const target = doc.sections[section];
-    if (sectionFamily(target.kind) !== meaning.family || !numbersAgree(meaning.number, target.number)) return null;
+    if (!isPart(meaning, section) || !numbersAgree(meaning.number, target.number)) return null;
     return meaning.number !== null && meaning.number === target.number ? 3 : 2;
   };
   const table: number[][] = Array.from({ length: rows + 1 }, (_, row) =>
@@ -212,34 +227,38 @@ export function matchChartToMarkers(
   const pinned = sequence ? alignWithSequence(meanings, sequence, doc) : new Map<number, number>();
 
   const families = doc.sections.map((section) => sectionFamily(section.kind));
-  // countBefore[family][i] = sections of that family in [0, i).
-  const countBefore = new Map<string, number[]>();
-  for (const family of new Set(families)) {
-    if (!family) continue;
-    const counts = [0];
-    families.forEach((candidate, index) => counts.push(counts[index] + (candidate === family ? 1 : 0)));
-    countBefore.set(family, counts);
-  }
-  const between = (family: string, from: number, to: number) => {
-    const counts = countBefore.get(family);
-    return counts ? counts[Math.max(0, to)] - counts[Math.max(0, from)] : 0;
-  };
-  /** Cost of reading `section` when the last section read is `position`. */
-  const transition = (position: number, section: number) => {
-    const family = families[section];
-    if (!family) return position < section ? 0 : BACK_COST;
-    if (section > position) return SKIP_COST * between(family, position + 1, section);
+  const isPart = partMatcher(doc);
+  // countBefore[marker][i] = sections that can be that marker's part in [0, i).
+  const countCache = new Map<string, number[]>();
+  const countBefore = meanings.map((meaning) => {
+    const key = `${meaning.kind}/${meaning.family}`;
+    let counts = countCache.get(key);
+    if (!counts) {
+      counts = [0];
+      for (let index = 0; index < sectionCount; index += 1) {
+        counts.push(counts[index] + (isPart(meaning, index) ? 1 : 0));
+      }
+      countCache.set(key, counts);
+    }
+    return counts;
+  });
+  const between = (markerIndex: number, from: number, to: number) =>
+    countBefore[markerIndex][Math.max(0, to)] - countBefore[markerIndex][Math.max(0, from)];
+  /** Cost of the marker reading `section` when the last section read is `position`. */
+  const transition = (markerIndex: number, position: number, section: number) => {
+    if (!isPart(meanings[markerIndex], section)) return position < section ? 0 : BACK_COST;
+    if (section > position) return SKIP_COST * between(markerIndex, position + 1, section);
     // Two markers of the same part in a row (Coro, Coro) are most often the
     // same section sung again: cheaper than going back, still dearer than
     // reading on to a section written next.
     if (section === position) return STAY_COST;
-    const ahead = between(family, position + 1, families.length) > 0 ? BACK_WITH_AHEAD_COST : 0;
-    return BACK_COST + ahead + BACK_SKIP_COST * between(family, section + 1, position + 1);
+    const ahead = between(markerIndex, position + 1, sectionCount) > 0 ? BACK_WITH_AHEAD_COST : 0;
+    return BACK_COST + ahead + BACK_SKIP_COST * between(markerIndex, section + 1, position + 1);
   };
   const emission = (markerIndex: number, section: number): number => {
     const meaning = meanings[markerIndex];
     const target = doc.sections[section];
-    if (!meaning.family || families[section] !== meaning.family) return Infinity;
+    if (!isPart(meaning, section)) return Infinity;
     let cost = 0;
     if (meaning.number !== null && target.number !== null) {
       cost += meaning.number === target.number ? NUMBER_BONUS : NUMBER_PENALTY;
@@ -277,7 +296,7 @@ export function matchChartToMarkers(
       for (const choice of choices) {
         const to = choice.section === null ? state : choice.section + 1;
         const cost =
-          best[state] + choice.cost + (choice.section === null ? 0 : transition(position, choice.section));
+          best[state] + choice.cost + (choice.section === null ? 0 : transition(markerIndex, position, choice.section));
         // Strictly better only: ties keep the earliest state and section.
         if (cost < next[to]) {
           next[to] = cost;
@@ -313,9 +332,9 @@ export function matchChartToMarkers(
       const item = describe(marker, section, meaning, {
         locked: locked.has(marker.id),
         pinned: pinned.has(index),
-        transition: section === null ? 0 : transition(position, section),
+        transition: section === null ? 0 : transition(index, position, section),
         target: section === null ? null : doc.sections[section].number,
-        alternatives: section === null || !families[section] ? 0 : between(families[section]!, 0, families.length),
+        alternatives: section === null ? 0 : between(index, 0, sectionCount),
       });
       if (section !== null) position = section;
       return item;
