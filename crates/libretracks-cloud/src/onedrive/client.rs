@@ -85,15 +85,20 @@ impl OneDriveClient {
         &self,
         folder: RemoteFolder,
         remote_name: &str,
+        replace: Option<&str>,
     ) -> Result<String, CloudError> {
-        let body = serde_json::json!({
+        let (url, conflict) = match replace {
+            Some(id) => (item_url(&self.base, id, Some("createUploadSession")), "replace"),
             // Keep both, like Drive does: exporting the same set twice must
             // never silently replace the copy a second device relies on.
-            "item": { "@microsoft.graph.conflictBehavior": "rename" }
+            None => (create_session_url(&self.base, folder, remote_name), "rename"),
+        };
+        let body = serde_json::json!({
+            "item": { "@microsoft.graph.conflictBehavior": conflict }
         });
         let response = self
             .http
-            .post(create_session_url(&self.base, folder, remote_name))
+            .post(url)
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .json(&body)
             .send()
@@ -101,6 +106,27 @@ impl OneDriveClient {
             .map_err(net)?;
         let session: UploadSession = transfer::parse(PROVIDER, response).await?;
         Ok(session.upload_url)
+    }
+
+    /// Give an updated file its new name (the tempo or key in it may have
+    /// changed). The content is already safe, so a name that is taken keeps the
+    /// old one instead of failing the upload.
+    async fn rename(&self, file: RemoteFile, name: &str) -> Result<RemoteFile, CloudError> {
+        if file.name == name {
+            return Ok(file);
+        }
+        let response = self
+            .http
+            .patch(item_url(&self.base, &file.id, None))
+            .header(reqwest::header::AUTHORIZATION, self.auth().await?)
+            .json(&serde_json::json!({ "name": name }))
+            .send()
+            .await
+            .map_err(net)?;
+        Ok(match response.status().is_success() {
+            true => RemoteFile { name: name.to_string(), ..file },
+            false => file,
+        })
     }
 
     /// Where the server stands on an upload session, after a failure.
@@ -185,6 +211,7 @@ impl CloudStorage for OneDriveClient {
         folder: RemoteFolder,
         local_path: &Path,
         remote_name: &str,
+        replace: Option<&str>,
         progress: &ProgressFn,
         cancelled: &CancelFn,
     ) -> Result<RemoteFile, CloudError> {
@@ -207,8 +234,9 @@ impl CloudStorage for OneDriveClient {
             _ => {}
         }
 
+        let remote_name = transfer::portable_name(remote_name);
         let upload_url = self
-            .create_upload_session(folder, &transfer::portable_name(remote_name))
+            .create_upload_session(folder, &remote_name, replace)
             .await?;
         let mut pacer = UploadPacer::new(CHUNKS);
         let mut offset: u64 = 0;
@@ -253,9 +281,13 @@ impl CloudStorage for OneDriveClient {
                     200 | 201 => {
                         progress(total, total);
                         let item: DriveItem = transfer::parse(PROVIDER, response).await?;
-                        return item.into_remote_file().ok_or_else(|| {
+                        let file = item.into_remote_file().ok_or_else(|| {
                             CloudError::Network("OneDrive confirmed the upload as a folder".into())
-                        });
+                        })?;
+                        return match replace {
+                            Some(_) => self.rename(file, &remote_name).await,
+                            None => Ok(file),
+                        };
                     }
                     // 416: the range overlaps what the server already has,
                     // typically after a reply was lost. Ask and realign.
@@ -697,7 +729,7 @@ mod tests {
         let mut client = OneDriveClient::new(Box::new(FixedToken)).unwrap();
         client.base = base;
         let uploaded = client
-            .upload(RemoteFolder::Sessions, &local.0, "Set.ltset", &|_, _| {}, &|| false)
+            .upload(RemoteFolder::Sessions, &local.0, "Set.ltset", None, &|_, _| {}, &|| false)
             .await
             .unwrap();
 
@@ -710,6 +742,33 @@ mod tests {
             !*saw_auth_on_upload.lock().unwrap(),
             "the bearer token was sent to the pre-authenticated upload URL"
         );
+    }
+
+    #[tokio::test]
+    async fn replacing_uploads_to_the_item_and_gives_it_the_new_name() {
+        let (local, _) = test_server::sample_file(1000);
+        let base = test_server::serve(|req, base| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", t) if t.starts_with("/me/drive?") => {
+                Response::json(200, r#"{"quota":{"used":0,"total":1099511627776}}"#)
+            }
+            ("POST", "/me/drive/items/old/createUploadSession") => {
+                assert!(String::from_utf8_lossy(&req.body).contains("replace"));
+                Response::json(200, format!(r#"{{"uploadUrl":"{base}/upload/abc"}}"#))
+            }
+            ("PUT", "/upload/abc") => {
+                Response::json(200, r#"{"id":"old","name":"Song [70bpm].ltpkg","size":1000}"#)
+            }
+            ("PATCH", "/me/drive/items/old") => Response::json(200, "{}"),
+            _ => Response::json(404, "{}"),
+        })
+        .await;
+        let mut client = OneDriveClient::new(Box::new(FixedToken)).unwrap();
+        client.base = base;
+        let done = client
+            .upload(RemoteFolder::Songs, &local.0, "Song [72bpm].ltpkg", Some("old"), &|_, _| {}, &|| false)
+            .await
+            .unwrap();
+        assert_eq!((done.id.as_str(), done.name.as_str()), ("old", "Song [72bpm].ltpkg"));
     }
 
     /// A brand-new account: the quota is refused until the app folder exists.

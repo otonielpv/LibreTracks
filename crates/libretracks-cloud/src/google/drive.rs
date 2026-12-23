@@ -203,13 +203,23 @@ impl DriveClient {
         &self,
         folder_id: &str,
         remote_name: &str,
+        replace: Option<&str>,
         total: u64,
     ) -> Result<String, CloudError> {
-        let body = serde_json::json!({ "name": remote_name, "parents": [folder_id] });
+        // An update keeps the file's id and folder (Drive refuses `parents`
+        // there) and stores the old content as a previous version.
+        let (request, body) = match replace {
+            Some(id) => (
+                self.http.patch(format!("{}/{id}", self.upload_url())),
+                serde_json::json!({ "name": remote_name }),
+            ),
+            None => (
+                self.http.post(self.upload_url()),
+                serde_json::json!({ "name": remote_name, "parents": [folder_id] }),
+            ),
+        };
 
-        let response = self
-            .http
-            .post(self.upload_url())
+        let response = request
             .header(reqwest::header::AUTHORIZATION, self.auth().await?)
             .header("X-Upload-Content-Length", total.to_string())
             .query(&[("uploadType", "resumable")])
@@ -307,6 +317,7 @@ impl CloudStorage for DriveClient {
         folder: RemoteFolder,
         local_path: &Path,
         remote_name: &str,
+        replace: Option<&str>,
         progress: &ProgressFn,
         cancelled: &CancelFn,
     ) -> Result<RemoteFile, CloudError> {
@@ -327,7 +338,9 @@ impl CloudStorage for DriveClient {
         }
 
         let folder_id = self.folder_id(folder).await?;
-        let session_uri = self.begin_upload(&folder_id, remote_name, total).await?;
+        let session_uri = self
+            .begin_upload(&folder_id, remote_name, replace, total)
+            .await?;
 
         let mut offset: u64 = 0;
         let mut pacer = UploadPacer::new(CHUNKS);
@@ -426,6 +439,22 @@ impl CloudStorage for DriveClient {
             .await
             .map_err(net)?;
 
+        if response.status().is_success() {
+            Ok(())
+        } else {
+            Err(transfer::provider_error(PROVIDER, response).await)
+        }
+    }
+
+    async fn trash(&self, file_id: &str) -> Result<(), CloudError> {
+        let response = self
+            .http
+            .patch(format!("{}/{file_id}", self.files_url()))
+            .header(reqwest::header::AUTHORIZATION, self.auth().await?)
+            .json(&serde_json::json!({ "trashed": true }))
+            .send()
+            .await
+            .map_err(net)?;
         if response.status().is_success() {
             Ok(())
         } else {
@@ -672,5 +701,48 @@ mod tests {
         let files = client_at(base).await.list(RemoteFolder::Songs).await.unwrap();
         let ids: Vec<&str> = files.iter().map(|f| f.id.as_str()).collect();
         assert_eq!(ids, ["a", "b"]);
+    }
+
+    /// Updating keeps the id: a PATCH to that file, never a second one.
+    #[tokio::test]
+    async fn replacing_updates_the_same_file_and_a_plain_upload_makes_a_new_one() {
+        let (local, _) = test_server::sample_file(1000);
+        let base = test_server::serve(|req, base| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", t) if is_folder_search(t) => Response::json(200, r#"{"files":[{"id":"folder"}]}"#),
+            ("GET", t) if t.starts_with("/drive/v3/about") => {
+                Response::json(200, r#"{"storageQuota":{"usage":"0"}}"#)
+            }
+            ("PATCH", t) if t.starts_with("/upload/drive/v3/files/old?") => {
+                let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                assert_eq!(body, serde_json::json!({ "name": "Song.ltpkg" }));
+                Response::with_headers(200, "", &[("Location", &format!("{base}/session/old"))])
+            }
+            ("POST", t) if t.starts_with("/upload/drive/v3/files?") => {
+                Response::with_headers(200, "", &[("Location", &format!("{base}/session/new"))])
+            }
+            ("PUT", t) if t.starts_with("/session/") => {
+                Response::json(200, format!(r#"{{"id":"{}"}}"#, t.trim_start_matches("/session/")))
+            }
+            _ => Response::json(404, "{}"),
+        })
+        .await;
+        let client = client_at(base).await;
+        for (replace, id) in [(Some("old"), "old"), (None, "new")] {
+            let done = client
+                .upload(RemoteFolder::Songs, &local.0, "Song.ltpkg", replace, &|_, _| {}, &|| false)
+                .await
+                .unwrap();
+            assert_eq!(done.id, id);
+        }
+    }
+
+    #[tokio::test]
+    async fn trashing_never_deletes_for_good() {
+        let base = test_server::serve(|req, _| match (req.method.as_str(), req.target.as_str()) {
+            ("PATCH", "/drive/v3/files/x") if req.body == br#"{"trashed":true}"# => Response::json(200, "{}"),
+            _ => Response::json(500, "{}"),
+        })
+        .await;
+        client_at(base).await.trash("x").await.unwrap();
     }
 }

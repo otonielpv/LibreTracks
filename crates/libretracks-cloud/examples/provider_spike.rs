@@ -160,7 +160,7 @@ async fn upload(
     println!("SHA-256 local: {}", sha256_of(path)?);
     let started = std::time::Instant::now();
     let uploaded = storage
-        .upload(RemoteFolder::Sessions, path, name, &print_progress, &|| false)
+        .upload(RemoteFolder::Sessions, path, name, None, &print_progress, &|| false)
         .await?;
     println!(
         "\nSubido como {} (id {}) en {:.1} s",

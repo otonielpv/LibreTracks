@@ -181,7 +181,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         println!("Subiendo {} a LibreTracks/{}...", temp.display(), folder.folder_name());
 
         let uploaded = drive
-            .upload(folder, &temp, "spike-prueba.ltset", &|done, total| {
+            .upload(folder, &temp, "spike-prueba.ltset", None, &|done, total| {
                 if total > 0 {
                     print!("\r  {}%   ", done * 100 / total);
                     let _ = std::io::stdout().flush();

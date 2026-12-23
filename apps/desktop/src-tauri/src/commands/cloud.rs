@@ -590,7 +590,7 @@ pub async fn cloud_upload(
     let transfer = TransferGuard::begin()?;
     let handle = app.clone();
     let uploaded = storage(&app, &provider)?
-        .upload(folder, &path, &name, &move |done, total| {
+        .upload(folder, &path, &name, None, &move |done, total| {
             emit_progress(&handle, done, total)
         }, &move || transfer.is_cancelled())
         .await

@@ -131,13 +131,19 @@ impl DropboxClient {
         session_id: &str,
         total: u64,
         path: &str,
+        replace: Option<&str>,
     ) -> Result<reqwest::Response, CloudError> {
-        let arg = json!({
-            "cursor": { "session_id": session_id, "offset": total },
+        let commit = match replace {
+            // An id is a valid path here, and "overwrite" keeps it.
+            Some(id) => json!({ "path": id, "mode": "overwrite", "autorename": false, "mute": true }),
             // "add" + autorename keeps both copies, as Drive and OneDrive do:
             // exporting the same set twice never replaces the one a second
             // device relies on.
-            "commit": { "path": path, "mode": "add", "autorename": true, "mute": true },
+            None => json!({ "path": path, "mode": "add", "autorename": true, "mute": true }),
+        };
+        let arg = json!({
+            "cursor": { "session_id": session_id, "offset": total },
+            "commit": commit,
         });
         self.content_request("files/upload_session/finish", &arg)
             .await?
@@ -208,6 +214,7 @@ impl CloudStorage for DropboxClient {
         folder: RemoteFolder,
         local_path: &Path,
         remote_name: &str,
+        replace: Option<&str>,
         progress: &ProgressFn,
         cancelled: &CancelFn,
     ) -> Result<RemoteFile, CloudError> {
@@ -303,12 +310,27 @@ impl CloudStorage for DropboxClient {
             transfer::wait_before_retry(failures, cancelled).await?;
         }
 
-        let response = self.finish_session(&session_id, total, &path).await?;
+        let response = self.finish_session(&session_id, total, &path, replace).await?;
         let entry: Entry = transfer::parse(PROVIDER, response).await?;
         progress(total, total);
-        entry
+        let mut file = entry
             .into_remote_file()
-            .ok_or_else(|| CloudError::Network("Dropbox confirmed the upload as a folder".into()))
+            .ok_or_else(|| CloudError::Network("Dropbox confirmed the upload as a folder".into()))?;
+        let name = transfer::portable_name(remote_name);
+        if replace.is_some() && file.name != name {
+            // The tempo or key in the name may have changed. The content is
+            // already safe, so a name that is taken keeps the old one.
+            let moved = self
+                .rpc(
+                    "files/move_v2",
+                    &json!({ "from_path": file.id, "to_path": path, "autorename": false }),
+                )
+                .await?;
+            if moved.status().is_success() {
+                file.name = name;
+            }
+        }
+        Ok(file)
     }
 
     async fn download(
@@ -693,7 +715,7 @@ mod tests {
         client.api = format!("{base}/api");
         client.content = format!("{base}/content");
         let uploaded = client
-            .upload(RemoteFolder::Sessions, &local.0, "Domingo.ltset", &|_, _| {}, &|| false)
+            .upload(RemoteFolder::Sessions, &local.0, "Domingo.ltset", None, &|_, _| {}, &|| false)
             .await
             .unwrap();
 
@@ -703,5 +725,45 @@ mod tests {
         let stored = stored.lock().unwrap();
         assert_eq!(stored.len(), original.len());
         assert_eq!(Sha256::digest(&*stored), Sha256::digest(&original));
+    }
+
+    #[tokio::test]
+    async fn replacing_overwrites_by_id_and_gives_it_the_new_name() {
+        let (local, _) = test_server::sample_file(1000);
+        let base = test_server::serve(|req, _| {
+            let arg: serde_json::Value = req
+                .headers
+                .get("dropbox-api-arg")
+                .map(|a| serde_json::from_str(a).unwrap())
+                .unwrap_or(serde_json::Value::Null);
+            match req.target.as_str() {
+                "/api/users/get_space_usage" => Response::json(
+                    200,
+                    r#"{"used":0,"allocation":{".tag":"individual","allocated":2147483648}}"#,
+                ),
+                "/content/files/upload_session/start" => Response::json(200, r#"{"session_id":"s1"}"#),
+                "/content/files/upload_session/append_v2" => Response::json(200, "null"),
+                "/content/files/upload_session/finish" => {
+                    assert_eq!(arg["commit"]["path"], "id:old");
+                    assert_eq!(arg["commit"]["mode"], "overwrite");
+                    Response::json(200, r#"{"name":"Song [70bpm].ltpkg","id":"id:old","size":1000}"#)
+                }
+                "/api/files/move_v2" => {
+                    let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    assert_eq!(body["to_path"], "/Songs/Song [72bpm].ltpkg");
+                    Response::json(200, "{}")
+                }
+                _ => Response::json(404, "{}"),
+            }
+        })
+        .await;
+        let mut client = DropboxClient::new(Box::new(FixedToken)).unwrap();
+        client.api = format!("{base}/api");
+        client.content = format!("{base}/content");
+        let done = client
+            .upload(RemoteFolder::Songs, &local.0, "Song [72bpm].ltpkg", Some("id:old"), &|_, _| {}, &|| false)
+            .await
+            .unwrap();
+        assert_eq!((done.id.as_str(), done.name.as_str()), ("id:old", "Song [72bpm].ltpkg"));
     }
 }

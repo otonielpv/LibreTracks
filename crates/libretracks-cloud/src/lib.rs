@@ -230,11 +230,17 @@ pub trait CloudStorage: Send + Sync {
     /// Resumability is not optional here: the files are `.ltset` packages that
     /// routinely reach a gigabyte, and the common case is a phone on mobile
     /// data. An upload that cannot resume is an upload that never finishes.
+    ///
+    /// `replace` is the id of a file to update in place: same id, new content
+    /// and `remote_name`. `None` always makes a new file, even next to one with
+    /// the same name, so an ordinary export never overwrites a copy that
+    /// another device relies on.
     async fn upload(
         &self,
         folder: RemoteFolder,
         local_path: &Path,
         remote_name: &str,
+        replace: Option<&str>,
         progress: &ProgressFn,
         cancelled: &CancelFn,
     ) -> Result<RemoteFile, CloudError>;
@@ -248,6 +254,13 @@ pub trait CloudStorage: Send + Sync {
     ) -> Result<(), CloudError>;
 
     async fn delete(&self, file_id: &str) -> Result<(), CloudError>;
+
+    /// Remove a file so that the user can still get it back from the provider's
+    /// own website. OneDrive and Dropbox already delete that way; Drive's
+    /// delete is final, so it overrides this.
+    async fn trash(&self, file_id: &str) -> Result<(), CloudError> {
+        self.delete(file_id).await
+    }
 }
 
 #[cfg(test)]
