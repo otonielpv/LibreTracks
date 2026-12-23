@@ -79,10 +79,10 @@ export function loadStoreStats(): Promise<StoreStats> {
   return pending;
 }
 
-/** Reviews worth quoting: 4 stars or more, the page's language first, then the longest. */
+/** Reviews to quote: 4 stars or more with any text, the page's language first, then the longest. */
 export function pickQuotes(reviews: StoreReview[], lang: string, limit: number): StoreReview[] {
   const language = lang === "pt" ? "es" : lang;
-  const good = reviews.filter((review) => review.rating >= 4 && review.text.trim().length >= 20);
+  const good = reviews.filter((review) => review.rating >= 4 && review.text.trim().length > 0);
   const score = (review: StoreReview) =>
     (review.language === language ? 1000 : 0) + Math.min(review.text.length, 400) + (review.title ? 40 : 0);
   const sorted = good.slice().sort((a, b) => score(b) - score(a));

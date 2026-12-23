@@ -14,19 +14,21 @@ import "../styles/store-proof.css";
 
 interface Props {
   lang: "en" | "es" | "pt";
-  /** How many review quotes to show. */
+  /** Cap on review quotes; by default every review that qualifies is shown. */
   quotes?: number;
   /** Inside a page that already has its own shell and band (the download page). */
   embedded?: boolean;
 }
 
-const { lang, quotes = 12, embedded = false } = Astro.props;
+const { lang, quotes = Infinity, embedded = false } = Astro.props;
 const stats = await loadStoreStats();
 const links = storeLinks(lang);
 const locale = lang === "es" ? "es-ES" : lang === "pt" ? "pt-BR" : "en-US";
 const number = new Intl.NumberFormat(locale, { useGrouping: "always" } as Intl.NumberFormatOptions);
 const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const countries = new Intl.DisplayNames([locale], { type: "region" });
+// Review dates are plain days (YYYY-MM-DD): format in UTC so they never shift.
+const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 const picked = pickQuotes(stats.reviews.items, lang, quotes);
 
 const L = (en: string, es: string, pt: string) => (lang === "es" ? es : lang === "pt" ? pt : en);
@@ -137,6 +139,7 @@ const starPercent = (value: number) => `${Math.max(0, Math.min(100, (value / 5) 
               <figcaption>
                 <span class="store-proof-author">{review.author ?? copy.playUser}</span>
                 <span class="store-proof-source">{source(review)}</span>
+                <time class="store-proof-source" datetime={review.date}>{day.format(new Date(review.date))}</time>
               </figcaption>
             </figure>
           </li>
