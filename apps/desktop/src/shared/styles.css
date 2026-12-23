@@ -13716,6 +13716,7 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   line-height: 1.25;
 }
 
+.lt-cloud-waiting,
 .lt-cloud-toast-rate {
   font-size: 0.72rem;
   color: rgb(var(--lt-c-d6e2e0, 214 226 224) / 0.55);

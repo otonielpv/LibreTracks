@@ -52,13 +52,39 @@ describe("selector de importar con varias cuentas", () => {
   });
 });
 
+describe("cola de transferencias", () => {
+  beforeEach(() => useCloudStore.getState().reset());
+
+  it("muestra la que se mueve, cuenta las que esperan y pasa a la siguiente desde cero", () => {
+    const { setTransferQueue, setTransferProgress } = useCloudStore.getState();
+    setTransferQueue({ active: { id: 1, name: "a.ltpkg", direction: "upload" }, waiting: 0 });
+    setTransferProgress(50, 100, Date.now());
+    // Otra se pone a la cola: la que se mueve no pierde su progreso.
+    setTransferQueue({ active: { id: 1, name: "a.ltpkg", direction: "upload" }, waiting: 1 });
+    expect(useCloudStore.getState().transfer).toMatchObject({ name: "a.ltpkg", percent: 50 });
+    expect(useCloudStore.getState().waitingTransfers).toBe(1);
+
+    useCloudStore.setState({ cancelling: true });
+    setTransferQueue({ active: { id: 2, name: "b.ltpkg", direction: "download" }, waiting: 0 });
+    expect(useCloudStore.getState().transfer).toMatchObject({
+      name: "b.ltpkg",
+      direction: "download",
+      percent: 0,
+    });
+    expect(useCloudStore.getState().cancelling).toBe(false);
+
+    setTransferQueue({ active: null, waiting: 0 });
+    expect(useCloudStore.getState().transfer).toBeNull();
+  });
+});
+
 describe("progreso de transferencia de nube", () => {
   beforeEach(() => {
     useCloudStore.getState().reset();
   });
 
   function startAt(atMs: number) {
-    const transfer = { ...newTransfer("set.ltset", "upload"), sampledAtMs: atMs };
+    const transfer = { ...newTransfer(1, "set.ltset", "upload"), sampledAtMs: atMs };
     useCloudStore.setState({ transfer });
   }
 

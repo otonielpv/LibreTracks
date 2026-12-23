@@ -17,9 +17,8 @@
 //! upload or download and knows exactly what happened, which is why there are
 //! no conflicts to resolve.
 
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -28,51 +27,16 @@ use tauri::{AppHandle, Emitter, Manager};
 use libretracks_cloud::token::{TokenManager, TokenStore};
 use libretracks_cloud::{CloudError, CloudProvider, CloudStorage, RemoteFolder};
 
+use super::cloud_queue::{Direction, QueueState, TransferQueue, Turn};
+
 const TRANSFER_PROGRESS_EVENT: &str = "cloud:transfer-progress";
 
-/// Exactly one foreground cloud transfer is allowed. The command that owns the
-/// token drops it on every success/error path; the cancel command only flips
-/// the token and never has to own or abort another async task directly.
-static ACTIVE_TRANSFER: OnceLock<Mutex<Option<Arc<AtomicBool>>>> = OnceLock::new();
+/// Who is moving and who waits (`QueueState`), on every change.
+const TRANSFER_QUEUE_EVENT: &str = "cloud:transfer-queue";
 
-fn active_transfer() -> &'static Mutex<Option<Arc<AtomicBool>>> {
-    ACTIVE_TRANSFER.get_or_init(|| Mutex::new(None))
-}
+static NEXT_STAGING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-struct TransferGuard {
-    cancelled: Arc<AtomicBool>,
-}
-
-impl TransferGuard {
-    fn begin() -> Result<Self, String> {
-        let mut active = active_transfer()
-            .lock()
-            .map_err(|_| "cloud transfer state is unavailable".to_string())?;
-        if active.is_some() {
-            return Err("another cloud transfer is already running".to_string());
-        }
-        let cancelled = Arc::new(AtomicBool::new(false));
-        *active = Some(Arc::clone(&cancelled));
-        Ok(Self { cancelled })
-    }
-
-    fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::Acquire)
-    }
-}
-
-impl Drop for TransferGuard {
-    fn drop(&mut self) {
-        if let Ok(mut active) = active_transfer().lock() {
-            if active
-                .as_ref()
-                .is_some_and(|token| Arc::ptr_eq(token, &self.cancelled))
-            {
-                *active = None;
-            }
-        }
-    }
-}
+static TRANSFERS: OnceLock<TransferQueue> = OnceLock::new();
 
 /// How long a sign-in may sit waiting for the browser.
 ///
@@ -241,13 +205,23 @@ fn emit_progress(app: &AppHandle, done: u64, total: u64) {
 /// The per-app cache directory is writable on every platform, and on Android
 /// the system may reclaim it under pressure, which is the right behaviour for
 /// files nobody keeps.
+///
+/// Each call gets a folder of its own: a package waiting for its turn must not
+/// be overwritten by another one with the same name.
 #[tauri::command]
 pub async fn cloud_staging_dir(app: AppHandle) -> Result<String, String> {
     let dir = app
         .path()
         .app_cache_dir()
         .map_err(|e| format!("no cache directory available: {e}"))?
-        .join("cloud-staging");
+        .join("cloud-staging")
+        .join(format!(
+            "{}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_nanos()),
+            NEXT_STAGING.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        ));
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("could not create the staging directory: {e}"))?;
     Ok(dir.to_string_lossy().into_owned())
@@ -275,11 +249,16 @@ pub async fn cloud_discard_staged(app: AppHandle, path: String) -> Result<(), St
         return Err("refusing to delete a file outside the staging directory".to_string());
     }
     match std::fs::remove_file(&target) {
-        Ok(()) => Ok(()),
+        Ok(()) => {}
         // Already gone is the desired end state.
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(format!("could not delete the staged package: {e}")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("could not delete the staged package: {e}")),
     }
+    // Its own folder too. `remove_dir` only ever removes an empty one.
+    if let Some(folder) = target.parent().filter(|folder| *folder != staging) {
+        let _ = std::fs::remove_dir(folder);
+    }
+    Ok(())
 }
 
 /// Every provider this app knows, in display order, with its state.
@@ -571,6 +550,20 @@ pub async fn cloud_list(
         .collect())
 }
 
+/// A transfer's turn in the line, telling the window what moves and what waits.
+async fn transfer_turn(app: &AppHandle, name: &str, direction: Direction) -> Turn {
+    let handle = app.clone();
+    let notify = Arc::new(move |state: QueueState| {
+        if let Err(error) = handle.emit(TRANSFER_QUEUE_EVENT, state) {
+            eprintln!("[libretracks-cloud] failed to emit the transfer queue: {error}");
+        }
+    });
+    TRANSFERS
+        .get_or_init(TransferQueue::new)
+        .turn(name, direction, notify)
+        .await
+}
+
 /// Upload a local package, routed to `Songs`, `Sessions` or `Templates` by its extension.
 #[tauri::command]
 pub async fn cloud_upload(
@@ -578,21 +571,36 @@ pub async fn cloud_upload(
     provider: String,
     local_path: String,
 ) -> Result<CloudFile, String> {
-    let path = PathBuf::from(&local_path);
-    let folder = RemoteFolder::for_path(&path)
+    upload_package(&app, &provider, &PathBuf::from(local_path), None).await
+}
+
+/// Upload a package after the transfers already in line. `replace` is the id
+/// of the file it updates in place; `None` makes a new one.
+pub(crate) async fn upload_package(
+    app: &AppHandle,
+    provider: &str,
+    path: &Path,
+    replace: Option<&str>,
+) -> Result<CloudFile, String> {
+    let folder = RemoteFolder::for_path(path)
         .ok_or_else(|| "only .ltpkg, .ltset and .lttemplate files can be uploaded".to_string())?;
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| "the file has no usable name".to_string())?
-        .to_string();
+        .ok_or_else(|| "the file has no usable name".to_string())?;
 
-    let transfer = TransferGuard::begin()?;
+    let turn = Arc::new(transfer_turn(app, name, Direction::Upload).await);
+    let cancelled = Arc::clone(&turn);
     let handle = app.clone();
-    let uploaded = storage(&app, &provider)?
-        .upload(folder, &path, &name, None, &move |done, total| {
-            emit_progress(&handle, done, total)
-        }, &move || transfer.is_cancelled())
+    let uploaded = storage(app, provider)?
+        .upload(
+            folder,
+            path,
+            name,
+            replace,
+            &move |done, total| emit_progress(&handle, done, total),
+            &move || cancelled.is_cancelled(),
+        )
         .await
         .map_err(describe)?;
 
@@ -604,7 +612,8 @@ pub async fn cloud_upload(
     })
 }
 
-/// Download a package into `dest_dir`, returning the local path it landed on.
+/// Download a package into `dest_dir`, after the transfers already in line,
+/// returning the local path it landed on.
 #[tauri::command]
 pub async fn cloud_download(
     app: AppHandle,
@@ -614,37 +623,42 @@ pub async fn cloud_download(
     dest_dir: String,
     size_bytes: Option<u64>,
 ) -> Result<String, String> {
-    let dest = PathBuf::from(dest_dir).join(&file_name);
+    // The name comes from the cloud, where it may hold a `/`: it must not be
+    // able to choose the folder.
+    let dest = PathBuf::from(dest_dir).join(libretracks_cloud::portable_name(&file_name));
+    let turn = Arc::new(transfer_turn(&app, &file_name, Direction::Download).await);
+    let cancelled = Arc::clone(&turn);
     // A set is often gigabytes: refuse up front rather than at 90% with the
     // OS's raw "No space left on device". The import that follows checks its
-    // own extraction against what is left after this.
+    // own extraction against what is left after this. Asked at its turn: the
+    // transfers before it used up space too.
     if let Some(size) = size_bytes.filter(|size| *size > 0) {
         libretracks_project::ensure_file_fits_volume(&dest, size)
             .and_then(|()| libretracks_project::ensure_free_space(&dest, size, 64 * 1024 * 1024))
             .map_err(|error| error.to_string())?;
     }
-    let transfer = TransferGuard::begin()?;
     let handle = app.clone();
     storage(&app, &provider)?
-        .download(&file_id, &dest, &move |done, total| {
-            emit_progress(&handle, done, total)
-        }, &move || transfer.is_cancelled())
+        .download(
+            &file_id,
+            &dest,
+            &move |done, total| emit_progress(&handle, done, total),
+            &move || cancelled.is_cancelled(),
+        )
         .await
         .map_err(describe)?;
     Ok(dest.to_string_lossy().into_owned())
 }
 
-/// Ask the active upload/download to abort. It is intentionally idempotent so
-/// a double-click or a completion racing the click is harmless.
+/// Ask the active upload/download to abort; the next in line starts. It is
+/// intentionally idempotent so a double-click or a completion racing the click
+/// is harmless: the id keeps a late click from stopping the next one in line.
 /// `async` keeps even this tiny mutex acquisition off the webview/main thread,
 /// matching the invariant enforced for every non-dialog command in this app.
 #[tauri::command(async)]
-pub fn cloud_cancel_transfer() -> Result<(), String> {
-    let active = active_transfer()
-        .lock()
-        .map_err(|_| "cloud transfer state is unavailable".to_string())?;
-    if let Some(cancelled) = active.as_ref() {
-        cancelled.store(true, Ordering::Release);
+pub fn cloud_cancel_transfer(transfer_id: u64) -> Result<(), String> {
+    if let Some(queue) = TRANSFERS.get() {
+        queue.cancel(transfer_id);
     }
     Ok(())
 }

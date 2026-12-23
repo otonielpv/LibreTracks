@@ -224,7 +224,7 @@ describe("varias cuentas", () => {
     });
     await finishExportWithChoice("Set.ltset", async () => {});
 
-    expect(upload).toHaveBeenCalledWith("/cache/cloud-staging/Set.ltset");
+    expect(upload).toHaveBeenCalledWith("/cache/cloud-staging/Set.ltset", expect.any(String));
     expect(providerAtUpload).toBe("onedrive");
   });
 });

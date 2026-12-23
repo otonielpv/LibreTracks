@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { listenToCloudTransferProgress } from "../desktopApi";
+import { listenToCloudTransferProgress, listenToCloudTransferQueue } from "../desktopApi";
 
 /** e.g. "12.4 MB/s". Bytes, not bits: the number matches the file size shown. */
 function formatRate(bytesPerSecond: number): string {
@@ -34,6 +34,7 @@ import { useCloudStore } from "./cloudStore";
 export function CloudToast() {
   const { t } = useTranslation();
   const transfer = useCloudStore((state) => state.transfer);
+  const waiting = useCloudStore((state) => state.waitingTransfers);
   const cancelling = useCloudStore((state) => state.cancelling);
   const error = useCloudStore((state) => state.error);
   const isPanelOpen = useCloudStore((state) => state.isPanelOpen);
@@ -47,22 +48,25 @@ export function CloudToast() {
   }, []);
 
   useEffect(() => {
-    let unlisten: (() => void) | null = null;
+    let unlisten: (() => void)[] = [];
     let cancelled = false;
-    listenToCloudTransferProgress((progress) => {
-      useCloudStore
-        .getState()
-        .setTransferProgress(
-          progress.doneBytes,
-          progress.totalBytes,
-          progress.emittedAtUnixMs,
-        );
-    })
-      .then((off) => {
+    Promise.all([
+      listenToCloudTransferQueue((queue) => useCloudStore.getState().setTransferQueue(queue)),
+      listenToCloudTransferProgress((progress) => {
+        useCloudStore
+          .getState()
+          .setTransferProgress(
+            progress.doneBytes,
+            progress.totalBytes,
+            progress.emittedAtUnixMs,
+          );
+      }),
+    ])
+      .then((offs) => {
         if (cancelled) {
-          off();
+          offs.forEach((off) => off());
         } else {
-          unlisten = off;
+          unlisten = offs;
         }
       })
       // Swallowed on purpose. This component is mounted for the whole app life,
@@ -73,7 +77,7 @@ export function CloudToast() {
       .catch(() => {});
     return () => {
       cancelled = true;
-      unlisten?.();
+      unlisten.forEach((off) => off());
     };
   }, []);
 
@@ -124,6 +128,11 @@ export function CloudToast() {
                     {transfer.etaSeconds !== null
                       ? ` · ${formatEta(transfer.etaSeconds)}`
                       : ""}
+                  </span>
+                ) : null}
+                {waiting > 0 ? (
+                  <span className="lt-cloud-waiting">
+                    {t("transport.cloud.waiting", { count: waiting })}
                   </span>
                 ) : null}
               </span>

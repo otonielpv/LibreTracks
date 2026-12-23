@@ -37,6 +37,7 @@ pub mod token;
 #[cfg(test)]
 use libretracks_test_http as test_server;
 pub(crate) mod transfer;
+pub use transfer::portable_name;
 
 use std::path::Path;
 

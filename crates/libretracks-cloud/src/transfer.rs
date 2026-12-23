@@ -345,7 +345,7 @@ pub(crate) fn retry_delay(attempt: u32) -> Duration {
 /// fine; one exported on macOS or Android may carry a `:` (a song title with a
 /// time in it), and refusing the whole upload over that would be absurd.
 /// Dropbox refuses a subset of the same set, so one rule serves both.
-pub(crate) fn portable_name(name: &str) -> String {
+pub fn portable_name(name: &str) -> String {
     let replaced: String = name
         .chars()
         .map(|c| match c {

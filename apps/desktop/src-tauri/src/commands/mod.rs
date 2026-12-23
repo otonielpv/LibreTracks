@@ -3,6 +3,7 @@ pub mod charts;
 pub mod collect_files;
 pub mod covers;
 pub mod cloud;
+pub mod cloud_queue;
 pub mod demo;
 pub mod engine_v2;
 pub mod cue_community;

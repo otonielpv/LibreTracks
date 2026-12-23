@@ -572,6 +572,8 @@
       "sessions": "Sessions",
       "templates": "Templates",
       "cancelling": "Cancelling…",
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
       "transferring": "{{name}} — {{percent}}%",
       "quotaHint": "Google shares this space with Gmail and Photos, so not all of it is available to LibreTracks.",
       "quotaUnlimited": "{{used}} used; unlimited account",

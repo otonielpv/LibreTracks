@@ -15,7 +15,6 @@ import { connectionType, shouldConfirmCloudDownload } from "../video/videoImport
 import {
   isCloudTarget,
   isCloudTransferCancellation,
-  newTransfer,
   useCloudStore,
   type ProviderFile,
   type StorageChoice,
@@ -108,10 +107,6 @@ function cloudErrorMessage(error: unknown): string {
 async function stageFromCloud(file: ProviderFile): Promise<string> {
   const store = useCloudStore.getState();
   const stagingDir = await getCloudStagingDir();
-  useCloudStore.setState({
-    transfer: newTransfer(file.name, "download"),
-    cancelling: false,
-  });
   try {
     // From the account the file came from, whatever the panel is showing.
     const path = await downloadFromCloud(
@@ -124,7 +119,6 @@ async function stageFromCloud(file: ProviderFile): Promise<string> {
     recordProductEvent("feature_cloud");
     return path;
   } finally {
-    useCloudStore.setState({ transfer: null, cancelling: false });
     void store.refreshQuota();
   }
 }
@@ -302,7 +296,7 @@ export async function finishExportWithChoice(
       // neither a cancel button nor a rate. Ours takes over for the upload,
       // which is the half nothing else reports.
       await runExport(stagedPath);
-      await useCloudStore.getState().upload(stagedPath);
+      await useCloudStore.getState().upload(stagedPath, target);
     } finally {
       // In a finally, not after the upload: a cancelled or failed transfer left
       // its package behind, and these are hundreds of megabytes on a phone that

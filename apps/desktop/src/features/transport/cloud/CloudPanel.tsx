@@ -162,6 +162,7 @@ export function CloudPanel() {
   const files = useCloudStore((state) => state.files);
   const loadingFolder = useCloudStore((state) => state.loadingFolder);
   const transfer = useCloudStore((state) => state.transfer);
+  const waiting = useCloudStore((state) => state.waitingTransfers);
   const cancelling = useCloudStore((state) => state.cancelling);
   const cancelTransfer = useCloudStore((state) => state.cancelTransfer);
   const error = useCloudStore((state) => state.error);
@@ -350,6 +351,11 @@ export function CloudPanel() {
                       name: transfer.name,
                       percent: transfer.percent,
                     })}
+                    {waiting > 0 ? (
+                      <span className="lt-cloud-waiting">
+                        {t("transport.cloud.waiting", { count: waiting })}
+                      </span>
+                    ) : null}
                   </span>
                   <button
                     type="button"

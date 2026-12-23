@@ -15,6 +15,7 @@ import {
   type CloudProviderId,
   type CloudQuota,
   type CloudStatus,
+  type CloudTransferQueueEvent,
 } from "../desktopApi";
 
 /**
@@ -88,6 +89,8 @@ export type PendingPick = {
 };
 
 export type CloudTransfer = {
+  /** Given by the backend, so a cancel can only stop this one. */
+  id: number;
   /** File being moved, for the label. */
   name: string;
   doneBytes: number;
@@ -147,7 +150,10 @@ type CloudState = {
    */
   pickerFiles: ProviderFile[];
   pickerLoading: boolean;
+  /** The one moving. The backend's queue decides it: see `setTransferQueue`. */
   transfer: CloudTransfer | null;
+  /** Transfers waiting for their turn behind it. */
+  waitingTransfers: number;
   /** True after cancel was pressed and before the backend transfer exits. */
   cancelling: boolean;
   /** Last failure, already translated to a human sentence by the backend. */
@@ -167,8 +173,10 @@ type CloudState = {
   refreshFiles: (folder: CloudFolder) => Promise<void>;
   /** Load `folder` from every connected account into `pickerFiles`. */
   refreshPickerFiles: (folder: CloudFolder) => Promise<void>;
-  upload: (localPath: string) => Promise<CloudFile | null>;
+  /** Waits for the transfers already in line. `provider` defaults to the working account. */
+  upload: (localPath: string, provider?: CloudProviderId) => Promise<CloudFile | null>;
   remove: (folder: CloudFolder, fileId: string) => Promise<void>;
+  setTransferQueue: (queue: CloudTransferQueueEvent) => void;
   setTransferProgress: (doneBytes: number, totalBytes: number, atMs: number) => void;
   cancelTransfer: () => Promise<void>;
   clearError: () => void;
@@ -177,10 +185,12 @@ type CloudState = {
 
 /** A transfer at zero, with its rate baseline started. */
 export function newTransfer(
+  id: number,
   name: string,
   direction: CloudTransfer["direction"],
 ): CloudTransfer {
   return {
+    id,
     name,
     direction,
     percent: 0,
@@ -229,6 +239,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
   pickerFiles: [],
   pickerLoading: false,
   transfer: null,
+  waitingTransfers: 0,
   cancelling: false,
   error: null,
 
@@ -350,15 +361,11 @@ export const useCloudStore = create<CloudState>((set, get) => ({
     }
   },
 
-  upload: async (localPath) => {
+  upload: async (localPath, provider = get().provider) => {
     const name = localPath.split(/[\\/]/).pop() ?? localPath;
-    set({
-      transfer: newTransfer(name, "upload"),
-      cancelling: false,
-      error: null,
-    });
+    set({ error: null });
     try {
-      const uploaded = await uploadToCloud(get().provider, localPath);
+      const uploaded = await uploadToCloud(provider, localPath);
       recordProductEvent("feature_cloud");
       // The folder it landed in follows from the extension, exactly as the
       // backend routed it, so the listing refreshes without a second guess.
@@ -370,8 +377,6 @@ export const useCloudStore = create<CloudState>((set, get) => ({
         set({ error: messageOf(error) });
       }
       return null;
-    } finally {
-      set({ transfer: null, cancelling: false });
     }
   },
 
@@ -382,7 +387,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
     }
     set({ cancelling: true });
     try {
-      await cancelCloudTransfer();
+      await cancelCloudTransfer(transfer.id);
     } catch (error) {
       set({ cancelling: false, error: messageOf(error) });
     }
@@ -401,6 +406,19 @@ export const useCloudStore = create<CloudState>((set, get) => ({
     } catch (error) {
       set({ error: messageOf(error) });
     }
+  },
+
+  setTransferQueue: ({ active, waiting }) => {
+    // The same one still moving keeps its progress; another one starts at zero.
+    if (active?.id === get().transfer?.id) {
+      set({ waitingTransfers: waiting });
+      return;
+    }
+    set({
+      transfer: active ? newTransfer(active.id, active.name, active.direction) : null,
+      waitingTransfers: waiting,
+      cancelling: false,
+    });
   },
 
   setTransferProgress: (doneBytes, totalBytes, atMs) => {
@@ -461,6 +479,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       pickerFiles: [],
       pickerLoading: false,
       transfer: null,
+      waitingTransfers: 0,
       cancelling: false,
       error: null,
     }),

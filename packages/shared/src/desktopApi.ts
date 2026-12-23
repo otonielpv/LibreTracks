@@ -4164,6 +4164,12 @@ export type CloudTransferProgressEvent = {
   emittedAtUnixMs: number;
 };
 
+/** What moves and how many wait, emitted as `cloud:transfer-queue`. */
+export type CloudTransferQueueEvent = {
+  active: { id: number; name: string; direction: "upload" | "download" } | null;
+  waiting: number;
+};
+
 /** Every provider the app knows, in display order, with its state. */
 export async function getCloudStatus(): Promise<CloudStatus[]> {
   return invokeCommand<CloudStatus[]>("cloud_status");
@@ -4349,9 +4355,9 @@ export async function downloadFromCloud(
   });
 }
 
-/** Abort the active upload/download. Safe when it has just completed. */
-export async function cancelCloudTransfer(): Promise<void> {
-  return invokeCommand<void>("cloud_cancel_transfer");
+/** Abort that upload/download. Safe when it has just completed. */
+export async function cancelCloudTransfer(transferId: number): Promise<void> {
+  return invokeCommand<void>("cloud_cancel_transfer", { transferId });
 }
 
 export async function deleteCloudFile(
@@ -4373,6 +4379,16 @@ export async function listenToCloudTransferProgress(
 ): Promise<() => void> {
   const { listen } = await import("@tauri-apps/api/event");
   return listen<CloudTransferProgressEvent>("cloud:transfer-progress", (event) => {
+    handler(event.payload);
+  });
+}
+
+/** Subscribe to the line of transfers: they run one at a time, in order. */
+export async function listenToCloudTransferQueue(
+  handler: (queue: CloudTransferQueueEvent) => void,
+): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<CloudTransferQueueEvent>("cloud:transfer-queue", (event) => {
     handler(event.payload);
   });
 }
