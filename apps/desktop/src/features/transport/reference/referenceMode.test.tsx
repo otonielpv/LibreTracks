@@ -131,8 +131,8 @@ describe("reference mode UI", () => {
   it("has the reference texts in every language, without long dashes", () => {
     type Locale = { reference?: Record<string, string> };
     const locales = LOCALES as unknown as Record<string, Locale>;
-    // Las formas de plural (_one, _many, _other) cambian de un idioma a otro.
-    const base = (list: string[]) => [...new Set(list.map((key) => key.replace(/_(one|many|other)$/, "")))].sort();
+    // Las formas de plural (_one, _few, _many, _other) cambian de un idioma a otro.
+    const base = (list: string[]) => [...new Set(list.map((key) => key.replace(/_(one|few|many|other)$/, "")))].sort();
     const keys = base(Object.keys(locales["en"].reference ?? {}));
     expect(keys.length).toBeGreaterThan(10);
     for (const [code, locale] of Object.entries(locales)) {

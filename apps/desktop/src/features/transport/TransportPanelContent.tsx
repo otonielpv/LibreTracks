@@ -120,6 +120,7 @@ import {
 } from "./desktopApi";
 import type { SessionTemplateSummary } from "./desktopApi";
 import { resolveSettingsLanguage } from "../../shared/i18n";
+import { pendingAutoGuideLanguage } from "./voiceGuide/autoGuideLanguage";
 import { languageDisplayName } from "@libretracks/shared/i18n/locales";
 import { formatTransportError } from "./errors/formatTransportError";
 import { recordPlaybackTransition, recordProductEvent } from "../telemetry/telemetry";
@@ -1878,6 +1879,19 @@ export function TransportPanelContent() {
     handleRefreshMidiOutputDevices,
     handleSendMidiTestNote,
   } = metronomeDeviceHandlers;
+
+  // Until someone picks a guide language, the guide speaks the interface's.
+  // A guest shows the host's settings, which are not its own to change.
+  useEffect(() => {
+    if (!isTauriApp || isGuestMirrorMode()) return;
+    const language = pendingAutoGuideLanguage(appSettings);
+    if (language) {
+      handleVoiceGuideChange({
+        voiceGuideLanguage: language,
+        voiceGuideLanguageAuto: language,
+      });
+    }
+  }, [appSettings, handleVoiceGuideChange]);
 
   // Library asset/folder mutation handlers. See ./library/libraryHandlers.
   const libraryHandlers = useMemo(

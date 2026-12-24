@@ -1842,6 +1842,10 @@ export type AppSettings = {
    * se silencia hasta el salto. */
   voiceGuideJumpsOnly: boolean;
   voiceGuideLanguage: string;
+  /** The guide language the app picked by itself, to match the interface. While
+   * it equals `voiceGuideLanguage` nobody has chosen another one. Null or
+   * missing in settings from before this field: their language is kept. */
+  voiceGuideLanguageAuto?: string | null;
   padEnabled: boolean;
   /** Installed pad folder id currently selected ("" = none). */
   padId: string;
@@ -2056,6 +2060,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   voiceGuideCountStyle: "full",
   voiceGuideJumpsOnly: false,
   voiceGuideLanguage: "es",
+  voiceGuideLanguageAuto: null,
   padEnabled: false,
   padId: "",
   padKey: 0,
@@ -2381,6 +2386,7 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     voiceGuideJumpsOnly: Boolean(settings.voiceGuideJumpsOnly),
     voiceGuideLanguage:
       settings.voiceGuideLanguage ?? DEFAULT_APP_SETTINGS.voiceGuideLanguage,
+    voiceGuideLanguageAuto: settings.voiceGuideLanguageAuto ?? null,
     padEnabled: Boolean(settings.padEnabled),
     padId: typeof settings.padId === "string" ? settings.padId : "",
     padKey: Number.isFinite(settings.padKey)

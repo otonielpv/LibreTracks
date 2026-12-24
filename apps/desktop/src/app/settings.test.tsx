@@ -119,6 +119,31 @@ describe("App / settings", () => {
     );
   });
 
+  it.each([
+    { name: "follows the interface on a fresh install", language: "es", expected: "en" },
+    { name: "keeps the language somebody picked", language: "pt", expected: "pt" },
+  ])("voice guide language $name", async ({ language, expected }) => {
+    const { testDesktopApiMock } = await import("./testDesktopApiMock");
+    const settings = await testDesktopApiMock.getSettings();
+    await testDesktopApiMock.saveSettings({
+      ...settings,
+      locale: "en",
+      voiceGuideLanguage: language,
+      voiceGuideLanguageAuto: "es",
+    });
+    const desktopApi = await import("../features/transport/desktopApi");
+    const guideSpy = vi
+      .spyOn(desktopApi, "setVoiceGuideConfigRealtime")
+      .mockImplementation(testDesktopApiMock.saveSettings);
+    await renderApp();
+
+    await waitFor(async () => {
+      expect((await testDesktopApiMock.getSettings()).voiceGuideLanguage).toBe(expected);
+    });
+    expect(guideSpy).toHaveBeenCalledTimes(expected === language ? 0 : 1);
+    guideSpy.mockRestore();
+  });
+
   it("saves live jump settings through the host in guest mirror mode", async () => {
     const desktopApi = await import("../features/transport/desktopApi");
     const sharedDesktopApi = await import("@libretracks/shared/desktopApi");
