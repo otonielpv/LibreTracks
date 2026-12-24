@@ -277,6 +277,21 @@ const ensureEngineV2 = (normalizedEnv) => {
   // (scripts/libmpv-macos.sh, slow the first time) and verified every time.
   if (process.platform === "darwin") {
     run("node", ["scripts/libmpv-fetch.mjs", "--into", nativeVendorDir]);
+
+    // tauri.conf.json takes bundle.macOS.frameworks from this folder, which
+    // release.yml fills on CI. Without it a fresh clone stops at
+    // "Library not found: .../macos-frameworks/liblt_audio_engine_v2.dylib".
+    const frameworksDir = path.join(repoRoot, "vendor", "bin", "macos-frameworks");
+    rmSync(frameworksDir, { recursive: true, force: true });
+    mkdirSync(frameworksDir, { recursive: true });
+    for (const fileName of readdirSync(nativeVendorDir)) {
+      if (/\.(?:dylib|framework)$/i.test(fileName)) {
+        cpSync(path.join(nativeVendorDir, fileName), path.join(frameworksDir, fileName), {
+          recursive: true,
+          verbatimSymlinks: true,
+        });
+      }
+    }
   }
 
   const pathSeparator = process.platform === "win32" ? ";" : ":";

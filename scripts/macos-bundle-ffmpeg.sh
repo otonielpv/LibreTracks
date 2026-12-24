@@ -93,12 +93,12 @@ echo "macos-bundle-ffmpeg: scanning $ENGINE"
 while [[ ${#queue[@]} -gt 0 ]]; do
   current="${queue[0]}"
   queue=("${queue[@]:1}")
-  # otool -L lists dependencies (skip the first line, which is the file itself).
+  # otool -L lists dependencies (tab-indented; the rest are per-arch headers).
   while IFS= read -r dep; do
     if needs_vendoring "$dep"; then
       copy_and_record "$dep"
     fi
-  done < <(otool -L "$current" | tail -n +2 | awk '{print $1}')
+  done < <(otool -L "$current" | awk '/^\t/ {print $1}')
 done
 
 # Trimmed list of vendored basenames (from the " a b c " seen string).
@@ -128,7 +128,7 @@ relocate() {
       depbase="$(basename "$dep")"
       install_name_tool -change "$dep" "@rpath/$depbase" "$file"
     fi
-  done < <(otool -L "$file" | tail -n +2 | awk '{print $1}')
+  done < <(otool -L "$file" | awk '/^\t/ {print $1}')
 }
 
 echo "macos-bundle-ffmpeg: relocating install_names to @rpath"
@@ -151,7 +151,7 @@ for file in "$ENGINE" "${vendored[@]/#/$NATIVE_DIR/}"; do
       echo "macos-bundle-ffmpeg: ERROR — $(basename "$file") still references $dep" >&2
       leak=1
     fi
-  done < <(otool -L "$file" | tail -n +2 | awk '{print $1}')
+  done < <(otool -L "$file" | awk '/^\t/ {print $1}')
 done
 if [[ "$leak" -ne 0 ]]; then
   exit 1
