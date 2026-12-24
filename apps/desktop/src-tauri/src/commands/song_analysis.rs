@@ -243,8 +243,8 @@ struct ReportingTranscriber<'a> {
 }
 
 impl libretracks_analysis::Transcriber for ReportingTranscriber<'_> {
-    fn detect_language(&mut self, speech: &[f32]) {
-        self.inner.detect_language(speech);
+    fn detect_language(&mut self, speech: &[f32]) -> Option<String> {
+        self.inner.detect_language(speech)
     }
 
     fn transcribe(&mut self, speech: &[f32]) -> Option<String> {

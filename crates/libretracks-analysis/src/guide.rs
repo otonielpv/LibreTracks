@@ -18,6 +18,8 @@
 
 use serde::Serialize;
 
+use libretracks_core::guide_languages;
+
 use crate::dsp::{decimate_to, resample_to};
 use crate::fft::fft;
 use crate::guide_text::{count_numbers, is_count, is_section_kind, read_announcement};
@@ -51,8 +53,10 @@ const RECOGNITION_PAD_SECONDS: f64 = 0.15;
 
 /// Speech recognition, provided by the app (whisper.cpp on desktop).
 pub trait Transcriber {
-    /// Settle the language from a sample of the track's speech (16 kHz mono).
-    fn detect_language(&mut self, speech: &[f32]);
+    /// Settle the language from a sample of the track's speech (16 kHz mono)
+    /// and return its code; `None` for Spanish and English, whose words are
+    /// always understood.
+    fn detect_language(&mut self, speech: &[f32]) -> Option<String>;
     /// The text of one announcement (16 kHz mono), `None` on failure.
     fn transcribe(&mut self, speech: &[f32]) -> Option<String>;
     /// `done` of `total` announcements transcribed so far (for a progress
@@ -215,6 +219,7 @@ pub fn analyze_guide_heard_from(
         let to = (((end + RECOGNITION_PAD_SECONDS) * original_rate) as usize).min(heard.len());
         resample_to(&heard[from.min(to)..to], original_rate, RECOGNITION_RATE)
     };
+    let mut language = None;
     if let Some(recogniser) = transcriber.as_deref_mut() {
         if !fragments.is_empty() {
             let mut longest: Vec<usize> = (0..fragments.len()).collect();
@@ -229,9 +234,12 @@ pub fn analyze_guide_heard_from(
                 }
                 sample.extend(speech_of(index));
             }
-            recogniser.detect_language(&sample);
+            language = recogniser
+                .detect_language(&sample)
+                .and_then(|code| guide_languages::find(&code));
         }
     }
+    let language = language.as_deref();
     // First every group's clip match: a sure one needs no recognition.
     struct Pending {
         members: Vec<usize>,
@@ -331,13 +339,13 @@ pub fn analyze_guide_heard_from(
             .and_then(clip_count)
     };
     let says_count = |index: usize| match heard[index].as_deref() {
-        Some(text) => is_count(text),
+        Some(text) => is_count(text, language),
         None => clip_count_of(index).is_some(),
     };
     // What a count says, as text: transcribed, or the clip's number.
     let count_text = |index: usize| -> Option<String> {
         match heard[index].as_deref() {
-            Some(text) => is_count(text).then(|| text.to_string()),
+            Some(text) => is_count(text, language).then(|| text.to_string()),
             None => clip_count_of(index)
                 .flatten()
                 .map(|number| number.to_string()),
@@ -380,6 +388,7 @@ pub fn analyze_guide_heard_from(
             let (markers, counted_in) = read_announcement(
                 text,
                 (!following_count.is_empty()).then_some(following_count.as_str()),
+                language,
             );
             let names_a_section = markers.iter().any(|marker| is_section_kind(marker.kind));
             let labels: Vec<String> = markers
@@ -415,7 +424,7 @@ pub fn analyze_guide_heard_from(
         } else if labels == ["spoken_count"] {
             let text = count_text(index).unwrap_or_default();
             count_words[index] =
-                count_word_times(&signal, rate, fragments[index], &count_numbers(&text));
+                count_word_times(&signal, rate, fragments[index], &count_numbers(&text, language));
             Key::SpokenCount
         } else {
             Key::Announcement(index)
@@ -905,8 +914,9 @@ mod tests {
     }
 
     impl Transcriber for FakeTranscriber {
-        fn detect_language(&mut self, speech: &[f32]) {
+        fn detect_language(&mut self, speech: &[f32]) -> Option<String> {
             self.language_sample_seconds = speech.len() as f64 / RECOGNITION_RATE;
+            None
         }
 
         fn progress(&mut self, done: usize, total: usize) {
@@ -929,7 +939,9 @@ mod tests {
     }
 
     impl Transcriber for LoudnessTranscriber {
-        fn detect_language(&mut self, _speech: &[f32]) {}
+        fn detect_language(&mut self, _speech: &[f32]) -> Option<String> {
+            None
+        }
 
         fn transcribe(&mut self, speech: &[f32]) -> Option<String> {
             self.peaks.push(speech.iter().fold(0.0_f32, |max, x| max.max(x.abs())));
@@ -961,7 +973,9 @@ mod tests {
     }
 
     impl Transcriber for ScriptedTranscriber {
-        fn detect_language(&mut self, _speech: &[f32]) {}
+        fn detect_language(&mut self, _speech: &[f32]) -> Option<String> {
+            None
+        }
 
         fn transcribe(&mut self, _speech: &[f32]) -> Option<String> {
             let line = self.lines.get(self.next).map(|line| line.to_string());

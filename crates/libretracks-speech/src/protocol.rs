@@ -2,9 +2,12 @@
 //!
 //! Little-endian, one frame per message both ways: `u8 tag, u32 length,
 //! length bytes`.
-//! - requests: [`OP_LOAD`] (UTF-8 model path), [`OP_DETECT`] and
-//!   [`OP_TRANSCRIBE`] (16 kHz mono `f32`), [`OP_QUIT`] (empty);
-//! - replies: [`REPLY_OK`] (UTF-8 text, empty for load/detect) or
+//! - requests: [`OP_LOAD`] (UTF-8 model path), [`OP_VOCABULARY`] (the
+//!   downloaded languages' words, `guide_languages::set_downloaded`),
+//!   [`OP_DETECT`] and [`OP_TRANSCRIBE`] (16 kHz mono `f32`), [`OP_QUIT`]
+//!   (empty);
+//! - replies: [`REPLY_OK`] (UTF-8 text; the language code for detect, empty
+//!   for load, vocabulary and a guide in Spanish or English) or
 //!   [`REPLY_NONE`] (load failed / nothing heard).
 
 use std::io::{self, BufReader, Read, Write};
@@ -19,6 +22,7 @@ pub const OP_LOAD: u8 = 1;
 pub const OP_DETECT: u8 = 2;
 pub const OP_TRANSCRIBE: u8 = 3;
 pub const OP_QUIT: u8 = 4;
+pub const OP_VOCABULARY: u8 = 5;
 pub const REPLY_OK: u8 = 0;
 pub const REPLY_NONE: u8 = 1;
 
@@ -82,10 +86,10 @@ pub fn serve(
                 write_frame(output, tag, &[])?;
             }
             OP_DETECT => {
-                if let Some(r) = recogniser.as_mut() {
-                    r.detect_language(&bytes_to_samples(&payload));
-                }
-                write_frame(output, REPLY_OK, &[])?;
+                let code = recogniser
+                    .as_mut()
+                    .and_then(|r| r.detect_language(&bytes_to_samples(&payload)));
+                write_frame(output, REPLY_OK, code.unwrap_or_default().as_bytes())?;
             }
             OP_TRANSCRIBE => {
                 let text = recogniser
@@ -95,6 +99,10 @@ pub fn serve(
                     Some(text) => write_frame(output, REPLY_OK, text.as_bytes())?,
                     None => write_frame(output, REPLY_NONE, &[])?,
                 }
+            }
+            OP_VOCABULARY => {
+                libretracks_core::guide_languages::set_downloaded(&String::from_utf8_lossy(&payload));
+                write_frame(output, REPLY_OK, &[])?;
             }
             OP_QUIT => break,
             other => {
@@ -146,7 +154,9 @@ mod tests {
 
     struct Echo;
     impl Transcriber for Echo {
-        fn detect_language(&mut self, _speech: &[f32]) {}
+        fn detect_language(&mut self, _speech: &[f32]) -> Option<String> {
+            Some("uk".into())
+        }
         fn transcribe(&mut self, speech: &[f32]) -> Option<String> {
             (!speech.is_empty()).then(|| format!("{} samples", speech.len()))
         }
@@ -173,6 +183,7 @@ mod tests {
     fn the_worker_answers_load_detect_and_transcribe_in_order() {
         let mut input = requests(&[
             (OP_LOAD, b"model.bin".to_vec()),
+            (OP_VOCABULARY, b"{}".to_vec()),
             (OP_DETECT, samples_to_bytes(&[0.0; 4])),
             (OP_TRANSCRIBE, samples_to_bytes(&[0.1, 0.2, 0.3])),
             (OP_TRANSCRIBE, Vec::new()),
@@ -193,6 +204,7 @@ mod tests {
             vec![
                 (REPLY_OK, Vec::new()),
                 (REPLY_OK, Vec::new()),
+                (REPLY_OK, b"uk".to_vec()),
                 (REPLY_OK, b"3 samples".to_vec()),
                 (REPLY_NONE, Vec::new()),
             ]

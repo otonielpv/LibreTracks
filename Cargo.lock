@@ -2869,6 +2869,7 @@ name = "libretracks-speech"
 version = "0.0.1"
 dependencies = [
  "libretracks-analysis",
+ "libretracks-core",
  "whisper-rs",
 ]
 

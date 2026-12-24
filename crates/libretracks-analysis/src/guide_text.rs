@@ -3,7 +3,9 @@
 //! The text comes from speech recognition of a guide track: "Verso 3, entra
 //! batería", "Coro, dos, tres, cuatro", "Bridge 1", "Entro" (sic). This turns
 //! it into the markers it names — here verse 3 plus drums in, chorus, bridge 1
-//! and intro — whatever the voice, in Spanish or English.
+//! and intro — whatever the voice. Spanish and English are always understood;
+//! a guide in another language adds that language's words
+//! (`libretracks_core::guide_languages`).
 //!
 //! - Words are compared loosely (one or two letters off, by length), because
 //!   recognition of a lone word slips: "Intro" comes back "Entro", "Coro"
@@ -19,8 +21,9 @@
 //! - Counts alone ("uno, dos, tres, cuatro") and unknown words name nothing;
 //!   a count's numbers are read apart (`count_numbers`).
 
+use libretracks_core::guide_languages::{spoken_tokens, GuideLanguage};
 use libretracks_core::section_vocab::{
-    self, number_word, tokens, MAX_COUNT, MAX_VARIANT, PHRASES, SECTION_KINDS,
+    self, number_word, MAX_COUNT, MAX_VARIANT, PHRASES, SECTION_KINDS,
 };
 
 /// A marker the announcement names: `kind` is the `MarkerKind` serde name.
@@ -109,9 +112,41 @@ fn same_word(heard: &str, word: &str) -> bool {
     edit_distance(heard, word) <= allowed
 }
 
-/// Fillers that may sit between a phrase's words.
-fn is_filler(token: &str) -> bool {
-    token.chars().count() <= 3 && number_word(token).is_none()
+/// The number a word says, in the guide's language or in Spanish or English.
+fn number_in(token: &str, language: Option<&GuideLanguage>) -> Option<u32> {
+    match language {
+        Some(language) => language.number(token),
+        None => number_word(token),
+    }
+}
+
+/// "벌스원" as "벌스", "원": Korean is often written with the number stuck to
+/// the section.
+fn apart_from_numbers(words: Vec<String>, language: Option<&GuideLanguage>) -> Vec<String> {
+    let is_hangul = |c: char| ('\u{ac00}'..='\u{d7a3}').contains(&c);
+    let Some(language) = language else { return words };
+    words
+        .into_iter()
+        .flat_map(|word| {
+            let split = word.char_indices().skip(1).map(|(at, _)| at).find(|&at| {
+                word.chars().all(is_hangul)
+                    && language.number(&word[at..]).is_some()
+                    && language.phrases.iter().any(|(phrase, _)| phrase.len() == 1 && phrase[0] == word[..at])
+            });
+            match split {
+                Some(at) => vec![word[..at].to_string(), word[at..].to_string()],
+                None => vec![word],
+            }
+        })
+        .collect()
+}
+
+/// Fillers that may sit between a phrase's words. A Chinese or Japanese
+/// character is a token of its own and never one.
+fn is_filler(token: &str, language: Option<&GuideLanguage>) -> bool {
+    token.chars().count() <= 3
+        && !token.chars().any(|c| c >= '\u{2e80}')
+        && number_in(token, language).is_none()
 }
 
 /// Letters a whole phrase may be off: one in five ("bajar intensidad", 15
@@ -122,13 +157,24 @@ fn phrase_slips(letters: usize) -> usize {
 
 /// The phrase at `start`, if it matches: the index after it, and how many
 /// letters off it was heard (0 for a word-by-word match).
-fn match_phrase(words: &[String], start: usize, phrase: &[&str]) -> Option<(usize, usize)> {
+fn match_phrase<W: AsRef<str>>(
+    words: &[String],
+    start: usize,
+    phrase: &[W],
+    language: Option<&GuideLanguage>,
+) -> Option<(usize, usize)> {
+    let phrase: Vec<&str> = phrase.iter().map(AsRef::as_ref).collect();
+    let is_filler = |token: &str| is_filler(token, language);
     let word_by_word = || {
         let mut position = start;
         for (index, expected) in phrase.iter().enumerate() {
-            if index > 0 && position < words.len() && !same_word(&words[position], expected) {
-                // One filler may sit between two words of a phrase.
-                if is_filler(&words[position]) {
+            // Up to two fillers may sit between two words of a phrase
+            // ("entrée de la batterie").
+            for _ in 0..if index > 0 { 2 } else { 0 } {
+                if position < words.len()
+                    && !same_word(&words[position], expected)
+                    && is_filler(&words[position])
+                {
                     position += 1;
                 }
             }
@@ -163,7 +209,7 @@ fn match_phrase(words: &[String], start: usize, phrase: &[&str]) -> Option<(usiz
             position += 1;
             continue;
         }
-        if number_word(word).is_some() {
+        if number_in(word, language).is_some() {
             return None;
         }
         heard_words.push(word);
@@ -177,17 +223,17 @@ fn match_phrase(words: &[String], start: usize, phrase: &[&str]) -> Option<(usiz
 }
 
 /// The announcement is only a count ("uno, dos, tres, cuatro", "5, 6").
-pub fn is_count(text: &str) -> bool {
-    let words = tokens(text);
-    !words.is_empty() && words.iter().all(|word| number_word(word).is_some())
+pub fn is_count(text: &str, language: Option<&GuideLanguage>) -> bool {
+    let words = spoken_tokens(text);
+    !words.is_empty() && words.iter().all(|word| number_in(word, language).is_some())
 }
 
 /// The numbers a count says, in order: "Uno, dos, uno, dos, tres, cuatro" is
 /// 1, 2, 1, 2, 3, 4. Numbers past the recorded counts (1..7) are left out.
-pub fn count_numbers(text: &str) -> Vec<u8> {
-    tokens(text)
+pub fn count_numbers(text: &str, language: Option<&GuideLanguage>) -> Vec<u8> {
+    spoken_tokens(text)
         .iter()
-        .filter_map(|word| number_word(word))
+        .filter_map(|word| number_in(word, language))
         .filter(|number| (1..=MAX_COUNT).contains(number))
         .map(|number| number as u8)
         .collect()
@@ -199,12 +245,12 @@ pub fn is_section_kind(kind: &str) -> bool {
 }
 
 /// The announcement ends counting in ("Toda la banda, tres, cuatro").
-fn ends_counting(text: &str) -> bool {
-    let words = tokens(text);
+fn ends_counting(text: &str, language: Option<&GuideLanguage>) -> bool {
+    let words = spoken_tokens(text);
     let numbers: Vec<u32> = words
         .iter()
         .rev()
-        .map_while(|word| number_word(word))
+        .map_while(|word| number_in(word, language))
         .collect();
     numbers.len() >= 2 && numbers.windows(2).all(|w| w[0] == w[1] + 1)
 }
@@ -217,27 +263,43 @@ fn ends_counting(text: &str) -> bool {
 pub fn read_announcement(
     text: &str,
     following_count: Option<&str>,
+    language: Option<&GuideLanguage>,
 ) -> (Vec<AnnouncedMarker>, bool) {
     match following_count {
-        Some(count) => (parse_announcement(&format!("{text} {count}")), true),
-        None => (parse_announcement(text), ends_counting(text)),
+        Some(count) => (parse_announcement_in(&format!("{text} {count}"), language), true),
+        None => (parse_announcement_in(text, language), ends_counting(text, language)),
     }
 }
 
-/// The markers a transcribed announcement names, in order, without repeats.
+/// [`parse_announcement_in`] for a guide in Spanish or English.
 pub fn parse_announcement(text: &str) -> Vec<AnnouncedMarker> {
-    let words = tokens(text);
+    parse_announcement_in(text, None)
+}
+
+/// The markers a transcribed announcement names, in order, without repeats.
+pub fn parse_announcement_in(
+    text: &str,
+    language: Option<&GuideLanguage>,
+) -> Vec<AnnouncedMarker> {
+    let words = apart_from_numbers(spoken_tokens(text), language);
     let mut found: Vec<AnnouncedMarker> = Vec::new();
     let mut position = 0;
     while position < words.len() {
         // Longest phrase first ("solo guitarra" before "solo", "final
         // grande" before "final"), then the one heard closest.
-        let matched = PHRASES
-            .iter()
-            .filter_map(|(phrase, kind)| {
-                match_phrase(&words, position, phrase)
+        // The guide's own language goes first, so it wins a tie: "Refrain"
+        // is the chorus in French.
+        let own = language.into_iter().flat_map(|language| {
+            language.phrases.iter().filter_map(|(phrase, kind)| {
+                match_phrase(&words, position, phrase, Some(language))
                     .map(|(end, off)| (end, off, phrase.len(), *kind))
             })
+        });
+        let matched = own
+            .chain(PHRASES.iter().filter_map(|(phrase, kind)| {
+                match_phrase(&words, position, phrase, language)
+                    .map(|(end, off)| (end, off, phrase.len(), *kind))
+            }))
             .min_by_key(|&(_, off, length, _)| (std::cmp::Reverse(length), off))
             .map(|(end, _, _, kind)| (end, kind));
         let Some((end, kind)) = matched else {
@@ -249,7 +311,7 @@ pub fn parse_announcement(text: &str) -> Vec<AnnouncedMarker> {
         if SECTION_KINDS.contains(&kind) {
             let numbers: Vec<u32> = words[position..]
                 .iter()
-                .map_while(|word| number_word(word))
+                .map_while(|word| number_in(word, language))
                 .collect();
             let counting = numbers.len() >= 2 && numbers.windows(2).all(|w| w[1] == w[0] + 1);
             if let Some(&first) = numbers.first() {
@@ -362,7 +424,7 @@ mod tests {
     #[test]
     fn a_count_split_from_its_word_is_still_a_count() {
         // Real: "Coro, Uno." and, 0.4 s later, "¡Dos, tres, cuatro!".
-        let (markers, counted_in) = read_announcement("Coro, Uno.", Some("¡Dos, tres, cuatro!"));
+        let (markers, counted_in) = read_announcement("Coro, Uno.", Some("¡Dos, tres, cuatro!"), None);
         assert_eq!(
             markers,
             vec![AnnouncedMarker {
@@ -373,7 +435,7 @@ mod tests {
         assert!(counted_in);
         // Alone, the number is the variant.
         assert_eq!(
-            read_announcement("Coro, Uno.", None).0,
+            read_announcement("Coro, Uno.", None, None).0,
             vec![AnnouncedMarker {
                 kind: "chorus",
                 variant: Some(1)
@@ -383,30 +445,30 @@ mod tests {
 
     #[test]
     fn a_cue_with_a_count_in_is_counted_in() {
-        assert!(read_announcement("Toda la banda.", Some("Tres, cuatro.")).1);
-        assert!(read_announcement("Toda la banda, tres, cuatro.", None).1);
-        assert!(!read_announcement("Toda la banda.", None).1);
-        assert!(!read_announcement("Coro 2.", None).1);
+        assert!(read_announcement("Toda la banda.", Some("Tres, cuatro."), None).1);
+        assert!(read_announcement("Toda la banda, tres, cuatro.", None, None).1);
+        assert!(!read_announcement("Toda la banda.", None, None).1);
+        assert!(!read_announcement("Coro 2.", None, None).1);
     }
 
     #[test]
     fn a_bare_count_is_recognised_as_one() {
-        assert!(is_count("5, 6, Uno, dos, tres, cuatro, cinco, seis."));
-        assert!(is_count("Uno."));
-        assert!(!is_count("Coro, dos, tres, cuatro."));
-        assert!(!is_count(""));
+        assert!(is_count("5, 6, Uno, dos, tres, cuatro, cinco, seis.", None));
+        assert!(is_count("Uno.", None));
+        assert!(!is_count("Coro, dos, tres, cuatro.", None));
+        assert!(!is_count("", None));
     }
 
     #[test]
     fn a_count_reads_as_its_numbers() {
         // Real: the start of a Spanish and an English guide.
         assert_eq!(
-            count_numbers("Uno, dos, uno, dos, tres, cuatro."),
+            count_numbers("Uno, dos, uno, dos, tres, cuatro.", None),
             vec![1, 2, 1, 2, 3, 4]
         );
-        assert_eq!(count_numbers("1, 2, 1, 2, 3, 4."), vec![1, 2, 1, 2, 3, 4]);
-        assert_eq!(count_numbers("One, two, three, four."), vec![1, 2, 3, 4]);
-        assert_eq!(count_numbers("Siete, ocho."), vec![7]);
+        assert_eq!(count_numbers("1, 2, 1, 2, 3, 4.", None), vec![1, 2, 1, 2, 3, 4]);
+        assert_eq!(count_numbers("One, two, three, four.", None), vec![1, 2, 3, 4]);
+        assert_eq!(count_numbers("Siete, ocho.", None), vec![7]);
     }
 
     #[test]
@@ -416,5 +478,56 @@ mod tests {
         assert!(parsed("Repite, dos, tres, cuatro.").is_empty());
         assert!(parsed("¡Vir frayne!").is_empty());
         assert!(parsed("").is_empty());
+    }
+
+    fn parsed_in(code: &str, text: &str) -> Vec<(&'static str, Option<u8>)> {
+        let language = libretracks_core::guide_languages::find(code).expect(code);
+        parse_announcement_in(text, Some(&language))
+            .into_iter()
+            .map(|marker| (marker.kind, marker.variant))
+            .collect()
+    }
+
+    #[test]
+    fn other_languages_are_read_with_their_own_words() {
+        for (code, text, expected) in [
+            ("pt", "Refrão, dois, três, quatro.", vec![("chorus", None)]),
+            ("pt", "Pré-refrão.", vec![("pre_chorus", None)]),
+            ("pt", "Estrofe dois.", vec![("verse", Some(2))]),
+            ("fr", "Refrain !", vec![("chorus", None)]),
+            ("fr", "Couplet 2, entrée de la batterie.", vec![("verse", Some(2)), ("drums_in", None)]),
+            ("de", "Strophe zwei.", vec![("verse", Some(2))]),
+            ("it", "Ritornello, due, tre, quattro.", vec![("chorus", None)]),
+            ("uk", "Приспів, два, три, чотири.", vec![("chorus", None)]),
+            ("uk", "Куплет 2.", vec![("verse", Some(2))]),
+            ("ru", "Припев! Вступают барабаны.", vec![("chorus", None), ("drums_in", None)]),
+            ("ko", "후렴 2", vec![("chorus", Some(2))]),
+            ("ko", "벌스원", vec![("verse", Some(1))]),
+            ("ko", "프리 코러스", vec![("pre_chorus", None)]),
+            ("zh", "副歌二三四", vec![("chorus", None)]),
+            ("zh", "主歌2,鼓进", vec![("verse", Some(2)), ("drums_in", None)]),
+            ("ja", "サビ、二、三、四", vec![("chorus", None)]),
+            // English words are understood in any guide.
+            ("uk", "Bridge 2", vec![("bridge", Some(2))]),
+        ] {
+            assert_eq!(parsed_in(code, text), expected, "{code}: {text}");
+        }
+        // Without its language, the French refrain is a refrain.
+        assert_eq!(parsed("Refrain!"), vec![("refrain", None)]);
+    }
+
+    #[test]
+    fn other_languages_count_too() {
+        for (code, text) in [
+            ("uk", "Раз, два, три, чотири."),
+            ("zh", "一二三四"),
+            ("ko", "하나 둘 셋 넷"),
+            ("ja", "ワン、ツー、スリー、フォー"),
+            ("de", "eins, zwei, drei, vier"),
+        ] {
+            let language = libretracks_core::guide_languages::find(code).unwrap();
+            assert!(is_count(text, Some(&language)), "{code}");
+            assert_eq!(count_numbers(text, Some(&language)), vec![1, 2, 3, 4], "{code}");
+        }
     }
 }

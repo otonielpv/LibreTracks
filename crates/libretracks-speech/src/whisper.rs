@@ -3,7 +3,11 @@
 //! the decoding parameters live here so the app and the compatible worker
 //! (`lt-speech-worker`, built without AVX for older CPUs) are the same code.
 
+use std::sync::Arc;
+
+use libretracks_analysis::guide_text::{count_numbers, parse_announcement_in};
 use libretracks_analysis::Transcriber;
+use libretracks_core::guide_languages::{self, GuideLanguage};
 use whisper_rs::{
     FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
 };
@@ -22,11 +26,45 @@ const PROMPT_EN: &str = concat!(
     "One, two, three, four."
 );
 
+/// A language the guide may be in. Spanish and English have their prompt here
+/// and their words in `section_vocab`; the rest come from `guide_languages`.
+#[derive(Clone)]
+enum Language {
+    Spanish,
+    English,
+    Other(Arc<GuideLanguage>),
+}
+
+impl Language {
+    fn code(&self) -> &str {
+        match self {
+            Self::Spanish => "es",
+            Self::English => "en",
+            Self::Other(language) => &language.code,
+        }
+    }
+
+    fn prompt(&self) -> &str {
+        match self {
+            Self::Spanish => PROMPT_ES,
+            Self::English => PROMPT_EN,
+            Self::Other(language) => &language.prompt,
+        }
+    }
+
+    fn table(&self) -> Option<&GuideLanguage> {
+        match self {
+            Self::Other(language) => Some(language),
+            _ => None,
+        }
+    }
+}
+
 pub struct WhisperTranscriber {
     state: WhisperState,
     // Kept alive for the state.
     _context: WhisperContext,
-    language: &'static str,
+    language: Language,
     threads: i32,
     cancelled: Box<dyn Fn() -> bool + Send>,
 }
@@ -60,14 +98,14 @@ impl WhisperTranscriber {
         Some(Self {
             state,
             _context: context,
-            language: "es",
+            language: Language::Spanish,
             threads,
             cancelled,
         })
     }
 }
 
-fn params(threads: i32, language: &'static str) -> FullParams<'static, 'static> {
+fn params(threads: i32, language: &str) -> FullParams<'_, 'static> {
     let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
     params.set_language(Some(language));
     params.set_print_progress(false);
@@ -101,6 +139,13 @@ const MAX_TOKENS: i32 = 48;
 /// Whisper's input rate (the analysis hands it 16 kHz mono).
 const WHISPER_RATE: f64 = 16_000.0;
 
+/// Languages worth a listen after detection: the likeliest ones.
+const MAX_CANDIDATES: usize = 3;
+/// Below this chance a language is not worth a listen.
+const MIN_CHANCE: f32 = 0.02;
+/// Above this chance the detected language is taken without comparing.
+const SURE_CHANCE: f32 = 0.9;
+
 impl WhisperTranscriber {
     /// In-process recognition never fails "on the side" like the worker:
     /// if it crashes, so does the app.
@@ -108,49 +153,102 @@ impl WhisperTranscriber {
     pub fn failed(&self) -> bool {
         false
     }
+
+    /// The languages with a vocabulary, likeliest first, with their chance
+    /// among themselves.
+    fn likely_languages(&mut self, speech: &[f32]) -> Option<Vec<(Language, f32)>> {
+        let threads = self.threads as usize;
+        self.state.pcm_to_mel(speech, threads).ok()?;
+        let (_, chances) = self.state.lang_detect(0, threads).ok()?;
+        let mut languages: Vec<(Language, f32)> = [Language::Spanish, Language::English]
+            .into_iter()
+            .chain(guide_languages::all().into_iter().map(Language::Other))
+            .filter_map(|language| {
+                let id = whisper_rs::get_lang_id(language.code())?;
+                let chance = *chances.get(usize::try_from(id).ok()?)?;
+                Some((language, chance))
+            })
+            .collect();
+        let total: f32 = languages.iter().map(|(_, chance)| chance).sum();
+        if total <= 0.0 {
+            return None;
+        }
+        for (_, chance) in &mut languages {
+            *chance /= total;
+        }
+        languages.sort_by(|a, b| b.1.total_cmp(&a.1));
+        Some(languages)
+    }
+
+    /// How much of an announcement the vocabulary explains.
+    fn understood(text: &str, language: &Language) -> usize {
+        parse_announcement_in(text, language.table()).len()
+            + count_numbers(text, language.table()).len()
+    }
+
+    /// `short` listens with the short context, several times faster.
+    fn hear(&mut self, speech: &[f32], language: &Language, short: bool) -> Option<String> {
+        let mut params = params(self.threads, language.code());
+        if short && speech.len() as f64 <= ANNOUNCEMENT_CTX_MAX_SECONDS * WHISPER_RATE {
+            params.set_audio_ctx(ANNOUNCEMENT_AUDIO_CTX);
+        }
+        params.set_initial_prompt(language.prompt());
+        self.state.full(params, speech).ok()?;
+        let text: String = self.state.as_iter().map(|segment| segment.to_string()).collect();
+        let text = text.trim().to_string();
+        (!text.is_empty()).then_some(text)
+    }
 }
 
 impl Transcriber for WhisperTranscriber {
-    fn detect_language(&mut self, speech: &[f32]) {
+    /// Whisper's own detection is unsure with a few loose words (a lone
+    /// Spanish word is often taken for Portuguese, Italian or Galician). So
+    /// the likeliest languages each get a listen, and the one whose
+    /// vocabulary explains most of what is heard wins.
+    fn detect_language(&mut self, speech: &[f32]) -> Option<String> {
         if speech.is_empty() || (self.cancelled)() {
-            return;
+            return None;
         }
-        let mut params = params(self.threads, "auto");
-        params.set_detect_language(true);
-        if self.state.full(params, speech).is_err() {
-            return;
+        let mut languages = self.likely_languages(speech)?;
+        let sure = languages[0].1 >= SURE_CHANCE;
+        languages.truncate(if sure { 1 } else { MAX_CANDIDATES });
+        languages.retain(|(_, chance)| *chance >= MIN_CHANCE);
+        let mut best: Option<(usize, f32, Language)> = None;
+        if languages.len() > 1 {
+            for (language, chance) in languages.drain(..) {
+                if (self.cancelled)() {
+                    return None;
+                }
+                let text = self.hear(speech, &language, true).unwrap_or_default();
+                let understood = Self::understood(&text, &language);
+                if best.as_ref().is_none_or(|(most, likeliest, _)| {
+                    (understood, chance) > (*most, *likeliest)
+                }) {
+                    best = Some((understood, chance, language));
+                }
+            }
+        } else if let Some((language, chance)) = languages.pop() {
+            best = Some((0, chance, language));
         }
-        let detected =
-            whisper_rs::get_lang_str(self.state.full_lang_id_from_state()).unwrap_or("es");
-        // Only Spanish and English have a vocabulary. A lone Spanish word
-        // is often taken for Portuguese, Italian or Galician.
-        self.language = match detected {
-            "en" => "en",
-            _ => "es",
-        };
+        self.language = best?.2;
+        self.language.table().map(|language| language.code.clone())
     }
 
     fn transcribe(&mut self, speech: &[f32]) -> Option<String> {
         if speech.is_empty() || (self.cancelled)() {
             return None;
         }
-        let language = self.language;
-        let mut params = params(self.threads, language);
-        if speech.len() as f64 <= ANNOUNCEMENT_CTX_MAX_SECONDS * WHISPER_RATE {
-            params.set_audio_ctx(ANNOUNCEMENT_AUDIO_CTX);
+        let language = self.language.clone();
+        let text = self.hear(speech, &language, true);
+        let known = |text: &Option<String>| {
+            text.as_ref().is_some_and(|text| Self::understood(text, &language) > 0)
+        };
+        if known(&text) || (self.cancelled)() {
+            return text;
         }
-        params.set_initial_prompt(if language == "en" {
-            PROMPT_EN
-        } else {
-            PROMPT_ES
-        });
-        self.state.full(params, speech).ok()?;
-        let text: String = self
-            .state
-            .as_iter()
-            .map(|segment| segment.to_string())
-            .collect();
-        let text = text.trim().to_string();
-        (!text.is_empty()).then_some(text)
+        // Not a word it knows: the short context garbles some lone words
+        // ("Refrain" in French or German), so listen again with all of it.
+        let again = self.hear(speech, &language, false);
+        if known(&again) { again } else { text }
     }
 }

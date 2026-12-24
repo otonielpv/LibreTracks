@@ -4,6 +4,7 @@ pub mod cue_library;
 pub mod custom_cues;
 pub mod drum_loop_resolve;
 pub mod drum_loops;
+pub mod guide_languages;
 pub mod guide_track;
 pub mod key_changes;
 pub mod lead_plan;

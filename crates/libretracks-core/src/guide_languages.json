@@ -1,0 +1,193 @@
+{
+  "pt": {
+    "counts": ["um|uma", "dois|duas", "três", "quatro", "cinco", "seis", "sete", "oito"],
+    "words": {
+      "intro": ["introdução"], "verse": ["verso", "estrofe"], "pre_chorus": ["pré refrão", "pré coro"],
+      "chorus": ["refrão", "coro", "estribilho"], "post_chorus": ["pós refrão"], "bridge": ["ponte"],
+      "solo": ["solo"], "outro": ["encerramento", "saída"], "instrumental": ["instrumental"],
+      "interlude": ["interlúdio"], "ending": ["final", "fim"], "big_ending": ["final grande", "grande final"],
+      "tag": ["repetição", "repete"], "exhortation": ["exortação", "ministração"], "turnaround": ["virada"],
+      "all_in": ["toda a banda", "todos", "banda toda"], "drums_in": ["entra bateria"],
+      "build": ["crescendo", "aumenta intensidade", "sobe intensidade"], "slowly_build": ["crescendo lento"],
+      "ease_down": ["diminuindo", "diminui intensidade", "baixa intensidade"], "break": ["pausa", "breque"],
+      "hold": ["segura"], "softly": ["suave"], "hits": ["convenções", "ataques"], "last_time": ["última vez"],
+      "key_change_up": ["sobe tom"], "key_change_down": ["desce tom"], "drums": ["bateria"], "bass": ["baixo"],
+      "guitar": ["guitarra", "violão"], "keys": ["teclado"], "worship_freely": ["adoração livre", "espontâneo"],
+      "get_ready": ["preparar", "preparados"], "silence": ["silêncio"], "loud": ["forte"],
+      "guitar_solo": ["solo guitarra"], "drum_solo": ["solo bateria"], "bass_solo": ["solo baixo"],
+      "next_song": ["próxima música"], "tempo_up": ["acelera"], "tempo_down": ["desacelera"], "horns": ["metais"],
+      "here_we_go": ["vamos lá"]
+    }
+  },
+  "fr": {
+    "counts": ["un|une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit"],
+    "words": {
+      "intro": ["introduction"], "verse": ["couplet", "strophe"], "pre_chorus": ["pré refrain"],
+      "chorus": ["refrain", "chœur"], "post_chorus": ["post refrain"], "bridge": ["pont"], "solo": ["solo"],
+      "outro": ["sortie", "conclusion"], "instrumental": ["instrumental"], "interlude": ["interlude"],
+      "ending": ["fin", "final"], "big_ending": ["grand final", "grande fin"], "tag": ["reprise"],
+      "exhortation": ["exhortation"], "all_in": ["tous ensemble", "tout le groupe", "tous"],
+      "drums_in": ["entrée batterie", "batterie entre"], "build": ["montée", "crescendo", "on monte"],
+      "ease_down": ["on descend", "descente", "decrescendo"], "break": ["pause", "coupure"], "hold": ["tenir", "tenez"],
+      "softly": ["doucement", "doux"], "hits": ["accents"], "last_time": ["dernière fois"], "drums": ["batterie"],
+      "bass": ["basse"], "guitar": ["guitare"], "keys": ["clavier", "claviers"], "worship_freely": ["adoration libre"],
+      "get_ready": ["préparez vous"], "silence": ["silence"], "loud": ["fort"], "guitar_solo": ["solo guitare"],
+      "drum_solo": ["solo batterie"], "bass_solo": ["solo basse"], "next_song": ["chanson suivante"],
+      "tempo_up": ["accélérer"], "tempo_down": ["ralentir"], "horns": ["cuivres"]
+    }
+  },
+  "de": {
+    "counts": ["eins|ein", "zwei|zwo", "drei", "vier", "fünf", "sechs", "sieben", "acht"],
+    "words": {
+      "intro": ["einleitung"], "verse": ["strophe", "vers"], "pre_chorus": ["pre refrain", "vor refrain"],
+      "chorus": ["refrain", "chorus"], "post_chorus": ["post refrain", "nach refrain"], "bridge": ["brücke"],
+      "solo": ["solo"], "outro": ["ausklang"], "instrumental": ["instrumental"], "interlude": ["zwischenspiel"],
+      "ending": ["ende", "schluss"], "big_ending": ["großes ende", "großer schluss"], "tag": ["wiederholung"],
+      "all_in": ["alle zusammen", "ganze band", "alle"], "drums_in": ["schlagzeug rein", "schlagzeug dazu"],
+      "build": ["aufbau", "steigern"], "slowly_build": ["langsam steigern", "langsam aufbauen"],
+      "ease_down": ["leiser werden", "runterfahren"], "break": ["pause"], "hold": ["halten"],
+      "softly": ["leise", "sanft"], "hits": ["akzente"], "last_time": ["letztes mal"], "drums": ["schlagzeug"],
+      "bass": ["bass"], "guitar": ["gitarre"], "keys": ["klavier"], "worship_freely": ["freie anbetung"],
+      "get_ready": ["bereit machen"], "silence": ["stille"], "loud": ["laut"], "guitar_solo": ["gitarrensolo"],
+      "drum_solo": ["schlagzeugsolo"], "bass_solo": ["basssolo"], "next_song": ["nächstes lied"],
+      "tempo_up": ["schneller"], "tempo_down": ["langsamer"], "horns": ["bläser"]
+    }
+  },
+  "it": {
+    "counts": ["uno|un", "due", "tre", "quattro", "cinque", "sei", "sette", "otto"],
+    "words": {
+      "intro": ["introduzione"], "verse": ["strofa", "verso"], "pre_chorus": ["pre ritornello", "pre coro"],
+      "chorus": ["ritornello", "coro"], "post_chorus": ["post ritornello"], "bridge": ["ponte"], "solo": ["assolo"],
+      "outro": ["uscita", "chiusura"], "instrumental": ["strumentale"], "interlude": ["interludio"],
+      "ending": ["finale", "fine"], "big_ending": ["gran finale", "finale grande"], "tag": ["ripetizione"],
+      "exhortation": ["esortazione"], "all_in": ["tutti insieme", "tutta la band", "tutti"],
+      "drums_in": ["entra batteria"], "build": ["crescendo", "sale intensità"], "ease_down": ["diminuendo", "scende intensità"],
+      "break": ["pausa", "stacco"], "hold": ["tenere", "tenuta"], "softly": ["piano", "dolcemente"], "hits": ["colpi", "accenti"],
+      "last_time": ["ultima volta"], "drums": ["batteria"], "bass": ["basso"], "guitar": ["chitarra"],
+      "keys": ["tastiera", "tastiere"], "worship_freely": ["adorazione libera"], "get_ready": ["preparatevi"],
+      "silence": ["silenzio"], "loud": ["forte"], "guitar_solo": ["assolo chitarra"], "drum_solo": ["assolo batteria"],
+      "bass_solo": ["assolo basso"], "next_song": ["prossima canzone"], "horns": ["fiati", "ottoni"]
+    }
+  },
+  "nl": {
+    "counts": ["een", "twee", "drie", "vier", "vijf", "zes", "zeven", "acht"],
+    "words": {
+      "verse": ["couplet", "vers"], "pre_chorus": ["pre refrein"], "chorus": ["refrein"], "post_chorus": ["post refrein"],
+      "bridge": ["brug"], "solo": ["solo"], "instrumental": ["instrumentaal"], "interlude": ["tussenspel"],
+      "outro": ["uitleiding"], "ending": ["einde", "slot"], "tag": ["herhaling"], "all_in": ["hele band", "iedereen"],
+      "drums_in": ["drums erin"], "build": ["opbouwen"], "ease_down": ["afbouwen"], "break": ["pauze"], "hold": ["vasthouden"],
+      "softly": ["zacht"], "last_time": ["laatste keer"], "bass": ["bas"], "guitar": ["gitaar"], "keys": ["toetsen"],
+      "silence": ["stilte"], "loud": ["hard"], "next_song": ["volgende lied"], "horns": ["blazers"]
+    }
+  },
+  "pl": {
+    "counts": ["raz|jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem"],
+    "words": {
+      "intro": ["wstęp"], "verse": ["zwrotka"], "pre_chorus": ["przedrefren", "przed refren"], "chorus": ["refren"],
+      "bridge": ["mostek", "bridge"], "solo": ["solówka"], "instrumental": ["instrumentalnie", "część instrumentalna"],
+      "interlude": ["interludium", "przerywnik"], "outro": ["zakończenie"], "ending": ["koniec", "finał"],
+      "tag": ["powtórka"], "all_in": ["wszyscy", "cały zespół"], "drums_in": ["wchodzi perkusja"],
+      "build": ["budujemy", "crescendo"], "ease_down": ["wyciszamy"], "break": ["pauza", "przerwa"], "hold": ["trzymamy"],
+      "softly": ["delikatnie", "cicho"], "last_time": ["ostatni raz"], "drums": ["perkusja"], "guitar": ["gitara"],
+      "keys": ["klawisze"], "silence": ["cisza"], "loud": ["głośno"], "next_song": ["następna piosenka"]
+    }
+  },
+  "ro": {
+    "counts": ["unu|una", "doi|două", "trei", "patru", "cinci", "șase", "șapte", "opt"],
+    "words": {
+      "intro": ["introducere"], "verse": ["strofă", "vers"], "pre_chorus": ["pre refren"], "chorus": ["refren", "cor"],
+      "bridge": ["punte", "pod"], "solo": ["solo"], "instrumental": ["instrumental"], "interlude": ["interludiu"],
+      "outro": ["încheiere"], "ending": ["final", "sfârșit"], "tag": ["repetare"], "all_in": ["toată trupa", "toți"],
+      "drums_in": ["intră tobele"], "build": ["creștem", "crescendo"], "ease_down": ["scădem"], "break": ["pauză"],
+      "hold": ["ține"], "softly": ["încet", "ușor"], "last_time": ["ultima dată"], "drums": ["tobe", "tobele"],
+      "guitar": ["chitară"], "keys": ["clape"], "silence": ["liniște"], "loud": ["tare"], "next_song": ["următoarea cântare"]
+    }
+  },
+  "uk": {
+    "counts": ["раз|один", "два", "три", "чотири", "п'ять|пять", "шість", "сім", "вісім"],
+    "words": {
+      "intro": ["вступ", "інтро"], "verse": ["куплет"], "pre_chorus": ["передприспів", "перед приспів", "пре приспів"],
+      "chorus": ["приспів", "хор"], "post_chorus": ["постприспів", "пост приспів"], "bridge": ["брідж", "бридж", "міст"],
+      "solo": ["соло"], "outro": ["аутро", "закінчення"], "instrumental": ["інструментал", "програш"],
+      "interlude": ["інтерлюдія"], "ending": ["кінець", "фінал", "кінцівка"], "big_ending": ["великий фінал"],
+      "refrain": ["рефрен"], "tag": ["тег", "повтор"], "vamp": ["вамп"], "breakdown": ["брейкдаун"],
+      "all_in": ["всі разом", "весь гурт", "всі"], "drums_in": ["вступають барабани", "барабани вступають"],
+      "build": ["наростання", "крещендо"], "slowly_build": ["повільне наростання"], "ease_down": ["спад", "тихіше"],
+      "break": ["пауза", "брейк"], "hold": ["тримаємо", "тримати"], "softly": ["м'яко", "тихо", "ніжно"], "hits": ["акценти"],
+      "last_time": ["останній раз"], "key_change_up": ["тональність вгору"], "key_change_down": ["тональність вниз"],
+      "drums": ["барабани"], "bass": ["бас"], "guitar": ["гітара"], "keys": ["клавіші"], "worship_freely": ["вільне поклоніння"],
+      "get_ready": ["приготуватися", "готуємось"], "silence": ["тиша"], "loud": ["голосно", "гучно"],
+      "guitar_solo": ["соло гітари", "гітарне соло"], "drum_solo": ["соло барабанів"], "bass_solo": ["соло басу"],
+      "next_song": ["наступна пісня"], "tempo_up": ["швидше"], "tempo_down": ["повільніше"]
+    }
+  },
+  "ru": {
+    "counts": ["раз|один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь"],
+    "words": {
+      "intro": ["вступление", "интро"], "verse": ["куплет"], "pre_chorus": ["предприпев", "пред припев", "пре припев"],
+      "chorus": ["припев", "хор"], "post_chorus": ["постприпев", "пост припев"], "bridge": ["бридж", "брич", "мост"],
+      "solo": ["соло"], "outro": ["аутро", "завершение"], "instrumental": ["инструментал", "проигрыш"],
+      "interlude": ["интерлюдия"], "ending": ["конец", "финал", "концовка"], "big_ending": ["большой финал"],
+      "refrain": ["рефрен"], "tag": ["тэг", "повтор"], "vamp": ["вамп"], "breakdown": ["брейкдаун"],
+      "all_in": ["все вместе", "вся группа", "все"], "drums_in": ["вступают барабаны", "барабаны вступают"],
+      "build": ["нарастание", "крещендо"], "slowly_build": ["медленное нарастание"], "ease_down": ["спад", "тише"],
+      "break": ["пауза", "брейк"], "hold": ["держим", "держать"], "softly": ["мягко", "тихо", "нежно"], "hits": ["акценты"],
+      "last_time": ["последний раз"], "key_change_up": ["тональность вверх"], "key_change_down": ["тональность вниз"],
+      "drums": ["барабаны"], "bass": ["бас"], "guitar": ["гитара"], "keys": ["клавиши"], "worship_freely": ["свободное поклонение"],
+      "get_ready": ["приготовиться", "готовимся"], "silence": ["тишина"], "loud": ["громко"],
+      "guitar_solo": ["соло гитары", "гитарное соло"], "drum_solo": ["соло барабанов"], "bass_solo": ["соло баса"],
+      "next_song": ["следующая песня"], "tempo_up": ["быстрее"], "tempo_down": ["медленнее"]
+    }
+  },
+  "ko": {
+    "counts": ["하나|원|일", "둘|투|이", "셋|쓰리|삼", "넷|포|사", "다섯|파이브|오", "여섯|식스|육", "일곱|세븐|칠", "여덟|에잇|팔"],
+    "words": {
+      "intro": ["인트로", "전주"], "verse": ["벌스", "버스", "절"], "pre_chorus": ["프리코러스", "프리 코러스"],
+      "chorus": ["코러스", "후렴", "후렴구"], "post_chorus": ["포스트코러스", "포스트 코러스"], "bridge": ["브릿지", "브리지"],
+      "solo": ["솔로"], "outro": ["아웃트로", "후주"], "instrumental": ["연주", "인스트루멘탈"], "interlude": ["간주", "인터루드"],
+      "ending": ["엔딩", "마무리"], "tag": ["태그"], "vamp": ["뱀프"], "breakdown": ["브레이크다운"], "refrain": ["리프레인"],
+      "all_in": ["다 같이", "다같이", "전체"], "drums_in": ["드럼 인", "드럼 들어갑니다"], "build": ["빌드업", "빌드 업"],
+      "ease_down": ["작게"], "break": ["브레이크"], "hold": ["홀드"], "softly": ["부드럽게", "조용히"], "last_time": ["마지막"],
+      "drums": ["드럼"], "bass": ["베이스"], "guitar": ["기타"], "keys": ["건반"], "worship_freely": ["자유롭게"],
+      "get_ready": ["준비"], "loud": ["크게"], "guitar_solo": ["기타 솔로"], "drum_solo": ["드럼 솔로"], "next_song": ["다음 곡"]
+    }
+  },
+  "zh": {
+    "counts": ["一", "二|两|兩", "三", "四", "五", "六", "七", "八"],
+    "words": {
+      "intro": ["前奏"], "verse": ["主歌", "正歌"], "pre_chorus": ["导歌", "導歌", "预副歌", "預副歌"], "chorus": ["副歌"],
+      "post_chorus": ["后副歌", "後副歌"], "bridge": ["桥段", "橋段", "桥", "橋"], "solo": ["独奏", "獨奏"],
+      "outro": ["尾奏", "尾声", "尾聲"], "instrumental": ["器乐", "器樂", "纯音乐", "純音樂"], "interlude": ["间奏", "間奏"],
+      "ending": ["结束", "結束", "结尾", "結尾"], "big_ending": ["大结尾", "大結尾"], "tag": ["重复", "重複"],
+      "all_in": ["全体", "全體", "全部进", "全部進", "一起"], "drums_in": ["鼓进", "鼓進"], "build": ["渐强", "漸強", "推进", "推進"],
+      "ease_down": ["渐弱", "漸弱"], "break": ["停顿", "停頓", "休止"], "hold": ["保持", "延长", "延長"],
+      "softly": ["轻柔", "輕柔", "轻声", "輕聲"], "last_time": ["最后一次", "最後一次"], "key_change_up": ["升调", "升調", "升key"],
+      "key_change_down": ["降调", "降調"], "drums": ["鼓"], "bass": ["贝斯", "貝斯"], "guitar": ["吉他"], "keys": ["键盘", "鍵盤"],
+      "worship_freely": ["自由敬拜"], "get_ready": ["准备", "準備"], "silence": ["安静", "安靜"], "loud": ["大声", "大聲"],
+      "guitar_solo": ["吉他独奏", "吉他獨奏"], "next_song": ["下一首"], "tempo_up": ["加快"], "tempo_down": ["放慢"]
+    }
+  },
+  "ja": {
+    "counts": ["一|いち|ワン", "二|に|ツー", "三|さん|スリー", "四|よん|し|フォー", "五|ご|ファイブ", "六|ろく", "七|なな|しち", "八|はち"],
+    "words": {
+      "intro": ["イントロ", "前奏"], "verse": ["Aメロ", "エーメロ", "バース", "ヴァース"], "pre_chorus": ["Bメロ", "ビーメロ", "プリコーラス"],
+      "chorus": ["サビ", "コーラス"], "bridge": ["ブリッジ", "Cメロ", "シーメロ"], "solo": ["ソロ"], "outro": ["アウトロ", "後奏"],
+      "instrumental": ["インスト", "インストゥルメンタル"], "interlude": ["間奏", "インタールード"], "ending": ["エンディング", "終わり"],
+      "tag": ["タグ"], "all_in": ["全員", "みんなで"], "drums_in": ["ドラムイン", "ドラム入って"], "build": ["ビルド", "盛り上げて"],
+      "ease_down": ["落として"], "break": ["ブレイク"], "hold": ["ホールド", "キープ"], "softly": ["静かに", "優しく"],
+      "last_time": ["最後", "ラスト"], "drums": ["ドラム"], "bass": ["ベース"], "guitar": ["ギター"], "keys": ["キーボード"],
+      "get_ready": ["準備"], "loud": ["大きく"], "guitar_solo": ["ギターソロ"], "next_song": ["次の曲"]
+    }
+  },
+  "id": {
+    "counts": ["satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan"],
+    "words": {
+      "verse": ["bait", "ayat"], "pre_chorus": ["pre reff", "pra reff"], "chorus": ["reff", "refrein", "korus"],
+      "bridge": ["jembatan"], "solo": ["solo"], "instrumental": ["instrumental"], "interlude": ["interlud", "selingan"],
+      "outro": ["penutup"], "ending": ["akhir", "selesai"], "tag": ["ulang"], "all_in": ["semua masuk", "semua"],
+      "drums_in": ["drum masuk"], "build": ["naik"], "ease_down": ["turun"], "break": ["berhenti"], "hold": ["tahan"],
+      "softly": ["lembut", "pelan"], "last_time": ["terakhir"], "drums": ["drum"], "bass": ["bas"], "guitar": ["gitar"],
+      "get_ready": ["siap"], "silence": ["hening"], "loud": ["keras"], "next_song": ["lagu berikutnya"]
+    }
+  }
+}

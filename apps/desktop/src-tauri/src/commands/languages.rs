@@ -507,9 +507,40 @@ pub(crate) fn sync_installed(app: &AppHandle) {
         publish_to_remote(app, &handle);
     }
     let packs = installed_text_packs(&dir);
+    libretracks_core::guide_languages::set_downloaded(&guide_vocabulary(&packs).to_string());
     ui_text::set_downloaded_locales(
         packs.into_iter().map(|(code, mut pack)| (code, pack["app"].take())).collect(),
     );
+}
+
+/// What each downloaded language adds to "Analizar canción": the names it gives
+/// the markers, which are what a guide says, plus its own `guide` words and
+/// numbers if the pack has them (`guide_languages::set_downloaded`).
+fn guide_vocabulary(packs: &[(String, Value)]) -> Value {
+    let languages = packs.iter().map(|(code, pack)| {
+        let mut words = serde_json::Map::new();
+        let names = pack["app"]["transport"]["markerKind"].as_object();
+        for (kind, name) in names.into_iter().flatten() {
+            // Not said by a guide: a count is its numbers.
+            if name.is_string() && !kind.starts_with("custom") && !kind.starts_with("count") {
+                words.insert(kind.clone(), json!([name]));
+            }
+        }
+        for (kind, said) in pack["guide"]["words"].as_object().into_iter().flatten() {
+            let list = words.entry(kind.clone()).or_insert_with(|| json!([]));
+            if let (Some(list), Some(said)) = (list.as_array_mut(), said.as_array()) {
+                list.extend(said.iter().filter(|word| word.is_string()).cloned());
+            }
+        }
+        let counts: Vec<&Value> = pack["guide"]["counts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|count| count.is_string())
+            .collect();
+        (code.clone(), json!({ "counts": counts, "words": words }))
+    });
+    Value::Object(languages.collect())
 }
 
 /// `GET /api/languages`: only what the remote needs, not the app's texts.
@@ -683,6 +714,29 @@ mod tests {
         assert!(catalog[0].texts.installed && !catalog[0].texts.available);
         assert!(catalog[1].texts.outdated, "another revision is published");
         assert!(catalog[1].voice.available && !catalog[1].voice.installed);
+    }
+
+    #[test]
+    fn a_text_pack_teaches_the_analysis_its_words() {
+        let packs = vec![
+            ("uk".to_string(), json!({ "app": {} })),
+            (
+                "fi".to_string(),
+                json!({
+                    "app": { "transport": { "markerKind": {
+                        "chorus": "Kertosäe", "custom": "Oma", "count": "Laskenta"
+                    } } },
+                    "guide": { "counts": ["yksi", 2], "words": { "chorus": ["kertsi"] } },
+                }),
+            ),
+        ];
+        assert_eq!(
+            guide_vocabulary(&packs),
+            json!({
+                "uk": { "counts": [], "words": {} },
+                "fi": { "counts": ["yksi"], "words": { "chorus": ["Kertosäe", "kertsi"] } },
+            })
+        );
     }
 
     #[test]

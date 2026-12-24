@@ -28,4 +28,5 @@ path = "src/bin/lt-speech-worker.rs"
 
 [dependencies]
 libretracks-analysis = { path = "../libretracks-analysis" }
+libretracks-core = { path = "../libretracks-core" }
 whisper-rs = "0.16"

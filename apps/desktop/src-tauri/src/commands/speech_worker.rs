@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use libretracks_analysis::Transcriber;
 pub use libretracks_speech::protocol::{run_worker, WORKER_ARG};
 use libretracks_speech::protocol::{
-    read_frame, samples_to_bytes, write_frame, OP_DETECT, OP_LOAD, OP_QUIT, OP_TRANSCRIBE,
+    read_frame, samples_to_bytes, write_frame, OP_DETECT, OP_LOAD, OP_QUIT, OP_TRANSCRIBE, OP_VOCABULARY,
     REPLY_OK,
 };
 
@@ -191,6 +191,11 @@ impl WorkerTranscriber {
         match worker.request(OP_LOAD, path.as_bytes(), LOAD_TIMEOUT) {
             Some((REPLY_OK, _)) => {
                 crate::infra::crash_report::breadcrumb("speech: worker ready");
+                // It is another process: it only knows the built-in languages.
+                let vocabulary = libretracks_core::guide_languages::downloaded();
+                if !vocabulary.is_empty() {
+                    let _ = worker.request(OP_VOCABULARY, vocabulary.as_bytes(), LOAD_TIMEOUT);
+                }
                 Ok(worker)
             }
             Some(_) => {
@@ -291,11 +296,12 @@ impl WorkerTranscriber {
 }
 
 impl Transcriber for WorkerTranscriber {
-    fn detect_language(&mut self, speech: &[f32]) {
+    fn detect_language(&mut self, speech: &[f32]) -> Option<String> {
         if speech.is_empty() {
-            return;
+            return None;
         }
-        let _ = self.request(OP_DETECT, &samples_to_bytes(speech), REQUEST_TIMEOUT);
+        let (_, code) = self.request(OP_DETECT, &samples_to_bytes(speech), REQUEST_TIMEOUT)?;
+        String::from_utf8(code).ok().filter(|code| !code.is_empty())
     }
 
     fn transcribe(&mut self, speech: &[f32]) -> Option<String> {
