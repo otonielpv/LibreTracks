@@ -1,0 +1,25 @@
+{
+  "chartSources": {
+    "account": {
+      "connected": "연결됨",
+      "disconnect": "연결 끊기",
+      "notConnected": "연결되지 않음",
+      "expired": "세션 만료됨",
+      "reconnect": "재연결",
+      "name": "Planning Center",
+      "explainer": "Planning Center 계정에 있는 가사와 코드를 곡에 불러오세요.",
+      "connect": "Planning Center와 연결하기",
+      "connecting": "브라우저를 기다리는 중…"
+    },
+    "import": {
+      "eyebrow": "불러오기",
+      "search": "검색",
+      "searching": "검색중…",
+      "back": "이전",
+      "marker": "마커",
+      "arrangements": "편곡",
+      "loading": "불러오는중…",
+      "connectFirst": "Planning Center 계정을 연결하여 해당 계정 내의 곡들을 검색해 보세요."
+    }
+  }
+}
