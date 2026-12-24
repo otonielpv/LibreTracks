@@ -194,6 +194,8 @@ struct RemoteStateCache {
     latest_settings: Option<Value>,
     latest_pads_catalog: Option<Value>,
     latest_redundancy: Option<Value>,
+    /// Downloaded languages, served at `/api/languages`.
+    languages: Option<Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -339,6 +341,14 @@ impl RemoteServerHandle {
         }
     }
 
+    /// The languages downloaded in the app, for browsers that open from now on:
+    /// `{ languages: [{ code, remote, eq }], voices: [code] }`.
+    pub fn publish_languages(&self, languages: &Value) {
+        if let Ok(mut cache) = self.cache.write() {
+            cache.languages = Some(languages.clone());
+        }
+    }
+
     /// Redundancy (step 17): `{ backupRemoteUrl, handover }`. Cached, so a
     /// browser that connects later learns where the backup is too.
     pub fn publish_redundancy<T: Serialize>(&self, info: &T) {
@@ -398,6 +408,13 @@ fn build_router(state: AppState, static_dir: Option<PathBuf>) -> Router {
                         ws_url: state.info.ws_url.clone(),
                     })
                 }
+            }),
+        )
+        .route(
+            "/api/languages",
+            get(|State(state): State<AppState>| async move {
+                let languages = state.cache.read().ok().and_then(|cache| cache.languages.clone());
+                Json(languages.unwrap_or_else(|| json!({ "languages": [], "voices": [] })))
             }),
         )
         .route("/ws", get(handle_ws_upgrade))
@@ -637,6 +654,24 @@ fn resolve_hostname() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn downloaded_languages_are_served_over_http() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let runtime = spawn_remote_server(0, None).await.expect("server");
+        let port = runtime.handle.info().port;
+        let get = || async move {
+            let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+            let request = "GET /api/languages HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let mut body = String::new();
+            stream.read_to_string(&mut body).await.unwrap();
+            body
+        };
+        assert!(get().await.contains(r#""languages":[]"#));
+        runtime.handle.publish_languages(&json!({ "languages": [{ "code": "uk" }], "voices": [] }));
+        assert!(get().await.contains(r#""code":"uk""#));
+    }
 
     /// Redundancy step 17 C1: a browser that connects after the backup's
     /// remote was published still learns it (from the cache).

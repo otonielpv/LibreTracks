@@ -155,6 +155,10 @@ export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> =
   mcp_token: "local",
   mcp_set_extra_roots: "local",
   mcp_clear_activity: "local",
+  delete_language: "local",
+  download_language: "local",
+  get_installed_languages: "local",
+  get_languages_catalog: "local",
   list_custom_voice_cues: "view",
   get_song_sections_preview: "view",
   get_missing_media: "view",
@@ -736,6 +740,10 @@ export const REFERENCE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "video_scrub",
   "video_sync_stats",
   "video_test_pattern",
+  "delete_language",
+  "download_language",
+  "get_installed_languages",
+  "get_languages_catalog",
 ]);
 
 /** Run on the guest's own device even in guest mode. */
@@ -889,4 +897,8 @@ export const GUEST_LOCAL_COMMANDS: ReadonlySet<string> = new Set([
   "mcp_token",
   "mcp_set_extra_roots",
   "mcp_clear_activity",
+  "delete_language",
+  "download_language",
+  "get_installed_languages",
+  "get_languages_catalog",
 ]);

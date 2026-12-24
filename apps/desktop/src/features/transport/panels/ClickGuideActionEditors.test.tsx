@@ -27,7 +27,7 @@ describe("click and voice guide cue actions", () => {
 
     expect(isValidVoiceGuideAction({ type: "setVoiceGuide" })).toBe(false);
     expect(isValidVoiceGuideAction({ type: "setVoiceGuide", language: "en" })).toBe(true);
-    expect(isValidVoiceGuideAction({ type: "setVoiceGuide", language: "fr" })).toBe(false);
+    expect(isValidVoiceGuideAction({ type: "setVoiceGuide", language: "../fr" })).toBe(false);
     expect(isValidVoiceGuideAction({ type: "setVoiceGuide", leadBars: 3 })).toBe(false);
   });
 

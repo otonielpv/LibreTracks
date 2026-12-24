@@ -247,10 +247,11 @@ pub fn set_voice_guide_config_realtime(
     state: State<'_, DesktopState>,
 ) -> Result<AppSettings, String> {
     // Load the bank first so the renderer has clips before it is enabled.
-    if let Some(voices_dir) = voice_guide_voices_dir(&app) {
+    let banks = super::languages::VoiceBanks::for_app(&app);
+    if let Some((voices_dir, lang)) = banks.resolve(&settings.voice_guide_language) {
         state
             .audio
-            .load_voice_guide_bank(&voices_dir, &settings.voice_guide_language)
+            .load_voice_guide_bank(&voices_dir, &lang)
             .map_err(|error| error.to_string())?;
     }
     state
@@ -285,17 +286,19 @@ pub fn list_custom_voice_cues(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<CustomVoiceCueSummary>, String> {
     let settings = settings_store.current().map_err(|error| error.to_string())?;
-    let voices_dir = voice_guide_voices_dir(&app);
+    let (voices_dir, lang) = super::languages::VoiceBanks::for_app(&app)
+        .resolve(&settings.voice_guide_language)
+        .map_or((None, settings.voice_guide_language.clone()), |(dir, lang)| (Some(dir), lang));
     let cues = libretracks_core::custom_cues::scan_custom_cues(
         custom_cues_dir(&app).as_deref(),
         voices_dir.as_deref().map(std::path::Path::new),
-        &settings.voice_guide_language,
+        &lang,
     );
     if let Some(voices_dir) = voices_dir {
         // Un banco que no carga no impide ver la lista.
         let _ = state
             .audio
-            .load_voice_guide_bank(&voices_dir, &settings.voice_guide_language);
+            .load_voice_guide_bank(&voices_dir, &lang);
     }
     Ok(cues
         .into_iter()

@@ -13,6 +13,7 @@ import i18n from "../shared/i18n";
 import { LOCALES } from "../shared/i18n/resources";
 
 const enMessages = LOCALES.en;
+import { INITIAL_LANGUAGES_STATE, useLanguagesStore } from "../features/languages/languagesStore";
 import { INITIAL_MCP_STATE, useMcpStore } from "../features/mcp/mcpStore";
 import { useTransportStore as transportStore } from "../features/transport/store";
 import { useSongStore } from "../features/transport/songStore";
@@ -327,6 +328,11 @@ vi.mock("../features/transport/desktopApi", async (importOriginal) => {
     setMetronomeVolumeRealtime: vi.fn(testDesktopApiMock.setMetronomeVolumeRealtime),
     setVoiceGuideVolumeRealtime: vi.fn(testDesktopApiMock.setVoiceGuideVolumeRealtime),
     setPadVolumeRealtime: vi.fn(testDesktopApiMock.setPadVolumeRealtime),
+    getInstalledLanguages: vi.fn(testDesktopApiMock.getInstalledLanguages),
+    getLanguagesCatalog: vi.fn(testDesktopApiMock.getLanguagesCatalog),
+    downloadLanguage: vi.fn(testDesktopApiMock.downloadLanguage),
+    deleteLanguage: vi.fn(testDesktopApiMock.deleteLanguage),
+    listenToLanguageDownloadProgress: vi.fn(testDesktopApiMock.listenToLanguageDownloadProgress),
     getPadsCatalog: vi.fn(testDesktopApiMock.getPadsCatalog),
     downloadPad: vi.fn(testDesktopApiMock.downloadPad),
     deletePad: vi.fn(testDesktopApiMock.deletePad),
@@ -497,6 +503,7 @@ beforeEach(async () => {
   resetApplyCuesStore();
   resetCueImportStore();
   useCollectFilesStore.setState({ open: false });
+  useLanguagesStore.setState(INITIAL_LANGUAGES_STATE);
   useMixSceneEditorStore.setState({ open: false });
   useTrackEqStore.setState({ openTrackId: null });
   useSongAnalysisStore.setState({ target: null });

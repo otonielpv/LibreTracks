@@ -57,7 +57,9 @@ fn embed_remote_dist() {
 
 /// Embeds the frontend's translation files (`src/locales/*.json`, the ones
 /// Weblate edits) so native texts such as file dialog titles come from the
-/// same strings: a new language file reaches Rust on the next build.
+/// same strings. Only the languages the app ships are embedded; the others are
+/// downloaded with their texts (src/commands/languages.rs). Keep the list equal
+/// to BUNDLED_LANGUAGES in packages/shared/src/i18n/locales.ts.
 fn embed_ui_locales() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let locales_dir = manifest_dir.join("..").join("src").join("locales");
@@ -70,6 +72,9 @@ fn embed_ui_locales() {
                 .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
                 .filter_map(|path| {
                     let code = path.file_stem()?.to_str()?.to_string();
+                    if !["en", "es", "pt-BR"].contains(&code.as_str()) {
+                        return None;
+                    }
                     let absolute = fs::canonicalize(&path).ok()?;
                     Some((code, absolute))
                 })

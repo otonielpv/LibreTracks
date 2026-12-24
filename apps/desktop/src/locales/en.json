@@ -5100,5 +5100,25 @@
       "server_error": "The service is not answering well. Try again later.",
       "internal": "Something failed in the app."
     }
+  },
+  "languages": {
+    "title": "More languages",
+    "help": "English, Spanish and Portuguese come with the app. Others are downloaded once and then work offline.",
+    "show": "See languages",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "empty": "There are no more languages yet.",
+    "offline": "The list could not be read. Check your internet connection.",
+    "texts": "App texts",
+    "voice": "Voice guide",
+    "progress": "{{percent}}% translated",
+    "download": "Download",
+    "update": "Update",
+    "remove": "Remove",
+    "downloadAria": "Download {{pack}}: {{language}}",
+    "updateAria": "Update {{pack}}: {{language}}",
+    "removeAria": "Remove {{pack}}: {{language}}",
+    "voiceHint": "More voices in Settings › General › More languages.",
+    "voiceMissing": "This voice is not on this device, so it speaks in English. Download it in Settings › General › More languages."
   }
 }

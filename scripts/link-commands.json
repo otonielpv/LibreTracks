@@ -149,7 +149,11 @@
     "mcp_set_tool_sets",
     "mcp_token",
     "mcp_set_extra_roots",
-    "mcp_clear_activity"
+    "mcp_clear_activity",
+    "delete_language",
+    "download_language",
+    "get_installed_languages",
+    "get_languages_catalog"
   ],
   "view": [
     "list_custom_voice_cues",
@@ -722,7 +726,11 @@
     "video_output_status",
     "video_scrub",
     "video_sync_stats",
-    "video_test_pattern"
+    "video_test_pattern",
+    "delete_language",
+    "download_language",
+    "get_installed_languages",
+    "get_languages_catalog"
   ],
   "referenceBlocked": [
     "analyze_song",

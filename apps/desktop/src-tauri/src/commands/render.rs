@@ -321,11 +321,9 @@ async fn render_to(
         .current()
         .map_err(|error| error.to_string())?;
     let engine_rate = state.audio.current_sample_rate_capabilities().0;
-    let voices_dir = if request.include_voice_guide {
-        crate::commands::settings::voice_guide_voices_dir(&app)
-    } else {
-        None
-    };
+    let voices = request
+        .include_voice_guide
+        .then(|| crate::commands::languages::VoiceBanks::for_app(&app));
     let pads_dir = app
         .path()
         .app_local_data_dir()
@@ -358,7 +356,7 @@ async fn render_to(
             song: &song,
             settings: &settings,
             engine_rate,
-            voices_dir,
+            voices,
             custom_cues_dir: crate::commands::settings::custom_cues_dir(&app),
             staging_root: &staging_root,
             automation: automation.as_ref(),
@@ -510,7 +508,7 @@ pub(crate) fn render_region_mix_wav(
         song: job.song,
         settings: job.settings,
         engine_rate: job.engine_rate,
-        voices_dir: None,
+        voices: None,
         custom_cues_dir: None,
         staging_root: job.staging_root,
         automation: job.automation,
@@ -547,7 +545,7 @@ struct RenderJob<'a> {
     song: &'a libretracks_core::Song,
     settings: &'a crate::infra::settings::AppSettings,
     engine_rate: u32,
-    voices_dir: Option<String>,
+    voices: Option<crate::commands::languages::VoiceBanks>,
     /// Carpeta de anuncios personalizados del usuario (ver custom_cues).
     custom_cues_dir: Option<std::path::PathBuf>,
     staging_root: &'a Path,
@@ -754,7 +752,7 @@ impl RenderJob<'_> {
             (None, RenderScope::Song) => Some(request.region_id.as_str()),
             _ => None,
         };
-        let automation = self.automation.zip(automation_region).and_then(|(document, region_id)| {
+        let mut automation = self.automation.zip(automation_region).and_then(|(document, region_id)| {
             crate::commands::render_automation::plan_render_automation(
                 &crate::commands::render_automation::AutomationPlanInputs {
                     song: self.song,
@@ -765,6 +763,15 @@ impl RenderJob<'_> {
                 },
             )
         });
+        // A cue may switch the guide to a voice that lives in another folder.
+        if let (Some(plan), Some(voices)) = (automation.as_mut(), self.voices.as_ref()) {
+            for change in &mut plan.voice_guide {
+                if let Some((dir, lang)) = voices.resolve(&change.lang) {
+                    change.voices_dir = dir;
+                    change.lang = lang;
+                }
+            }
+        }
         let with_pad = automation.as_ref().is_some_and(|plan| !plan.pad.is_empty());
         let sample_rate =
             request
@@ -857,19 +864,24 @@ impl RenderJob<'_> {
             });
         }
 
-        let voice_guide = match (&self.voices_dir, request.include_voice_guide) {
-            (Some(dir), true) => Some(RenderVoiceGuide {
+        let voice_guide = match self
+            .voices
+            .as_ref()
+            .filter(|_| request.include_voice_guide)
+            .and_then(|voices| voices.resolve(&self.settings.voice_guide_language))
+        {
+            Some((dir, lang)) => Some(RenderVoiceGuide {
                 volume: self.settings.voice_guide_volume as f32,
                 lead_bars: self.settings.voice_guide_lead_bars,
                 count_in_enabled: self.settings.voice_guide_count_in_enabled,
                 count_style: self.settings.voice_guide_count_style.as_engine_value(),
-                voices_dir: dir.clone(),
-                lang: self.settings.voice_guide_language.clone(),
                 custom_cues: crate::audio::engine::engine_custom_cue_sources(
                     self.custom_cues_dir.as_deref(),
-                    Some(dir),
-                    &self.settings.voice_guide_language,
+                    Some(&dir),
+                    &lang,
                 ),
+                voices_dir: dir,
+                lang,
             }),
             _ => None,
         };
@@ -1048,7 +1060,7 @@ mod tests {
         let build = |request: &RenderSongAudioRequest, region: Option<&str>| {
             let job = RenderJob {
                 emit: &emit, request, song_dir: Path::new("."), song: &song,
-                settings: &settings, engine_rate: 48000, voices_dir: None, custom_cues_dir: None,
+                settings: &settings, engine_rate: 48000, voices: None, custom_cues_dir: None,
                 staging_root: Path::new("."), automation: None, pads_dir: String::new(),
             };
             job.engine_request_for_region(Path::new("mix.wav"), Path::new("stems"), region).unwrap()
@@ -1086,7 +1098,7 @@ mod tests {
         let emit = |_: f64, _: &'static str| {};
         let job = RenderJob {
             emit: &emit, request: &request, song_dir: dir.path(), song: &song,
-            settings: &settings, engine_rate: 48000, voices_dir: None, custom_cues_dir: None,
+            settings: &settings, engine_rate: 48000, voices: None, custom_cues_dir: None,
             staging_root: dir.path(), automation: None, pads_dir: String::new(),
         };
         let mut ranges = Vec::new();
@@ -1159,7 +1171,7 @@ mod tests {
             let request: RenderSongAudioRequest = serde_json::from_value(request).unwrap();
             let job = RenderJob {
                 emit: &emit, request: &request, song_dir: dir.path(), song: &song,
-                settings: &settings, engine_rate: 96000, voices_dir: None, custom_cues_dir: None,
+                settings: &settings, engine_rate: 96000, voices: None, custom_cues_dir: None,
                 staging_root: dir.path(), automation: None, pads_dir: String::new(),
             };
             let mut seen = Vec::new();
@@ -1283,7 +1295,7 @@ mod tests {
                     song: &song,
                     settings: &settings,
                     engine_rate: 48_000,
-                    voices_dir: None, custom_cues_dir: None,
+                    voices: None, custom_cues_dir: None,
                     staging_root: &out_dir,
                     automation: None,
                     pads_dir: String::new(),

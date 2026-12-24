@@ -6,6 +6,9 @@ import {
   type AutomationActionSummary,
 } from "@libretracks/shared/models";
 
+import { BUNDLED_VOICE_LANGUAGES } from "@libretracks/shared/i18n/locales";
+
+import { useVoiceLanguageOptions } from "../../languages/languagesStore";
 import { voiceGuideCountStyleLabel } from "../songs/songCountStyle";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -15,11 +18,7 @@ export type SetMetronomeAction = Extract<AutomationActionSummary, { type: "setMe
 export type SetVoiceGuideAction = Extract<AutomationActionSummary, { type: "setVoiceGuide" }>;
 
 /** Voice banks shipped with the app (`resources/voices`). */
-export const VOICE_GUIDE_LANGUAGE_OPTIONS = [
-  { value: "es", label: "Español" },
-  { value: "en", label: "English" },
-  { value: "pt", label: "Português" },
-] as const;
+export const VOICE_GUIDE_LANGUAGE_OPTIONS = BUNDLED_VOICE_LANGUAGES;
 
 // The "leave as it is" entry of every select. A cue usually changes one or two
 // settings (switch the click off for the bridge); pinning the rest would undo
@@ -63,8 +62,8 @@ export function isValidVoiceGuideAction(action: SetVoiceGuideAction): boolean {
   ];
   return (
     fields.some((value) => value != null) &&
-    (action.language == null ||
-      VOICE_GUIDE_LANGUAGE_OPTIONS.some((option) => option.value === action.language)) &&
+    // Any code: the voice may be downloaded on another device.
+    (action.language == null || /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(action.language)) &&
     (action.leadBars == null || action.leadBars === 1 || action.leadBars === 2) &&
     (action.output == null || action.output.trim() !== "")
   );
@@ -212,6 +211,7 @@ export function VoiceGuideActionEditor({
   t: Translate;
   onChange: (next: AutomationActionSummary) => void;
 }) {
+  const voiceLanguages = useVoiceLanguageOptions(action.language);
   // Same list the voice-guide popover offers: the local monitor first.
   const outputOptions = [
     { value: "monitor", label: t("trackHeader.monitor", { defaultValue: "Monitor" }) },
@@ -228,7 +228,7 @@ export function VoiceGuideActionEditor({
       <OptionalSelect
         label={t("transport.settingsModal.voiceGuideLanguage")}
         value={action.language ?? UNCHANGED}
-        options={VOICE_GUIDE_LANGUAGE_OPTIONS}
+        options={voiceLanguages}
         t={t}
         onChange={(value) => onChange({ ...action, language: toStringOrNull(value) })}
       />

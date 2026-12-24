@@ -1926,12 +1926,12 @@ impl AudioController {
         let needs_bank = settings.voice_guide_language != previous.voice_guide_language
             || (settings.voice_guide_enabled && !previous.voice_guide_enabled);
         if needs_bank {
-            let voices_dir = self.app_handle.lock().ok().and_then(|slot| {
-                slot.as_ref()
-                    .and_then(crate::commands::settings::voice_guide_voices_dir)
+            let bank = self.app_handle.lock().ok().and_then(|slot| {
+                let banks = crate::commands::languages::VoiceBanks::for_app(slot.as_ref()?);
+                banks.resolve(&settings.voice_guide_language)
             });
-            if let Some(voices_dir) = voices_dir {
-                self.load_voice_guide_bank(&voices_dir, &settings.voice_guide_language)?;
+            if let Some((voices_dir, lang)) = bank {
+                self.load_voice_guide_bank(&voices_dir, &lang)?;
             }
         }
         self.set_voice_guide_config_realtime(&settings)?;

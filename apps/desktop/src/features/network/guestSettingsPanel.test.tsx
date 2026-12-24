@@ -8,6 +8,7 @@ import { SettingsPanel } from "../transport/panels/SettingsPanel";
 import { EMPTY_GUEST_STATUS, useNetworkSessionStore } from "./networkSessionStore";
 
 vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 

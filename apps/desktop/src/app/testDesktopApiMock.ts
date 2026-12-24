@@ -2915,6 +2915,11 @@ export const testDesktopApiMock = {
   setPadVolumeRealtime: async (volume: number) => {
     state.appSettings = { ...state.appSettings, padVolume: volume };
   },
+  getInstalledLanguages: async () => ({ texts: [], voices: [] }),
+  getLanguagesCatalog: async () => ({ languages: [], offline: false }),
+  downloadLanguage: async (_code: string, _kind: string) => ({ texts: [], voices: [] }),
+  deleteLanguage: async (_code: string, _kind: string) => ({ texts: [], voices: [] }),
+  listenToLanguageDownloadProgress: async () => () => {},
   getPadsCatalog: async () => ({ pads: [], orphanInstalled: [], offline: false }),
   downloadPad: async (_padId: string) => {},
   deletePad: async (_padId: string) => clone(state.appSettings),

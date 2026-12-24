@@ -545,6 +545,7 @@ impl<'a> Simulation<'a> {
                     count_in_enabled: self.settings.voice_guide_count_in_enabled,
                     count_style: self.settings.voice_guide_count_style.as_engine_value(),
                     lang: self.settings.voice_guide_language.clone(),
+                    voices_dir: String::new(),
                 });
             }
             AutomationAction::Jump { .. } | AutomationAction::Wait { .. } => {}

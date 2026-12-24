@@ -7,7 +7,7 @@
 //! missing language or string.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 use serde_json::Value;
 
@@ -27,6 +27,29 @@ fn locales() -> &'static HashMap<String, Value> {
             })
             .collect()
     })
+}
+
+/// Texts of the downloaded languages (`commands::languages`), by lowercase code.
+static DOWNLOADED: RwLock<Vec<(String, Value)>> = RwLock::new(Vec::new());
+
+/// Replaces the downloaded languages. Bundled ones keep the app's own texts.
+pub fn set_downloaded_locales(packs: Vec<(String, Value)>) {
+    if let Ok(mut downloaded) = DOWNLOADED.write() {
+        *downloaded =
+            packs.into_iter().map(|(code, texts)| (code.to_ascii_lowercase(), texts)).collect();
+    }
+}
+
+pub fn is_bundled_locale(code: &str) -> bool {
+    locales().contains_key(&code.to_ascii_lowercase())
+}
+
+/// `key` in the downloaded language that matches `language`, if any.
+fn lookup_downloaded(language: &str, key: &str) -> Option<String> {
+    let wanted = language.trim().to_ascii_lowercase().replace('_', "-");
+    let downloaded = DOWNLOADED.read().ok()?;
+    let texts = &downloaded.iter().find(|(code, _)| *code == wanted)?.1;
+    text_at(texts, key).map(str::to_string)
 }
 
 /// The available code that best matches `language`: exact (`pt-br`), else
@@ -51,7 +74,11 @@ fn resolve_language(language: &str) -> Option<&'static str> {
 }
 
 fn lookup(language: &str, key: &str) -> Option<&'static str> {
-    let mut node = locales().get(language)?;
+    text_at(locales().get(language)?, key)
+}
+
+fn text_at<'a>(texts: &'a Value, key: &str) -> Option<&'a str> {
+    let mut node = texts;
     for part in key.split('.') {
         node = node.get(part)?;
     }
@@ -60,6 +87,9 @@ fn lookup(language: &str, key: &str) -> Option<&'static str> {
 
 /// `key` in `language`, falling back to English and then to the key itself.
 pub fn ui_text_in(language: Option<&str>, key: &str) -> String {
+    if let Some(text) = language.and_then(|language| lookup_downloaded(language, key)) {
+        return text;
+    }
     language
         .and_then(resolve_language)
         .and_then(|code| lookup(code, key))
@@ -101,6 +131,20 @@ mod tests {
             ui_text_in(Some("ES-mx"), "nativeDialogs.saveProjectAs"),
             "Guardar proyecto como"
         );
+    }
+
+    #[test]
+    fn a_downloaded_language_is_used_and_falls_back_to_english() {
+        set_downloaded_locales(vec![(
+            "qaa".into(),
+            serde_json::json!({ "nativeDialogs": { "saveProjectAs": "Зберегти", "createProject": "" } }),
+        )]);
+        assert_eq!(ui_text_in(Some("qaa"), "nativeDialogs.saveProjectAs"), "Зберегти");
+        assert_eq!(
+            ui_text_in(Some("qaa"), "nativeDialogs.createProject"),
+            ui_text_in(Some("en"), "nativeDialogs.createProject")
+        );
+        set_downloaded_locales(Vec::new());
     }
 
     #[test]

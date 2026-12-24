@@ -134,6 +134,9 @@ pub struct RenderVoiceGuideChange {
     pub count_in_enabled: bool,
     pub count_style: i32,
     pub lang: String,
+    /// Folder of `lang` when it is not the request's (a downloaded voice).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub voices_dir: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

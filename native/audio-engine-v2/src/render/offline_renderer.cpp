@@ -1400,19 +1400,19 @@ Result<OfflineRenderReport> render_offline(const OfflineRenderRequest& request,
 
     // Voice banks by language: a cue may switch the guide's language.
     std::unordered_map<std::string, std::shared_ptr<VoiceGuideClipBank>> guide_banks;
-    const auto guide_bank_for = [&](const std::string& lang) {
+    const auto guide_bank_for = [&](const std::string& lang, const std::string& voices_dir) {
         auto it = guide_banks.find(lang);
         if (it == guide_banks.end()) {
             std::shared_ptr<VoiceGuideClipBank> bank;
-            if (!request.voice_guide_dir.empty())
-                bank = load_voice_guide_bank(request.voice_guide_dir, lang, request.sample_rate,
+            if (!voices_dir.empty())
+                bank = load_voice_guide_bank(voices_dir, lang, request.sample_rate,
                                              request.voice_guide_custom_cues);
             it = guide_banks.emplace(lang, std::move(bank)).first;
         }
         return it->second;
     };
     if (wants_guide)
-        guide_bank_for(request.voice_guide_lang);
+        guide_bank_for(request.voice_guide_lang, request.voice_guide_dir);
 
     RenderContext run{request, session, range_start, range_end, 0.0,
                       units_total, progress, report, segments, total,
@@ -1497,7 +1497,7 @@ Result<OfflineRenderReport> render_offline(const OfflineRenderRequest& request,
             config.enabled = true;
             config.output_route = "master";
             guide.set_config(config);
-            guide.set_clip_bank(guide_bank_for(request.voice_guide_lang));
+            guide.set_clip_bank(guide_bank_for(request.voice_guide_lang, request.voice_guide_dir));
             std::string lang = request.voice_guide_lang;
             auto changes = make_change_cursor(automation.voice_guide, request.sample_rate,
                 [&](const OfflineVoiceGuideChange& change) {
@@ -1507,7 +1507,9 @@ Result<OfflineRenderReport> render_offline(const OfflineRenderRequest& request,
                     guide.set_config(next);
                     if (!change.lang.empty() && change.lang != lang) {
                         lang = change.lang;
-                        guide.set_clip_bank(guide_bank_for(lang));
+                        guide.set_clip_bank(guide_bank_for(
+                            lang, change.voices_dir.empty() ? request.voice_guide_dir
+                                                            : change.voices_dir));
                     }
                 });
             auto done = render_cue_layer(run,
@@ -1742,6 +1744,7 @@ Result<OfflineRenderRequest> offline_render_request_from_json(const std::string&
                     change.config.count_style =
                         voice_guide_count_style_from_int(jv.value("count_style", 0));
                     change.lang = jv.value("lang", std::string());
+                    change.voices_dir = jv.value("voices_dir", std::string());
                     automation.voice_guide.push_back(std::move(change));
                 }
             if (a.contains("pad"))

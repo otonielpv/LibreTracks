@@ -1,6 +1,6 @@
 import type { MarkerKind, SectionMarkerSummary, SongView } from "@libretracks/shared/models";
 
-import { LOCALES } from "../../shared/i18n/resources";
+import { LOCALES, localesVersion } from "../../shared/i18n/resources";
 import { markerKindLabel } from "./markerKinds";
 
 /**
@@ -9,7 +9,7 @@ import { markerKindLabel } from "./markerKinds";
  * A marker's name is stored as text, written in whatever language the app
  * showed when it was created ("Coro 2"). Switching the app to English or
  * Portuguese left those names behind. Names that are just the kind's label in
- * some bundled language, optionally numbered ("Coro 2", "Chorus 2",
+ * some available language, optionally numbered ("Coro 2", "Chorus 2",
  * "Refrão 2"), are shown with the current language's label instead. A name the
  * user typed ("Coro final", "Solo de Juan") is left alone, and nothing is
  * rewritten on disk: this runs where the song enters the store.
@@ -21,6 +21,7 @@ const FREE_TEXT_KINDS: ReadonlySet<MarkerKind> = new Set<MarkerKind>(["custom", 
 type KindLabels = Partial<Record<MarkerKind, string>>;
 
 let labelSets: Map<MarkerKind, Set<string>> | null = null;
+let labelSetsVersion = -1;
 
 function normalize(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -32,9 +33,10 @@ function kindLabelsIn(code: string): KindLabels {
   return transport?.markerKind ?? {};
 }
 
-/** Every bundled language's label for each kind, plus the English fallback. */
+/** Every available language's label for each kind, plus the English fallback. */
 function labelsByKind(): Map<MarkerKind, Set<string>> {
-  if (labelSets) return labelSets;
+  if (labelSets && labelSetsVersion === localesVersion()) return labelSets;
+  labelSetsVersion = localesVersion();
   labelSets = new Map();
   const add = (kind: MarkerKind, label: string | undefined) => {
     if (!label) return;

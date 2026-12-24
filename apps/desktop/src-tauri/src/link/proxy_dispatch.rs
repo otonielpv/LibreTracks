@@ -551,6 +551,10 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "video_scrub",
     "video_sync_stats",
     "video_test_pattern",
+    "delete_language",
+    "download_language",
+    "get_installed_languages",
+    "get_languages_catalog",
 ];
 
 pub const REFERENCE_BLOCKED: &[&str] = &[

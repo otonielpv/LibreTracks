@@ -6895,7 +6895,10 @@ fn automation_click_and_guide_cues_are_validated() {
     );
 
     assert!(validate(voice(Some("es"), Some(1))).is_ok());
-    assert!(validate(voice(Some("fr"), None)).is_err(), "no French bank");
+    assert!(validate(voice(Some("pt"), None)).is_ok(), "bundled Portuguese");
+    // Downloaded on another device: kept, and spoken in English meanwhile.
+    assert!(validate(voice(Some("uk"), None)).is_ok());
+    assert!(validate(voice(Some("../es"), None)).is_err(), "not a language code");
     assert!(
         validate(voice(None, Some(3))).is_err(),
         "lead-in is 1 or 2 bars"

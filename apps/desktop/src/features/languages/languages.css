@@ -1,0 +1,42 @@
+.lt-language-packs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-language-packs li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid rgb(var(--lt-c-ffffff, 255 255 255) / 0.06);
+}
+
+.lt-language-packs-name {
+  color: rgb(var(--lt-c-f3f0ef, 243 240 239));
+  font-weight: 600;
+}
+
+.lt-language-packs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.lt-language-packs-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 0.75rem;
+}
+
+.lt-mobile .lt-language-packs-actions button {
+  min-height: 2.5rem;
+}
+
+.lt-language-packs-error {
+  color: rgb(var(--lt-c-ffb4ab, 255 180 171));
+}

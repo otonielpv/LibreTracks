@@ -232,6 +232,7 @@ pub fn run() {
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 infra::audio_driver_probe::install(&app_data_dir);
             }
+            commands::languages::sync_installed(app.handle());
             // A dead WebKit content process leaves a blank window; reload it.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             platform::web_content_guard::install();
@@ -507,6 +508,10 @@ pub fn run() {
             commands::rhythm::get_rhythm_packs_catalog,
             commands::rhythm::download_rhythm_pack,
             commands::rhythm::delete_rhythm_pack,
+            commands::languages::get_languages_catalog,
+            commands::languages::get_installed_languages,
+            commands::languages::download_language,
+            commands::languages::delete_language,
             commands::pads::get_pads_catalog,
             commands::pads::download_pad,
             commands::pads::delete_pad,

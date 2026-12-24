@@ -2,12 +2,47 @@
  * Helpers shared by every translated surface (desktop, remote, EQ texts).
  *
  * Translations live as one JSON file per language (`locales/<code>.json`,
- * BCP 47 codes such as `pt-BR`) so Weblate can edit them from the web. A
- * language exists as soon as its file exists: nothing here lists languages
- * by hand. English is the source and the fallback for any missing string.
+ * BCP 47 codes such as `pt-BR`) so Weblate can edit them from the web.
+ * English is the source and the fallback for any missing string.
+ *
+ * The apps ship only `BUNDLED_LANGUAGES`; the rest are downloaded from the
+ * `libretracks-languages` repo (docs/TRANSLATING.md).
  */
 
 export const SOURCE_LANGUAGE = "en";
+
+/**
+ * The languages inside the app. `import.meta.glob` needs a literal, so the
+ * three globs (desktop, remote, EQ) and `build.rs` repeat this list;
+ * `localeFiles.test.ts` checks that they agree.
+ */
+export const BUNDLED_LANGUAGES: readonly string[] = ["en", "es", "pt-BR"];
+
+/** The voice-guide recordings inside the app (`resources/voices`). */
+export const BUNDLED_VOICE_LANGUAGES = [
+  { value: "es", label: "Español" },
+  { value: "en", label: "English" },
+  { value: "pt", label: "Português" },
+] as const;
+
+export type VoiceLanguageOption = { value: string; label: string };
+
+/**
+ * What a voice-guide language selector offers: the bundled voices, the
+ * downloaded ones and, if it is neither, the one in use.
+ */
+export function voiceLanguageOptions(
+  downloaded: readonly string[],
+  current?: string | null,
+): VoiceLanguageOption[] {
+  const options: VoiceLanguageOption[] = [...BUNDLED_VOICE_LANGUAGES];
+  for (const code of [...downloaded, current]) {
+    if (code && !options.some((option) => option.value === code)) {
+      options.push({ value: code, label: languageDisplayName(code) });
+    }
+  }
+  return options;
+}
 
 type JsonModule = { default: unknown } | unknown;
 

@@ -15,7 +15,8 @@ import {
   positionToGain,
 } from "@libretracks/shared/faderScale";
 import { PopoverShell } from "./PopoverShell";
-import { VOICE_GUIDE_LANGUAGE_OPTIONS } from "./ClickGuideActionEditors";
+import { useVoiceLanguageOptions } from "../../languages/languagesStore";
+import { VoiceLanguageHint } from "../../languages/VoiceLanguageHint";
 import { voiceGuideCountStyleLabel } from "../songs/songCountStyle";
 import { useMidiMappable } from "../midi/MidiMappable";
 import { useSongStore } from "../songStore";
@@ -86,6 +87,7 @@ export function VoiceGuideControls({
   // «Solo en saltos»: canciones sin pista de guía (el aviso deja elegirla).
   const missingGuide = useSongStore((state) => regionsMissingGuide(state.song).length);
   const reopenGuidePrompt = useGuideTrackPromptStore((state) => state.reopen);
+  const voiceLanguages = useVoiceLanguageOptions(settings.voiceGuideLanguage);
 
   // Voice guide can route to the local monitor; mirror the ordering the old
   // settings tab used (Monitor first, then the shared routing options).
@@ -169,12 +171,13 @@ export function VoiceGuideControls({
                   onChange({ voiceGuideLanguage: event.target.value })
                 }
               >
-                {VOICE_GUIDE_LANGUAGE_OPTIONS.map((option) => (
+                {voiceLanguages.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
+              <VoiceLanguageHint language={settings.voiceGuideLanguage} />
             </div>
 
             <div className="lt-pads-field">

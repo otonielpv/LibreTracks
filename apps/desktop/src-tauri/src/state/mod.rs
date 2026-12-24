@@ -4253,9 +4253,6 @@ pub(super) fn automation_target_source_seconds(
 /// models): sine … clickTrack. A cue naming one past the end would play nothing.
 const METRONOME_SOUND_PRESET_COUNT: i32 = 8;
 
-/// Voice banks shipped under `resources/voices`.
-const VOICE_GUIDE_LANGUAGES: [&str; 2] = ["es", "en"];
-
 pub(super) fn validate_automation_cue(
     song: &Song,
     automation: &AutomationDocument,
@@ -4489,10 +4486,10 @@ pub(super) fn validate_automation_cue(
                 }
                 if language
                     .as_deref()
-                    .is_some_and(|lang| !VOICE_GUIDE_LANGUAGES.contains(&lang))
+                    .is_some_and(|lang| !crate::commands::languages::is_language_code(lang))
                 {
                     return Err(DesktopError::AudioCommand(
-                        "automation voice guide language is not available".into(),
+                        "automation voice guide language is not valid".into(),
                     ));
                 }
                 if lead_bars.is_some_and(|bars| !(1..=2).contains(&bars)) {

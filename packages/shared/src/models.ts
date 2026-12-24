@@ -2705,6 +2705,52 @@ export type PadCatalogEntry = {
   isUser: boolean;
 };
 
+/** One half (texts or voice) of a downloadable language. */
+export type LanguagePackKind = "texts" | "voice";
+
+export type LanguagePackState = {
+  available: boolean;
+  installed: boolean;
+  /** Installed, and a newer revision is published. */
+  outdated: boolean;
+  sizeBytes: number;
+};
+
+export type LanguageCatalogEntry = {
+  code: string;
+  /** Translated share of the app's texts, 0..100. */
+  progress: number;
+  texts: LanguagePackState;
+  voice: LanguagePackState;
+};
+
+export type LanguagesCatalog = {
+  languages: LanguageCatalogEntry[];
+  /** The published list could not be read: only what is installed is here. */
+  offline: boolean;
+};
+
+/** A downloaded language's texts, as published in `libretracks-languages`. */
+export type LanguageTextPack = {
+  code: string;
+  revision?: string;
+  app: Record<string, unknown>;
+  remote?: Record<string, unknown>;
+  eq?: Record<string, unknown>;
+};
+
+export type InstalledLanguages = {
+  texts: LanguageTextPack[];
+  /** Codes with voice-guide recordings on this device. */
+  voices: string[];
+};
+
+export type LanguageDownloadProgressEvent = {
+  code: string;
+  kind: LanguagePackKind;
+  percent: number;
+};
+
 export type PadsCatalog = {
   pads: PadCatalogEntry[];
   /** Installed ids no longer in the manifest (still usable/removable). */

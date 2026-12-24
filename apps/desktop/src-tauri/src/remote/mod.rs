@@ -190,6 +190,8 @@ async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<Running
 
     let desktop_state = app.state::<DesktopState>();
     desktop_state.audio.attach_remote_handle(handle.clone());
+    // Straight to this handle: the service lock is held while it starts.
+    crate::commands::languages::publish_to_remote(app, &handle);
 
     let tasks = vec![
         tauri::async_runtime::spawn(run_remote_command_bridge(
@@ -201,6 +203,11 @@ async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<Running
     ];
 
     Ok(RunningRemote { handle, tasks })
+}
+
+/// The live server's handle, or `None` while the remote is off.
+pub fn remote_handle(app: &AppHandle) -> Option<RemoteServerHandle> {
+    app.try_state::<RemoteServiceState>()?.handle()
 }
 
 /// `None` while the remote is off.

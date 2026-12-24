@@ -582,7 +582,7 @@ fn run_job(
     job: &AnalysisJob,
     sample_rate: u32,
     scratch_dir: &std::path::Path,
-    voices_dir: Option<&std::path::Path>,
+    voices_dirs: &[std::path::PathBuf],
     speech_model: Option<&std::path::Path>,
     on_progress: &mut dyn FnMut(AnalysisProgress) -> bool,
 ) -> Result<AnalyzeSongResult, JobError> {
@@ -732,7 +732,7 @@ fn run_job(
                 }
             };
             let heard: &[f32] = if heard.is_empty() { &samples } else { &heard };
-            let templates = voices_dir.map(load_guide_templates).unwrap_or_default();
+            let templates = voices_dirs.iter().flat_map(|dir| load_guide_templates(dir)).collect::<Vec<_>>();
             let started = speech_model.map(|model| {
                 crate::commands::speech::start_recogniser(
                     model,
@@ -873,7 +873,7 @@ pub async fn analyze_song(
         .app_cache_dir()
         .map_err(|error| error.to_string())?
         .join("song-analysis");
-    let voices_dir = crate::commands::settings::voice_guide_voices_dir(&app);
+    let voices_dirs = crate::commands::languages::VoiceBanks::for_app(&app).roots();
     let speech_model = crate::commands::speech::ready_model(&app);
 
     tauri::async_runtime::spawn_blocking(move || {
@@ -888,12 +888,11 @@ pub async fn analyze_song(
             );
             !ANALYSIS_CANCEL.load(Ordering::Acquire)
         };
-        let voices = voices_dir.as_deref().map(std::path::Path::new);
         match run_job(
             &job,
             sample_rate,
             &scratch_dir,
-            voices,
+            &voices_dirs,
             speech_model.as_deref(),
             &mut on_progress,
         ) {
@@ -1465,7 +1464,7 @@ mod tests {
         )
         .expect("job");
         let scratch = tempfile::tempdir().expect("scratch");
-        let result = run_job(&job, RATE, scratch.path(), None, None, &mut |_| true).expect("run");
+        let result = run_job(&job, RATE, scratch.path(), &[], None, &mut |_| true).expect("run");
         let segments = &result.tempo.expect("tempo").reading.analysis.segments;
         assert!(!segments.is_empty());
         for segment in segments {
@@ -1620,7 +1619,7 @@ mod tests {
         };
         let job = prepare_job(dir.path(), &song, &request).expect("job");
         let scratch = tempfile::tempdir().expect("scratch");
-        let result = run_job(&job, RATE, scratch.path(), None, None, &mut |_| true).expect("run");
+        let result = run_job(&job, RATE, scratch.path(), &[], None, &mut |_| true).expect("run");
 
         let tempo = result.tempo.expect("tempo");
         let bpms: Vec<(f64, f64, u32)> = tempo

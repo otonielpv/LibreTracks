@@ -44,6 +44,10 @@ import type {
   MixSceneSummary,
   OpenWithFile,
   PadCatalogEntry,
+  InstalledLanguages,
+  LanguageDownloadProgressEvent,
+  LanguagePackKind,
+  LanguagesCatalog,
   PadsCatalog,
   PadDownloadProgressEvent,
   ProjectLoadCompleteEvent,
@@ -4017,6 +4021,39 @@ export async function listRhythmSamples(): Promise<RhythmSampleEntry[]> {
 
 export async function importUserSample(path: string, kind: UserSampleKind): Promise<RhythmSampleRef> {
   return invokeCommand<RhythmSampleRef>("import_user_sample", { path, kind });
+}
+
+// ── Downloadable languages ───────────────────────────────────────────────────
+
+export async function getLanguagesCatalog(): Promise<LanguagesCatalog> {
+  return invokeCommand<LanguagesCatalog>("get_languages_catalog");
+}
+
+export async function getInstalledLanguages(): Promise<InstalledLanguages> {
+  return invokeCommand<InstalledLanguages>("get_installed_languages");
+}
+
+export async function downloadLanguage(
+  code: string,
+  kind: LanguagePackKind,
+): Promise<InstalledLanguages> {
+  return invokeCommand<InstalledLanguages>("download_language", { code, kind });
+}
+
+export async function deleteLanguage(
+  code: string,
+  kind: LanguagePackKind,
+): Promise<InstalledLanguages> {
+  return invokeCommand<InstalledLanguages>("delete_language", { code, kind });
+}
+
+export async function listenToLanguageDownloadProgress(
+  handler: (event: LanguageDownloadProgressEvent) => void,
+): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<LanguageDownloadProgressEvent>("language:download-progress", (event) => {
+    handler(event.payload);
+  });
 }
 
 // ── Ambient pads ─────────────────────────────────────────────────────────────

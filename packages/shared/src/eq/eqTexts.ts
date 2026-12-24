@@ -11,13 +11,19 @@ import en from "./locales/en.json";
 export type EqTexts = typeof en;
 
 const translations = collectLocales<EqTexts>(
-  import.meta.glob("./locales/*.json", { eager: true }),
+  import.meta.glob("./locales/{en,es,pt-BR}.json", { eager: true }),
 );
 
 /** Cada idioma con lo que le falte rellenado desde el inglés. */
 export const EQ_TEXTS: Record<string, EqTexts> = Object.fromEntries(
   Object.entries(translations).map(([code, texts]) => [code, withFallback(en, texts)]),
 );
+
+/** Los textos de un idioma descargado; `null` lo quita. */
+export function setEqTexts(code: string, texts: unknown): void {
+  if (texts === null) delete EQ_TEXTS[code];
+  else EQ_TEXTS[code] = withFallback(en, texts);
+}
 
 export type EqLanguage = string;
 

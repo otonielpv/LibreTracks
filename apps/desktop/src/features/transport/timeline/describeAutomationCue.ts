@@ -2,7 +2,7 @@ import type { AutomationCueSummary, SongView } from "../desktopApi";
 import { formatGainDb } from "@libretracks/shared/faderScale";
 import { METRONOME_SOUND_PRESETS } from "@libretracks/shared/models";
 import { trackDisplayName } from "../panels/trackSongGroups";
-import { VOICE_GUIDE_LANGUAGE_OPTIONS } from "../panels/ClickGuideActionEditors";
+import { voiceLanguageOptions } from "@libretracks/shared/i18n/locales";
 import { voiceGuideCountStyleLabel } from "../songs/songCountStyle";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -142,7 +142,7 @@ export function describeAutomationCue(
           action.language != null
             ? field(
                 "voiceGuideLanguage",
-                VOICE_GUIDE_LANGUAGE_OPTIONS.find((o) => o.value === action.language)?.label ??
+                voiceLanguageOptions([], action.language).find((o) => o.value === action.language)?.label ??
                   action.language,
               )
             : null,

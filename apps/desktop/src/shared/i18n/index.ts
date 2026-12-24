@@ -7,18 +7,20 @@ import {
   SOURCE_LANGUAGE,
 } from "@libretracks/shared/i18n/locales";
 
-import { AVAILABLE_LANGUAGES, LOCALES } from "./resources";
+import type { LanguageTextPack } from "@libretracks/shared/models";
+
+import { AVAILABLE_LANGUAGES, LOCALES, setDownloadedLocales } from "./resources";
 
 export { AVAILABLE_LANGUAGES } from "./resources";
 
-/** A BCP 47 code with a file in `src/locales/` (`en`, `es`, `pt-BR`...). */
+/** A BCP 47 code (`en`, `es`, `pt-BR`...), bundled or downloaded. */
 export type AppLanguage = string;
 
 export function getSystemLanguage(): AppLanguage {
   return pickLanguage(browserLanguagePreferences(), AVAILABLE_LANGUAGES);
 }
 
-/** The language to show for a saved setting: its closest bundled match, or the system one. */
+/** The language to show for a saved setting: its closest available match, or the system one. */
 export function resolveSettingsLanguage(locale: string | null | undefined): AppLanguage {
   return locale ? pickLanguage([locale], AVAILABLE_LANGUAGES) : getSystemLanguage();
 }
@@ -47,5 +49,20 @@ function reportUiLanguage(language: string) {
 }
 i18n.on("languageChanged", reportUiLanguage);
 reportUiLanguage(i18n.language || getSystemLanguage());
+
+/**
+ * Offers `packs` as the downloaded languages. The screen is repainted only if
+ * the language on it is one of those that changed.
+ */
+export async function applyDownloadedLocales(
+  packs: readonly LanguageTextPack[],
+  preferred?: string | null,
+): Promise<void> {
+  const { added, removed } = setDownloadedLocales(packs);
+  for (const code of added) i18n.addResourceBundle(code, "translation", LOCALES[code]);
+  for (const code of removed) i18n.removeResourceBundle(code, "translation");
+  const next = resolveSettingsLanguage(preferred);
+  if (next !== i18n.language || added.includes(next)) await i18n.changeLanguage(next);
+}
 
 export default i18n;

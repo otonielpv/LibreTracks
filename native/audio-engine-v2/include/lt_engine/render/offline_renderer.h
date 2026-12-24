@@ -98,6 +98,7 @@ struct OfflineVoiceGuideChange {
     double seconds = 0.0;
     VoiceGuideConfig config;    // `enabled` says whether the guide speaks
     std::string lang;
+    std::string voices_dir;     // empty = the request's voice_guide_dir
 };
 
 struct OfflinePadChange {

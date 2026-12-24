@@ -11,6 +11,7 @@ pub mod cue_library;
 pub mod eq_presets;
 pub mod fonts;
 pub mod events;
+pub mod languages;
 pub mod level_songs;
 pub mod library;
 pub mod library_places;

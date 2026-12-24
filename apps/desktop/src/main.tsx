@@ -13,6 +13,7 @@ import "./shared/styles.css";
 import "./shared/faders.css";
 import { getZoomedRectScale } from "./shared/zoomedRects";
 import { applyThemeToDom } from "./shared/theme";
+import { loadInstalledLanguages } from "./features/languages/languagePacks";
 import { bootGuestMirrorMode } from "./features/network/guestMirrorBoot";
 
 installGlobalErrorHandlers();
@@ -73,7 +74,8 @@ applyThemeToDom();
 
 // Network sessions: decide mirror mode (this device following a host) before
 // anything loads, so no screen ever starts against the wrong session.
-void bootGuestMirrorMode().finally(() => {
+// Downloaded languages too: the first paint is already in the right one.
+void Promise.allSettled([bootGuestMirrorMode(), loadInstalledLanguages()]).finally(() => {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <ErrorBoundary>

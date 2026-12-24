@@ -797,7 +797,7 @@ pub(crate) fn decode_to_wav16(src: &Path, dst: &Path) -> Result<(), String> {
 /// otherwise keep as part of the filename), drops empty and '.' segments, and
 /// rejects the entry outright on '..' or drive-like segments (zip-slip guard —
 /// a "C:" component would make `Path::join` jump to an absolute path).
-fn sanitized_entry_path(raw_name: &str) -> Option<PathBuf> {
+pub(crate) fn sanitized_entry_path(raw_name: &str) -> Option<PathBuf> {
     let mut safe = PathBuf::new();
     for segment in raw_name.split(['/', '\\']) {
         if segment.is_empty() || segment == "." {

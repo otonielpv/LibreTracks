@@ -8,6 +8,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BUNDLED_LANGUAGES } from "@libretracks/shared/i18n/locales";
 
 const REPO = resolve(__dirname, "../../../../..");
 
@@ -66,6 +67,25 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
+
+// `import.meta.glob` and build.rs cannot read BUNDLED_LANGUAGES: they repeat it.
+describe("bundled languages", () => {
+  it("are the same list everywhere, with a file in every component", () => {
+    const glob = `locales/{${BUNDLED_LANGUAGES.join(",")}}.json`;
+    for (const file of [
+      "apps/desktop/src/shared/i18n/resources.ts",
+      "apps/remote/src/i18n.ts",
+      "packages/shared/src/eq/eqTexts.ts",
+    ]) {
+      expect(readFileSync(join(REPO, file), "utf8"), file).toContain(glob);
+    }
+    const rust = `[${BUNDLED_LANGUAGES.map((code) => `"${code}"`).join(", ")}]`;
+    expect(readFileSync(join(REPO, "apps/desktop/src-tauri/build.rs"), "utf8")).toContain(rust);
+    for (const dir of Object.values(COMPONENTS)) {
+      expect(Object.keys(loadComponent(dir))).toEqual(expect.arrayContaining([...BUNDLED_LANGUAGES]));
+    }
+  });
+});
 
 describe("keys used in the code", () => {
   // A key missing from en.json shows its Spanish `defaultValue` (or the raw

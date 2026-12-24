@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { languageDisplayName } from "@libretracks/shared/i18n/locales";
-import { AVAILABLE_LANGUAGES } from "../../../shared/i18n/resources";
+import { LanguagePacksField } from "../../languages/LanguagePacksField";
+import { useInterfaceLanguages } from "../../languages/languagesStore";
 import { MIXER_SIZES, setMixerSize, useMixerSize, type MixerSize } from "../../../shared/mixerSize";
 import { UI_ZOOM_STEPS, setUiZoom, useUiZoom } from "../../../shared/uiZoom";
 import { DefaultViewField } from "./DefaultViewField";
@@ -15,6 +16,7 @@ type Props = {
 /** Settings › General: language, interface and mixer size, and the view to open in. */
 export function GeneralSettingsTab({ selectedLocale, onLocaleChange, disabled }: Props) {
   const { t } = useTranslation();
+  const languages = useInterfaceLanguages();
 
   return (
     <SettingsTabSection id="general">
@@ -30,13 +32,19 @@ export function GeneralSettingsTab({ selectedLocale, onLocaleChange, disabled }:
           <option value="">
             {t("transport.settingsModal.languageSystemDefault")}
           </option>
-          {AVAILABLE_LANGUAGES.map((code) => (
+          {languages.map((code) => (
             <option key={code} value={code}>
               {languageDisplayName(code)}
             </option>
           ))}
         </select>
       </label>
+
+      <LanguagePacksField
+        selectedLocale={selectedLocale}
+        onLocaleChange={onLocaleChange}
+        disabled={disabled}
+      />
 
       <InterfaceZoomField />
 

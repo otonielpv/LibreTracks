@@ -5179,5 +5179,25 @@
       "server_error": "El servicio no responde bien. Inténtalo más tarde.",
       "internal": "Algo ha fallado en la app."
     }
+  },
+  "languages": {
+    "title": "Más idiomas",
+    "help": "El inglés, el español y el portugués vienen con la app. Los demás se descargan una vez y luego funcionan sin internet.",
+    "show": "Ver idiomas",
+    "loading": "Cargando…",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay más idiomas.",
+    "offline": "No se pudo leer la lista. Revisa la conexión a internet.",
+    "texts": "Textos de la app",
+    "voice": "Voz guía",
+    "progress": "{{percent}} % traducido",
+    "download": "Descargar",
+    "update": "Actualizar",
+    "remove": "Quitar",
+    "downloadAria": "Descargar {{pack}}: {{language}}",
+    "updateAria": "Actualizar {{pack}}: {{language}}",
+    "removeAria": "Quitar {{pack}}: {{language}}",
+    "voiceHint": "Más voces en Configuración › General › Más idiomas.",
+    "voiceMissing": "Esta voz no está en este dispositivo, así que suena en inglés. Descárgala en Configuración › General › Más idiomas."
   }
 }
