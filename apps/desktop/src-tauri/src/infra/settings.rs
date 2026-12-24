@@ -334,6 +334,12 @@ pub struct AppSettings {
     pub voice_guide_jumps_only: bool,
     #[serde(default = "default_voice_guide_language")]
     pub voice_guide_language: String,
+    /// The guide language the app picked by itself, to match the interface.
+    /// While it equals `voice_guide_language` nobody has chosen another one and
+    /// the frontend keeps the two in step. `None` in files from before this
+    /// field: their language is kept as it is.
+    #[serde(default)]
+    pub voice_guide_language_auto: Option<String>,
     /// Loops de batería (plan drum-loops): `follow` sigue el click de la
     /// canción, `free` usa su propia BPM.
     #[serde(default = "default_loop_clock_mode")]
@@ -647,6 +653,7 @@ impl Default for AppSettings {
             voice_guide_count_style: libretracks_core::VoiceGuideCountStyle::default(),
             voice_guide_jumps_only: false,
             voice_guide_language: default_voice_guide_language(),
+            voice_guide_language_auto: Some(default_voice_guide_language()),
             loop_clock_mode: default_loop_clock_mode(),
             loop_free_bpm: 0.0,
             loop_quantize: default_loop_quantize(),
@@ -1260,13 +1267,15 @@ mod tests {
         // The settings file may predate any given field; serde defaults keep
         // older files loadable. An empty object must yield the full defaults,
         // except the track layout: an old file keeps merging, while a fresh
-        // install (no file) starts with separate tracks.
+        // install (no file) starts with separate tracks; and the guide
+        // language, which only follows the interface on a fresh install.
         let settings: AppSettings = serde_json::from_str("{}").expect("defaults");
         assert_eq!(
             settings,
             AppSettings {
                 import_merge_matching_tracks: true,
                 song_track_layout: None,
+                voice_guide_language_auto: None,
                 ..AppSettings::default()
             }
         );
