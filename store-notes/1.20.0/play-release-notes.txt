@@ -2,6 +2,7 @@
 Novedades de la 1.20.0:
 • Crossfade entre canciones de un medley: mantén pulsada la canción → «Crossfade con la siguiente»
 • Biblioteca de cues: importa .mid o Ableton y arrástralos a la canción
+• Descarga más idiomas; Analizar canción entiende 15
 • Anacrusa en la letra y modo enfoque en Setlist
 • Remote activable también en el móvil
 • Importa proyectos de Ableton y Reaper eligiendo su carpeta
@@ -11,6 +12,7 @@ Novedades de la 1.20.0:
 What's new in 1.20.0:
 • Crossfade between medley songs: long-press the song → "Crossfade into next"
 • Cue library: import .mid or Ableton and drag onto the song
+• Download more languages; Analyze song understands 15
 • Pickup in the lyrics and focus mode in Setlist
 • Remote can be switched on on the phone too
 • Import Ableton and Reaper projects by picking their folder

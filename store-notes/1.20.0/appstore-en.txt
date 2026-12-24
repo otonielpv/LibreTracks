@@ -2,6 +2,12 @@ What's new in 1.20.0
 
 Crossfade between medley songs: the end of one song melts into the start of the next for as many seconds as you choose. How: long-press the song → "Crossfade into next".
 
+More languages: download the app's texts and guide voices from Settings → "General" → "More languages".
+
+Analyze song understands guides in 15 languages, in any voice.
+
+Tempo ramps: the tempo changes gradually from one point to the next and the audio follows.
+
 Cue library: import cues from .mid or Ableton and drag them onto your song.
 
 Community cue library: "Cues" panel → "Community…".

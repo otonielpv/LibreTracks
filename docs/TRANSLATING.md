@@ -39,8 +39,18 @@ language; if you're unsure about one, leave a comment on the string.
 
 ### Seeing your translation in the app
 
-New strings reach the app with the next release. Your language appears on its
-own in **Settings › General › Language**, written in your language.
+English, Spanish and Portuguese come inside the app, and their new strings
+arrive with the next release. Every other language is downloaded from
+**Settings › General › More languages**: it appears there when it is 80 %
+translated, and updates arrive without a new version of the app.
+
+### The voice guide and "Analyze song"
+
+Voices are recordings, not strings. The list of files to record, and how to
+send them, is in
+[libretracks-languages](https://github.com/otonielpv/libretracks-languages#record-a-voice).
+"Analyze song" listens for the marker names as you translated them; other ways
+of saying them go in the `guide` folder of that repository.
 
 ## For maintainers
 
@@ -55,8 +65,17 @@ Each surface keeps one JSON per language, named with its BCP 47 code
 | Remote | `apps/remote/src/locales/*.json` |
 | EQ | `packages/shared/src/eq/locales/*.json` |
 
-They're loaded with `import.meta.glob`, so **a new file is a new language**:
-no list to edit. English is the source and the fallback (empty or missing
+The app only bundles the languages in `BUNDLED_LANGUAGES`
+(`packages/shared/src/i18n/locales.ts`; the globs of the three surfaces and
+`build.rs` repeat the list, and a test checks that they agree). Any other file
+is a **downloadable language**: the
+[libretracks-languages](https://github.com/otonielpv/libretracks-languages)
+repository reads `dev` every six hours, builds a pack per language and lists it
+in its `manifest.json`. The app downloads it (`commands/languages.rs`,
+`features/languages/`), checks its SHA-256 and keeps it on disk. So merging a
+Weblate pull request into `dev` publishes the language, with no release.
+
+English is the source and the fallback (empty or missing
 strings show in English). Code lives in
 `packages/shared/src/i18n/locales.ts`, `apps/desktop/src/shared/i18n/` and
 `apps/remote/src/i18n.ts`.
@@ -83,8 +102,8 @@ key missing from `en.json`.
 same app files: `build.rs` embeds `apps/desktop/src/locales/*.json` and
 `infra/ui_text.rs` looks keys up under `nativeDialogs.*` in the language the
 frontend reports. In Rust, write `ui_text("nativeDialogs.someKey")` and add the
-key to `en.json`/`es.json`; a crate test fails if the key is missing. A new
-language file reaches Rust on the next build.
+key to `en.json`/`es.json`; a crate test fails if the key is missing. Downloaded
+languages reach Rust when they are installed (`ui_text::set_downloaded_locales`).
 
 ### Not covered by these files
 
@@ -92,7 +111,10 @@ language file reaches Rust on the next build.
   other languages see the English notes (`shared/updateCheck.ts`).
 - **Auto-created song and session names** ("Song 1") come from Rust
   (`state/song_edit.rs`, `default_region_name`), Spanish or English only.
-- **Voice guide** recordings exist in Spanish and English only.
+- **Voice guide** recordings: Spanish, English and Portuguese come with the app,
+  the rest from libretracks-languages.
+- **"Analyze song"** knows the words of each language from
+  `crates/libretracks-core/src/guide_languages.json` and the downloaded packs.
 - **Website** (`apps/website/src/content/i18n/`) is separate and not on Weblate.
 - **Error messages from Rust** reach the UI as text, Spanish or English; the
   frontend translates the known ones by pattern (`formatTransportError.ts`).

@@ -2,6 +2,12 @@ Novedades de la 1.20.0
 
 Crossfade entre canciones de un medley: el final de una se funde con el principio de la siguiente durante los segundos que elijas. Cómo: mantén pulsada la canción → «Crossfade con la siguiente».
 
+Más idiomas: descarga los textos de la app y las voces guía desde Configuración → «General» → «Más idiomas».
+
+Analizar canción entiende guías en 15 idiomas, con cualquier voz.
+
+Rampas de tempo: el tempo cambia poco a poco de un punto al siguiente y el audio lo sigue.
+
 Biblioteca de cues: importa cues desde .mid o Ableton y arrástralos a tu canción.
 
 Biblioteca comunitaria de cues: panel «Cues» → «Comunidad…».

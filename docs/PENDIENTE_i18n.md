@@ -36,8 +36,8 @@ de `nativeDialogs.*` en los mismos JSON (`infra/ui_text.rs`).
   desarrollo, textos sueltos en español e inglés.
 - **Nombres automáticos** de canción y sesión ("Song 1"): salen de Rust
   (`state/song_edit.rs`) y solo hay inglés y español.
-- **Voz guía**: las grabaciones existen en español e inglés; el selector las
-  nombra "Español"/"English" fijo porque son idiomas de audio, no de la UI.
+- **Voz guía**: español, inglés y portugués vienen con la app; las demás se
+  descargan de `libretracks-languages` cuando alguien las grabe.
 - **Notas de versión** y página de descarga: solo inglés y español
   (`shared/updateCheck.ts`).
 
