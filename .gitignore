@@ -9,6 +9,8 @@ target-desktop-native/
 target-desktop-check/
 vendor/bin/native/*
 !vendor/bin/native/.gitkeep
+# macOS bundle frameworks, copied there by scripts/desktop-native.mjs and release.yml
+vendor/bin/macos-frameworks/
 # Bungee pitch SDK — downloaded per-machine, not vendored (see README "Bungee pitch backend")
 vendor/bungee/
 # FFmpeg built/relocated per-machine by scripts/build-ffmpeg-universal.sh — regenerated, not vendored

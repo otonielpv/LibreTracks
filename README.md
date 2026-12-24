@@ -57,7 +57,13 @@ The desktop workflow assumes the following tools are installed:
   ```
 - On macOS, install the build tools via [Homebrew](https://brew.sh). CoreAudio ships with the OS, so no extra audio packages are needed:
   ```bash
-  brew install cmake pkg-config ffmpeg
+  brew install cmake pkg-config ffmpeg ninja nasm
+  ```
+  The first native build also compiles libmpv (video output), which needs `meson` and `jinja2` for Python. In a virtual environment, active while you build:
+  ```bash
+  python3 -m venv ~/.venvs/libretracks
+  source ~/.venvs/libretracks/bin/activate
+  pip install meson jinja2
   ```
   Xcode Command Line Tools (`xcode-select --install`) provide the Apple Clang compiler. FFmpeg is enabled by default on macOS (it adds M4A/AAC import); see the macOS note below if you prefer to skip it.
 - Microsoft Visual C++ Build Tools on Windows

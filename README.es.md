@@ -56,7 +56,13 @@ El flujo desktop asume estas dependencias instaladas:
   ```
 - En macOS, instala las herramientas de compilación con [Homebrew](https://brew.sh). CoreAudio viene incluido en el sistema, así que no hace falta ningún paquete de audio extra:
   ```bash
-  brew install cmake pkg-config ffmpeg
+  brew install cmake pkg-config ffmpeg ninja nasm
+  ```
+  La primera compilación nativa también compila libmpv (salida de vídeo), que necesita `meson` y `jinja2` para Python. En un entorno virtual, activo mientras compilas:
+  ```bash
+  python3 -m venv ~/.venvs/libretracks
+  source ~/.venvs/libretracks/bin/activate
+  pip install meson jinja2
   ```
   Las Xcode Command Line Tools (`xcode-select --install`) proporcionan el compilador Apple Clang. FFmpeg está activado por defecto en macOS (añade importación de M4A/AAC); consulta la nota de macOS más abajo si prefieres omitirlo.
 - Microsoft Visual C++ Build Tools en Windows
