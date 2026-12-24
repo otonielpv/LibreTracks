@@ -139,10 +139,11 @@ const MAX_TOKENS: i32 = 48;
 /// Whisper's input rate (the analysis hands it 16 kHz mono).
 const WHISPER_RATE: f64 = 16_000.0;
 
-/// Languages worth a listen after detection: the likeliest ones.
-const MAX_CANDIDATES: usize = 3;
-/// Below this chance a language is not worth a listen.
-const MIN_CHANCE: f32 = 0.02;
+/// The multilingual models end their vocabulary with these many tokens that
+/// are not words (languages, tasks, timestamps).
+const SPECIAL_TOKENS: i32 = 51865 - 50257;
+/// Spanish or English with at least this chance is worth comparing.
+const DOUBT_CHANCE: f32 = 0.05;
 /// Above this chance the detected language is taken without comparing.
 const SURE_CHANCE: f32 = 0.9;
 
@@ -180,10 +181,29 @@ impl WhisperTranscriber {
         Some(languages)
     }
 
-    /// How much of an announcement the vocabulary explains.
-    fn understood(text: &str, language: &Language) -> usize {
-        parse_announcement_in(text, language.table()).len()
-            + count_numbers(text, language.table()).len()
+    /// The vocabulary explains something of the announcement.
+    fn is_known(text: &str, language: &Language) -> bool {
+        !parse_announcement_in(text, language.table()).is_empty()
+            || !count_numbers(text, language.table()).is_empty()
+    }
+
+    /// How sure whisper is of the words it last heard: the mean logarithm of
+    /// their probability.
+    fn confidence(&self) -> f32 {
+        let first_special = self.state.n_vocab() - SPECIAL_TOKENS;
+        let (mut total, mut words) = (0.0, 0);
+        for segment in self.state.as_iter() {
+            for token in (0..segment.n_tokens()).filter_map(|at| segment.get_token(at)) {
+                if token.token_id() < first_special {
+                    total += token.token_probability().max(1e-6).ln();
+                    words += 1;
+                }
+            }
+        }
+        if words == 0 {
+            return f32::NEG_INFINITY;
+        }
+        total / words as f32
     }
 
     /// `short` listens with the short context, several times faster.
@@ -201,36 +221,28 @@ impl WhisperTranscriber {
 }
 
 impl Transcriber for WhisperTranscriber {
-    /// Whisper's own detection is unsure with a few loose words (a lone
-    /// Spanish word is often taken for Portuguese, Italian or Galician). So
-    /// the likeliest languages each get a listen, and the one whose
-    /// vocabulary explains most of what is heard wins.
+    /// The likeliest language with a vocabulary. Whisper is sure of nearly
+    /// all, but it may take Spanish for Portuguese ("Verso, dos, tres"): then
+    /// each gets a listen, and Portuguese must sound clearer than Spanish.
+    /// Measured on 20 real guides and 15 languages of synthetic ones.
     fn detect_language(&mut self, speech: &[f32]) -> Option<String> {
         if speech.is_empty() || (self.cancelled)() {
             return None;
         }
-        let mut languages = self.likely_languages(speech)?;
-        let sure = languages[0].1 >= SURE_CHANCE;
-        languages.truncate(if sure { 1 } else { MAX_CANDIDATES });
-        languages.retain(|(_, chance)| *chance >= MIN_CHANCE);
-        let mut best: Option<(usize, f32, Language)> = None;
-        if languages.len() > 1 {
-            for (language, chance) in languages.drain(..) {
-                if (self.cancelled)() {
-                    return None;
-                }
-                let text = self.hear(speech, &language, true).unwrap_or_default();
-                let understood = Self::understood(&text, &language);
-                if best.as_ref().is_none_or(|(most, likeliest, _)| {
-                    (understood, chance) > (*most, *likeliest)
-                }) {
-                    best = Some((understood, chance, language));
-                }
+        let languages = self.likely_languages(speech)?;
+        let (mut best, chance) = languages[0].clone();
+        let common = languages.into_iter().find(|(language, chance)| {
+            language.table().is_none() && *chance >= DOUBT_CHANCE
+        });
+        if let (Some(_), true, Some((common, _))) = (best.table(), chance < SURE_CHANCE, common) {
+            self.hear(speech, &best, true);
+            let confidence = self.confidence();
+            self.hear(speech, &common, true);
+            if self.confidence() >= confidence {
+                best = common;
             }
-        } else if let Some((language, chance)) = languages.pop() {
-            best = Some((0, chance, language));
         }
-        self.language = best?.2;
+        self.language = best;
         self.language.table().map(|language| language.code.clone())
     }
 
@@ -241,7 +253,7 @@ impl Transcriber for WhisperTranscriber {
         let language = self.language.clone();
         let text = self.hear(speech, &language, true);
         let known = |text: &Option<String>| {
-            text.as_ref().is_some_and(|text| Self::understood(text, &language) > 0)
+            text.as_ref().is_some_and(|text| Self::is_known(text, &language))
         };
         if known(&text) || (self.cancelled)() {
             return text;

@@ -7,7 +7,8 @@
 //!
 //! `<dir>` holds guide tracks as 16 kHz mono 16-bit WAVs (44-byte header),
 //! and optionally `<name>.txt` with the expected labels, one line per
-//! announcement (`chorus`, `verse_2`, `verse_1 drums_in`).
+//! announcement (`chorus`, `verse_2`, `verse_1 drums_in`); without it,
+//! everything heard is printed.
 
 use libretracks_analysis::{analyze_guide, Transcriber};
 use libretracks_speech::WhisperTranscriber;
@@ -65,6 +66,15 @@ fn real_guides_are_understood() {
             .map(|group| (group.labels.join(" "), group.transcript.clone()))
             .filter(|(labels, _)| is_label(labels))
             .collect();
+        if expected.is_empty() {
+            // Nothing to compare with: show it all.
+            println!("{} lang={}", path.file_stem().unwrap().to_string_lossy(), noted.1);
+            for announcement in &analysis.announcements {
+                let group = &analysis.groups[announcement.group];
+                println!("      {:7.2} {:?} {:?}", announcement.start_seconds, group.labels, group.transcript);
+            }
+            continue;
+        }
         let mut right = 0;
         let mut wrong = Vec::new();
         for index in 0..expected.len().max(heard.len()) {
