@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from "@libretracks/shared/models";
 
+import { setDownloadedLocales } from "../../../shared/i18n/resources";
 import { pendingAutoGuideLanguage } from "./autoGuideLanguage";
 
 const fresh = { voiceGuideLanguage: "es", voiceGuideLanguageAuto: "es" };
@@ -13,6 +14,20 @@ describe("pendingAutoGuideLanguage", () => {
 
   it("speaks English when there is no voice for the interface language", () => {
     expect(pendingAutoGuideLanguage({ ...fresh, locale: "ko" })).toBe("en");
+  });
+
+  it("speaks a downloaded voice, and English again without it", () => {
+    const settings = { locale: "es-419", voiceGuideLanguage: "en", voiceGuideLanguageAuto: "en" };
+    expect(pendingAutoGuideLanguage(settings)).toBe("es");
+    // Only an interface language the app has resolves to itself.
+    setDownloadedLocales([{ code: "uk", app: {} }]);
+    const ukrainian = { ...settings, locale: "uk" };
+    expect(pendingAutoGuideLanguage(ukrainian)).toBeNull();
+    expect(pendingAutoGuideLanguage(ukrainian, ["uk"])).toBe("uk");
+    const speaking = { locale: "uk", voiceGuideLanguage: "uk", voiceGuideLanguageAuto: "uk" };
+    expect(pendingAutoGuideLanguage(speaking, ["uk"])).toBeNull();
+    expect(pendingAutoGuideLanguage(speaking)).toBe("en");
+    setDownloadedLocales([]);
   });
 
   it("has nothing to change once it matches", () => {

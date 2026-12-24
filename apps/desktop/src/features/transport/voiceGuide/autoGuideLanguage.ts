@@ -1,8 +1,7 @@
-import { pickLanguage } from "@libretracks/shared/i18n/locales";
+import { pickLanguage, voiceLanguageOptions } from "@libretracks/shared/i18n/locales";
 import type { AppSettings } from "@libretracks/shared/models";
 
 import { resolveSettingsLanguage } from "../../../shared/i18n";
-import { VOICE_GUIDE_LANGUAGE_OPTIONS } from "../panels/ClickGuideActionEditors";
 
 /**
  * The language the voice guide should switch to so it matches the interface
@@ -11,11 +10,12 @@ import { VOICE_GUIDE_LANGUAGE_OPTIONS } from "../panels/ClickGuideActionEditors"
  */
 export function pendingAutoGuideLanguage(
   settings: Pick<AppSettings, "locale" | "voiceGuideLanguage" | "voiceGuideLanguageAuto">,
+  downloadedVoices: readonly string[] = [],
 ): string | null {
   if (settings.voiceGuideLanguageAuto !== settings.voiceGuideLanguage) return null;
   const language = pickLanguage(
     [resolveSettingsLanguage(settings.locale)],
-    VOICE_GUIDE_LANGUAGE_OPTIONS.map((option) => option.value),
+    voiceLanguageOptions(downloadedVoices).map((option) => option.value),
   );
   return language === settings.voiceGuideLanguage ? null : language;
 }
