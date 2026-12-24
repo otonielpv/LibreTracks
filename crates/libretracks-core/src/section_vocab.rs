@@ -1,7 +1,7 @@
 //! The one vocabulary of section names: "Verso 2", "Chorus 1", "Refrão",
 //! "pre_chorus" → the marker kind and number they name.
 //!
-//! Spanish, English and Portuguese. The voice guide's transcription
+//! Spanish, English, Portuguese and Ukrainian. The voice guide's transcription
 //! (`libretracks-analysis::guide_text`) and the lyrics sync (matching
 //! LibreTracks markers to the groups of ProPresenter, FreeShow and Holyrics)
 //! both read this table: there is no second copy anywhere.
@@ -12,7 +12,7 @@ use crate::model::{Marker, MarkerCategory, MarkerKind};
 /// English together: a guide may mix them ("Refrain" in a Spanish guide).
 /// Portuguese section names too, for the lyrics programs' group names
 /// (Holyrics in Brazil); FreeShow's group ids (`pre_chorus`) read as the
-/// kind token itself.
+/// kind token itself. Ukrainian: section names only, no cues yet.
 pub const PHRASES: &[(&[&str], &str)] = &[
     // Sections.
     (&["intro"], "intro"),
@@ -74,6 +74,37 @@ pub const PHRASES: &[(&[&str], &str)] = &[
     (&["rap"], "rap"),
     (&["otra", "vuelta"], "turnaround"),
     (&["turnaround"], "turnaround"),
+    // Ukrainian sections.
+    (&["вступ"], "intro"),
+    (&["інтро"], "intro"),
+    (&["куплет"], "verse"),
+    (&["заспів"], "verse"),
+    (&["передприспів"], "pre_chorus"),
+    (&["приспів"], "chorus"),
+    (&["постприспів"], "post_chorus"),
+    (&["бридж"], "bridge"),
+    (&["брідж"], "bridge"),
+    (&["міст"], "bridge"),
+    (&["брейкдаун"], "breakdown"),
+    (&["дроп"], "drop"),
+    (&["соло", "гітари"], "guitar_solo"),
+    (&["соло", "барабанів"], "drum_solo"),
+    (&["соло", "баса"], "bass_solo"),
+    (&["соло"], "solo"),
+    (&["аутро"], "outro"),
+    (&["акапела"], "acapella"),
+    (&["інструментал"], "instrumental"),
+    (&["програш"], "instrumental"),
+    (&["інтерлюдія"], "interlude"),
+    (&["рефрен"], "refrain"),
+    (&["тег"], "tag"),
+    (&["вамп"], "vamp"),
+    (&["кінцівка"], "ending"),
+    (&["закінчення"], "ending"),
+    (&["кінець"], "ending"),
+    (&["заклик"], "exhortation"),
+    (&["реп"], "rap"),
+    (&["тернераунд"], "turnaround"),
     // Cues.
     (&["subir", "lento"], "slowly_build"),
     (&["sube", "lento"], "slowly_build"),
@@ -198,6 +229,10 @@ pub const NUMBER_WORDS: &[(&str, u32)] = &[
     ("seven", 7),
     ("ocho", 8),
     ("eight", 8),
+    ("один", 1),
+    ("два", 2),
+    ("три", 3),
+    ("чотири", 4),
 ];
 
 /// Roman numerals a written label uses ("Verse II", "Estrofa IV").
@@ -208,6 +243,10 @@ pub const ROMAN_NUMERALS: &[(&str, u32)] = &[
     ("iv", 4),
     ("v", 5),
     ("vi", 6),
+    // Typed with the Ukrainian "і", which looks the same.
+    ("і", 1),
+    ("іі", 2),
+    ("ііі", 3),
 ];
 
 pub fn number_word(token: &str) -> Option<u32> {
@@ -235,7 +274,10 @@ pub fn tokens(text: &str) -> Vec<String> {
             'ñ' | 'Ñ' => 'n',
             'ç' | 'Ç' => 'c',
             '-' => continue,
-            c if c.is_alphanumeric() => c.to_ascii_lowercase(),
+            c if c.is_alphanumeric() => {
+                cleaned.extend(c.to_lowercase());
+                continue;
+            }
             _ => ' ',
         };
         cleaned.push(c);
@@ -314,7 +356,7 @@ pub const ABBREVIATIONS: &[(&str, &str)] = &[
     ("e", "ending"),
 ];
 
-/// The section a label names, in any of the three languages, as a lyrics
+/// The section a label names, in any of the languages, as a lyrics
 /// program writes it: "Verso 1", "Chorus 1", "Pre-Coro", "verse_2",
 /// "Refrão", "V1", "C". Cues ("Build"), counts and unknown text → `None`.
 pub fn canonical_section(text: &str) -> Option<SectionId> {
@@ -363,6 +405,8 @@ pub const LABEL_PHRASES: &[(&[&str], &str)] = &[
     (&["final", "chord"], "ending"),
     (&["break"], "breakdown"),
     (&["a", "capela"], "acapella"),
+    (&["останній", "приспів"], "chorus"),
+    (&["кода"], "outro"),
 ];
 
 /// Kinds that name the same part of a song in different sheets: an "Outro"
