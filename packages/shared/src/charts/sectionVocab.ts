@@ -48,8 +48,8 @@ const ACCENTS: Record<string, string> = {
 export function vocabTokens(text: string): string[] {
   let cleaned = "";
   for (const raw of text) {
-    const lower = raw.length === 1 && raw >= "A" && raw <= "Z" ? raw.toLowerCase() : raw;
-    const accent = ACCENTS[lower] ?? ACCENTS[lower.toLowerCase()];
+    const lower = raw.toLowerCase();
+    const accent = ACCENTS[lower];
     if (accent) cleaned += accent;
     else if (raw === "-") continue;
     else if (/[\p{L}\p{N}]/u.test(raw)) cleaned += lower;

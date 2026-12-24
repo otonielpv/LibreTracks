@@ -49,6 +49,11 @@ fn real_group_names_read_as_their_section() {
         ("Post-Chorus", id(PostChorus, None)),
         ("Coro dos", id(Chorus, Some(2))),
         ("  chorus   3 ", id(Chorus, Some(3))),
+        ("Куплет 1", id(Verse, Some(1))),
+        ("ПРИСПІВ", id(Chorus, None)),
+        ("Передприспів", id(PreChorus, None)),
+        ("Бридж 2", id(Bridge, Some(2))),
+        ("Вступ", id(Intro, None)),
         ("Solo de guitarra", None), // a filler word: not an exact label
         ("Guitar Solo", id(GuitarSolo, None)),
         ("Anuncios", None),
@@ -109,6 +114,7 @@ fn titles_normalize_for_matching() {
         ("Rey de reyes - En vivo", "rey de reyes en vivo"),
         ("Coração Igual Ao Teu", "coracao igual ao teu"),
         ("10,000 Reasons", "10 000 reasons"),
+        ("01 Великий Бог (наживо) - G", "великий бог"),
     ] {
         assert_eq!(normalize_title(text), expected, "{text:?}");
     }

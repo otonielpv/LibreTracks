@@ -58,6 +58,36 @@
     [["rap"], "rap"],
     [["otra", "vuelta"], "turnaround"],
     [["turnaround"], "turnaround"],
+    [["вступ"], "intro"],
+    [["інтро"], "intro"],
+    [["куплет"], "verse"],
+    [["заспів"], "verse"],
+    [["передприспів"], "pre_chorus"],
+    [["приспів"], "chorus"],
+    [["постприспів"], "post_chorus"],
+    [["бридж"], "bridge"],
+    [["брідж"], "bridge"],
+    [["міст"], "bridge"],
+    [["брейкдаун"], "breakdown"],
+    [["дроп"], "drop"],
+    [["соло", "гітари"], "guitar_solo"],
+    [["соло", "барабанів"], "drum_solo"],
+    [["соло", "баса"], "bass_solo"],
+    [["соло"], "solo"],
+    [["аутро"], "outro"],
+    [["акапела"], "acapella"],
+    [["інструментал"], "instrumental"],
+    [["програш"], "instrumental"],
+    [["інтерлюдія"], "interlude"],
+    [["рефрен"], "refrain"],
+    [["тег"], "tag"],
+    [["вамп"], "vamp"],
+    [["кінцівка"], "ending"],
+    [["закінчення"], "ending"],
+    [["кінець"], "ending"],
+    [["заклик"], "exhortation"],
+    [["реп"], "rap"],
+    [["тернераунд"], "turnaround"],
     [["subir", "lento"], "slowly_build"],
     [["sube", "lento"], "slowly_build"],
     [["slowly", "build"], "slowly_build"],
@@ -144,7 +174,9 @@
     [["acorde", "final"], "ending"],
     [["final", "chord"], "ending"],
     [["break"], "breakdown"],
-    [["a", "capela"], "acapella"]
+    [["a", "capela"], "acapella"],
+    [["останній", "приспів"], "chorus"],
+    [["кода"], "outro"]
   ],
   "abbreviations": [
     ["v", "verse"],
@@ -192,7 +224,11 @@
     ["siete", 7],
     ["seven", 7],
     ["ocho", 8],
-    ["eight", 8]
+    ["eight", 8],
+    ["один", 1],
+    ["два", 2],
+    ["три", 3],
+    ["чотири", 4]
   ],
   "romanNumerals": [
     ["i", 1],
@@ -200,6 +236,9 @@
     ["iii", 3],
     ["iv", 4],
     ["v", 5],
-    ["vi", 6]
+    ["vi", 6],
+    ["і", 1],
+    ["іі", 2],
+    ["ііі", 3]
   ]
 }
