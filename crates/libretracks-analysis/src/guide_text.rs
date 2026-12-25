@@ -501,6 +501,10 @@ mod tests {
             ("uk", "Приспів, два, три, чотири.", vec![("chorus", None)]),
             ("uk", "Куплет 2.", vec![("verse", Some(2))]),
             ("uk", "Заспів, два, три, чотири.", vec![("post_chorus", None)]),
+            // As the Ukrainian voice guide says it.
+            ("uk", "Повтор! Усі разом!", vec![("vamp", None), ("all_in", None)]),
+            ("uk", "Повільно наростаємо.", vec![("slowly_build", None)]),
+            ("uk", "Басове соло.", vec![("bass_solo", None)]),
             ("ru", "Припев! Вступают барабаны.", vec![("chorus", None), ("drums_in", None)]),
             ("ko", "후렴 2", vec![("chorus", Some(2))]),
             ("ko", "벌스원", vec![("verse", Some(1))]),
