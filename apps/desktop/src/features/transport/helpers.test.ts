@@ -229,10 +229,10 @@ describe("routingOutputChannels", () => {
 });
 
 describe("buildAudioRoutingOptions", () => {
-  it("always starts with master and pairs adjacent channels as stereo", () => {
+  it("always starts with master and monitor and pairs adjacent channels as stereo", () => {
     const options = buildAudioRoutingOptions([0, 1, 3], t);
     const values = options.map((o) => o.value);
-    expect(values[0]).toBe("master");
+    expect(values.slice(0, 2)).toEqual(["master", "monitor"]);
     expect(values).toContain("ext:0-1");
     expect(values).toContain("ext:0");
     expect(values).toContain("ext:1");

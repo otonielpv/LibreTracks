@@ -43,14 +43,22 @@ interfaces USB e mesas digitais.
 
 Só os canais marcados aparecem depois como saídas nas faixas.
 
+Abaixo, **Master output** e **Monitor output** escolhem por qual par de canais
+cada um sai. Em *Automatic*, o Master usa os dois primeiros canais marcados e o
+Monitor os dois seguintes. Eles não podem dividir canais, então o Monitor
+precisa de pelo menos quatro canais marcados para ter o próprio par.
+
 ## 3. Mande cada faixa para a sua saída
 
 No cabeçalho de cada faixa, o seletor de saída:
 
 ![O seletor de saída de uma faixa](/guide/desktop-en/track-route-list.png)
 
-- **Master**: a saída principal (os dois primeiros canais). Passa pelo master
+- **Master**: a saída principal (os dois primeiros canais, a menos que você mude
+  **Master output**). Passa pelo master
   da música.
+- **Monitor**: o par escolhido em **Monitor output**. Útil para os fones: se
+  você trocar de interface, muda num só lugar.
 - **Out 3**, **Out 4**…: um canal físico, em mono.
 - **Out 3/4**…: um par de canais, em estéreo.
 - **Inherited (Folder)**: só em faixas dentro de uma pasta. A faixa sai por

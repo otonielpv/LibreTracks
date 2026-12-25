@@ -44,14 +44,22 @@ treinta y dos en interfaces y mesas digitales por USB.
 
 Solo los canales marcados aparecen después como salida en las pistas.
 
+Debajo, **Salida del Master** y **Salida del Monitor** eligen por qué par de
+canales sale cada uno. En *Automática*, el Master usa los dos primeros canales
+marcados y el Monitor los dos siguientes. No pueden compartir canales, así que
+el Monitor necesita al menos cuatro canales marcados para tener su propio par.
+
 ## 3. Mandar cada pista a su salida
 
 En la cabecera de cada pista, el selector de salida:
 
 ![Selector de salida de una pista](/guide/desktop/track-route-list.png)
 
-- **Master**: la salida principal (los dos primeros canales). Pasa por el
+- **Master**: la salida principal (los dos primeros canales, salvo que cambies
+  **Salida del Master**). Pasa por el
   master de la canción.
+- **Monitor**: el par elegido en **Salida del Monitor**. Útil para los oídos:
+  si cambias de interfaz, lo cambias en un solo sitio.
 - **Out 3**, **Out 4**…: un canal físico, en mono.
 - **Out 3/4**…: un par de canales, en estéreo.
 - **Heredado (Carpeta)**: solo en pistas dentro de una carpeta. La pista sale

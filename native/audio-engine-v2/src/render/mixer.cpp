@@ -369,6 +369,39 @@ Mixer::Mixer(std::shared_ptr<const Session> session,
 }
 
 void Mixer::set_active_output_channels(const std::vector<int>& channels) noexcept {
+    std::lock_guard<std::mutex> lock(output_layout_mutex_);
+    device_output_channels_ = channels;
+    if (device_output_channels_.size() > static_cast<std::size_t>(kMaxOutputChannels))
+        device_output_channels_.resize(static_cast<std::size_t>(kMaxOutputChannels));
+    publish_output_layout_locked();
+}
+
+void Mixer::set_bus_outputs(device_layout::BusOutputPair master,
+                            device_layout::BusOutputPair monitor) noexcept {
+    std::lock_guard<std::mutex> lock(output_layout_mutex_);
+    const auto same = [](device_layout::BusOutputPair a, device_layout::BusOutputPair b) {
+        return a.left == b.left && a.right == b.right;
+    };
+    // Every settings change resends this: do not cost it a silent block.
+    if (same(master, master_output_) && same(monitor, monitor_output_))
+        return;
+    master_output_ = master;
+    monitor_output_ = monitor;
+    // The device may be playing: a block must see the old layout or the new
+    // one, never the old track routes over the new slot order.
+    if (!begin_pool_resize())
+        lt_debug_log("mixer: el hilo de audio no solto el bloque al cambiar las salidas");
+    publish_output_layout_locked();
+    end_pool_resize();
+}
+
+void Mixer::publish_output_layout_locked() noexcept {
+    const std::vector<int> order = device_layout::slot_order_for_buses(
+        device_output_channels_, master_output_, monitor_output_);
+    std::vector<int> channels;
+    channels.reserve(order.size());
+    for (const int source : order)
+        channels.push_back(device_output_channels_[static_cast<std::size_t>(source)]);
     const int count = std::min(static_cast<int>(channels.size()), kMaxOutputChannels);
     const int old_control_count = std::clamp(control_count_.load(std::memory_order_acquire), 0,
                                              static_cast<int>(controls_.size()));
@@ -380,6 +413,8 @@ void Mixer::set_active_output_channels(const std::vector<int>& channels) noexcep
     for (int slot = 0; slot < count; ++slot) {
         active_output_channels_[static_cast<std::size_t>(slot)].store(
             channels[static_cast<std::size_t>(slot)], std::memory_order_relaxed);
+        active_slot_sources_[static_cast<std::size_t>(slot)].store(
+            order[static_cast<std::size_t>(slot)], std::memory_order_relaxed);
     }
     recalculate_control_routing(load_session(), active.data(), count, old_control_count);
     active_output_channel_count_.store(count, std::memory_order_release);
@@ -1170,6 +1205,17 @@ void Mixer::render(float** output_channels,
         render_output_channels_[static_cast<std::size_t>(slot)] =
             active_output_channels_[static_cast<std::size_t>(slot)].load(
                 std::memory_order_relaxed);
+    }
+    // From here on the block is written in slot order (Master in 0/1, Monitor
+    // in 2/3); the pointers take each slot to its device channel.
+    if (render_output_channel_count_ == num_channels) {
+        for (int slot = 0; slot < num_channels; ++slot) {
+            const int source = active_slot_sources_[static_cast<std::size_t>(slot)].load(
+                std::memory_order_relaxed);
+            render_slot_buffers_[static_cast<std::size_t>(slot)] =
+                output_channels[std::clamp(source, 0, num_channels - 1)];
+        }
+        output_channels = render_slot_buffers_.data();
     }
 
     // Phase timing (diagnostic). diag_phases_ is read once at construction.

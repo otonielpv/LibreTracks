@@ -123,6 +123,42 @@ TEST_CASE("sparse ASIO channel selection preserves physical external routes") {
     CHECK(peak(out_16) < 1.0e-7f);
 }
 
+TEST_CASE("the chosen Master and Monitor outputs take effect while playing") {
+    SourceManager sources;
+    add_source(sources, "source");
+    // Track -> channels that must sound on a 6-output device.
+    const auto sounding = [&](const std::string& route, const char* master, const char* monitor) {
+        auto session = std::make_shared<Session>(one_track_session());
+        session->songs[0].tracks[0].audio_to = route;
+        TransportClock clock(test::kFixtureSampleRate);
+        JumpScheduler scheduler;
+        Mixer mixer(session, &sources, &clock, &scheduler);
+        mixer.set_active_output_channels({0, 1, 2, 3, 4, 5});
+        clock.play();
+        clock.clear_pending_start();
+        std::vector<std::vector<float>> buffers(6, std::vector<float>(kBlock));
+        std::vector<float*> out;
+        for (auto& buffer : buffers) out.push_back(buffer.data());
+        mixer.render(out.data(), 6, kBlock, clock.sample_rate());
+        mixer.set_bus_outputs(device_layout::parse_bus_output(master),
+                              device_layout::parse_bus_output(monitor));
+        mixer.render(out.data(), 6, kBlock, clock.sample_rate());
+        std::vector<int> result;
+        for (int ch = 0; ch < 6; ++ch)
+            if (peak(buffers[static_cast<std::size_t>(ch)]) > 0.01f) result.push_back(ch);
+        return result;
+    };
+    using Channels = std::vector<int>;
+    CHECK(sounding("master", "auto", "auto") == Channels{0, 1});
+    CHECK(sounding("monitor", "auto", "auto") == Channels{2, 3});
+    CHECK(sounding("master", "ext:4-5", "auto") == Channels{4, 5});
+    CHECK(sounding("monitor", "auto", "ext:4-5") == Channels{4, 5});
+    CHECK(sounding("monitor", "ext:2-3", "ext:0-1") == Channels{0, 1});
+    // Explicit track outputs stay on their physical channel.
+    CHECK(sounding("ext:0-1", "ext:4-5", "ext:2-3") == Channels{0, 1});
+    CHECK(sounding("ext:4", "ext:4-5", "auto") == Channels{4});
+}
+
 #if LT_ENGINE_HAVE_BUNGEE
 // An unprepared scheduled jump used to publish an EMPTY voice map, which
 // silenced every warped or transposed track until the control thread repaired

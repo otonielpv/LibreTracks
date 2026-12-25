@@ -115,3 +115,27 @@ TEST_CASE("physical ASIO outputs translate to dense callback slots") {
     CHECK(callback_channel_for_physical(15, active, 4, 4) == 3);
     CHECK(callback_channel_for_physical(11, active, 4, 4) == -1);
 }
+
+TEST_CASE("bus outputs put the chosen pairs on the Master and Monitor slots") {
+    const auto order = [](const std::vector<int>& physical, const char* master, const char* monitor) {
+        return slot_order_for_buses(physical, parse_bus_output(master), parse_bus_output(monitor));
+    };
+    using Order = std::vector<int>;
+    CHECK(order({0, 1, 2, 3}, "auto", "auto") == Order{0, 1, 2, 3});
+    CHECK(order({0, 1, 2, 3}, "ext:2-3", "auto") == Order{2, 3, 0, 1});
+    CHECK(order({0, 1, 2, 3, 4, 5}, "auto", "ext:4-5") == Order{0, 1, 4, 5, 2, 3});
+    // Physical channels, not callback positions.
+    CHECK(order({12, 13, 14, 15}, "ext:14-15", "auto") == Order{2, 3, 0, 1});
+    // Not enabled, or shared with the Master: automatic.
+    CHECK(order({0, 1, 2, 3}, "ext:6-7", "ext:1-2") == Order{0, 1, 2, 3});
+    CHECK(order({0, 1}, "auto", "ext:2-3") == Order{0, 1});
+    CHECK(order({0}, "auto", "auto") == Order{0});
+    CHECK(order({}, "ext:0-1", "auto").empty());
+}
+
+TEST_CASE("bus outputs only accept a stereo pair of physical channels") {
+    CHECK(parse_bus_output("ext:4-5").left == 4);
+    CHECK(parse_bus_output("ext:4-5").right == 5);
+    for (const char* route : {"auto", "", "ext:4", "ext:4-4", "ext:-1", "ext:a-b", "ext:4-99999999999"})
+        CHECK(parse_bus_output(route).automatic());
+}

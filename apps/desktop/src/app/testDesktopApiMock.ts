@@ -436,6 +436,8 @@ function buildInitialState(): DesktopApiMockState {
       bluetoothMidiDevices: [],
       keepMidiInBackground: true,
       enabledOutputChannels: [0, 1],
+      masterOutput: "auto",
+      monitorOutput: "auto",
       locale: "en",
       metronomeEnabled: false,
       metronomeVolume: 0.8,

@@ -93,6 +93,10 @@ fn default_audio_route() -> String {
     "master".into()
 }
 
+fn default_bus_output() -> String {
+    "auto".into()
+}
+
 fn default_voice_guide_route() -> String {
     "monitor".into()
 }
@@ -287,6 +291,13 @@ pub struct AppSettings {
     pub keep_midi_in_background: bool,
     #[serde(default = "default_enabled_output_channels")]
     pub enabled_output_channels: Vec<usize>,
+    /// Physical stereo pair of the Master bus: `auto` (first enabled pair) or
+    /// `ext:a-b`, 0-based like the track routes.
+    #[serde(default = "default_bus_output")]
+    pub master_output: String,
+    /// Same for the Monitor bus; `auto` is the next enabled pair.
+    #[serde(default = "default_bus_output")]
+    pub monitor_output: String,
     #[serde(default)]
     pub locale: Option<String>,
     #[serde(default)]
@@ -632,6 +643,8 @@ impl Default for AppSettings {
             bluetooth_midi_devices: Vec::new(),
             keep_midi_in_background: default_keep_midi_in_background(),
             enabled_output_channels: default_enabled_output_channels(),
+            master_output: default_bus_output(),
+            monitor_output: default_bus_output(),
             locale: None,
             metronome_enabled: false,
             metronome_volume: default_metronome_volume(),
@@ -1151,6 +1164,8 @@ mod tests {
         assert_eq!(settings.metronome_output, "master");
         assert_eq!(settings.voice_guide_output, "monitor");
         assert_eq!(settings.enabled_output_channels, vec![0, 1]);
+        assert_eq!(settings.master_output, "auto");
+        assert_eq!(settings.monitor_output, "auto");
         assert_eq!(settings.global_jump_mode, "immediate");
         assert_eq!(settings.global_jump_bars, 4);
         assert_eq!(settings.vamp_mode, "section");

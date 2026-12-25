@@ -30,7 +30,9 @@ On Windows, if an installed ASIO driver closes the program while it is being che
 
 ### Configure hardware outputs
 
-Enable the hardware channels you want to use in `Settings > Audio`. Each track can route to `Master` or directly to mono and stereo-pair `Ext. Out` hardware outputs from the track header.
+Enable the hardware channels you want to use in `Settings > Audio`. Each track can route to `Master`, to `Monitor` or directly to mono and stereo-pair `Ext. Out` hardware outputs from the track header.
+
+In the same tab, `Master output` and `Monitor output` choose the physical pair of each one. On automatic, the Master uses the first two enabled channels and the Monitor the next two.
 
 Typical stage use:
 

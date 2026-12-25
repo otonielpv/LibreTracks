@@ -118,5 +118,74 @@ inline int callback_channel_for_physical(int physical_channel,
     return -1;
 }
 
+// Physical stereo pair the user picked for the Master or Monitor bus.
+// Negative = automatic.
+struct BusOutputPair {
+    int left = -1;
+    int right = -1;
+    bool automatic() const noexcept { return left < 0 || right < 0; }
+};
+
+// "ext:a-b" (0-based physical channels) -> pair; anything else is automatic.
+inline BusOutputPair parse_bus_output(const std::string& route) {
+    const auto number = [](const std::string& text) {
+        if (text.empty() || text.size() > 3
+            || !std::all_of(text.begin(), text.end(),
+                            [](unsigned char c) { return std::isdigit(c) != 0; }))
+            return -1;
+        return std::stoi(text);
+    };
+    if (route.rfind("ext:", 0) != 0)
+        return {};
+    const auto dash = route.find('-');
+    if (dash == std::string::npos)
+        return {};
+    const BusOutputPair pair{ number(route.substr(4, dash - 4)), number(route.substr(dash + 1)) };
+    return pair.automatic() || pair.left == pair.right ? BusOutputPair{} : pair;
+}
+
+// The mixer keeps one convention everywhere: slots 0/1 are the Master and
+// slots 2/3 the Monitor. This gives, for each mixer slot, the device callback
+// channel behind it, so the chosen pairs land on those slots.
+//   - Master: the chosen pair, or the first two enabled channels.
+//   - Monitor: the chosen pair, or the next two left free.
+// A pair that is not enabled counts as automatic, and so does a Monitor that
+// shares a channel with the Master (the Master wins).
+inline std::vector<int> slot_order_for_buses(const std::vector<int>& physical_channels,
+                                             BusOutputPair master, BusOutputPair monitor) {
+    const int count = static_cast<int>(physical_channels.size());
+    std::vector<int> order;
+    order.reserve(physical_channels.size());
+    const auto taken = [&order](int index) {
+        return std::find(order.begin(), order.end(), index) != order.end();
+    };
+    const auto place = [&](BusOutputPair pair) {
+        if (pair.automatic())
+            return false;
+        const auto index_of = [&](int physical) {
+            const auto it = std::find(physical_channels.begin(), physical_channels.end(), physical);
+            return it == physical_channels.end() ? -1
+                                                 : static_cast<int>(it - physical_channels.begin());
+        };
+        const int left = index_of(pair.left);
+        const int right = index_of(pair.right);
+        if (left < 0 || right < 0 || left == right || taken(left) || taken(right))
+            return false;
+        order.push_back(left);
+        order.push_back(right);
+        return true;
+    };
+    if (!place(master)) {
+        for (int index = 0; index < std::min(2, count); ++index)
+            order.push_back(index);
+    }
+    place(monitor);
+    for (int index = 0; index < count; ++index) {
+        if (!taken(index))
+            order.push_back(index);
+    }
+    return order;
+}
+
 } // namespace device_layout
 } // namespace lt

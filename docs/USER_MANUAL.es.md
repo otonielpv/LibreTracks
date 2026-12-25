@@ -30,7 +30,9 @@ En Windows, si un driver ASIO instalado cierra el programa al comprobarlo, Libre
 
 ### Configura salidas de hardware
 
-Activa los canales de hardware que quieras usar en `Configuracion > Audio`. Cada pista puede rutear a `Master` o directamente a salidas `Ext. Out` mono y pares estereo desde la cabecera de la pista.
+Activa los canales de hardware que quieras usar en `Configuracion > Audio`. Cada pista puede rutear a `Master`, a `Monitor` o directamente a salidas `Ext. Out` mono y pares estereo desde la cabecera de la pista.
+
+En la misma pestaña, `Salida del Master` y `Salida del Monitor` eligen el par físico de cada uno. En automático, el Master usa los dos primeros canales activos y el Monitor los dos siguientes.
 
 Uso tipico en escenario:
 

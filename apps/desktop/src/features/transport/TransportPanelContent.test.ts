@@ -166,7 +166,7 @@ describe("output channel routing helpers", () => {
       buildAudioRoutingOptions(activeChannels, t).map(
         (option) => option.value,
       ),
-    ).toEqual(["master", "ext:0-1", "ext:0", "ext:1"]);
+    ).toEqual(["master", "monitor", "ext:0-1", "ext:0", "ext:1"]);
   });
 });
 

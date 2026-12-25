@@ -633,6 +633,19 @@ fn song_gap_vamp_commands_speak_the_engines_json() {
 }
 
 #[test]
+fn set_bus_outputs_speaks_the_engines_json() {
+    // The C++ parser reads {"type":"SetBusOutputs","master":..,"monitor":..}.
+    let json = serde_json::to_value(EngineCommand::SetBusOutputs {
+        master: "ext:4-5".into(),
+        monitor: "auto".into(),
+    })
+    .expect("serialize");
+    assert_eq!(json["type"], "SetBusOutputs");
+    assert_eq!(json["master"], "ext:4-5");
+    assert_eq!(json["monitor"], "auto");
+}
+
+#[test]
 fn set_track_meter_mode_speaks_the_engines_json() {
     // The C++ parser reads {"type":"SetTrackMeterMode","mode":"postFader"|
     // "postPan"|"preFader"}: camelCase strings, not the Rust variant names.

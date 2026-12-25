@@ -38,7 +38,7 @@ function settingsProps(activeTab: Props["activeTab"] = "general"): Props {
     enabledOutputChannelsDirty: false, onCommitEnabledOutputChannels: noop,
     onDiscardEnabledOutputChannels: noop, onSelectAllOutputChannels: noop,
     onClearOutputChannels: noop, onLowLatencyOutputChange: noop,
-    onAudioSingleThreadRenderChange: noop, onTrackMeterModeChange: noop,
+    onAudioSingleThreadRenderChange: noop, onTrackMeterModeChange: noop, onBusOutputsChange: noop,
     midiInputDevices: [], isMidiInputRefreshing: false,
     selectedMidiInputDevice: "", selectedMidiInputDeviceMissing: false,
     onMidiInputDeviceChange: noop, onRefreshMidiInputDevices: noop,

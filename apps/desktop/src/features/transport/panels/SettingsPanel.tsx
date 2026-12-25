@@ -12,6 +12,8 @@ import type {
 import { DiagnosticsSettingsTab } from "./DiagnosticsSettingsTab";
 import { MulticoreAudioField } from "./MulticoreAudioField";
 import { TrackMeterModeField } from "./TrackMeterModeField";
+import { BusOutputsField, type BusOutputsPatch } from "./BusOutputsField";
+import { normalizeEnabledOutputChannelsForOutputCount } from "../helpers";
 import { BlockedAudioDriversField } from "./BlockedAudioDriversField";
 import { PlaybackSettingsFields } from "./PlaybackSettingsFields";
 import { SettingsTabSection } from "./SettingsTabSection";
@@ -82,6 +84,7 @@ type SettingsPanelProps = {
   onDiscardEnabledOutputChannels: () => void;
   onSelectAllOutputChannels: () => void;
   onClearOutputChannels: () => void;
+  onBusOutputsChange: (patch: BusOutputsPatch) => void;
   onLowLatencyOutputChange: (checked: boolean) => void;
   onAudioSingleThreadRenderChange: (checked: boolean) => void;
   onTrackMeterModeChange: (mode: AppSettings["trackMeterMode"]) => void;
@@ -172,6 +175,7 @@ export function SettingsPanel({
   onDiscardEnabledOutputChannels,
   onSelectAllOutputChannels,
   onClearOutputChannels,
+  onBusOutputsChange,
   onLowLatencyOutputChange,
   onAudioSingleThreadRenderChange,
   onTrackMeterModeChange,
@@ -609,6 +613,17 @@ export function SettingsPanel({
                         </span>
                       </div>
                     </div>
+
+                    <BusOutputsField
+                      masterOutput={appSettings.masterOutput}
+                      monitorOutput={appSettings.monitorOutput}
+                      enabledChannels={normalizeEnabledOutputChannelsForOutputCount(
+                        appSettings.enabledOutputChannels,
+                        selectedOutputChannelCount,
+                      )}
+                      disabled={isSaving}
+                      onChange={onBusOutputsChange}
+                    />
 
                     {/* Low-latency mode is an Android/AAudio-only knob; desktop
                         backends negotiate latency through buffer size. */}

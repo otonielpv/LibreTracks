@@ -169,6 +169,11 @@ export function createSettingsHandlers(deps: SettingsHandlerDeps) {
       );
     },
 
+    /** Physical outputs of the Master and Monitor buses. */
+    handleBusOutputsChange(patch: Partial<Pick<AppSettings, "masterOutput" | "monitorOutput">>) {
+      persistAudioPatch(patch, audioRoutingUpdated());
+    },
+
     handleMetronomeOutputChange(nextValue: string) {
       persistAudioPatch({ metronomeOutput: nextValue }, audioRoutingUpdated());
     },

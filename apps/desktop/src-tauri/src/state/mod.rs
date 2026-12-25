@@ -1727,6 +1727,11 @@ pub(crate) fn plan_audio_settings_change(
     let render_threads_changed =
         previous.audio_single_thread_render != next.audio_single_thread_render;
 
+    // Which outputs the Master and Monitor buses use: the mixer reorders its
+    // channels between blocks, the open device stays as it is.
+    let bus_outputs_changed = previous.master_output != next.master_output
+        || previous.monitor_output != next.monitor_output;
+
     let midi_changed = previous.selected_midi_device != next.selected_midi_device;
     let metronome_changed = previous.metronome_enabled != next.metronome_enabled
         || (previous.metronome_volume - next.metronome_volume).abs() > f64::EPSILON
@@ -1761,6 +1766,7 @@ pub(crate) fn plan_audio_settings_change(
         apply: device_changed
             || output_channels_changed
             || render_threads_changed
+            || bus_outputs_changed
             || pause_at_song_end_changed
             || midi_changed
             || metronome_changed

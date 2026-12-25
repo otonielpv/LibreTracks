@@ -2474,6 +2474,13 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             if (mixer_) mixer_->set_pad_config(pad_config_);
             return Result<void>::ok();
         }
+        else if constexpr (std::is_same_v<T, CmdSetBusOutputs>) {
+            if (mixer_) {
+                mixer_->set_bus_outputs(device_layout::parse_bus_output(c.master),
+                                        device_layout::parse_bus_output(c.monitor));
+            }
+            return Result<void>::ok();
+        }
         else if constexpr (std::is_same_v<T, CmdSetPauseAtSongEnd>) {
             if (mixer_) mixer_->set_pause_at_song_end(c.enabled);
             return Result<void>::ok();

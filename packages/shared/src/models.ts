@@ -1817,6 +1817,10 @@ export type AppSettings = {
   /** Android: keep the MIDI input open in the background (default on). */
   keepMidiInBackground: boolean;
   enabledOutputChannels: number[];
+  /** Outputs of the Master bus: "auto" (first enabled pair) or "ext:a-b". */
+  masterOutput: string;
+  /** Outputs of the Monitor bus: "auto" (next enabled pair) or "ext:a-b". */
+  monitorOutput: string;
   locale: string | null;
   metronomeEnabled: boolean;
   metronomeVolume: number;
@@ -2035,6 +2039,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   bluetoothMidiDevices: [],
   keepMidiInBackground: true,
   enabledOutputChannels: [0, 1],
+  masterOutput: "auto",
+  monitorOutput: "auto",
   locale: null,
   metronomeEnabled: false,
   // Linear gain (~+6 dB), matching `default_metronome_volume` in
@@ -2180,6 +2186,15 @@ function canonicalLocale(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** A bus output is a stereo pair of physical channels, or automatic. */
+function normalizeBusOutput(value: unknown): string {
+  const match = typeof value === "string" ? /^ext:(\d{1,2})-(\d{1,2})$/.exec(value) : null;
+  if (!match) return "auto";
+  const left = Number(match[1]);
+  const right = Number(match[2]);
+  return left !== right && left < 64 && right < 64 ? `ext:${left}-${right}` : "auto";
 }
 
 export function normalizeAppSettings(settings: AppSettings): AppSettings {
@@ -2356,6 +2371,8 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     enabledOutputChannels: enabledOutputChannels.length
       ? enabledOutputChannels
       : DEFAULT_APP_SETTINGS.enabledOutputChannels,
+    masterOutput: normalizeBusOutput(settings.masterOutput),
+    monitorOutput: normalizeBusOutput(settings.monitorOutput),
     locale,
     metronomeEnabled: Boolean(settings.metronomeEnabled),
     metronomeVolume,

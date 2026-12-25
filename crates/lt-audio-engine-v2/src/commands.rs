@@ -184,6 +184,14 @@ pub enum EngineCommand {
         enabled: bool,
     },
 
+    /// Physical stereo outputs of the Master and Monitor buses: `auto` (first
+    /// and second enabled pair) or `ext:a-b`, 0-based like the track routes.
+    /// Applied between blocks, without reopening the device.
+    SetBusOutputs {
+        master: String,
+        monitor: String,
+    },
+
     /// "Vamp between songs": pause on a song end like `SetPauseAtSongEnd`
     /// (counted in the same snapshot counter), but keep the click going at the
     /// ended song's tempo and meter, and a pad that stops with the transport

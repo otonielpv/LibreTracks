@@ -1795,6 +1795,7 @@ export function TransportPanelContent() {
     handlePauseAtSongEndChange,
     handleVampBetweenSongsChange,
     handleTrackMeterModeChange,
+    handleBusOutputsChange,
     handleFadeOutStopSecondsChange,
     handleDefaultCrossfadeSecondsChange,
     handleCrossfadeShortModeChange,
@@ -7609,6 +7610,7 @@ export function TransportPanelContent() {
               }
               onSelectAllOutputChannels={handleSelectAllOutputChannels}
               onClearOutputChannels={handleClearOutputChannels}
+              onBusOutputsChange={handleBusOutputsChange}
               onLowLatencyOutputChange={handleLowLatencyOutputChange}
               onAudioSingleThreadRenderChange={handleAudioSingleThreadRenderChange}
               onTrackMeterModeChange={handleTrackMeterModeChange}

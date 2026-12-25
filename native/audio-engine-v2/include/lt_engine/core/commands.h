@@ -163,6 +163,13 @@ struct CmdSetPadConfig {
 // scheduled jump due on that same boundary still wins: the user asked for it.
 struct CmdSetPauseAtSongEnd { bool enabled = false; };
 
+// Physical stereo outputs of the Master and Monitor buses: "auto" (first and
+// second enabled pair) or "ext:a-b", 0-based like the track routes.
+struct CmdSetBusOutputs {
+    std::string master = "auto";
+    std::string monitor = "auto";
+};
+
 // Vamp between songs
 // ---------------------------------------------------------------------------
 // Pauses on a song end like the above, but keeps the click going at the ended
@@ -529,6 +536,7 @@ using EngineCommand = std::variant<
     CmdSetMetronomeConfig,
     CmdSetVoiceGuideConfig, CmdLoadVoiceGuideBank,
     CmdSetPadConfig, CmdLoadPadClip,
+    CmdSetBusOutputs,
     CmdSetPauseAtSongEnd, CmdSetSongGapVamp, CmdSetCrossfadeShort, CmdEndSongGapVamp,
     CmdSetLoopPattern, CmdSetLoopTransport, CmdSetLoopRow, CmdSetLoopAllRows,
     CmdSetLoopConfig, CmdSetRegionLoops, CmdSetOneShotBank, CmdSetOneShotConfig,

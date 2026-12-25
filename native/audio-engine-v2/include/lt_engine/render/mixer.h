@@ -30,6 +30,7 @@
 #include <string_view>
 #include <utility>
 #include <mutex>
+#include <lt_engine/devices/device_channel_layout.h>
 #include <vector>
 
 namespace lt {
@@ -69,6 +70,10 @@ public:
 
     // Called by the JUCE audio thread.
     void set_active_output_channels(const std::vector<int>& channels) noexcept override;
+    // Physical outputs of the Master and Monitor buses (CmdSetBusOutputs).
+    // Control thread; applied between blocks without reopening the device.
+    void set_bus_outputs(device_layout::BusOutputPair master,
+                         device_layout::BusOutputPair monitor) noexcept;
     void set_block_host_time_ns(std::uint64_t host_time_ns) noexcept override {
         block_host_time_ns_ = host_time_ns;
     }
@@ -298,6 +303,16 @@ private:
     // per block without allocating or locking.
     static constexpr int kMaxOutputChannels = 64;
     std::array<std::atomic<int>, kMaxOutputChannels> active_output_channels_{};
+    // Device callback channel behind each mixer slot: slots 0/1 are always the
+    // Master and 2/3 the Monitor, whatever outputs the user gave them.
+    std::array<std::atomic<int>, kMaxOutputChannels> active_slot_sources_{};
+    std::array<float*, kMaxOutputChannels> render_slot_buffers_{};
+    // Inputs of the slot order. Never touched by the audio thread.
+    std::mutex output_layout_mutex_;
+    std::vector<int> device_output_channels_;
+    device_layout::BusOutputPair master_output_;
+    device_layout::BusOutputPair monitor_output_;
+    void publish_output_layout_locked() noexcept;
     std::atomic<int> active_output_channel_count_{0};
     std::array<int, kMaxOutputChannels> render_output_channels_{};
     int render_output_channel_count_ = 0;

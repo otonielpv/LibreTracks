@@ -2212,6 +2212,12 @@ impl AudioController {
             // needlessly reopen the device and freeze playback). Startup passes
             // rebuild_stream = true.
             let rate_before = engine_sample_rate(engine);
+            // Before the device opens, so its first block already plays the
+            // Master and the Monitor on the outputs the user gave them.
+            engine.send_command(&EngineCommand::SetBusOutputs {
+                master: settings.master_output.clone(),
+                monitor: settings.monitor_output.clone(),
+            })?;
             if rebuild_stream {
             // Device-open errors must NOT abort apply_settings. There are
             // two failure modes we treat differently:

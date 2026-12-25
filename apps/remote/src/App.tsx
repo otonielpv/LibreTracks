@@ -3709,13 +3709,11 @@ function ClipListWidget() {
 
 const PAD_KEY_LABELS = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
-function remoteOutputOptions(settings: AppSettings, includeMonitor = false) {
+function remoteOutputOptions(settings: AppSettings) {
   const options: Array<{ value: string; label: string }> = [
     { value: "master", label: STRINGS.outputMaster },
+    { value: "monitor", label: STRINGS.outputMonitor },
   ];
-  if (includeMonitor) {
-    options.push({ value: "monitor", label: STRINGS.outputMonitor });
-  }
   const channels = Array.from(new Set(settings.enabledOutputChannels)).sort((a, b) => a - b);
   for (let index = 0; index < channels.length; index += 2) {
     const left = channels[index];
@@ -3785,7 +3783,7 @@ function PerformanceSettingsWidget({ mode = "combined" }: { mode?: "combined" | 
   if (!settings) return <div className="song-widget-empty">{STRINGS.settingsLoading}</div>;
   const patch = (next: Partial<AppSettings>) => sendSettingsUpdate({ ...settings, ...next });
   const metronomeOutputs = remoteOutputOptions(settings);
-  const voiceOutputs = remoteOutputOptions(settings, true);
+  const voiceOutputs = remoteOutputOptions(settings);
 
   return (
     <div className={`performance-settings-widget performance-settings-widget-${mode}`}>
@@ -3929,7 +3927,7 @@ function PadsWidget() {
   const installedPads = catalog?.pads.filter((pad) => pad.keysPresent > 0) ?? [];
   const currentPad = installedPads.find((pad) => pad.id === settings.padId);
   const keyPresent = (index: number) => currentPad?.keysPresentMask?.[index] ?? true;
-  const padOutputs = remoteOutputOptions(settings, true);
+  const padOutputs = remoteOutputOptions(settings);
   return (
     <div className="pads-widget">
       <header>

@@ -28,6 +28,13 @@ TEST_CASE("parse ReopenOutputDevice") {
     CHECK(std::holds_alternative<CmdReopenOutputDevice>(cmd));
 }
 
+TEST_CASE("SetBusOutputs parses and defaults to automatic") {
+    auto cmd = command_from_json(R"({"type":"SetBusOutputs","master":"ext:4-5"})");
+    REQUIRE(std::holds_alternative<CmdSetBusOutputs>(cmd));
+    CHECK(std::get<CmdSetBusOutputs>(cmd).master == "ext:4-5");
+    CHECK(std::get<CmdSetBusOutputs>(cmd).monitor == "auto");
+}
+
 TEST_CASE("parse SetPauseAtSongEnd in both directions") {
     auto on = command_from_json(R"({"type":"SetPauseAtSongEnd","enabled":true})");
     REQUIRE(std::holds_alternative<CmdSetPauseAtSongEnd>(on));

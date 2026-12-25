@@ -6150,6 +6150,24 @@ fn toggling_pause_at_song_end_reaches_the_engine_without_reopening_the_device() 
 }
 
 #[test]
+fn changing_the_bus_outputs_reaches_the_engine_without_reopening_the_device() {
+    let previous = crate::infra::settings::AppSettings::default();
+    let mut master = previous.clone();
+    master.master_output = "ext:2-3".into();
+    let mut monitor = previous.clone();
+    monitor.monitor_output = "ext:4-5".into();
+
+    for next in [master, monitor] {
+        let plan = plan_audio_settings_change(&previous, &next);
+        assert!(plan.apply, "la salida elegida tiene que llegar al mezclador");
+        assert!(
+            !plan.rebuild_stream,
+            "el mezclador reordena sus canales: reabrir el dispositivo cortaría el audio"
+        );
+    }
+}
+
+#[test]
 fn toggling_vamp_between_songs_reaches_the_engine_without_reopening_the_device() {
     let previous = crate::infra::settings::AppSettings::default();
     assert!(

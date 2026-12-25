@@ -204,6 +204,7 @@ export function buildAudioRoutingOptions(enabledChannels: number[], t: TFunc) {
   );
   const options = [
     { value: "master", label: formatAudioRouteLabel("master", t) },
+    { value: "monitor", label: formatAudioRouteLabel("monitor", t) },
   ];
 
   for (let index = 0; index < channels.length; index += 1) {
