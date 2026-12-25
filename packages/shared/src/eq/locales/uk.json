@@ -1,0 +1,51 @@
+{
+  "title": "Еквалайзер",
+  "open": "EQ",
+  "openFor": "Еквалайзер: {{name}}",
+  "openForMaster": "Еквалайзер майстра: {{name}}",
+  "graph": "Крива еквалайзера",
+  "band": "Смуга {{number}}",
+  "enableBand": "Увімкнути смугу {{number}}",
+  "kindOf": "Тип смуги {{number}}",
+  "frequencyOf": "Частота смуги {{number}}",
+  "gainOf": "Підсилення смуги {{number}}",
+  "qOf": "Q смуги {{number}}",
+  "slopeOf": "Крутизна смуги {{number}}",
+  "off": "вимк.",
+  "bypass": "Bypass",
+  "rta": "RTA",
+  "rtaHint": "Аналізатор спектра: сигнал доріжки після еквалайзера",
+  "reset": "Скинути",
+  "remove": "Вилучити EQ",
+  "close": "Закрити еквалайзер",
+  "appliesTo": "Застосовується до доріжок: {{count}}",
+  "copyToSelected": "Копіювати EQ з «{{name}}» на вибрані доріжки",
+  "presets": {
+    "title": "Пресети",
+    "factory": "Заводські",
+    "user": "Мої пресети",
+    "empty": "Ви ще нічого не зберегли",
+    "saveAs": "Зберегти як…",
+    "namePlaceholder": "Назва пресета",
+    "save": "Зберегти",
+    "cancel": "Скасувати",
+    "delete": "Видалити пресет «{{name}}»",
+    "loadFailed": "Не вдалося завантажити пресети",
+    "names": {
+      "factory-vocal-clean": "Вокал: чистий низ",
+      "factory-bass-definition": "Бас: чіткість",
+      "factory-kick": "Бочка",
+      "factory-acoustic": "Акустична гітара",
+      "factory-hpf-80": "Прибрати низ (HPF 80)",
+      "factory-telephone": "Телефон"
+    }
+  },
+  "kind": {
+    "lowCut": "Зріз низьких",
+    "lowShelf": "Низька полиця",
+    "peak": "Дзвін",
+    "highShelf": "Висока полиця",
+    "highCut": "Зріз високих",
+    "notch": "Режекторний"
+  }
+}
