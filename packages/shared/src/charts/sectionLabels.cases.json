@@ -78,7 +78,7 @@
   { "text": "Куплет два", "context": "header", "kind": "verse", "number": 2 },
   { "text": "Куплет II", "context": "header", "kind": "verse", "number": 2 },
   { "text": "Куплет ІІІ", "context": "header", "kind": "verse", "number": 3 },
-  { "text": "Заспів", "context": "header", "kind": "verse", "number": null },
+  { "text": "Заспів", "context": "header", "kind": "post_chorus", "number": null },
   { "text": "Передприспів", "context": "header", "kind": "pre_chorus", "number": null },
   { "text": "Перед-приспів", "context": "header", "kind": "pre_chorus", "number": null },
   { "text": "Приспів", "context": "header", "kind": "chorus", "number": null },
