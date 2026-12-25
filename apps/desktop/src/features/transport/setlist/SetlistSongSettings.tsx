@@ -10,6 +10,7 @@ import {
 import { formatClock, formatMusicalPosition } from "../helpers";
 import { PendingPitchApplyBar } from "../tempo/PendingPitchApplyBar";
 import { usePendingRegionPitch } from "../tempo/pendingPitchStore";
+import { TransposeKeySelect } from "../tempo/TransposeKeySelect";
 import type { TimelineMenus } from "../menus/timelineMenus";
 import {
   musicalPositionToSeconds,
@@ -315,6 +316,12 @@ function SetlistSongSettingsComponent({
           >
             +
           </button>
+          <TransposeKeySelect
+            className="lt-setlist-settings-input"
+            songKey={region.key}
+            semitones={shownTranspose}
+            onChange={onSelectedRegionTransposeChange}
+          />
         </Field>
         <div className="lt-setlist-settings-row">
           <button

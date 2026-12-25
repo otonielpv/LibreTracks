@@ -171,6 +171,12 @@ describe("Edit → Song", () => {
     fireEvent.click(screen.getByRole("button", { name: "timelineToolbar.regionTransposeUpAria" }));
     expect(spies.onSelectedRegionTransposeChange).toHaveBeenCalledWith(3);
 
+    // By target key: Beta is in D, so C is two semitones down.
+    fireEvent.change(screen.getByRole("combobox", { name: "timelineToolbar.regionTransposeKeyAria" }), {
+      target: { value: "C" },
+    });
+    expect(spies.onSelectedRegionTransposeChange).toHaveBeenLastCalledWith(-2);
+
     const drawer = document.querySelector(".lt-setlist-drawer") as HTMLElement;
     const master = within(drawer).getByRole("slider", { name: "setlistView.mixer.masterAria:Beta" });
     // The keyboard path (the pointer goes to the layer over it, faderGrab).

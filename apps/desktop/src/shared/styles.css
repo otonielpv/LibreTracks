@@ -7410,8 +7410,36 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
 
 .lt-control-group-region .lt-control-group-details {
   flex: 1 1 auto;
+  flex-direction: column;
   min-width: 0;
   align-items: stretch;
+}
+
+.lt-transpose-key {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lt-transpose-key select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  border-radius: 2px;
+  background: rgb(var(--lt-c-0e0e0e, 14 14 14));
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+  padding: 0 0.5rem;
+  font: 600 11px/1 "Space Grotesk", sans-serif;
+}
+
+.lt-transpose-key select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lt-mobile .lt-transpose-key select {
+  height: 2.5rem;
 }
 
 .lt-control-group-region .lt-control-group-details > span {
