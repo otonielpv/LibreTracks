@@ -1802,15 +1802,18 @@ export async function importStagedAudioFiles(
 }
 
 // Returns false if the user cancelled the save dialog (nothing was written).
+// `suggestedName` (with extension) is what the dialog comes pre-filled with.
 export async function exportRegionAsPackage(
   regionId: string,
   includeAudio = false,
   includeVideo = false,
+  suggestedName?: string,
 ): Promise<boolean> {
   return invokeCommand<boolean>("export_region_as_package", {
     regionId,
     includeAudio,
     includeVideo,
+    suggestedName,
   });
 }
 
@@ -2266,16 +2269,19 @@ export async function applySongAnalysis(
 // Starts the whole-session export on a worker thread. Returns false if the user
 // cancels the save dialog. Progress streams via `listenToSessionExportProgress`
 // and ends with a terminal `done` event (carrying `error` on failure), so the
-// caller registers that listener before awaiting this.
+// caller registers that listener before awaiting this. `suggestedName` (with
+// extension) is what the dialog comes pre-filled with.
 export async function exportSessionPackage(
   includeAudio: boolean,
   prepared = false,
   includeVideo = false,
+  suggestedName?: string,
 ): Promise<boolean> {
   return invokeCommand<boolean>("export_session_package", {
     includeAudio,
     prepared,
     includeVideo,
+    suggestedName,
   });
 }
 

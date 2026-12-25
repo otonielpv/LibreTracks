@@ -68,6 +68,7 @@ export type CompactSongHandlerDeps = {
     regionId: string,
     includeAudio: boolean,
     includeVideo?: boolean,
+    suggestedName?: string,
   ) => Promise<boolean>;
   /** Same export, to an explicit path instead of a save dialog. */
   exportRegionAsPackageAt: (
@@ -374,14 +375,16 @@ export function createCompactSongHandlers(deps: CompactSongHandlerDeps) {
    * Runs the export once the user picked a mode in the ExportSongModal.
    *
    * `writePath` skips the save dialog and writes there, which is how the cloud
-   * export gets a file to upload. Returned rather than discarded so that caller
-   * knows when the package actually exists on disk.
+   * export gets a file to upload. `suggestedName` is what the save dialog
+   * offers otherwise, the same name the cloud copy gets. Returned rather than
+   * discarded so that caller knows when the package actually exists on disk.
    */
   const handleConfirmExportSong = (
     regionId: string,
     includeAudio: boolean,
     writePath?: string,
     includeVideo = false,
+    suggestedName?: string,
   ) => {
     const currentRegion = findRegion(regionId);
     setExportSongTarget(null);
@@ -406,7 +409,7 @@ export function createCompactSongHandlers(deps: CompactSongHandlerDeps) {
         });
         const exported = writePath
           ? await exportRegionAsPackageAt(regionId, writePath, includeAudio, includeVideo)
-          : await exportRegionAsPackage(regionId, includeAudio, includeVideo);
+          : await exportRegionAsPackage(regionId, includeAudio, includeVideo, suggestedName);
         if (exported) {
           setStatus(
             t("compactView.exported", { name: currentRegion?.name ?? t("compactView.exportedFallback") }),
