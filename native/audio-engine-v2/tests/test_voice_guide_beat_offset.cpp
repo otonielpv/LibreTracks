@@ -237,3 +237,19 @@ TEST_CASE("beat offset: a count marker past a pending jump does not start before
 
     CHECK(out.at(2.0, -kPickup + 20) == doctest::Approx(0.0f));
 }
+
+TEST_CASE("beat offset: the cue marker is read from a path with accents") {
+    TempPack pack;
+    std::vector<std::int16_t> pcm(24000, 0);
+    for (std::size_t i = 4800; i < 19200; ++i)
+        pcm[i] = static_cast<std::int16_t>((i < 9600 ? 6000 : 24000) * ((i / 24) % 2 ? 1 : -1));
+    pack.write_count(4, kSampleRate, pcm, 9600);
+    const std::string utf8 = pack.root.generic_string() + "_Jos\xC3\xA9";
+    const fs::path accented = fs::u8path(utf8);
+    fs::copy(pack.root, accented, fs::copy_options::recursive);
+    auto bank = load_voice_guide_bank(utf8, "xx", kSampleRate);
+    std::error_code ec; fs::remove_all(accented, ec);
+    REQUIRE(static_cast<bool>(bank));
+    CHECK(bank->counts[4].samples.size() > 0);
+    CHECK(bank->counts[4].beat_offset > 0);
+}

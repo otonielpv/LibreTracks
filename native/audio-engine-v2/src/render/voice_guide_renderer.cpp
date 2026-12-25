@@ -1,4 +1,5 @@
 #include <lt_engine/render/voice_guide_renderer.h>
+#include <lt_engine/core/fs_path.h>
 #include <lt_engine/session/tempo_ramp.h>
 #include <lt_engine/devices/device_channel_layout.h>
 
@@ -301,7 +302,12 @@ std::vector<float> decode_mono(const std::string& path, int target_sample_rate,
 // Position in seconds of the first cue marker of a WAV file, or -1 when it has
 // none. Any audio editor can place one, and it travels inside the recording.
 double wav_cue_seconds(const std::string& path) {
+#ifdef _WIN32
+    // fopen reads a narrow path in the ANSI codepage: "C:\Users\José" would fail.
+    FILE* file = _wfopen(to_wide(path).c_str(), L"rb");
+#else
     FILE* file = std::fopen(path.c_str(), "rb");
+#endif
     if (!file) return -1.0;
     auto u32 = [](const unsigned char* b) {
         return static_cast<std::uint32_t>(b[0]) | static_cast<std::uint32_t>(b[1]) << 8
