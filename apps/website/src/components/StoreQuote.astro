@@ -1,0 +1,35 @@
+---
+/**
+ * One review card. Without `review` it is the empty card StoreProof keeps in
+ * a <template> for the browser to fill in with newer reviews (`data-quote-*`).
+ */
+import { quoteFormatter, starPercent, type StoreReview } from "../lib/storeQuotes";
+
+interface Props {
+  review?: StoreReview;
+  locale: string;
+  playUser: string;
+  /** "{} out of 5 stars" */
+  starsLabel: string;
+}
+
+const { review, locale, playUser, starsLabel } = Astro.props;
+const format = quoteFormatter(locale);
+---
+
+<li>
+  <figure>
+    <span class="store-proof-stars store-proof-stars-small" role="img" aria-label={review && starsLabel.replace("{}", String(review.rating))} data-quote-stars>
+      <span class="store-proof-stars-fill" style={review && `width: ${starPercent(review.rating)}`}></span>
+    </span>
+    <blockquote lang={review?.language ?? undefined}>
+      {(!review || review.title) && <p class="store-proof-quote-title" data-quote-title>{review?.title}</p>}
+      <p data-quote-text>{review?.text}</p>
+    </blockquote>
+    <figcaption>
+      <span class="store-proof-author" data-quote-author>{review && (review.author ?? playUser)}</span>
+      <span class="store-proof-source" data-quote-source>{review && format.source(review)}</span>
+      <time class="store-proof-source" datetime={review?.date} data-quote-date>{review && format.date(review)}</time>
+    </figcaption>
+  </figure>
+</li>

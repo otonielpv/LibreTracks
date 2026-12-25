@@ -16,7 +16,15 @@
  */
 
 import seed from "../../../src/data/storeReviews.json";
-import { type AppleEnv, type AppleRatings, fetchAppleRatings, syncAppleDownloads } from "./_apple";
+import {
+  type AppleEnv,
+  type AppleReviewsCache,
+  fetchAppleRatings,
+  fetchAppleReviews,
+  mergeAppleReviews,
+  readAppleRatings,
+  syncAppleDownloads,
+} from "./_apple";
 import { type GithubEnv, fetchGithubDownloads } from "./_github";
 import { type PlayEnv, syncPlayBucket, syncPlayReviewsApi } from "./_play";
 
@@ -28,12 +36,16 @@ const RETRY_AFTER = 20 * 60_000;
 /** A source that ran out of subrequest budget ({ pending: true }) continues this soon. */
 const CONTINUE_AFTER = 60_000;
 
-type SourceKey = "appleRatings" | "appleDownloads" | "github" | "playReviews" | "playBucket";
+type SourceKey = "appleRatings" | "appleReviews" | "appleDownloads" | "github" | "playReviews" | "playBucket";
 
 const SOURCES: Record<SourceKey, { ttl: number; refresh: (env: Env, previous: unknown) => Promise<unknown> }> = {
   appleRatings: {
     ttl: 6 * HOUR,
-    refresh: (_env, previous) => fetchAppleRatings((previous as AppleRatings) ?? {}),
+    refresh: (_env, previous) => fetchAppleRatings(previous),
+  },
+  appleReviews: {
+    ttl: 6 * HOUR,
+    refresh: (_env, previous) => fetchAppleReviews(previous as AppleReviewsCache | null),
   },
   appleDownloads: {
     ttl: 6 * HOUR,
@@ -47,14 +59,14 @@ const SOURCES: Record<SourceKey, { ttl: number; refresh: (env: Env, previous: un
     refresh: async (env) => ({ downloads: await fetchGithubDownloads(env) }),
   },
   playReviews: {
-    ttl: 12 * HOUR,
+    ttl: 6 * HOUR,
     refresh: async (env) => {
       await syncPlayReviewsApi(env.TELEMETRY_DB, env);
       return { ok: true };
     },
   },
   playBucket: {
-    ttl: 12 * HOUR,
+    ttl: 6 * HOUR,
     refresh: (env, previous) =>
       syncPlayBucket(env.TELEMETRY_DB, env, (previous as { seen?: Record<string, string> } | null)?.seen ?? {}),
   },
@@ -77,7 +89,10 @@ async function refreshOne(env: Env, key: SourceKey, previous: unknown, now: numb
   try {
     const value = await source.refresh(env, previous);
     const pending = (value as { pending?: boolean } | null)?.pending === true;
-    const fetchedAt = pending ? Date.now() - source.ttl + CONTINUE_AFTER : Date.now();
+    // Partly failed: keep what arrived, but try again soon, not after a whole TTL.
+    const failed = Object.keys((value as { failed?: object } | null)?.failed ?? {}).length > 0;
+    const wait = failed ? RETRY_AFTER : pending ? CONTINUE_AFTER : source.ttl;
+    const fetchedAt = Date.now() - source.ttl + wait;
     await db
       .prepare("UPDATE store_cache SET json = ?, fetched_at = ? WHERE key = ?")
       .bind(JSON.stringify(value), fetchedAt, key)
@@ -148,7 +163,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .all<{ review_id: string; rating: number; submitted_day: string; author: string | null; language: string | null; text: string }>(),
   ]);
 
-  const appleCountries = (read("appleRatings") as AppleRatings | null) ?? {};
+  const appleCountries = readAppleRatings(read("appleRatings"));
   const appleParts = Object.values(appleCountries);
   const appstoreRatings = {
     count: appleParts.reduce((total, part) => total + part.count, 0),
@@ -175,7 +190,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     language: row.language,
     text: row.text,
   }));
-  const appstoreReviews: PublicReview[] = seed.reviews
+  const seededReviews: PublicReview[] = seed.reviews
     .filter((review: SeedReview) => review.store === "appstore")
     .map((review: SeedReview) => ({
       id: review.id,
@@ -188,6 +203,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       title: (review as { title?: string }).title,
       text: review.text,
     }));
+  const appstoreReviews: PublicReview[] = mergeAppleReviews(
+    (read("appleReviews") as AppleReviewsCache | null)?.items ?? [],
+    seededReviews,
+  );
   const reviews = [...appstoreReviews, ...playReviews].sort((a, b) => b.date.localeCompare(a.date));
 
   const body = {
