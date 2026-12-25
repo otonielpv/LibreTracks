@@ -29,6 +29,10 @@ namespace lt {
 // ---------------------------------------------------------------------------
 struct VoiceGuideClip {
     std::vector<float> samples;   // mono, at the bank's sample_rate
+    // Sample that belongs on the beat. A number stressed past its first syllable
+    // ("chotyry", four in Ukrainian) starts this many samples ahead of its beat.
+    // Read from the first cue marker of the counts/<n>.wav file; 0 without one.
+    int beat_offset = 0;
 };
 
 // A section type's clips: the unnumbered base plus numbered variants (Verse 2,
@@ -236,7 +240,8 @@ private:
     static constexpr int kVoiceCount = 6;
 
     void trigger_clip(const VoiceGuideClip* clip, float gain, double sample_rate,
-                      const std::shared_ptr<const VoiceGuideClipBank>& bank) noexcept;
+                      const std::shared_ptr<const VoiceGuideClipBank>& bank,
+                      int from_sample = 0) noexcept;
     void choke_active_voices(double sample_rate) noexcept;
     // Release every sounding announcement over the choke ramp and clear the
     // fire history. Called on a timeline discontinuity (seek / jump / vamp

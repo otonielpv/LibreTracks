@@ -8,6 +8,8 @@
 #include <atomic>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -245,12 +247,13 @@ namespace {
 // Trim leading and trailing near-silence so a clip occupies only the spoken
 // part. The pack's WAVs are padded to a fixed length with silence tails; left
 // untrimmed those tails keep a voice "playing" and force later beats to overlap.
-// Keeps a small pad on each side so the consonants aren't clipped.
-void trim_silence(std::vector<float>& mono, int sample_rate) {
-    if (mono.empty()) return;
+// Keeps a small pad on each side so the consonants aren't clipped. Returns how
+// many samples were removed from the start.
+std::size_t trim_silence(std::vector<float>& mono, int sample_rate) {
+    if (mono.empty()) return 0;
     float peak = 0.0f;
     for (float s : mono) peak = std::max(peak, std::abs(s));
-    if (peak <= 1.0e-5f) { mono.clear(); return; }   // wholly silent
+    if (peak <= 1.0e-5f) { mono.clear(); return 0; }   // wholly silent
     const float thr = peak * 0.02f;                  // -34 dB relative gate
     std::size_t first = 0;
     while (first < mono.size() && std::abs(mono[first]) < thr) ++first;
@@ -259,15 +262,17 @@ void trim_silence(std::vector<float>& mono, int sample_rate) {
     const std::size_t pad = static_cast<std::size_t>(std::max(1, sample_rate / 100)); // 10 ms
     first = first > pad ? first - pad : 0;
     last = std::min(mono.size(), last + pad);
-    if (first == 0 && last == mono.size()) return;
+    if (first == 0 && last == mono.size()) return 0;
     mono.assign(mono.begin() + static_cast<std::ptrdiff_t>(first),
                 mono.begin() + static_cast<std::ptrdiff_t>(last));
+    return first;
 }
 
 // Decode one file to mono at the target rate, trimming silence. Returns empty on
 // any failure (missing file, decode error) — a missing clip is a valid "silent
 // slot".
-std::vector<float> decode_mono(const std::string& path, int target_sample_rate) {
+std::vector<float> decode_mono(const std::string& path, int target_sample_rate,
+                               std::size_t* trimmed_start = nullptr) {
     int channels = 0;
     Frame duration = 0;
     auto decoded = decode_file_to_float32(path, target_sample_rate, &channels, &duration);
@@ -288,8 +293,58 @@ std::vector<float> decode_mono(const std::string& path, int target_sample_rate) 
             mono[f] = sum / static_cast<float>(channels);
         }
     }
-    trim_silence(mono, target_sample_rate);
+    const std::size_t trimmed = trim_silence(mono, target_sample_rate);
+    if (trimmed_start) *trimmed_start = trimmed;
     return mono;
+}
+
+// Position in seconds of the first cue marker of a WAV file, or -1 when it has
+// none. Any audio editor can place one, and it travels inside the recording.
+double wav_cue_seconds(const std::string& path) {
+    FILE* file = std::fopen(path.c_str(), "rb");
+    if (!file) return -1.0;
+    auto u32 = [](const unsigned char* b) {
+        return static_cast<std::uint32_t>(b[0]) | static_cast<std::uint32_t>(b[1]) << 8
+             | static_cast<std::uint32_t>(b[2]) << 16 | static_cast<std::uint32_t>(b[3]) << 24;
+    };
+    std::uint32_t rate = 0;
+    std::int64_t cue_frame = -1;
+    unsigned char head[12];
+    if (std::fread(head, 1, 12, file) == 12 && std::memcmp(head, "RIFF", 4) == 0
+        && std::memcmp(head + 8, "WAVE", 4) == 0) {
+        while (std::fread(head, 1, 8, file) == 8) {
+            const std::uint32_t size = u32(head + 4);
+            unsigned char body[28];
+            std::size_t read = 0;
+            if (std::memcmp(head, "fmt ", 4) == 0 && size >= 16) {
+                read = std::fread(body, 1, 16, file);
+                if (read == 16) rate = u32(body + 4);
+            } else if (std::memcmp(head, "cue ", 4) == 0 && size >= 28) {
+                // Count, then per marker: id, position, chunk, two offsets, frame.
+                read = std::fread(body, 1, 28, file);
+                if (read == 28 && u32(body) > 0) cue_frame = u32(body + 24);
+            }
+            // Chunks are padded to an even size.
+            const long skip = static_cast<long>(size - read) + static_cast<long>(size & 1u);
+            if (std::fseek(file, skip, SEEK_CUR) != 0) break;
+        }
+    }
+    std::fclose(file);
+    if (rate == 0 || cue_frame < 0) return -1.0;
+    return static_cast<double>(cue_frame) / static_cast<double>(rate);
+}
+
+VoiceGuideClip decode_count(const std::string& path, int target_sample_rate) {
+    VoiceGuideClip clip;
+    std::size_t trimmed = 0;
+    clip.samples = decode_mono(path, target_sample_rate, &trimmed);
+    if (clip.samples.empty()) return clip;
+    const double cue = wav_cue_seconds(path);
+    if (cue < 0.0) return clip;
+    const double offset = cue * target_sample_rate - static_cast<double>(trimmed);
+    clip.beat_offset = static_cast<int>(std::llround(
+        std::clamp(offset, 0.0, static_cast<double>(clip.samples.size() - 1))));
+    return clip;
 }
 
 const char* section_filename(int kind_index) noexcept {
@@ -382,8 +437,8 @@ std::shared_ptr<VoiceGuideClipBank> load_voice_guide_bank(
         }
     }
     for (int n = 1; n < VoiceGuideClipBank::kMaxCount; ++n) {
-        bank->counts[static_cast<std::size_t>(n)].samples =
-            decode_mono(base + "/counts/" + std::to_string(n) + ".wav", target_sample_rate);
+        bank->counts[static_cast<std::size_t>(n)] =
+            decode_count(base + "/counts/" + std::to_string(n) + ".wav", target_sample_rate);
     }
     // Dynamic cues: one file per cue kind under <lang>/cues/. No variants, no
     // count-in. A missing file (e.g. an English-only cue) leaves the slot empty.
@@ -593,7 +648,7 @@ void VoiceGuideRenderer::choke_active_voices(double sample_rate) noexcept {
 
 void VoiceGuideRenderer::trigger_clip(
     const VoiceGuideClip* clip, float gain, double sample_rate,
-    const std::shared_ptr<const VoiceGuideClipBank>& bank) noexcept {
+    const std::shared_ptr<const VoiceGuideClipBank>& bank, int from_sample) noexcept {
     if (!clip || clip->samples.empty()) return;
     // Choke whatever is still playing so voices never overlap (Playback-style).
     choke_active_voices(sample_rate);
@@ -612,7 +667,7 @@ void VoiceGuideRenderer::trigger_clip(
     }
     v->samples = clip->samples.data();
     v->total = static_cast<int>(clip->samples.size());
-    v->index = 0;
+    v->index = from_sample;
     v->gain = gain;
     v->fade_remaining = -1;
     v->fade_total = 0;
@@ -949,8 +1004,17 @@ void VoiceGuideRenderer::render(float** output_channels,
                             if (owner)
                                 available_start = std::max(available_start, owner->start_frame);
                         }
+                        // How far ahead of its beat a number starts talking.
+                        auto pickup_of = [&](int number) {
+                            const VoiceGuideClip* clip = bank->count_for(number);
+                            return clip ? static_cast<Frame>(clip->beat_offset) : Frame{0};
+                        };
+                        const Frame count_start = count_in
+                            ? count_bar_start
+                                - pickup_of(voice_guide_count_number(style, beats_per_bar, 0))
+                            : count_bar_start;
                         const Frame announcement_end = std::max(
-                            count_bar_start, available_start + announcement_frames);
+                            count_start, available_start + announcement_frames);
                         Frame block_start = announcement_end;
                         for (int i = chained_count - 1; i >= 0; --i) {
                             const Frame cue_start =
@@ -996,13 +1060,20 @@ void VoiceGuideRenderer::render(float** output_channels,
                                     ? frame_before(target_frame, lead_beats - b)
                                     : count_bar_start
                                         + static_cast<Frame>(std::llround(b * beat_frames));
-                                if (beat_frame != abs_frame || beat_frame < announcement_end) continue;
+                                if (beat_frame < abs_frame) continue;
                                 const int beat_number =
                                     voice_guide_count_number(style, beats_per_bar, b);
                                 if (beat_number <= 0) continue;   // silent half beat
+                                const Frame pickup = pickup_of(beat_number);
+                                const Frame start = beat_frame - pickup;
+                                // On the beat itself only when playback began
+                                // too late for the start: say the rest of it.
+                                if (abs_frame != start && abs_frame != beat_frame) continue;
+                                if (start < announcement_end) continue;
                                 if (beat_frame != last_count_frame_) {
                                     trigger_clip(bank->count_for(beat_number), kClipGain,
-                                                 sample_rate, bank);
+                                                 sample_rate, bank,
+                                                 static_cast<int>(abs_frame - start));
                                     last_count_frame_ = beat_frame;
                                     counts_fired_.fetch_add(1, std::memory_order_relaxed);
                                 }
@@ -1056,15 +1127,23 @@ void VoiceGuideRenderer::render(float** output_channels,
                 // were already chained above; skip them here so they aren't
                 // doubled (the chained one keyed off last_chained_cue_frame_).
                 const Marker* cue = upcoming_cue(song, abs_frame);
+                // A count marker starts early enough for its stress to land on it.
+                const VoiceGuideClip* count_clip = cue && cue->kind == MarkerKind::Count
+                    ? bank->count_for(cue->variant) : nullptr;
+                const Frame cue_start =
+                    cue ? cue->frame - (count_clip ? count_clip->beat_offset : 0) : -1;
+                const bool cue_reachable =
+                    cue && (reachable_horizon < 0 || cue->frame < reachable_horizon);
+                const bool cue_due = cue
+                    && (abs_frame == cue->frame || (abs_frame == cue_start && cue_reachable));
                 // A cue spoken in a jump destination's lead-in must not be repeated
                 // when the playhead later passes its real position. Suppress that
                 // one occurrence, then forget it so a subsequent loop announces it
                 // normally.
-                if (cue && cue->frame == abs_frame
-                    && cue->frame == jump_chained_cue_frame_) {
+                if (cue_due && cue->frame == jump_chained_cue_frame_) {
                     last_cue_frame_ = cue->frame;
                     jump_chained_cue_frame_ = -1;
-                } else if (!jumps_only && cue && cue->frame == abs_frame
+                } else if (!jumps_only && cue_due
                     && cue->frame != last_cue_frame_
                     && cue->frame != last_chained_cue_frame_) {
                     // Is this cue chained into a nearby downbeat's lead-in? If so,
@@ -1093,7 +1172,8 @@ void VoiceGuideRenderer::render(float** output_channels,
                         // for this cue in the loaded language (an absent recording
                         // is a silent slot, not a fired announcement).
                         if (const VoiceGuideClip* clip = bank->cue_for_marker(*cue)) {
-                            trigger_clip(clip, kClipGain, sample_rate, bank);
+                            trigger_clip(clip, kClipGain, sample_rate, bank,
+                                         static_cast<int>(abs_frame - cue_start));
                             announcements_fired_.fetch_add(1, std::memory_order_relaxed);
                         }
                         last_cue_frame_ = cue->frame;
