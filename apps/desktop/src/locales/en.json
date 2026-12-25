@@ -5119,6 +5119,8 @@
     "updateAria": "Update {{pack}}: {{language}}",
     "removeAria": "Remove {{pack}}: {{language}}",
     "voiceHint": "More voices in Settings › General › More languages.",
-    "voiceMissing": "This voice is not on this device, so it speaks in English. Download it in Settings › General › More languages."
+    "voiceMissing": "This voice is not on this device, so it speaks in English. Download it in Settings › General › More languages.",
+    "updateNotice": "There are updates: {{list}}.",
+    "later": "Later"
   }
 }

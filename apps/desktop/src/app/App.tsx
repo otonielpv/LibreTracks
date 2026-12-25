@@ -4,6 +4,7 @@ import { AppCloseGuard } from "../features/appClose/AppCloseGuard";
 import { AudioIdleWakePrompt } from "../features/transport/AudioIdleWakePrompt";
 import { TransportPanel } from "../features/transport/TransportPanel";
 import { isMobileApp, isTauriApp } from "../features/transport/desktopApi";
+import { LanguageUpdateToast } from "../features/languages/LanguageUpdateToast";
 import { installAltMenuGuard } from "../features/transport/keyboard/altMenuGuard";
 import { PerfHud } from "../features/transport/perf/PerfHud";
 import { UpdateModal } from "../features/updates/UpdateModal";
@@ -166,6 +167,7 @@ export function App() {
           onClose={dismiss}
         />
       ) : null}
+      <LanguageUpdateToast enabled={isTauriApp && !isWebDriver} />
       <DialogHost />
       <AudioIdleWakePrompt />
       <AppCloseGuard />

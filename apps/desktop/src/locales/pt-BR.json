@@ -4988,6 +4988,8 @@
     "updateAria": "Atualizar {{pack}}: {{language}}",
     "removeAria": "Remover {{pack}}: {{language}}",
     "voiceHint": "Mais vozes em Configurações › Geral › Mais idiomas.",
-    "voiceMissing": "Esta voz não está neste dispositivo, então soa em inglês. Baixe-a em Configurações › Geral › Mais idiomas."
+    "voiceMissing": "Esta voz não está neste dispositivo, então soa em inglês. Baixe-a em Configurações › Geral › Mais idiomas.",
+    "updateNotice": "Há atualizações: {{list}}.",
+    "later": "Mais tarde"
   }
 }

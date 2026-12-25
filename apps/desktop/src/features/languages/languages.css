@@ -40,3 +40,40 @@
 .lt-language-packs-error {
   color: rgb(var(--lt-c-ffb4ab, 255 180 171));
 }
+
+/* Same corner and look as the template toast (.lt-template-drop-toast). */
+.lt-language-update-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(4.5rem + var(--lt-safe-area-bottom));
+  z-index: 54;
+  max-width: min(30rem, calc(100vw - 2rem));
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 2px;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.22);
+  background: rgb(var(--lt-c-0d0f10, 13 15 16) / 0.97);
+  color: rgb(var(--lt-c-d6e2e0, 214 226 224));
+  font-size: 0.82rem;
+  box-shadow: 0 8px 24px rgb(var(--lt-shadow-rgb, 0 0 0) / calc(0.45 * var(--lt-shadow-alpha, 1)));
+}
+
+.lt-language-update-toast > * {
+  flex: none;
+}
+
+.lt-language-update-toast > .material-symbols-outlined {
+  font-size: 1.1rem;
+  color: var(--lt-accent);
+}
+
+.lt-language-update-toast > .lt-language-update-toast-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lt-mobile .lt-language-update-toast button {
+  min-height: 2.5rem;
+}

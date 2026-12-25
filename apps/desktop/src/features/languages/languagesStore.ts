@@ -25,6 +25,8 @@ type LanguagesState = {
   /** The pack being downloaded or removed; one at a time. */
   busy: { code: string; kind: LanguagePackKind; percent: number } | null;
   error: unknown;
+  /** Show the "there are updates" toast (languageUpdates.ts). */
+  updateNotice: boolean;
 };
 
 export const INITIAL_LANGUAGES_STATE: LanguagesState = {
@@ -35,6 +37,7 @@ export const INITIAL_LANGUAGES_STATE: LanguagesState = {
   loadingCatalog: false,
   busy: null,
   error: null,
+  updateNotice: false,
 };
 
 export const useLanguagesStore = create<LanguagesState>()(() => INITIAL_LANGUAGES_STATE);

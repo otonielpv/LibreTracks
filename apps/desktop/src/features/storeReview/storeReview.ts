@@ -51,8 +51,7 @@ type Deps = {
 
 const EMPTY_STATE: StoreReviewState = { activeDays: [], moments: 0, lastRequestAt: null };
 
-export function isTransportQuiet(): boolean {
-  const playback = useTransportStore.getState().playback;
+export function isTransportQuiet(playback = useTransportStore.getState().playback): boolean {
   if (!playback) return true;
   return (
     playback.playbackState !== "playing" &&
@@ -65,7 +64,7 @@ const defaultDeps: Deps = {
   isStoreBuild: () => isIOSApp || isAndroidApp,
   now: () => Date.now(),
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  isTransportQuiet,
+  isTransportQuiet: () => isTransportQuiet(),
   request: requestStoreReview,
   storage: typeof localStorage === "undefined" ? null : localStorage,
 };
