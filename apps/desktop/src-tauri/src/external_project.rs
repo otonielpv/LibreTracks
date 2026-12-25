@@ -1008,20 +1008,19 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         )
         .max(1.0);
 
-    // Live does not store a project title in the `.als`, so the name of the
-    // file is the song's name; the generic one is only for a path with no stem.
+    // Ableton rarely stores a set name, so the song is usually named after the
+    // .als file, without the tempo/meter/key tags people append to it
+    // ("Rey de Reyes-King of King-Hillsong Worship-68bpm-4.4-D").
     let title = title
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .or_else(|| {
             path.file_stem()
                 .and_then(|value| value.to_str())
-                .map(str::trim)
+                .map(song_name_from_file_stem)
                 .filter(|value| !value.is_empty())
-                .map(|value| value.to_string())
         })
         .unwrap_or_else(|| "Ableton Import".to_string());
-    let project_title = title.clone();
 
     // A LibreTracks `SongRegion` is a whole SONG on the session timeline, and a
     // clip may not straddle the boundary between two of them. Ableton locators
@@ -1031,7 +1030,7 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
     // arrangement; mapping locators to regions would slice the song into pieces
     // that the long, continuous clips then illegally cross.
     let regions = vec![ReaperRegion {
-        name: project_title,
+        name: title.clone(),
         start_seconds: 0.0,
         end_seconds: duration_seconds,
     }];
@@ -1048,6 +1047,99 @@ pub fn parse_ableton_project(path: &Path) -> Result<ReaperProject, String> {
         tracks,
         warp_source_bpm,
     })
+}
+
+/// El nombre de la canción sacado del nombre de un archivo de proyecto: quita
+/// por detrás los trozos separados por `-` o `_` que son tempo ("68bpm", "68"),
+/// compás ("4.4", "4/4"), tonalidad ("D", "C#m", "Bb") o "Project". Si todo
+/// fueran etiquetas, devuelve el nombre tal cual.
+fn song_name_from_file_stem(stem: &str) -> String {
+    let stem = stem.trim();
+    let mut end = stem.len();
+    loop {
+        let head = &stem[..end];
+        let Some(cut) = head.rfind(['-', '_']) else {
+            break;
+        };
+        let segment = head[cut + 1..].trim();
+        let rest = head[..cut].trim_end();
+        if rest.is_empty() || !is_file_name_tag(segment) {
+            break;
+        }
+        end = rest.len();
+    }
+    // The last segment might be a tag too, with no separator after the name
+    // ("Song 68bpm"): only strip the explicit `bpm` form there.
+    let name = stem[..end].trim();
+    let name = match name.rsplit_once(char::is_whitespace) {
+        Some((rest, last)) if is_bpm_tag(last, true) && !rest.trim().is_empty() => rest.trim(),
+        _ => name,
+    };
+    name.trim_matches(|c: char| c == '-' || c == '_' || c.is_whitespace())
+        .to_string()
+}
+
+fn is_file_name_tag(segment: &str) -> bool {
+    let segment = segment.trim();
+    if segment.is_empty() {
+        return true;
+    }
+    segment.eq_ignore_ascii_case("project")
+        || is_bpm_tag(segment, false)
+        || is_meter_tag(segment)
+        || is_key_tag(segment)
+}
+
+fn is_bpm_tag(segment: &str, require_suffix: bool) -> bool {
+    let lower = segment.trim().to_ascii_lowercase();
+    let (number, had_suffix) = match lower.strip_suffix("bpm") {
+        Some(number) => (number.trim(), true),
+        None => (lower.as_str(), false),
+    };
+    if require_suffix && !had_suffix {
+        return false;
+    }
+    match number.parse::<f64>() {
+        Ok(value) if number.chars().all(|c| c.is_ascii_digit() || c == '.') => {
+            if had_suffix {
+                value > 0.0
+            } else {
+                (30.0..=300.0).contains(&value)
+            }
+        }
+        _ => false,
+    }
+}
+
+fn is_meter_tag(segment: &str) -> bool {
+    let Some((numerator, denominator)) = segment.trim().split_once(['.', '/']) else {
+        return false;
+    };
+    let small = |part: &str| {
+        !part.is_empty() && part.len() <= 2 && part.chars().all(|c| c.is_ascii_digit())
+    };
+    small(numerator) && small(denominator)
+}
+
+fn is_key_tag(segment: &str) -> bool {
+    let mut chars = segment.trim().chars();
+    let Some(root) = chars.next() else {
+        return false;
+    };
+    if !matches!(root, 'A'..='G') {
+        return false;
+    }
+    let mut rest: String = chars.collect();
+    for accidental in ["#", "b", "♯", "♭"] {
+        if let Some(stripped) = rest.strip_prefix(accidental) {
+            rest = stripped.to_string();
+            break;
+        }
+    }
+    matches!(
+        rest.trim().to_ascii_lowercase().as_str(),
+        "" | "m" | "min" | "minor" | "maj" | "major"
+    )
 }
 
 /// La automatización del máster que importa: la curva de tempo y los cambios
@@ -2960,7 +3052,8 @@ pub fn scan_ableton_midi(path: &Path, clip_file: bool) -> Result<AbletonCueScan,
 mod tests {
     use super::{
         detect_external_project_kind, is_ableton_default_track_name, parse_ableton_project,
-        parse_reaper_project, tokenize_reaper_line, ExternalProjectKind,
+        parse_reaper_project, song_name_from_file_stem, tokenize_reaper_line,
+        ExternalProjectKind,
     };
     use std::fs;
 
@@ -3368,6 +3461,65 @@ mod tests {
                         && clip.position_seconds + clip.length_seconds
                             <= parsed.regions[0].end_seconds + 0.0001,
                     "the whole clip must lie inside the single region"
+                );
+        }
+
+        #[test]
+        fn song_name_from_file_stem_drops_tempo_meter_and_key_tags() {
+                assert_eq!(
+                        song_name_from_file_stem(
+                                "Rey de Reyes-King of King-Hillsong Worship-68bpm-4.4-D"
+                        ),
+                        "Rey de Reyes-King of King-Hillsong Worship"
+                );
+                assert_eq!(
+                        song_name_from_file_stem("Way Maker - 68 - 4/4 - C#m"),
+                        "Way Maker"
+                );
+                assert_eq!(song_name_from_file_stem("Oceans_Bb_72 BPM"), "Oceans");
+                assert_eq!(song_name_from_file_stem("Goodness 63bpm"), "Goodness");
+                assert_eq!(song_name_from_file_stem("Gratitude Project"), "Gratitude Project");
+                assert_eq!(song_name_from_file_stem("Song-Project"), "Song");
+                // Nothing to strip, or nothing left after stripping: keep it as is.
+                assert_eq!(song_name_from_file_stem("Hi-Fi Love"), "Hi-Fi Love");
+                assert_eq!(song_name_from_file_stem("120-4.4-D"), "120");
+        }
+
+        #[test]
+        fn ableton_song_region_is_named_after_the_als_file() {
+                let temp = tempfile::tempdir().expect("tempdir");
+                let project_path = temp
+                        .path()
+                        .join("Rey de Reyes-King of King-Hillsong Worship-68bpm-4.4-D.als");
+                let als = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Ableton MajorVersion="5" MinorVersion="11.0_11300" Creator="Ableton Live 11.3">
+    <LiveSet>
+        <MasterTrack><DeviceChain><Mixer><Tempo><Manual Value="68.0"/></Tempo></Mixer></DeviceChain></MasterTrack>
+        <Tracks>
+            <AudioTrack>
+                <Name><EffectiveName Value="Bass"/></Name>
+                <DeviceChain><MainSequencer><Sample><ArrangerAutomation><Events>
+                    <AudioClip>
+                        <CurrentStart Value="0"/>
+                        <CurrentEnd Value="16"/>
+                        <SampleRef><FileRef><Path Value="bass.wav"/></FileRef></SampleRef>
+                    </AudioClip>
+                </Events></ArrangerAutomation></Sample></MainSequencer></DeviceChain>
+            </AudioTrack>
+        </Tracks>
+    </LiveSet>
+</Ableton>
+"#;
+                fs::write(&project_path, als).expect("write als");
+                fs::write(temp.path().join("bass.wav"), b"wav").expect("write wav");
+
+                let parsed = parse_ableton_project(&project_path).expect("parse ableton");
+
+                assert_eq!(parsed.title, "Rey de Reyes-King of King-Hillsong Worship");
+                assert_eq!(parsed.regions.len(), 1);
+                assert_eq!(
+                        parsed.regions[0].name,
+                        "Rey de Reyes-King of King-Hillsong Worship"
                 );
         }
 
