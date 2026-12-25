@@ -52,6 +52,7 @@ fn real_group_names_read_as_their_section() {
         ("Куплет 1", id(Verse, Some(1))),
         ("ПРИСПІВ", id(Chorus, None)),
         ("Передприспів", id(PreChorus, None)),
+        ("Заспів", id(PostChorus, None)),
         ("Бридж 2", id(Bridge, Some(2))),
         ("Вступ", id(Intro, None)),
         ("Solo de guitarra", None), // a filler word: not an exact label

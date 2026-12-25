@@ -78,10 +78,11 @@ pub const PHRASES: &[(&[&str], &str)] = &[
     (&["вступ"], "intro"),
     (&["інтро"], "intro"),
     (&["куплет"], "verse"),
-    (&["заспів"], "verse"),
     (&["передприспів"], "pre_chorus"),
     (&["приспів"], "chorus"),
     (&["постприспів"], "post_chorus"),
+    // What bands call it, and what the Ukrainian voice guide says.
+    (&["заспів"], "post_chorus"),
     (&["бридж"], "bridge"),
     (&["брідж"], "bridge"),
     (&["міст"], "bridge"),
