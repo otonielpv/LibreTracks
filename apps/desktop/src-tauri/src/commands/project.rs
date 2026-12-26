@@ -2928,6 +2928,7 @@ pub async fn export_region_as_package(
     region_id: String,
     include_audio: bool,
     include_video: Option<bool>,
+    suggested_name: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<bool, String> {
     let (song_dir, song, region_name) = {
@@ -2956,7 +2957,8 @@ pub async fn export_region_as_package(
         &crate::infra::ui_text::ui_text("nativeDialogs.exportSong"),
         "LibreTracks Package",
         &["ltpkg"],
-        &format!("{}.ltpkg", crate::state::slugify(&region_name)),
+        &suggested_name
+            .unwrap_or_else(|| format!("{}.ltpkg", crate::state::slugify(&region_name))),
     )
     .await?
     else {
@@ -3098,6 +3100,7 @@ pub fn export_session_package(
     include_audio: bool,
     prepared: Option<bool>,
     include_video: Option<bool>,
+    suggested_name: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<bool, String> {
     let (song_dir, song, sidecars) = prepare_session_export(&state)?;
@@ -3106,7 +3109,9 @@ pub fn export_session_package(
         &crate::infra::ui_text::ui_text("nativeDialogs.exportSession"),
         "LibreTracks Set",
         &["ltset"],
-        &format!("{}.ltset", default_session_package_name(&song_dir, &song.title)),
+        &suggested_name.unwrap_or_else(|| {
+            format!("{}.ltset", default_session_package_name(&song_dir, &song.title))
+        }),
     )?
     else {
         return Ok(false);
@@ -3125,6 +3130,7 @@ pub async fn export_session_package(
     include_audio: bool,
     prepared: Option<bool>,
     include_video: Option<bool>,
+    suggested_name: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<bool, String> {
     let (song_dir, song, sidecars) = prepare_session_export(&state)?;
@@ -3133,7 +3139,9 @@ pub async fn export_session_package(
         &crate::infra::ui_text::ui_text("nativeDialogs.exportSession"),
         "LibreTracks Set",
         &["ltset"],
-        &format!("{}.ltset", default_session_package_name(&song_dir, &song.title)),
+        &suggested_name.unwrap_or_else(|| {
+            format!("{}.ltset", default_session_package_name(&song_dir, &song.title))
+        }),
     )
     .await?
     else {

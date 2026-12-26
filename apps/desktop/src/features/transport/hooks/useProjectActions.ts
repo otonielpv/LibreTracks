@@ -346,6 +346,7 @@ export function useProjectActions({
     mode: SessionExportMode,
     writePath?: string,
     includeVideo = false,
+    suggestedName?: string,
   ) {
     const includeAudio = mode !== "light";
     const prepared = mode === "optimized";
@@ -385,7 +386,7 @@ export function useProjectActions({
         });
         const started = writePath
           ? await exportSessionPackageAt(writePath, includeAudio, prepared, includeVideo)
-          : await exportSessionPackage(includeAudio, prepared, includeVideo);
+          : await exportSessionPackage(includeAudio, prepared, includeVideo, suggestedName);
         if (!started) {
           // User cancelled the save dialog: no terminal event will arrive.
           setSessionExportUiState({ active: false, percent: 0, message: "" });

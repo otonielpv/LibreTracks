@@ -54,12 +54,13 @@ export function confirmSongExport(
     includeAudio: boolean,
     writePath?: string,
     includeVideo?: boolean,
+    suggestedName?: string,
   ) => Promise<void> | void,
 ) {
   return (regionId: string, includeAudio: boolean, includeVideo = false) => {
     const fileName = songPackageFileName(song, regionId);
     void exportAskingWhere("song", fileName, (path) =>
-      runExport(regionId, includeAudio, path, includeVideo),
+      runExport(regionId, includeAudio, path, includeVideo, fileName),
     );
   };
 }
@@ -72,12 +73,17 @@ export function confirmSongExport(
  */
 export function confirmSessionExport<TMode>(
   session: Pick<SongView, "title"> | null,
-  runExport: (mode: TMode, writePath?: string, includeVideo?: boolean) => Promise<void> | void,
+  runExport: (
+    mode: TMode,
+    writePath?: string,
+    includeVideo?: boolean,
+    suggestedName?: string,
+  ) => Promise<void> | void,
   closeModal: () => void,
 ) {
   return (mode: TMode, includeVideo = false) => {
     closeModal();
     const fileName = sessionPackageFileName(session);
-    void finishExportWithChoice(fileName, (path) => runExport(mode, path, includeVideo));
+    void finishExportWithChoice(fileName, (path) => runExport(mode, path, includeVideo, fileName));
   };
 }

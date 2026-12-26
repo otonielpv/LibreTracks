@@ -313,7 +313,7 @@ describe("createCompactSongHandlers", () => {
       expect(deps.setExportSongTarget).toHaveBeenCalledWith(null);
       expect(deps.runAction).toHaveBeenCalledWith(expect.any(Function));
       await vi.waitFor(() =>
-        expect(deps.exportRegionAsPackage).toHaveBeenCalledWith("r1", true, false),
+        expect(deps.exportRegionAsPackage).toHaveBeenCalledWith("r1", true, false, undefined),
       );
 
       progress!({ percent: 51, message: "Empaquetando audio... 5/10" });
@@ -331,6 +331,15 @@ describe("createCompactSongHandlers", () => {
         percent: 0,
         message: "",
       });
+    });
+
+    it("seeds the save dialog with the suggested name", async () => {
+      const { handlers, deps } = setup();
+      await handlers.handleConfirmExportSong("r1", true, undefined, false, "Él.ltpkg");
+
+      await vi.waitFor(() =>
+        expect(deps.exportRegionAsPackage).toHaveBeenCalledWith("r1", true, false, "Él.ltpkg"),
+      );
     });
 
     it("clears the indicator when the export fails", async () => {
