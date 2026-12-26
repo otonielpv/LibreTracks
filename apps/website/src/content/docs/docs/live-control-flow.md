@@ -82,7 +82,9 @@ They can all be changed in **Settings › Shortcuts** (see
 [Fade out and stop](/docs/interface/main-screen/#fade-out-and-stop)) and the
 video actions *fade to black*, *idle screen* and *turn output on* have no
 default key, so they don't fire by accident on stage; assign them yourself if
-you use them.
+you use them. The same goes for the **Live** group (previous and next song,
+Vamp, metronome, voice guide and when a marker jump happens) and for *Create
+marker at the playhead*.
 
 If you schedule the wrong jump, press <kbd>Esc</kbd> straight away.
 

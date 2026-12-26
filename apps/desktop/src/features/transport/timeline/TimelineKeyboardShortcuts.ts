@@ -30,6 +30,7 @@ import {
   focusedControlOwnsKey,
   isSetlistKeyboardActive,
 } from "../setlist/setlistKeyboard";
+import { createLiveShortcutHandlers, type LiveControls } from "../keyboard/liveShortcuts";
 import { toggleFullscreen } from "../window/fullscreen";
 import {
   buildBindingIndex,
@@ -111,6 +112,8 @@ type TimelineKeyboardShortcutsProps = {
     duplicateSelected: () => boolean;
     deleteSelected: () => boolean;
   };
+  /** Vamp, click, guide, songs and jump modes (keyboard/liveShortcuts). */
+  liveControls?: LiveControls;
   videoEdits?: {
     splitSelected: () => Promise<boolean>;
     deleteSelected: () => boolean;
@@ -160,9 +163,12 @@ export function useTimelineKeyboardShortcuts({
   rulerMarkers,
   timelineItems,
   videoEdits,
+  liveControls,
 }: TimelineKeyboardShortcutsProps) {
   const videoEditsRef = useRef(videoEdits);
   videoEditsRef.current = videoEdits;
+  const liveControlsRef = useRef(liveControls);
+  liveControlsRef.current = liveControls;
   const rulerMarkersRef = useRef(rulerMarkers);
   rulerMarkersRef.current = rulerMarkers;
   const timelineItemsRef = useRef(timelineItems);
@@ -504,6 +510,7 @@ export function useTimelineKeyboardShortcuts({
         }
         useTimelineUIStore.getState().setViewMode("setlist");
       },
+      ...createLiveShortcutHandlers(() => liveControlsRef.current),
       ...VIDEO_SHORTCUT_HANDLERS,
       ...RHYTHM_SHORTCUT_HANDLERS,
       ...SETLIST_SHORTCUT_HANDLERS,

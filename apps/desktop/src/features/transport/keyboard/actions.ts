@@ -17,6 +17,7 @@
 
 export type ShortcutGroup =
   | "transport"
+  | "live"
   | "edit"
   | "view"
   | "project"
@@ -31,6 +32,17 @@ export type ShortcutActionId =
   | "transport.stop"
   | "transport.fadeOutStop"
   | "transport.gotoStart"
+  // live
+  | "live.previousSong"
+  | "live.nextSong"
+  | "live.toggleVamp"
+  | "live.toggleMetronome"
+  | "live.toggleVoiceGuide"
+  | "live.markerJumpImmediate"
+  | "live.markerJumpAfterBars"
+  | "live.markerJumpNextMarker"
+  | "live.markerJumpNextSection"
+  | "live.markerJumpNextCue"
   // edit
   | "edit.splitClip"
   | "edit.splitSong"
@@ -45,6 +57,7 @@ export type ShortcutActionId =
   | "edit.selectAll"
   | "edit.nudgeLeft"
   | "edit.nudgeRight"
+  | "edit.createMarker"
   // project
   | "project.save"
   | "project.saveAs"
@@ -145,6 +158,70 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
     defaultBinding: "Home",
   },
 
+  // --- Live ----------------------------------------------------------------
+  // The live actions MIDI can already trigger, for a keyboard or a pedal that
+  // types keys. No default keys: a stray press would be heard by the band.
+  {
+    id: "live.previousSong",
+    group: "live",
+    labelKey: "shortcuts.action.livePreviousSong",
+    defaultBinding: null,
+  },
+  {
+    id: "live.nextSong",
+    group: "live",
+    labelKey: "shortcuts.action.liveNextSong",
+    defaultBinding: null,
+  },
+  {
+    id: "live.toggleVamp",
+    group: "live",
+    labelKey: "shortcuts.action.liveToggleVamp",
+    defaultBinding: null,
+  },
+  {
+    id: "live.toggleMetronome",
+    group: "live",
+    labelKey: "shortcuts.action.liveToggleMetronome",
+    defaultBinding: null,
+  },
+  {
+    id: "live.toggleVoiceGuide",
+    group: "live",
+    labelKey: "shortcuts.action.liveToggleVoiceGuide",
+    defaultBinding: null,
+  },
+  {
+    id: "live.markerJumpImmediate",
+    group: "live",
+    labelKey: "shortcuts.action.liveMarkerJumpImmediate",
+    defaultBinding: null,
+  },
+  {
+    id: "live.markerJumpAfterBars",
+    group: "live",
+    labelKey: "shortcuts.action.liveMarkerJumpAfterBars",
+    defaultBinding: null,
+  },
+  {
+    id: "live.markerJumpNextMarker",
+    group: "live",
+    labelKey: "shortcuts.action.liveMarkerJumpNextMarker",
+    defaultBinding: null,
+  },
+  {
+    id: "live.markerJumpNextSection",
+    group: "live",
+    labelKey: "shortcuts.action.liveMarkerJumpNextSection",
+    defaultBinding: null,
+  },
+  {
+    id: "live.markerJumpNextCue",
+    group: "live",
+    labelKey: "shortcuts.action.liveMarkerJumpNextCue",
+    defaultBinding: null,
+  },
+
   // --- Edit --------------------------------------------------------------
   {
     // NEW: split the selected clip(s) at the playhead. Mirrors splitSong's
@@ -229,6 +306,13 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
     group: "edit",
     labelKey: "shortcuts.action.nudgeRight",
     defaultBinding: "ArrowRight",
+  },
+  {
+    // A marker at the playhead, also while playing.
+    id: "edit.createMarker",
+    group: "edit",
+    labelKey: "shortcuts.action.createMarker",
+    defaultBinding: null,
   },
 
   // --- Project -----------------------------------------------------------
@@ -512,6 +596,7 @@ export const SHADOWABLE_GROUPS: readonly ShortcutGroup[] = ["edit"];
 
 export const SHORTCUT_GROUP_ORDER: ShortcutGroup[] = [
   "transport",
+  "live",
   "edit",
   "project",
   "view",

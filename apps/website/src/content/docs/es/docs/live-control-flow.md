@@ -82,7 +82,9 @@ Todos se pueden cambiar en **Configuración › Atajos** (ver
 [Fade out y parar](/es/docs/interface/main-screen/#fade-out-y-parar)) y las
 acciones de vídeo *fundido a negro*, *pantalla de reposo* y *activar salida*
 no tienen tecla de fábrica, para que no se disparen sin querer en directo;
-asígnalas tú si las usas.
+asígnalas tú si las usas. Lo mismo pasa con el grupo **Directo** (canción
+anterior y siguiente, Vamp, metrónomo, voz guía y cuándo se hace el salto de
+marca) y con *Crear marca en el cursor*.
 
 Si programas el salto equivocado, pulsa <kbd>Esc</kbd> enseguida.
 

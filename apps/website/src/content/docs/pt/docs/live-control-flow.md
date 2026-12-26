@@ -82,7 +82,9 @@ Todos podem ser mudados em **Settings › Shortcuts** (veja
 [Fade out and stop](/pt/docs/interface/main-screen/#fade-out-and-stop)) e as ações
 de vídeo *fade to black*, *idle screen* e *turn output on* não têm tecla
 padrão, para não dispararem sem querer no palco; atribua você mesmo se for
-usá-las.
+usá-las. O mesmo vale para o grupo **Live** (música anterior e seguinte, Vamp,
+metrônomo, guia de voz e quando o salto de marcador acontece) e para *Create
+marker at the playhead*.
 
 Se agendar o salto errado, aperte <kbd>Esc</kbd> na hora.
 
