@@ -29,6 +29,7 @@ import { RegionTempoControl } from "./RegionTempoControl";
 import { PendingPitchApplyBar } from "../tempo/PendingPitchApplyBar";
 import { usePendingRegionPitch } from "../tempo/pendingPitchStore";
 import { TransposeKeySelect } from "../tempo/TransposeKeySelect";
+import { useDismissOnBack } from "../mobile/backNavigation";
 import { soundingPitchChangeIn, useSoundingKeyStore } from "../keyChanges/soundingKeyStore";
 import { SnapIcon } from "./SnapIcon";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
@@ -213,6 +214,8 @@ export function ControlGroup({
   className,
   "data-lt-tour": tourTarget,
 }: ControlGroupProps) {
+  // Android's Back closed the whole app with one of these panels open.
+  useDismissOnBack(onToggleOpen, open);
   const panel = open ? (
     <div className="lt-control-popover-panel" data-lt-control-popover-panel>
       <div className="lt-control-popover-header">
@@ -1089,56 +1092,54 @@ export function TimelineToolbar({
             details={
               selectedRegion ? (
                 <>
-                  <label className="lt-stepper-control">
-                    <span>{t("timelineToolbar.regionTransposeLabel")}</span>
-                    <div className="lt-stepper-control-row">
-                      <button
-                        type="button"
-                        aria-label={t("timelineToolbar.regionTransposeDownAria")}
-                        disabled={regionControlsDisabled}
-                        onClick={() => {
-                          onSelectedRegionTransposeChange(
-                            Math.max(-12, shownTranspose - 1),
-                          );
-                        }}
-                      >
-                        -
-                      </button>
-                      <NumberInput
-                        aria-label={t("timelineToolbar.regionTransposeAria")}
-                        integer
-                        min={-12}
-                        max={12}
-                        step={1}
-                        value={shownTranspose}
-                        disabled={regionControlsDisabled}
-                        onChange={onSelectedRegionTransposeChange}
-                      />
-                      <button
-                        type="button"
-                        aria-label={t("timelineToolbar.regionTransposeUpAria")}
-                        disabled={regionControlsDisabled}
-                        onClick={() => {
-                          onSelectedRegionTransposeChange(
-                            Math.min(12, shownTranspose + 1),
-                          );
-                        }}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </label>
-                  {parseSongKey(selectedRegion.key) ? (
-                    <label className="lt-transpose-key">
-                      <span>{t("timelineToolbar.regionTransposeKeyLabel")}</span>
-                      <TransposeKeySelect
-                        songKey={selectedRegion.key}
-                        semitones={shownTranspose}
-                        disabled={regionControlsDisabled}
-                        onChange={onSelectedRegionTransposeChange}
-                      />
-                    </label>
-                  ) : null}
+                  <div className="lt-stepper-control-row">
+                    <button
+                      type="button"
+                      aria-label={t("timelineToolbar.regionTransposeDownAria")}
+                      disabled={regionControlsDisabled}
+                      onClick={() => {
+                        onSelectedRegionTransposeChange(
+                          Math.max(-12, shownTranspose - 1),
+                        );
+                      }}
+                    >
+                      -
+                    </button>
+                    <NumberInput
+                      aria-label={t("timelineToolbar.regionTransposeAria")}
+                      integer
+                      min={-12}
+                      max={12}
+                      step={1}
+                      value={shownTranspose}
+                      disabled={regionControlsDisabled}
+                      onChange={onSelectedRegionTransposeChange}
+                    />
+                    <button
+                      type="button"
+                      aria-label={t("timelineToolbar.regionTransposeUpAria")}
+                      disabled={regionControlsDisabled}
+                      onClick={() => {
+                        onSelectedRegionTransposeChange(
+                          Math.min(12, shownTranspose + 1),
+                        );
+                      }}
+                    >
+                      +
+                    </button>
+                    <TransposeKeySelect
+                      className="lt-transpose-key"
+                      songKey={selectedRegion.key}
+                      semitones={shownTranspose}
+                      disabled={regionControlsDisabled}
+                      onChange={onSelectedRegionTransposeChange}
+                    />
+                  </div>
+                  {parseSongKey(selectedRegion.key) ? null : (
+                    <span className="lt-transpose-key-hint">
+                      {t("timelineToolbar.regionTransposeNoKey")}
+                    </span>
+                  )}
                   <PendingPitchApplyBar regionId={selectedRegion.id} />
                 </>
               ) : (

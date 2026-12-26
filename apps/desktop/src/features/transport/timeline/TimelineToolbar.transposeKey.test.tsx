@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SongRegionSummary } from "@libretracks/shared/models";
 
 import { testRegion } from "../setlist/testBindings";
+import { createBackGuard } from "../mobile/backNavigation";
 import { usePendingPitchStore } from "../tempo/pendingPitchStore";
 import { TimelineToolbar } from "./TimelineToolbar";
 
@@ -49,16 +50,29 @@ describe("Region Transpose by target key", () => {
     expect(onChange).toHaveBeenCalledWith(-5);
   });
 
+  it("Android's Back closes the panel instead of leaving the app", () => {
+    renderOpenTranspose(testRegion("a", { key: "Am" }));
+    const guard = createBackGuard({ isPlaying: () => false, setExitHintVisible: () => undefined });
+    let used = false;
+    act(() => {
+      used = guard.handleBack();
+    });
+    expect(used).toBe(true);
+    expect(screen.queryByRole("combobox", { name: KEY_LABEL })).toBeNull();
+    // Nothing else open: now it does leave.
+    expect(guard.handleBack()).toBe(false);
+  });
+
   it("follows a transpose that is prepared but not applied yet", () => {
     usePendingPitchStore.getState().setTranspose("a", -1);
     renderOpenTranspose(testRegion("a", { key: "C", transposeSemitones: 2 }));
     expect(keySelect().value).toBe("B");
   });
 
-  it("a song without a key keeps only the semitone stepper", () => {
+  it("a song without a key keeps the semitone stepper and says how to get the list", () => {
     renderOpenTranspose(testRegion("a", { key: null }));
     expect(screen.queryByRole("combobox", { name: KEY_LABEL })).toBeNull();
-    expect(screen.queryByText("timelineToolbar.regionTransposeKeyLabel")).toBeNull();
+    expect(screen.getByText("timelineToolbar.regionTransposeNoKey")).toBeTruthy();
     expect(screen.getByRole("button", { name: "timelineToolbar.regionTransposeUpAria" })).toBeTruthy();
   });
 });

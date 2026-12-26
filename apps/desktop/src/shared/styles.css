@@ -7415,17 +7415,19 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   align-items: stretch;
 }
 
-.lt-transpose-key {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.lt-control-group-region .lt-control-group-details > .lt-transpose-key-hint {
+  color: rgb(var(--lt-c-bacac5, 186 202 197));
+  font: 500 11px/1.4 "Space Grotesk", sans-serif;
 }
 
-.lt-transpose-key select {
-  flex: 1 1 auto;
-  min-width: 0;
+/* With a border, like the +/- next to it: without one it read as plain text
+   and nobody guessed there was a list. */
+.lt-transpose-key {
+  flex: 0 0 auto;
+  width: 6.25rem;
+  margin-left: 0.35rem;
   height: 32px;
-  border: 0;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.35);
   border-radius: 2px;
   background: rgb(var(--lt-c-0e0e0e, 14 14 14));
   color: rgb(var(--lt-c-e5e2e1, 229 226 225));
@@ -7433,13 +7435,15 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
   font: 600 11px/1 "Space Grotesk", sans-serif;
 }
 
-.lt-transpose-key select:disabled {
+.lt-transpose-key:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.lt-mobile .lt-transpose-key select {
-  height: 2.5rem;
+.lt-mobile .lt-transpose-key {
+  width: 7.5rem;
+  height: 2.75rem;
+  font-size: 14px;
 }
 
 .lt-control-group-region .lt-control-group-details > span {
@@ -13728,6 +13732,12 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* An error is the only copy of what went wrong: whole, never cut. */
+.lt-cloud-toast-error > .lt-cloud-toast-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .lt-cloud-toast-percent {
