@@ -11399,6 +11399,14 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   cursor: pointer;
 }
 
+/* Without this a disabled one looked like any other: it seemed you could
+   tick it, and tapping it did nothing. */
+.lt-pads-toggle input:disabled,
+.lt-pads-toggle input:disabled + span {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .lt-pads-field {
   display: flex;
   flex-direction: column;
