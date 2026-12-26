@@ -2831,6 +2831,10 @@
     "masterGainAria": "Master gain for {{name}}"
   },
   "appClose": {
+    "playingTitle": "The music is playing",
+    "playingMessage": "If you close LibreTracks now, the music stops.",
+    "stopAndClose": "Close anyway",
+    "keepPlaying": "Keep playing",
     "savingTitle": "Saving the project…",
     "savingMessage": "LibreTracks will close as soon as it finishes saving.",
     "savedTitle": "Project saved",
