@@ -52,6 +52,7 @@ import type {
 } from "../songs/songViewBindings";
 import "./LivePerformanceView.css";
 import { markerCategory } from "../markerKinds";
+import { useNumberKeySong } from "../keyboard/numberKeySong";
 import { MidiMappable } from "../midi/MidiMappable";
 import { SceneButtons } from "../scenes/SceneButtons";
 import { SceneMenuButton, usePhoneScreen } from "../scenes/SceneMenuButton";
@@ -270,6 +271,7 @@ function LivePerformanceViewComponent({
     currentRegion ??
     sortedRegions[0] ??
     null;
+  useNumberKeySong(selectedRegion?.id ?? null);
   const groups = useMemo(
     () => liveMarkerGroupsForRegion(allGroups, selectedRegion),
     [allGroups, selectedRegion],

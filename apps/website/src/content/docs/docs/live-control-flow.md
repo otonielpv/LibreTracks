@@ -60,7 +60,7 @@ They can all be changed in **Settings › Shortcuts** (see
 | <kbd>Space</kbd> | Play / pause |
 | <kbd>Shift</kbd>+<kbd>Space</kbd> | Stop (back to the start) |
 | <kbd>Home</kbd> | Go to the start |
-| <kbd>0</kbd> … <kbd>9</kbd> | Jump to the 1st … 10th marker in the session, in time order and counting cues too (the same key again cancels) |
+| <kbd>0</kbd> … <kbd>9</kbd> | Jump to the 1st … 10th section of the current song, not counting cues (the same key again cancels) |
 | <kbd>Shift</kbd>+<kbd>0</kbd> … <kbd>9</kbd> | Jump to song no. 1 … 10 |
 | <kbd>Esc</kbd> | Cancel a pending jump or clear the selection |
 | <kbd>S</kbd> | Split the selected clips at the cursor |

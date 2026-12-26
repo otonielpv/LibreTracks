@@ -492,9 +492,23 @@ describe("marker / region shortcuts", () => {
   ];
 
   it("resolves the nth marker by start time", () => {
-    expect(resolveMarkerShortcut(markers, 0)?.id).toBe("m1");
-    expect(resolveMarkerShortcut(markers, 2)?.id).toBe("m3");
-    expect(resolveMarkerShortcut(markers, 9)).toBeNull();
+    expect(resolveMarkerShortcut(markers, 0, null)?.id).toBe("m1");
+    expect(resolveMarkerShortcut(markers, 2, null)?.id).toBe("m3");
+    expect(resolveMarkerShortcut(markers, 9, null)).toBeNull();
+  });
+
+  it("only counts the sections of the given song", () => {
+    const secondSong = { startSeconds: 10, endSeconds: 20 };
+    expect(resolveMarkerShortcut(markers, 0, secondSong)?.id).toBe("m2");
+    expect(resolveMarkerShortcut(markers, 1, secondSong)).toBeNull();
+  });
+
+  it("does not count cues", () => {
+    const withCue: SectionMarkerSummary[] = [
+      { id: "cue", name: "Build", startSeconds: 5, kind: "build" },
+      ...markers,
+    ];
+    expect(resolveMarkerShortcut(withCue, 1, null)?.id).toBe("m2");
   });
 
   it("resolves the nth region by start time", () => {

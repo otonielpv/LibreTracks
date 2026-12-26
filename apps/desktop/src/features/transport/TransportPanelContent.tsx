@@ -4163,6 +4163,7 @@ export function TransportPanelContent() {
     forcePlaybackVisualAnchor: applyTransportVisualAnchor,
     snapshotRef,
     song,
+    activeRegionId: activeSongRegionId || null,
     selectedClipId,
     selectedClipIds,
     selectedTrackIds,

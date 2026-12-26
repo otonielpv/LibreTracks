@@ -2,6 +2,7 @@ import {
   buildSongTempoRegions,
   getSongBaseBpm,
   getSongBaseTimeSignature,
+  markerCategory,
 } from "@libretracks/shared/models";
 import { isMobileApp } from "@libretracks/shared/desktopApi";
 import type {
@@ -521,12 +522,22 @@ export function isTextEntryTarget(target: EventTarget | null) {
   return textEntryTypes.has((target as HTMLInputElement).type.toLowerCase());
 }
 
+/** Number keys only reach the sections of one song; cues (Build, All In…)
+ * are not jump targets, as in the MIDI `jump_marker_N` actions. */
 export function resolveMarkerShortcut(
   markers: SectionMarkerSummary[],
   digit: number,
+  region: Pick<SongRegionSummary, "startSeconds" | "endSeconds"> | null,
 ) {
   return (
-    [...markers]
+    markers
+      .filter(
+        (marker) =>
+          markerCategory(marker) === "section" &&
+          (!region ||
+            (marker.startSeconds >= region.startSeconds &&
+              marker.startSeconds < region.endSeconds)),
+      )
       .sort((left, right) => left.startSeconds - right.startSeconds)
       .at(digit) ?? null
   );
