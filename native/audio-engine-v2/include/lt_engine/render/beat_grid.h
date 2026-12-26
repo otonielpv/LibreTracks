@@ -28,6 +28,12 @@ inline std::pair<int, int> signature_at(const Song* song, Frame frame) noexcept 
     return {beats, unit};
 }
 
+// Meters whose beats group in threes: 6/8, 9/8, 12/8, 6/16... A 3/8 is one
+// single group, and 6/4 is left out: it is counted in plain quarters.
+inline bool is_compound_meter(int beats_per_bar, int beat_unit) noexcept {
+    return beat_unit >= 8 && beats_per_bar >= 6 && beats_per_bar % 3 == 0;
+}
+
 inline double bpm_at(const Song* song, Frame frame) noexcept {
     if (!song) return 120.0;
     // Dentro de una rampa, el tempo alcanzado en este frame.

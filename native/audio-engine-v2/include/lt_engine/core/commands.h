@@ -121,6 +121,7 @@ struct CmdSetMetronomeConfig      {
     int subdivision_preset = 0;
     float subdivision_pitch = 0.0f;
     float subdivision_gain = 0.5f;
+    bool compound_accents = false;
 };
 
 struct CmdSetVoiceGuideConfig {

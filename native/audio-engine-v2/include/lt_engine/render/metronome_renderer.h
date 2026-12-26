@@ -39,6 +39,9 @@ struct MetronomeConfig {
     int subdivision_preset = 0;     // SoundPreset
     float subdivision_pitch = 0.0f; // semitones offset
     float subdivision_gain = 0.5f;  // relative gain of subdivision clicks
+    // Accent every main beat of a compound meter (1 and 4 of a 6/8), not only
+    // the downbeat. No effect in simple meters.
+    bool compound_accents = false;
 };
 
 struct MetronomeDiagnostics {
@@ -67,6 +70,9 @@ public:
     // goes to +20 dB.
     static constexpr float kBeatPeak = 0.1778f;   // -15 dBFS
     static constexpr float kAccentPeak = 0.2512f; // -12 dBFS
+    // The main beats of a compound meter after the first: the accent's sound,
+    // softer, so beat 1 still tells where the bar starts.
+    static constexpr float kCompoundAccentPeak = 0.1995f; // -14 dBFS
 
     void set_config(const MetronomeConfig& config);
     void set_enabled(bool enabled);
@@ -156,7 +162,8 @@ private:
     static VoiceSpec make_voice_spec(int preset, float pitch_semitones, float peak,
                                      bool accent = false) noexcept;
     void trigger_voice(const VoiceSpec& spec, double sample_rate) noexcept;
-    void fire_beat(bool downbeat, double sample_rate) noexcept;
+    void fire_beat(int64_t beat_index, int beats_per_bar, int beat_unit,
+                   double sample_rate) noexcept;
     void fire_subdivision(double sample_rate) noexcept;
     Voice* free_voice() noexcept;
 
@@ -167,6 +174,7 @@ private:
     std::atomic<bool> enabled_{false};
     std::atomic<float> volume_{0.75f};
     std::atomic<bool> accent_enabled_{true};
+    std::atomic<bool> compound_accents_{false};
     std::atomic<int> route_mode_{static_cast<int>(RouteMode::Master)};
     std::atomic<int> route_start_{0};
     std::atomic<int> route_end_{1};

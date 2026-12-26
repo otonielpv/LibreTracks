@@ -1824,6 +1824,7 @@ impl AudioController {
                 subdivision_preset: settings.metronome_subdivision_preset,
                 subdivision_pitch: settings.metronome_subdivision_pitch,
                 subdivision_gain: settings.metronome_subdivision_gain,
+                compound_accents: settings.metronome_compound_accents,
             })?;
             Ok(())
         })
@@ -2450,6 +2451,7 @@ impl AudioController {
                 subdivision_preset: settings.metronome_subdivision_preset,
                 subdivision_pitch: settings.metronome_subdivision_pitch,
                 subdivision_gain: settings.metronome_subdivision_gain,
+                compound_accents: settings.metronome_compound_accents,
             })?;
             // Voice-guide config (the clip bank is loaded separately via the
             // command layer, which knows the bundled resources path).
@@ -3909,6 +3911,7 @@ pub(crate) fn metronome_render_config(
         subdivision_preset: settings.metronome_subdivision_preset,
         subdivision_pitch: settings.metronome_subdivision_pitch,
         subdivision_gain: settings.metronome_subdivision_gain,
+        compound_accents: settings.metronome_compound_accents,
     }
 }
 

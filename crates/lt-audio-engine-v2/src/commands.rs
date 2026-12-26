@@ -141,6 +141,9 @@ pub enum EngineCommand {
         subdivision_preset: i32,
         subdivision_pitch: f32,
         subdivision_gain: f32,
+        /// Accent every main beat of 6/8, 9/8, 12/8, not only beat 1.
+        #[serde(default)]
+        compound_accents: bool,
     },
 
     SetVoiceGuideConfig {

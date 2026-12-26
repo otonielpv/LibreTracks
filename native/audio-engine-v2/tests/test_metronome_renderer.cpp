@@ -281,6 +281,66 @@ TEST_CASE("time signature marker changes accent spacing at marker frame") {
     CHECK(d.current_beat == 1);
 }
 
+// Peak of each beat of one bar, measured on the second bar (the first rides
+// the enable ramp).
+static std::vector<float> beat_peaks(int beats, int unit, const MetronomeConfig& config) {
+    MetronomeRenderer renderer;
+    renderer.set_config(config);
+    auto session = make_session(120.0, beats, unit);
+    const int beat_frames = 24000 * 4 / unit;
+    const int total = beat_frames * beats * 2;
+    std::vector<float> left(total, 0.0f), right(total, 0.0f);
+    float* out[] = { left.data(), right.data() };
+    renderer.render(out, 2, total, 48000.0, 0, &session);
+    std::vector<float> peaks;
+    for (int beat = beats; beat < beats * 2; ++beat) {
+        float value = 0.0f;
+        for (int f = beat * beat_frames; f < (beat + 1) * beat_frames; ++f)
+            value = std::max(value, std::abs(left[f]));
+        peaks.push_back(value);
+    }
+    return peaks;
+}
+
+static std::vector<bool> accented(const std::vector<float>& peaks) {
+    // Halfway between the plain beat (-15 dBFS) and the softest accent (-14).
+    const float threshold =
+        0.5f * (MetronomeRenderer::kBeatPeak + MetronomeRenderer::kCompoundAccentPeak);
+    std::vector<bool> out;
+    for (const float value : peaks) out.push_back(value > threshold);
+    return out;
+}
+
+TEST_CASE("compound accents fall on every main beat, softer than beat 1") {
+    MetronomeConfig config{true, 1.0f, "master", true};
+    CHECK(accented(beat_peaks(6, 8, config))
+          == std::vector<bool>{true, false, false, false, false, false});
+
+    config.compound_accents = true;
+    const auto six = beat_peaks(6, 8, config);
+    CHECK(accented(six) == std::vector<bool>{true, false, false, true, false, false});
+    CHECK(six[0] > six[3] * 1.1f);
+    CHECK(accented(beat_peaks(12, 8, config))
+          == std::vector<bool>{true, false, false, true, false, false,
+                               true, false, false, true, false, false});
+}
+
+TEST_CASE("compound accents leave simple and odd meters alone") {
+    MetronomeConfig config{true, 1.0f, "master", true};
+    config.compound_accents = true;
+    CHECK(accented(beat_peaks(4, 4, config)) == std::vector<bool>{true, false, false, false});
+    CHECK(accented(beat_peaks(6, 4, config))
+          == std::vector<bool>{true, false, false, false, false, false});
+    CHECK(accented(beat_peaks(7, 8, config))
+          == std::vector<bool>{true, false, false, false, false, false, false});
+}
+
+TEST_CASE("compound accents need the accent on") {
+    MetronomeConfig config{true, 1.0f, "master", false};
+    config.compound_accents = true;
+    CHECK(accented(beat_peaks(6, 8, config)) == std::vector<bool>(6, false));
+}
+
 TEST_CASE("seek realigns and does not duplicate previous click") {
     MetronomeRenderer renderer;
     auto session = make_session();
@@ -417,6 +477,7 @@ TEST_CASE("set_config round-trips the new sound fields") {
     MetronomeConfig config;
     config.enabled = true;
     config.accent_preset = 4;
+    config.compound_accents = true;
     config.beat_preset = 2;
     config.accent_pitch = 5.0f;
     config.beat_pitch = -3.0f;
@@ -428,6 +489,7 @@ TEST_CASE("set_config round-trips the new sound fields") {
 
     auto rt = renderer.config();
     CHECK(rt.accent_preset == 4);
+    CHECK(rt.compound_accents);
     CHECK(rt.beat_preset == 2);
     CHECK(rt.accent_pitch == doctest::Approx(5.0f));
     CHECK(rt.beat_pitch == doctest::Approx(-3.0f));

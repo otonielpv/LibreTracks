@@ -1665,6 +1665,7 @@ Result<OfflineRenderRequest> offline_render_request_from_json(const std::string&
             config.subdivision_preset = m.value("subdivision_preset", 0);
             config.subdivision_pitch = m.value("subdivision_pitch", 0.0f);
             config.subdivision_gain = m.value("subdivision_gain", 0.5f);
+            config.compound_accents = m.value("compound_accents", false);
             return config;
         };
         if (j.contains("metronome") && j["metronome"].is_object())

@@ -443,6 +443,7 @@ function buildInitialState(): DesktopApiMockState {
       metronomeVolume: 0.8,
       metronomeOutput: "master",
       metronomeAccentEnabled: true,
+      metronomeCompoundAccents: false,
       metronomeAccentPreset: 0,
       metronomeBeatPreset: 0,
       metronomeAccentPitch: 0,

@@ -2431,6 +2431,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             metronome_config_.subdivision_preset = c.subdivision_preset;
             metronome_config_.subdivision_pitch = c.subdivision_pitch;
             metronome_config_.subdivision_gain = c.subdivision_gain;
+            metronome_config_.compound_accents = c.compound_accents;
             if (mixer_) mixer_->set_metronome_config(metronome_config_);
             return Result<void>::ok();
         }

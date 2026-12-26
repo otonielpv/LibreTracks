@@ -308,6 +308,9 @@ pub struct AppSettings {
     pub metronome_output: String,
     #[serde(default = "default_metronome_accent_enabled")]
     pub metronome_accent_enabled: bool,
+    /// Accent every main beat of a compound meter (1 and 4 of a 6/8).
+    #[serde(default)]
+    pub metronome_compound_accents: bool,
     #[serde(default = "default_metronome_preset")]
     pub metronome_accent_preset: i32,
     #[serde(default = "default_metronome_preset")]
@@ -650,6 +653,7 @@ impl Default for AppSettings {
             metronome_volume: default_metronome_volume(),
             metronome_output: default_audio_route(),
             metronome_accent_enabled: default_metronome_accent_enabled(),
+            metronome_compound_accents: false,
             metronome_accent_preset: default_metronome_preset(),
             metronome_beat_preset: default_metronome_preset(),
             metronome_accent_pitch: default_metronome_pitch(),

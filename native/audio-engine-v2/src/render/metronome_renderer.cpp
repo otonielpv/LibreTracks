@@ -85,6 +85,7 @@ void MetronomeRenderer::set_config(const MetronomeConfig& config) {
     set_enabled(config.enabled);
     set_volume(config.volume);
     accent_enabled_.store(config.accent_enabled, std::memory_order_release);
+    compound_accents_.store(config.compound_accents, std::memory_order_release);
 
     const auto clamp_preset = [](int p) {
         return std::clamp(p, 0, static_cast<int>(SoundPreset::Count) - 1);
@@ -131,6 +132,7 @@ MetronomeConfig MetronomeRenderer::config() const {
     config.volume = volume_.load(std::memory_order_acquire);
     config.output_route = array_text(output_route_);
     config.accent_enabled = accent_enabled_.load(std::memory_order_acquire);
+    config.compound_accents = compound_accents_.load(std::memory_order_acquire);
     config.accent_preset = accent_preset_.load(std::memory_order_acquire);
     config.beat_preset = beat_preset_.load(std::memory_order_acquire);
     config.accent_pitch = accent_pitch_.load(std::memory_order_acquire);
@@ -285,11 +287,17 @@ void MetronomeRenderer::trigger_voice(const VoiceSpec& spec, double sample_rate)
     v->rng = (trigger_rng_ ^= 0x6d2b79f5u, trigger_rng_ ? trigger_rng_ : 1u);
 }
 
-void MetronomeRenderer::fire_beat(bool downbeat, double sample_rate) noexcept {
-    const bool accent = accent_enabled_.load(std::memory_order_acquire) && downbeat;
+void MetronomeRenderer::fire_beat(int64_t beat_index, int beats_per_bar, int beat_unit,
+                                  double sample_rate) noexcept {
+    const int64_t beat = beat_index % beats_per_bar;
+    const bool main_beat = beat != 0 && beat % 3 == 0
+        && is_compound_meter(beats_per_bar, beat_unit)
+        && compound_accents_.load(std::memory_order_acquire);
+    const bool accent = accent_enabled_.load(std::memory_order_acquire) && (beat == 0 || main_beat);
     const VoiceSpec spec = accent
         ? make_voice_spec(accent_preset_.load(std::memory_order_acquire),
-                          accent_pitch_.load(std::memory_order_acquire), kAccentPeak, true)
+                          accent_pitch_.load(std::memory_order_acquire),
+                          main_beat ? kCompoundAccentPeak : kAccentPeak, true)
         : make_voice_spec(beat_preset_.load(std::memory_order_acquire),
                           beat_pitch_.load(std::memory_order_acquire), kBeatPeak);
     trigger_voice(spec, sample_rate);
@@ -432,7 +440,7 @@ void MetronomeRenderer::render_song(float** output_channels,
             if (beat_frame == abs_frame && beat_frame != last_started_beat_frame_
                 && !lands_on_next_grid(beat_frame, beat_frames,
                                        next_grid_start(song, abs_frame, next_song_start))) {
-                fire_beat(beat_index % beats_per_bar == 0, sample_rate);
+                fire_beat(beat_index, beats_per_bar, beat_unit, sample_rate);
                 last_started_beat_frame_ = beat_frame;
                 last_beat_frame_.store(beat_frame, std::memory_order_release);
                 rendered_clicks_count_.fetch_add(1, std::memory_order_relaxed);
@@ -465,7 +473,7 @@ void MetronomeRenderer::render_song(float** output_channels,
             if (beat_frame == abs_frame && beat_frame != last_started_beat_frame_
                 && !lands_on_next_grid(beat_frame, beat_frames,
                                        next_grid_start(song, abs_frame, next_song_start))) {
-                fire_beat(beat_index % beats_per_bar == 0, sample_rate);
+                fire_beat(beat_index, beats_per_bar, beat_unit, sample_rate);
                 last_started_beat_frame_ = beat_frame;
                 last_beat_frame_.store(beat_frame, std::memory_order_release);
                 rendered_clicks_count_.fetch_add(1, std::memory_order_relaxed);

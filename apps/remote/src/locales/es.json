@@ -185,6 +185,7 @@
   "routing": "Salida",
   "accentSound": "Sonido de acento",
   "accentEnabled": "Acento activado",
+  "compoundAccents": "Acentuar los pulsos principales en 6/8, 9/8 y 12/8",
   "accentPitch": "Tono del acento",
   "beatSound": "Sonido de pulso",
   "beatPitch": "Tono del pulso",

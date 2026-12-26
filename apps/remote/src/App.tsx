@@ -3804,6 +3804,7 @@ function PerformanceSettingsWidget({ mode = "combined" }: { mode?: "combined" | 
           </select>
         </label>
         <label className="performance-switch is-row"><input type="checkbox" checked={settings.metronomeAccentEnabled} onChange={(event) => patch({ metronomeAccentEnabled: event.currentTarget.checked })} /><span>{STRINGS.accentEnabled}</span></label>
+        <label className="performance-switch is-row"><input type="checkbox" checked={settings.metronomeCompoundAccents} disabled={!settings.metronomeAccentEnabled} onChange={(event) => patch({ metronomeCompoundAccents: event.currentTarget.checked })} /><span>{STRINGS.compoundAccents}</span></label>
         <div className="performance-setting-grid">
           <label className="performance-setting-field">
             <span>{STRINGS.accentSound}</span>

@@ -972,6 +972,7 @@
       "metronomeOutput": "Saída do metrônomo",
       "voiceGuideOutput": "Saída do guia de voz",
       "metronomeAccentEnabled": "Acento ativado",
+      "metronomeCompoundAccents": "Acentuar os tempos principais em 6/8, 9/8 e 12/8",
       "metronomeAccentSound": "Som do acento",
       "metronomeBeatSound": "Som do tempo",
       "metronomeAccentPitch": "Altura do acento",

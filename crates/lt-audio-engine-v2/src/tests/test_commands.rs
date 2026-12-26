@@ -543,10 +543,12 @@ fn set_metronome_config_round_trip() {
         subdivision_preset: 3,
         subdivision_pitch: 1.0,
         subdivision_gain: 0.4,
+        compound_accents: true,
     };
     let rt = round_trip(&cmd);
     assert!(matches!(rt, EngineCommand::SetMetronomeConfig {
-            enabled: true, volume, route, accent_preset: 2, beat_preset: 1, subdivision: 2, ..
+            enabled: true, volume, route, accent_preset: 2, beat_preset: 1, subdivision: 2,
+            compound_accents: true, ..
         } if (volume - 0.5).abs() < 1e-6 && route == "monitor"));
 }
 

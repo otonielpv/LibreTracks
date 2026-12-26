@@ -48,6 +48,8 @@ pub struct RenderMetronome {
     pub subdivision_preset: i32,
     pub subdivision_pitch: f32,
     pub subdivision_gain: f32,
+    #[serde(default)]
+    pub compound_accents: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

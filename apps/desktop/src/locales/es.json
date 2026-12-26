@@ -979,6 +979,7 @@
       "voiceGuideMissingGuide": "Canciones sin pista de guía: {{count}}",
       "voiceGuideMissingGuideChoose": "Elegir",
       "metronomeAccentEnabled": "Acento activado",
+      "metronomeCompoundAccents": "Acentuar los pulsos principales en 6/8, 9/8 y 12/8",
       "metronomeAccentSound": "Sonido del acento",
       "metronomeBeatSound": "Sonido del pulso",
       "metronomeAccentPitch": "Tono del acento",

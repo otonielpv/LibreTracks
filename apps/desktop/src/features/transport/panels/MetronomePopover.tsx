@@ -159,6 +159,20 @@ export function MetronomeControls({
           </span>
         </label>
 
+        <label className="lt-pads-toggle">
+          <input
+            type="checkbox"
+            checked={settings.metronomeCompoundAccents}
+            disabled={!settings.metronomeAccentEnabled}
+            onChange={(event) =>
+              onSoundChange({
+                metronomeCompoundAccents: event.target.checked,
+              })
+            }
+          />
+          <span>{t("transport.settingsModal.metronomeCompoundAccents")}</span>
+        </label>
+
         <div className="lt-pads-field">
           <span className="lt-pads-field-label">
             {t("transport.settingsModal.metronomeAccentSound", {

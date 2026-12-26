@@ -185,6 +185,7 @@
   "routing": "Saída",
   "accentSound": "Som do acento",
   "accentEnabled": "Acento ativado",
+  "compoundAccents": "Acentuar os tempos principais em 6/8, 9/8 e 12/8",
   "accentPitch": "Altura do acento",
   "beatSound": "Som do tempo",
   "beatPitch": "Altura do tempo",

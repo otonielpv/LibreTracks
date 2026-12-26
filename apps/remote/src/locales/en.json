@@ -185,6 +185,7 @@
   "routing": "Output",
   "accentSound": "Accent sound",
   "accentEnabled": "Accent enabled",
+  "compoundAccents": "Accent the main beats of 6/8, 9/8 and 12/8",
   "accentPitch": "Accent pitch",
   "beatSound": "Beat sound",
   "beatPitch": "Beat pitch",

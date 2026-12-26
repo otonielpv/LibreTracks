@@ -321,6 +321,7 @@ EngineCommand command_from_json(const std::string& raw) {
         c.subdivision_preset = j.value("subdivision_preset", 0);
         c.subdivision_pitch = j.value("subdivision_pitch", 0.0f);
         c.subdivision_gain = j.value("subdivision_gain", 0.5f);
+        c.compound_accents = j.value("compound_accents", false);
         return c;
     }
 
@@ -877,6 +878,7 @@ std::string command_to_json(const EngineCommand& cmd) {
             j["subdivision_preset"] = c.subdivision_preset;
             j["subdivision_pitch"] = c.subdivision_pitch;
             j["subdivision_gain"] = c.subdivision_gain;
+            j["compound_accents"] = c.compound_accents;
         }
         else if constexpr (std::is_same_v<T, CmdSetVoiceGuideConfig>) {
             j["type"] = "SetVoiceGuideConfig";

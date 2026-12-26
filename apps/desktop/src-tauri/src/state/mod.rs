@@ -1737,6 +1737,7 @@ pub(crate) fn plan_audio_settings_change(
         || (previous.metronome_volume - next.metronome_volume).abs() > f64::EPSILON
         || previous.metronome_output != next.metronome_output
         || previous.metronome_accent_enabled != next.metronome_accent_enabled
+        || previous.metronome_compound_accents != next.metronome_compound_accents
         || previous.metronome_accent_preset != next.metronome_accent_preset
         || previous.metronome_beat_preset != next.metronome_beat_preset
         || (previous.metronome_accent_pitch - next.metronome_accent_pitch).abs() > f32::EPSILON

@@ -967,6 +967,7 @@
       "metronomeOutput": "Metronome output",
       "voiceGuideOutput": "Voice guide output",
       "metronomeAccentEnabled": "Accent enabled",
+      "metronomeCompoundAccents": "Accent the main beats of 6/8, 9/8 and 12/8",
       "metronomeAccentSound": "Accent sound",
       "metronomeBeatSound": "Beat sound",
       "metronomeAccentPitch": "Accent pitch",

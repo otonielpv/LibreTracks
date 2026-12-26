@@ -1826,6 +1826,8 @@ export type AppSettings = {
   metronomeVolume: number;
   metronomeOutput: string;
   metronomeAccentEnabled: boolean;
+  /** Accent every main beat of 6/8, 9/8 and 12/8 (1 and 4 of a 6/8). */
+  metronomeCompoundAccents: boolean;
   metronomeAccentPreset: number;
   metronomeBeatPreset: number;
   metronomeAccentPitch: number;
@@ -2050,6 +2052,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   metronomeVolume: 2.0,
   metronomeOutput: "master",
   metronomeAccentEnabled: true,
+  metronomeCompoundAccents: false,
   metronomeAccentPreset: 0,
   metronomeBeatPreset: 0,
   metronomeAccentPitch: 0,
@@ -2378,6 +2381,7 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     metronomeVolume,
     metronomeOutput,
     metronomeAccentEnabled: settings.metronomeAccentEnabled ?? true,
+    metronomeCompoundAccents: settings.metronomeCompoundAccents ?? false,
     metronomeAccentPreset,
     metronomeBeatPreset,
     metronomeAccentPitch,
