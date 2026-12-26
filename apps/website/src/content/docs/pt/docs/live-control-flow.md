@@ -75,6 +75,7 @@ Todos podem ser mudados em **Settings › Shortcuts** (veja
 | <kbd>←</kbd> / <kbd>→</kbd> | Empurrar os clipes selecionados uma divisão |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Salvar / salvar como |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Trocar de visão: DAW, Compact, Live (e de volta) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>Cmd</kbd>+<kbd>,</kbd> no Mac) | Abrir ou fechar Settings |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Aumentar, diminuir ou redefinir a interface |
 | <kbd>B</kbd> | Vídeo: preto instantâneo |
 
@@ -82,7 +83,9 @@ Todos podem ser mudados em **Settings › Shortcuts** (veja
 [Fade out and stop](/pt/docs/interface/main-screen/#fade-out-and-stop)) e as ações
 de vídeo *fade to black*, *idle screen* e *turn output on* não têm tecla
 padrão, para não dispararem sem querer no palco; atribua você mesmo se for
-usá-las.
+usá-las. O mesmo vale para o grupo **Live** (música anterior e seguinte, Vamp,
+metrônomo, guia de voz e quando o salto de marcador acontece) e para *Create
+marker at the playhead*.
 
 Se agendar o salto errado, aperte <kbd>Esc</kbd> na hora.
 

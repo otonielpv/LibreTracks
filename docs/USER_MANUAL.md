@@ -18,7 +18,7 @@ Why it is safe for live use:
 
 ### Open `Settings`
 
-1. Open `Settings` from the side panel.
+1. Open `Settings` from the side panel, or with `Ctrl+,` (`Cmd+,` on a Mac).
 2. In the audio panel, choose the correct `Audio device`.
 3. Check the output before rehearsal and before the show.
 

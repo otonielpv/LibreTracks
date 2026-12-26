@@ -4158,6 +4158,22 @@ export function TransportPanelContent() {
     rulerMarkers,
     timelineItems,
     videoEdits: video.keyboardEdits,
+    liveControls: song ? {
+      previousSong: () => void runAction(handlePreviousSongClick),
+      nextSong: () => void runAction(handleNextSongClick),
+      toggleVamp: () =>
+        void runAction(async () => {
+          await toggleTimelineVamp();
+        }),
+      toggleMetronome: () =>
+        handleMetronomeEnabledChange(!appSettings.metronomeEnabled),
+      toggleVoiceGuide: () =>
+        handleVoiceGuideEnabledChange(!appSettings.voiceGuideEnabled),
+      setMarkerJumpMode: handleGlobalJumpModeChange,
+      createMarkerAtPlayhead: () =>
+        timelineMenus.createTypedMarker(displayPositionSecondsRef.current, null, null),
+    } : undefined,
+    toggleSettings: handleSettingsButtonClick,
     runAction,
     applyPlaybackSnapshot,
     forcePlaybackVisualAnchor: applyTransportVisualAnchor,

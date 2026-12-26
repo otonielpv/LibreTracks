@@ -75,6 +75,7 @@ Todos se pueden cambiar en **Configuración › Atajos** (ver
 | <kbd>←</kbd> / <kbd>→</kbd> | Desplazar los clips seleccionados una división |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>S</kbd> | Guardar / guardar como |
 | <kbd>Tab</kbd> / <kbd>Mayús</kbd>+<kbd>Tab</kbd> | Cambiar de vista: DAW, Compacta, Live (y al revés) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>Cmd</kbd>+<kbd>,</kbd> en Mac) | Abrir o cerrar Configuración |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Agrandar, reducir o restablecer la interfaz |
 | <kbd>B</kbd> | Vídeo: negro inmediato |
 
@@ -82,7 +83,9 @@ Todos se pueden cambiar en **Configuración › Atajos** (ver
 [Fade out y parar](/es/docs/interface/main-screen/#fade-out-y-parar)) y las
 acciones de vídeo *fundido a negro*, *pantalla de reposo* y *activar salida*
 no tienen tecla de fábrica, para que no se disparen sin querer en directo;
-asígnalas tú si las usas.
+asígnalas tú si las usas. Lo mismo pasa con el grupo **Directo** (canción
+anterior y siguiente, Vamp, metrónomo, voz guía y cuándo se hace el salto de
+marca) y con *Crear marca en el cursor*.
 
 Si programas el salto equivocado, pulsa <kbd>Esc</kbd> enseguida.
 

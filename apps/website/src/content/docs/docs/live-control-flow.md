@@ -75,6 +75,7 @@ They can all be changed in **Settings › Shortcuts** (see
 | <kbd>←</kbd> / <kbd>→</kbd> | Nudge the selected clips by one division |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save / save as |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Switch view: DAW, Compact, Live (and back) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>Cmd</kbd>+<kbd>,</kbd> on a Mac) | Open or close Settings |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Enlarge, shrink or reset the interface |
 | <kbd>B</kbd> | Video: instant black |
 
@@ -82,7 +83,9 @@ They can all be changed in **Settings › Shortcuts** (see
 [Fade out and stop](/docs/interface/main-screen/#fade-out-and-stop)) and the
 video actions *fade to black*, *idle screen* and *turn output on* have no
 default key, so they don't fire by accident on stage; assign them yourself if
-you use them.
+you use them. The same goes for the **Live** group (previous and next song,
+Vamp, metronome, voice guide and when a marker jump happens) and for *Create
+marker at the playhead*.
 
 If you schedule the wrong jump, press <kbd>Esc</kbd> straight away.
 
