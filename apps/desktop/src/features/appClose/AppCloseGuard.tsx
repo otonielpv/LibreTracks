@@ -107,11 +107,24 @@ export function AppCloseGuard() {
     return () => window.cancelAnimationFrame(id);
   }, [phase]);
 
-  const stay = () => {
+  const stay = useCallback(() => {
     runningRef.current = false;
     setPhase({ kind: "idle" });
     void cancelAppClose().catch(() => undefined);
-  };
+  }, []);
+
+  // The global shortcuts listen on the window: Space would pause the music
+  // instead of pressing the button. Caught on the window too, not on the
+  // dialog, because a click on its text or the backdrop takes the focus away.
+  useEffect(() => {
+    if (phase.kind !== "confirm") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.stopPropagation();
+      if (event.key === "Escape") stay();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [phase.kind, stay]);
 
   if (phase.kind === "idle") {
     return null;
@@ -149,13 +162,7 @@ export function AppCloseGuard() {
         aria-busy={phase.kind === "saving"}
         className="lt-dialog-card"
         onKeyDown={(event) => {
-          // The global shortcuts listen on the window: Space on "Keep
-          // playing" would pause the music instead of pressing the button.
-          if (phase.kind === "confirm") event.stopPropagation();
-          if (
-            event.key === "Escape" &&
-            (phase.kind === "failed" || phase.kind === "confirm")
-          ) {
+          if (event.key === "Escape" && phase.kind === "failed") {
             event.stopPropagation();
             stay();
           }
