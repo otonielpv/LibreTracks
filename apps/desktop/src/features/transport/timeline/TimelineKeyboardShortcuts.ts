@@ -23,6 +23,7 @@ import type { ShortcutActionId } from "../keyboard/actions";
 import { eventToBinding } from "../keyboard/keybinding";
 import { useShortcutRunnerStore } from "../keyboard/shortcutRunnerStore";
 import { VIDEO_SHORTCUT_HANDLERS } from "../video/videoLive";
+import { numberKeySongId } from "../keyboard/numberKeySong";
 import { RHYTHM_SHORTCUT_HANDLERS } from "../rhythm/rhythmShortcuts";
 import {
   SETLIST_SHORTCUT_HANDLERS,
@@ -51,6 +52,9 @@ type TimelineKeyboardShortcutsProps = {
   forcePlaybackVisualAnchor?: (snapshot: TransportSnapshot) => void;
   snapshotRef: MutableRefObject<TransportSnapshot | null>;
   song: SongView | null;
+  /** The song under the playhead. The number keys jump within it unless the
+   * view on screen shows another one (keyboard/numberKeySong). */
+  activeRegionId: string | null;
   selectedClipId: string | null;
   /** Full multi-selection of clip ids. Used by Delete/Backspace so the
    * shortcut deletes every selected clip, not just the primary one. */
@@ -131,6 +135,7 @@ export function useTimelineKeyboardShortcuts({
   forcePlaybackVisualAnchor,
   snapshotRef,
   song,
+  activeRegionId,
   selectedClipId,
   selectedClipIds,
   selectedTrackIds,
@@ -570,8 +575,13 @@ export function useTimelineKeyboardShortcuts({
             return;
           }
 
+          const songId = numberKeySongId() ?? activeRegionId;
           const marker = song
-            ? resolveMarkerShortcut(song.sectionMarkers, keyDigit)
+            ? resolveMarkerShortcut(
+                song.sectionMarkers,
+                keyDigit,
+                song.regions.find((region) => region.id === songId) ?? null,
+              )
             : null;
           if (!marker) {
             setStatus(
@@ -657,6 +667,7 @@ export function useTimelineKeyboardShortcuts({
     selectedTrackIds,
     selectedRegionId,
     song,
+    activeRegionId,
     clearSelection,
     setOpenTopMenu,
     setSelectedClipId,

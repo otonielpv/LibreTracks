@@ -23,6 +23,7 @@ export type SongMapBlock = {
   kind: "section" | "start" | "song";
   label: string;
   color: string | null;
+  /** The number key that jumps here; `null` past the tenth section. */
   digit: number | null;
   startSeconds: number;
   endSeconds: number;
@@ -114,14 +115,14 @@ export function buildSongMapBlocks(
         cues: [],
       });
     }
-    for (const group of sections) {
+    for (const [index, group] of sections.entries()) {
       blocks.push({
         id: group.id,
         marker: group.primary,
         kind: "section",
         label: group.primary.name,
         color: markerColor(group.primary),
-        digit: group.primary.digit ?? null,
+        digit: index < 10 ? (index + 1) % 10 : null,
         startSeconds: group.startSeconds,
         cues: group.cues,
       });

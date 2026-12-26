@@ -138,6 +138,43 @@ describe("LivePerformanceView", () => {
     ).toBe(false);
   });
 
+  it("numbers only the sections, so each number is the key that jumps there", () => {
+    const { container } = render(
+      <LivePerformanceView
+        song={{
+          ...song,
+          sectionMarkers: [
+            { id: "verse", name: "Estrofa", startSeconds: 0, kind: "verse" },
+            { id: "build", name: "Build", startSeconds: 10, kind: "build" },
+            { id: "chorus", name: "Estribillo", startSeconds: 20, kind: "chorus" },
+          ],
+        }}
+        positionSecondsRef={{ current: 0 }}
+        settings={DEFAULT_APP_SETTINGS}
+        pendingMarkerId={null}
+        pendingMarkerName={null}
+        activeVamp={null}
+        onViewModeChange={vi.fn()}
+        onMarkerAction={vi.fn()}
+        onSongAction={vi.fn()}
+        onChartChange={vi.fn()}
+        onToggleVamp={vi.fn()}
+        onCancelPendingJump={vi.fn()}
+        onGlobalJumpModeChange={vi.fn()}
+        onGlobalJumpBarsChange={vi.fn()}
+        onSongJumpTriggerChange={vi.fn()}
+        onSongJumpBarsChange={vi.fn()}
+        onSongTransitionModeChange={vi.fn()}
+        onVampModeChange={vi.fn()}
+        onVampBarsChange={vi.fn()}
+      />,
+    );
+    const numbers = [...container.querySelectorAll(".lt-live-cue-index")].map(
+      (node) => node.textContent,
+    );
+    expect(numbers).toEqual(["01", "", "02"]);
+  });
+
   it("exposes the song transition and identifies the marker repeated by VAMP", () => {
     const onSongTransitionModeChange = vi.fn();
     const settings = {

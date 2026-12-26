@@ -218,7 +218,7 @@ Crea secciones desde el ruler:
 2. Elige `Crear Marca`.
 3. Renombra la marca si lo necesitas.
 
-LibreTracks puede mostrar marcas con prefijo numérico, por ejemplo `1. Intro`. En la build desktop actual, los atajos `0-9` se resuelven por orden de marca en el timeline: `0` apunta a la primera marca, `1` a la segunda, y así sucesivamente.
+LibreTracks puede mostrar marcas con prefijo numérico, por ejemplo `1. Intro`. En la build desktop actual, los atajos `0-9` siguen el orden de las secciones de la canción actual: `1` apunta a la primera sección, `2` a la segunda, y así sucesivamente; `0` es la décima. Los avisos no cuentan.
 
 ![Crear una Marca](../screenshots/Create-Marker.gif)
 
@@ -527,8 +527,8 @@ Usa `Importar cancion` desde la sección `Archivo` en la parte superior cuando q
 
 - `Espacio`: alterna `Reproducir` / `Pausar`
 - `Esc`: cancela un salto pendiente
-- `0-9`: arma un salto hacia la marca correspondiente
-- `Shift + 0-9`: arma un salto hacia la canción seleccionada. El 0 se corresponde con la primera cación, 1 la segunda, 2 la tercera...
+- `0-9`: arma un salto hacia la sección correspondiente de la canción actual
+- `Shift + 0-9`: arma un salto hacia la canción seleccionada. El 1 se corresponde con la primera canción, el 2 con la segunda... y el 0 con la décima.
 
 Si armas la sección equivocada, pulsa `Esc` inmediatamente. Si no existe una marca para ese hueco, LibreTracks avisará de que no hay una marca disponible para ese dígito.
 

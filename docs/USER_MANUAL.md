@@ -216,7 +216,7 @@ Create markers from the ruler:
 2. Choose `Create Marker`.
 3. Rename the marker if needed.
 
-LibreTracks can display markers with a numeric prefix such as `1. Intro`. In the current desktop build, the `0-9` shortcuts are resolved by marker order on the timeline: `0` targets the first marker, `1` the second, and so on.
+LibreTracks can display markers with a numeric prefix such as `1. Intro`. In the current desktop build, the `0-9` shortcuts follow the order of the sections in the current song: `1` targets the first section, `2` the second, and so on; `0` is the tenth. Cues are not counted.
 
 ![Create a marker](../screenshots/Create-Marker.gif)
 
@@ -525,8 +525,8 @@ Use `Import song` from the top `File` section when you want to bring another Lib
 
 - `Space`: toggle `Play` / `Pause`
 - `Esc`: cancel a pending jump
-- `0-9`: arm a jump to the corresponding marker
-- `Shift + 0-9`: arm a jump to the selected song. `0` is the first song, `1` the second, `2` the third, and so on.
+- `0-9`: arm a jump to the corresponding section of the current song
+- `Shift + 0-9`: arm a jump to the selected song. `1` is the first song, `2` the second, and so on; `0` is the tenth.
 
 If you arm the wrong section, press `Esc` immediately. If there is no marker for that slot, LibreTracks reports that no marker is available for that digit.
 

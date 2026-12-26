@@ -35,6 +35,7 @@ import {
 import { SongSectionEditLayer } from "./SongSectionEditLayer";
 import { SongLanes } from "./lanes/SongLanes";
 import { createSectionEditHandlers, type SectionEditDeps } from "./sectionEditHandlers";
+import { useNumberKeySong } from "../keyboard/numberKeySong";
 import { useTimelineUIStore } from "../uiStore";
 import { resolveSetlistSongId } from "./songMapModel";
 import { activateSetlistSong } from "./setlistActivation";
@@ -185,6 +186,7 @@ function SetlistViewComponent({
   );
   lastShownRegionIdRef.current = shownRegionId;
   const shownRegion = regions.find((region) => region.id === shownRegionId) ?? null;
+  useNumberKeySong(shownRegionId);
   // ←/→/Enter/↑/↓ in performance (paso 19).
   useSetlistKeyboardBridge({ regions, shownRegion, performance, onSelectRegion, onCueSong, onPlaySong });
   const seekInWaveEditor = useCallback(
