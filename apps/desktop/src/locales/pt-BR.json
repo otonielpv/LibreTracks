@@ -3231,6 +3231,8 @@
     "regionTransposeAria": "Transposição da região selecionada",
     "regionTransposeDownAria": "Baixar a região selecionada um semitom",
     "regionTransposeUpAria": "Subir a região selecionada um semitom",
+    "regionTransposeKeyLabel": "Tom",
+    "regionTransposeKeyAria": "Transpor a região selecionada para um tom",
     "regionTransposeNoSelection": "Selecione uma região para mudar o tom.",
     "regionMasterNoSelection": "Selecione uma região para ajustar o volume master.",
     "regionWarpNoSelection": "Selecione uma música para mudar o andamento.",

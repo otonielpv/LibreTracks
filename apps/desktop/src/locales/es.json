@@ -3296,6 +3296,8 @@
     "regionTransposeAria": "Transposicion de la region seleccionada",
     "regionTransposeDownAria": "Bajar un semitono la region seleccionada",
     "regionTransposeUpAria": "Subir un semitono la region seleccionada",
+    "regionTransposeKeyLabel": "Tono",
+    "regionTransposeKeyAria": "Transponer la región seleccionada a un tono",
     "regionTransposeNoSelection": "Selecciona una region para cambiar el tono.",
     "regionMasterNoSelection": "Selecciona una region para ajustar el volumen master.",
     "regionWarpNoSelection": "Selecciona una canción para cambiar su tempo.",
