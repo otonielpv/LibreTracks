@@ -192,6 +192,23 @@ describe("AppCloseGuard", () => {
       expect(shortcuts).not.toHaveBeenCalled();
     });
 
+    it("keeps the keys when a click took the focus off its buttons", async () => {
+      const shortcuts = vi.fn();
+      window.addEventListener("keydown", shortcuts);
+      await pressWindowX();
+      (document.activeElement as HTMLElement).blur();
+      fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+      expect(screen.getByRole("alertdialog")).toBeTruthy();
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(shortcuts).not.toHaveBeenCalled();
+
+      // Once closed, the shortcuts get their keys back.
+      fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+      window.removeEventListener("keydown", shortcuts);
+      expect(shortcuts).toHaveBeenCalledTimes(1);
+    });
+
     it("saves and closes once confirmed", async () => {
       await pressWindowX();
       fireEvent.click(screen.getByRole("button", { name: "Close anyway" }));
