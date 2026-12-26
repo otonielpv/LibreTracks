@@ -4173,6 +4173,7 @@ export function TransportPanelContent() {
       createMarkerAtPlayhead: () =>
         timelineMenus.createTypedMarker(displayPositionSecondsRef.current, null, null),
     } : undefined,
+    toggleSettings: handleSettingsButtonClick,
     runAction,
     applyPlaybackSnapshot,
     forcePlaybackVisualAnchor: applyTransportVisualAnchor,

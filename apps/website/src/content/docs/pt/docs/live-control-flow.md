@@ -75,6 +75,7 @@ Todos podem ser mudados em **Settings › Shortcuts** (veja
 | <kbd>←</kbd> / <kbd>→</kbd> | Empurrar os clipes selecionados uma divisão |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Salvar / salvar como |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Trocar de visão: DAW, Compact, Live (e de volta) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>Cmd</kbd>+<kbd>,</kbd> no Mac) | Abrir ou fechar Settings |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Aumentar, diminuir ou redefinir a interface |
 | <kbd>B</kbd> | Vídeo: preto instantâneo |
 

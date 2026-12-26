@@ -75,6 +75,7 @@ Todos se pueden cambiar en **Configuración › Atajos** (ver
 | <kbd>←</kbd> / <kbd>→</kbd> | Desplazar los clips seleccionados una división |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>S</kbd> | Guardar / guardar como |
 | <kbd>Tab</kbd> / <kbd>Mayús</kbd>+<kbd>Tab</kbd> | Cambiar de vista: DAW, Compacta, Live (y al revés) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>Cmd</kbd>+<kbd>,</kbd> en Mac) | Abrir o cerrar Configuración |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Agrandar, reducir o restablecer la interfaz |
 | <kbd>B</kbd> | Vídeo: negro inmediato |
 

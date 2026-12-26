@@ -70,6 +70,7 @@ export type ShortcutActionId =
   | "view.toggleFullscreen"
   | "view.toggleMidiMap"
   | "view.setlist"
+  | "view.settings"
   // navigation
   | "nav.cancelOrClear"
   // video (paso 13)
@@ -386,6 +387,15 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
     group: "view",
     labelKey: "shortcuts.action.openSetlist",
     defaultBinding: null,
+  },
+
+  {
+    // New: the settings key on macOS (Cmd+,), and Ctrl+, in many Windows and
+    // Linux apps.
+    id: "view.settings",
+    group: "view",
+    labelKey: "shortcuts.action.openSettings",
+    defaultBinding: "Ctrl+,",
   },
 
   // --- Navigation --------------------------------------------------------

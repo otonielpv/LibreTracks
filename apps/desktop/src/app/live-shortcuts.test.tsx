@@ -63,3 +63,38 @@ describe("App / live shortcuts", () => {
     ).toBeTruthy();
   });
 });
+
+describe("App / settings shortcut", () => {
+  const settingsDialog = () => document.querySelector("#lt-settings-panel-audio");
+
+  it.each([
+    ["Cmd", { metaKey: true }],
+    ["Ctrl", { ctrlKey: true }],
+  ])("%s+, opens and closes Settings, also from a text field", async (_name, modifier) => {
+    const { container } = await renderApp();
+    expect(settingsDialog()).toBeNull();
+
+    const field = container.querySelector("input[type=text], input:not([type])");
+    expect(field).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(field as Element, { key: ",", code: "Comma", ...modifier });
+    });
+    await waitFor(() => expect(settingsDialog()).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: ",", code: "Comma", ...modifier });
+    });
+    await waitFor(() => expect(settingsDialog()).toBeNull());
+  });
+
+  it("a comma typed in a text field stays a comma", async () => {
+    useKeybindingStore.setState({ overrides: { "view.settings": "," } });
+    const { container } = await renderApp();
+    const field = container.querySelector("input[type=text], input:not([type])");
+    await act(async () => {
+      fireEvent.keyDown(field as Element, { key: ",", code: "Comma" });
+    });
+    expect(settingsDialog()).toBeNull();
+    useKeybindingStore.setState({ overrides: {} });
+  });
+});

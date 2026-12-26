@@ -114,6 +114,8 @@ type TimelineKeyboardShortcutsProps = {
   };
   /** Vamp, click, guide, songs and jump modes (keyboard/liveShortcuts). */
   liveControls?: LiveControls;
+  /** Opens or closes Settings, as its side bar button does. */
+  toggleSettings?: () => void;
   videoEdits?: {
     splitSelected: () => Promise<boolean>;
     deleteSelected: () => boolean;
@@ -164,11 +166,14 @@ export function useTimelineKeyboardShortcuts({
   timelineItems,
   videoEdits,
   liveControls,
+  toggleSettings,
 }: TimelineKeyboardShortcutsProps) {
   const videoEditsRef = useRef(videoEdits);
   videoEditsRef.current = videoEdits;
   const liveControlsRef = useRef(liveControls);
   liveControlsRef.current = liveControls;
+  const toggleSettingsRef = useRef(toggleSettings);
+  toggleSettingsRef.current = toggleSettings;
   const rulerMarkersRef = useRef(rulerMarkers);
   rulerMarkersRef.current = rulerMarkers;
   const timelineItemsRef = useRef(timelineItems);
@@ -510,6 +515,13 @@ export function useTimelineKeyboardShortcuts({
         }
         useTimelineUIStore.getState().setViewMode("setlist");
       },
+      "view.settings": (event) => {
+        event.preventDefault();
+        if (event.repeat) {
+          return;
+        }
+        toggleSettingsRef.current?.();
+      },
       ...createLiveShortcutHandlers(() => liveControlsRef.current),
       ...VIDEO_SHORTCUT_HANDLERS,
       ...RHYTHM_SHORTCUT_HANDLERS,
@@ -606,6 +618,16 @@ export function useTimelineKeyboardShortcuts({
       // focus to leave a text field.
       if (bindingToAction.get(binding) === "view.toggleFullscreen") {
         handlers["view.toggleFullscreen"](event);
+        return;
+      }
+
+      // Settings opens from a text field too, unless the user moved it to a
+      // key that types a character.
+      if (
+        binding.startsWith("Ctrl+") &&
+        bindingToAction.get(binding) === "view.settings"
+      ) {
+        handlers["view.settings"](event);
         return;
       }
 
