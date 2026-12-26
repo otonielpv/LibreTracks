@@ -32,12 +32,16 @@ export function songPackageFileName(song: SongView | null, regionId: string): st
 }
 
 /**
- * Just the title. A set spans many songs, each with its own tempo, key and
+ * Just the session's name, as the user sees it: the project folder. The title
+ * is an internal field that a session made from a template often keeps as
+ * "nueva-cancion", so it is only the fallback. A set spans many songs, each with its own tempo, key and
  * meter; the project's bpm and timeSignature are only those of the first
  * song, so naming the set after them would mislabel all the rest.
  */
-export function sessionPackageFileName(session: Pick<SongView, "title"> | null): string {
-  return buildPackageFileName(session?.title ?? "sesion", ".ltset", {});
+export function sessionPackageFileName(
+  session: Pick<SongView, "title" | "sessionName"> | null,
+): string {
+  return buildPackageFileName(session?.sessionName || session?.title || "sesion", ".ltset", {});
 }
 
 /**
@@ -72,7 +76,7 @@ export function confirmSongExport(
  * original. This only spends that answer.
  */
 export function confirmSessionExport<TMode>(
-  session: Pick<SongView, "title"> | null,
+  session: Pick<SongView, "title" | "sessionName"> | null,
   runExport: (
     mode: TMode,
     writePath?: string,

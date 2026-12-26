@@ -20,6 +20,13 @@ describe("confirmSessionExport", () => {
     expect(vi.mocked(finishExportWithChoice)).toHaveBeenCalledWith("Test.ltset", expect.any(Function));
   });
 
+  it("prefers the project folder's name over a title nobody renamed", () => {
+    const session = { title: "nueva-cancion", sessionName: "Reunión del domingo" };
+    confirmSessionExport(session, vi.fn(), vi.fn())("full");
+
+    expect(vi.mocked(finishExportWithChoice).mock.lastCall![0]).toBe("Reunión del domingo.ltset");
+  });
+
   it("hands the cloud name to a local export too, for the save dialog", () => {
     const runExport = vi.fn();
     confirmSessionExport({ title: "Reunión del domingo" }, runExport, vi.fn())("full", true);
