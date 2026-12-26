@@ -21,9 +21,9 @@ import {
 } from "../helpers";
 import type { ShortcutActionId } from "../keyboard/actions";
 import { eventToBinding } from "../keyboard/keybinding";
-import { numberKeySongId } from "../keyboard/numberKeySong";
 import { useShortcutRunnerStore } from "../keyboard/shortcutRunnerStore";
 import { VIDEO_SHORTCUT_HANDLERS } from "../video/videoLive";
+import { numberKeySongId } from "../keyboard/numberKeySong";
 import { RHYTHM_SHORTCUT_HANDLERS } from "../rhythm/rhythmShortcuts";
 import {
   SETLIST_SHORTCUT_HANDLERS,
