@@ -67,6 +67,12 @@ describe("buildSongMapBlocks", () => {
     expect(blocks[0].marker).toBeNull();
   });
 
+  it("numbers the sections with the key that jumps to them", () => {
+    const markers = Array.from({ length: 11 }, (_, index) => section(`s${index + 1}`, 10 + index));
+    const { blocks } = buildSongMapBlocks(region, markers, twoSecondBars, labels);
+    expect(blocks.map((block) => block.digit)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 0, null]);
+  });
+
   it("folds cues on a section and keeps lone cues as notches", () => {
     const { blocks, notches } = buildSongMapBlocks(
       region,

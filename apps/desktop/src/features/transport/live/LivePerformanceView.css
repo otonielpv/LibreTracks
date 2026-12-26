@@ -399,6 +399,7 @@ html[data-lt-light="1"] .lt-live-cue-row.is-active {
 }
 
 .lt-live-cue-index {
+  min-width: 2ch;
   color: var(--lt-live-marker-color);
   font: 800 1rem/1 Inter, sans-serif;
 }

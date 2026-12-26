@@ -58,16 +58,22 @@ beforeEach(() => {
 describe("number keys", () => {
   it("jump to the sections of the song under the playhead, skipping cues", () => {
     const { jumpToMarker } = mountShortcuts("song-2");
-    press(0);
-    expect(jumpToMarker).toHaveBeenLastCalledWith("two-verse", "two-verse");
     press(1);
+    expect(jumpToMarker).toHaveBeenLastCalledWith("two-verse", "two-verse");
+    press(2);
     expect(jumpToMarker).toHaveBeenLastCalledWith("two-chorus", "two-chorus");
   });
 
   it("do nothing past the last section instead of reaching the next song", () => {
     const { jumpToMarker } = mountShortcuts("song-1");
-    press(2);
+    press(3);
     expect(jumpToMarker).not.toHaveBeenCalled();
+  });
+
+  it("reach the songs with Shift, the first one on 1", () => {
+    const { jumpToSong } = mountShortcuts("song-1");
+    press(2, true);
+    expect(jumpToSong).toHaveBeenLastCalledWith("song-2", "Two");
   });
 
   it("follow the song a view shows, and go back to the playhead's when it closes", () => {
@@ -75,10 +81,10 @@ describe("number keys", () => {
     const view = renderHook(({ id }) => useNumberKeySong(id), {
       initialProps: { id: "song-2" },
     });
-    press(0);
+    press(1);
     expect(jumpToMarker).toHaveBeenLastCalledWith("two-verse", "two-verse");
     view.unmount();
-    press(0);
+    press(1);
     expect(jumpToMarker).toHaveBeenLastCalledWith("one-verse", "one-verse");
   });
 });

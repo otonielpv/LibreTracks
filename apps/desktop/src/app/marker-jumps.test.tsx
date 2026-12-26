@@ -78,7 +78,7 @@ describe("App / marker-jumps", () => {
     await chooseMarkerJumpMode(en.transport.jumpMode.nextMarker);
 
     await act(async () => {
-      fireEvent.keyDown(window, { code: "Digit2", key: "2" });
+      fireEvent.keyDown(window, { code: "Digit3", key: "3" });
     });
 
     await waitFor(() => {
@@ -93,25 +93,25 @@ describe("App / marker-jumps", () => {
     expect(await screen.findByText(textMatcher(en.transport.status.jumpCancelled))).toBeTruthy();
   });
 
-  it("maps numpad 0 to the first marker", async () => {
+  it("maps numpad 1 to the first section", async () => {
     await renderApp();
 
     await chooseMarkerJumpMode(en.transport.jumpMode.nextMarker);
 
     await act(async () => {
-      fireEvent.keyDown(window, { code: "Numpad0", key: "0" });
+      fireEvent.keyDown(window, { code: "Numpad1", key: "1" });
     });
 
     expect(await screen.findByText(jumpNextMarkerMatcher("Intro"))).toBeTruthy();
   });
 
-  it("maps shift plus 0 to the first song region", async () => {
+  it("maps shift plus 1 to the first song region", async () => {
     await renderApp();
 
     await chooseSongJumpTrigger(en.transport.jumpMode.regionEnd);
 
     await act(async () => {
-      fireEvent.keyDown(window, { code: "Digit0", key: "0", shiftKey: true });
+      fireEvent.keyDown(window, { code: "Digit1", key: "1", shiftKey: true });
     });
 
     await waitFor(() => {
@@ -127,8 +127,8 @@ describe("App / marker-jumps", () => {
 
     await act(async () => {
       fireEvent.keyDown(window, {
-        code: "Insert",
-        key: "Insert",
+        code: "End",
+        key: "End",
         location: KeyboardEvent.DOM_KEY_LOCATION_NUMPAD,
         shiftKey: true,
       });

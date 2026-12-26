@@ -492,15 +492,25 @@ describe("marker / region shortcuts", () => {
   ];
 
   it("resolves the nth marker by start time", () => {
-    expect(resolveMarkerShortcut(markers, 0, null)?.id).toBe("m1");
-    expect(resolveMarkerShortcut(markers, 2, null)?.id).toBe("m3");
+    expect(resolveMarkerShortcut(markers, 1, null)?.id).toBe("m1");
+    expect(resolveMarkerShortcut(markers, 3, null)?.id).toBe("m3");
     expect(resolveMarkerShortcut(markers, 9, null)).toBeNull();
+  });
+
+  it("uses 0, the key after 9, for the tenth marker", () => {
+    const eleven: SectionMarkerSummary[] = Array.from({ length: 11 }, (_, index) => ({
+      id: `s${index + 1}`,
+      name: "S",
+      startSeconds: index,
+    }));
+    expect(resolveMarkerShortcut(eleven, 0, null)?.id).toBe("s10");
+    expect(resolveMarkerShortcut(markers, 0, null)).toBeNull();
   });
 
   it("only counts the sections of the given song", () => {
     const secondSong = { startSeconds: 10, endSeconds: 20 };
-    expect(resolveMarkerShortcut(markers, 0, secondSong)?.id).toBe("m2");
-    expect(resolveMarkerShortcut(markers, 1, secondSong)).toBeNull();
+    expect(resolveMarkerShortcut(markers, 1, secondSong)?.id).toBe("m2");
+    expect(resolveMarkerShortcut(markers, 2, secondSong)).toBeNull();
   });
 
   it("does not count cues", () => {
@@ -508,7 +518,7 @@ describe("marker / region shortcuts", () => {
       { id: "cue", name: "Build", startSeconds: 5, kind: "build" },
       ...markers,
     ];
-    expect(resolveMarkerShortcut(withCue, 1, null)?.id).toBe("m2");
+    expect(resolveMarkerShortcut(withCue, 2, null)?.id).toBe("m2");
   });
 
   it("resolves the nth region by start time", () => {
@@ -538,8 +548,8 @@ describe("marker / region shortcuts", () => {
         compactColumnWidthRem: null,
       },
     ];
-    expect(resolveRegionShortcut(regions, 0)?.id).toBe("r1");
-    expect(resolveRegionShortcut(regions, 1)?.id).toBe("r2");
+    expect(resolveRegionShortcut(regions, 1)?.id).toBe("r1");
+    expect(resolveRegionShortcut(regions, 2)?.id).toBe("r2");
   });
 });
 

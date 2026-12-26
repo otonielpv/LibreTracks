@@ -276,6 +276,16 @@ function LivePerformanceViewComponent({
     () => liveMarkerGroupsForRegion(allGroups, selectedRegion),
     [allGroups, selectedRegion],
   );
+  // Only sections are numbered: the number is the key that jumps there.
+  const sectionNumbers = useMemo(
+    () =>
+      new Map(
+        groups
+          .filter((group) => group.category === "section")
+          .map((group, index) => [group.id, index + 1]),
+      ),
+    [groups],
+  );
   const selectedPlayback = resolveLivePlaybackPosition(
     groups,
     sortedRegions,
@@ -624,7 +634,7 @@ function LivePerformanceViewComponent({
                 style={{ "--lt-live-marker-color": markerColor(group.primary) } as CSSProperties}
                 onClick={canControl ? () => onMarkerAction(group.primary) : undefined}
               >
-                <span className="lt-live-cue-index">{String(index + 1).padStart(2, "0")}</span>
+                <span className="lt-live-cue-index">{sectionNumbers.get(group.id)?.toString().padStart(2, "0")}</span>
                 <span className="lt-live-cue-copy">
                   <span className="lt-live-cue-name-line">
                     <strong>{group.primary.name}</strong>

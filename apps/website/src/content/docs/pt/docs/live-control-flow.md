@@ -60,8 +60,8 @@ Todos podem ser mudados em **Settings › Shortcuts** (veja
 | <kbd>Espaço</kbd> | Play / pausa |
 | <kbd>Shift</kbd>+<kbd>Espaço</kbd> | Stop (volta ao início) |
 | <kbd>Home</kbd> | Ir para o início |
-| <kbd>0</kbd> … <kbd>9</kbd> | Saltar para a 1ª … 10ª seção da música atual, sem contar os cues (a mesma tecla de novo cancela) |
-| <kbd>Shift</kbd>+<kbd>0</kbd> … <kbd>9</kbd> | Saltar para a música nº 1 … 10 |
+| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Saltar para a 1ª … 10ª seção da música atual, sem contar os cues (a mesma tecla de novo cancela) |
+| <kbd>Shift</kbd>+<kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Saltar para a música nº 1 … 10 |
 | <kbd>Esc</kbd> | Cancelar um salto pendente ou limpar a seleção |
 | <kbd>S</kbd> | Dividir os clipes selecionados no cursor |
 | <kbd>Shift</kbd>+<kbd>S</kbd> | Dividir a música no cursor |
