@@ -2914,6 +2914,10 @@
     "masterGainAria": "Ganancia del máster de {{name}}"
   },
   "appClose": {
+    "playingTitle": "La música está sonando",
+    "playingMessage": "Si cierras LibreTracks ahora, la música se corta.",
+    "stopAndClose": "Cerrar igualmente",
+    "keepPlaying": "Seguir tocando",
     "savingTitle": "Guardando el proyecto…",
     "savingMessage": "LibreTracks se cerrará en cuanto termine de guardar.",
     "savedTitle": "Proyecto guardado",
