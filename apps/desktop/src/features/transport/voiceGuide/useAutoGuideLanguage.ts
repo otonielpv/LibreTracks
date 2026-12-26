@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { AppSettings } from "@libretracks/shared/models";
+import { DEFAULT_APP_SETTINGS, type AppSettings } from "@libretracks/shared/models";
 
 import { useLanguagesStore } from "../../languages/languagesStore";
 import { isGuestMirrorMode, isTauriApp } from "../desktopApi";
@@ -18,6 +18,9 @@ export function useAutoGuideLanguage(
   const voices = useLanguagesStore((state) => state.voices);
   useEffect(() => {
     if (!isTauriApp || isGuestMirrorMode()) return;
+    // Still the placeholder shown until the saved settings arrive: changing it
+    // would write the defaults over them.
+    if (settings === DEFAULT_APP_SETTINGS) return;
     const language = pendingAutoGuideLanguage(settings, voices);
     if (language) onChange({ voiceGuideLanguage: language, voiceGuideLanguageAuto: language });
   }, [settings, voices, onChange]);

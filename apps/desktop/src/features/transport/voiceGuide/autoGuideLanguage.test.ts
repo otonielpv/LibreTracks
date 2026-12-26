@@ -44,9 +44,17 @@ describe("pendingAutoGuideLanguage", () => {
     ).toBeNull();
   });
 
-  it("leaves alone settings saved before the field existed", () => {
+  it("leaves alone another language in settings saved before the field existed", () => {
     const old = normalizeAppSettings({ ...DEFAULT_APP_SETTINGS, locale: "en" });
     expect(old.voiceGuideLanguage).toBe("es");
     expect(pendingAutoGuideLanguage(old)).toBeNull();
+  });
+
+  it("starts following in those settings when both languages already match", () => {
+    const old = { voiceGuideLanguageAuto: null };
+    expect(pendingAutoGuideLanguage({ ...old, locale: "es", voiceGuideLanguage: "es" })).toBe("es");
+    expect(pendingAutoGuideLanguage({ ...old, locale: "pt-BR", voiceGuideLanguage: "pt" })).toBe("pt");
+    // English is only the stand-in for Korean here, so it may be a choice.
+    expect(pendingAutoGuideLanguage({ ...old, locale: "ko", voiceGuideLanguage: "en" })).toBeNull();
   });
 });

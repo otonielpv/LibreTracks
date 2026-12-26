@@ -1850,7 +1850,8 @@ export type AppSettings = {
   voiceGuideLanguage: string;
   /** The guide language the app picked by itself, to match the interface. While
    * it equals `voiceGuideLanguage` nobody has chosen another one. Null or
-   * missing in settings from before this field: their language is kept. */
+   * missing in settings from before this field: it starts following only if it
+   * already matches the interface; another language is kept. */
   voiceGuideLanguageAuto?: string | null;
   padEnabled: boolean;
   /** Installed pad folder id currently selected ("" = none). */

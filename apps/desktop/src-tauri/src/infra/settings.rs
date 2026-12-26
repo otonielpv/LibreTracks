@@ -351,7 +351,7 @@ pub struct AppSettings {
     /// The guide language the app picked by itself, to match the interface.
     /// While it equals `voice_guide_language` nobody has chosen another one and
     /// the frontend keeps the two in step. `None` in files from before this
-    /// field: their language is kept as it is.
+    /// field: the frontend fills it in only if both languages already match.
     #[serde(default)]
     pub voice_guide_language_auto: Option<String>,
     /// Loops de batería (plan drum-loops): `follow` sigue el click de la
