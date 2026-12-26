@@ -20,7 +20,7 @@ import {
   resolveRegionShortcut,
 } from "../helpers";
 import type { ShortcutActionId } from "../keyboard/actions";
-import { eventToBinding } from "../keyboard/keybinding";
+import { eventToBinding, legacyNonLatinBinding } from "../keyboard/keybinding";
 import { useShortcutRunnerStore } from "../keyboard/shortcutRunnerStore";
 import { VIDEO_SHORTCUT_HANDLERS } from "../video/videoLive";
 import { numberKeySongId } from "../keyboard/numberKeySong";
@@ -534,7 +534,12 @@ export function useTimelineKeyboardShortcuts({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      const binding = eventToBinding(event);
+      const legacy = legacyNonLatinBinding(event);
+      const binding =
+        legacy !== null &&
+        (bindingToAction.has(legacy) || setlistBindingToAction.has(legacy))
+          ? legacy
+          : eventToBinding(event);
       if (binding === null) {
         return;
       }
