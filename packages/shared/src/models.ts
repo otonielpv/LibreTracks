@@ -1805,6 +1805,9 @@ export type AppSettings = {
   midiControllerOutput: string | null;
   /** Controller strips drive only the active song's tracks (midi-controllers). */
   midiStripsFollowSong: boolean;
+  /** MIDI "jump to marker N" counts the sections of the song under the
+   * playhead, as the number keys do, instead of the whole session's. */
+  midiMarkerJumpsFollowSong: boolean;
   /** What a motorless fader does when it is not where its target is. */
   midiTakeoverMode: MidiTakeoverMode;
   suppressMissingMidiDeviceWarning: boolean;
@@ -2035,6 +2038,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   selectedMidiOutputDevice: null,
   midiControllerOutput: null,
   midiStripsFollowSong: true,
+  midiMarkerJumpsFollowSong: false,
   midiTakeoverMode: "valueScaling",
   suppressMissingMidiDeviceWarning: false,
   midiNetworkSession: false,
@@ -2356,6 +2360,7 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     selectedMidiOutputDevice,
     midiControllerOutput,
     midiStripsFollowSong: settings.midiStripsFollowSong !== false,
+    midiMarkerJumpsFollowSong: Boolean(settings.midiMarkerJumpsFollowSong),
     midiTakeoverMode: (MIDI_TAKEOVER_MODES as readonly string[]).includes(
       settings.midiTakeoverMode as string,
     )

@@ -429,6 +429,7 @@ function buildInitialState(): DesktopApiMockState {
       selectedMidiOutputDevice: null,
       midiControllerOutput: null,
       midiStripsFollowSong: true,
+      midiMarkerJumpsFollowSong: false,
       midiTakeoverMode: "valueScaling",
       suppressMissingMidiDeviceWarning: false,
       midiNetworkSession: false,

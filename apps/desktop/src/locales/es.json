@@ -2438,6 +2438,8 @@
       "outputDeviceNone": "Sin salida",
       "stripsFollowSong": "Las tiras siguen a la canción activa",
       "stripsFollowSongHint": "Los 8 faders del controlador mueven solo las pistas de la canción que suena y vuelven al primer banco al cambiar de canción.",
+      "markerJumpsFollowSong": "Saltos a marcas dentro de la canción actual",
+      "markerJumpsFollowSongHint": "«Saltar a marca 1» va a la primera sección de la canción que suena, como las teclas numéricas. Desactivado, las marcas se cuentan en toda la sesión.",
       "takeoverMode": "Modo de recogida",
       "takeoverModes": {
         "none": "Ninguno",

@@ -51,7 +51,7 @@ import type {
   PerformanceBindings,
 } from "../songs/songViewBindings";
 import "./LivePerformanceView.css";
-import { markerCategory } from "../markerKinds";
+import { useMarkerJumpIndexes } from "../midi/markerJumpIndexes";
 import { useNumberKeySong } from "../keyboard/numberKeySong";
 import { MidiMappable } from "../midi/MidiMappable";
 import { SceneButtons } from "../scenes/SceneButtons";
@@ -201,18 +201,6 @@ function LivePerformanceViewComponent({
     () => buildLiveMarkerGroups(song.sectionMarkers),
     [song.sectionMarkers],
   );
-  // MIDI Map mode: jump_marker_N counts the session's section markers in
-  // time order, as the Rust dispatch does; cues are not jump targets.
-  const markerJumpIndex = useMemo(
-    () =>
-      new Map(
-        [...song.sectionMarkers]
-          .filter((marker) => markerCategory(marker) === "section")
-          .sort((left, right) => left.startSeconds - right.startSeconds)
-          .map((marker, index) => [marker.id, index + 1]),
-      ),
-    [song.sectionMarkers],
-  );
   const sortedRegions = useMemo(
     () => [...song.regions].sort((left, right) => left.startSeconds - right.startSeconds),
     [song.regions],
@@ -272,6 +260,8 @@ function LivePerformanceViewComponent({
     sortedRegions[0] ??
     null;
   useNumberKeySong(selectedRegion?.id ?? null);
+  // MIDI Map mode: the jump_marker_N of each section.
+  const markerJumpIndex = useMarkerJumpIndexes(song, selectedRegion);
   const groups = useMemo(
     () => liveMarkerGroupsForRegion(allGroups, selectedRegion),
     [allGroups, selectedRegion],

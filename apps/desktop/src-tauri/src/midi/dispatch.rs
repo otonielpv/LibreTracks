@@ -13,6 +13,7 @@
 use std::sync::atomic::Ordering;
 
 use libretracks_audio::PlaybackState;
+use libretracks_core::{Marker, MarkerCategory, SongRegion};
 use libretracks_core::midi_control::{
     decode_relative, fader, normalized_value, ButtonEvent, ButtonState, ControlMode, MidiBinding,
     MidiTarget, MixControl, MixerTarget, RELATIVE_STEP,
@@ -219,22 +220,13 @@ fn dispatch_midi_action(
             .song()
             .cloned()
             .ok_or_else(|| "no song loaded".to_string())?;
-        // jump_marker_N targets only song sections — dynamic cues (Build, All
-        // In, ...) are not navigation targets. Filter them out before indexing
-        // so the index matches the section-only list the UI exposes.
-        let mut markers = song
-            .section_markers
-            .iter()
-            .filter(|marker| marker.category() == libretracks_core::MarkerCategory::Section)
-            .collect::<Vec<_>>();
-        markers.sort_by(|left, right| {
-            left.start_seconds
-                .partial_cmp(&right.start_seconds)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        let Some(target_marker_id) = markers
-            .get(marker_index.saturating_sub(1))
-            .map(|marker| marker.id.clone())
+        let current_song = settings
+            .midi_marker_jumps_follow_song
+            .then(|| region_under_playhead(&song.regions, session.current_position()))
+            .flatten();
+        let Some(target_marker_id) =
+            nth_section(&song.section_markers, marker_index, current_song)
+                .map(|marker| marker.id.clone())
         else {
             return Ok(());
         };
@@ -608,6 +600,46 @@ fn parse_dynamic_jump_index(action_key: &str, prefix: &str) -> Option<usize> {
         .parse::<usize>()
         .ok()
         .filter(|index| *index > 0)
+}
+
+/// The section `jump_marker_N` stands for: the Nth in time order, of `region`
+/// or of the whole session. Dynamic cues (Build, All In, ...) are not
+/// navigation targets, so they don't count. Mirrors `markerJumpIndexes` in the
+/// frontend (midi/markerJumpIndexes.ts).
+fn nth_section<'a>(
+    markers: &'a [Marker],
+    index: usize,
+    region: Option<&SongRegion>,
+) -> Option<&'a Marker> {
+    let mut sections = markers
+        .iter()
+        .filter(|marker| marker.category() == MarkerCategory::Section)
+        .filter(|marker| {
+            region.is_none_or(|region| {
+                marker.start_seconds >= region.start_seconds
+                    && marker.start_seconds < region.end_seconds
+            })
+        })
+        .collect::<Vec<_>>();
+    sections.sort_by(|left, right| left.start_seconds.total_cmp(&right.start_seconds));
+    sections.get(index.checked_sub(1)?).copied()
+}
+
+/// Mirrors `getSongRegionAtPosition` in the frontend, which the number keys
+/// use: the song under the playhead, or the last one it left behind.
+fn region_under_playhead(regions: &[SongRegion], position_seconds: f64) -> Option<&SongRegion> {
+    regions
+        .iter()
+        .find(|region| {
+            position_seconds >= region.start_seconds && position_seconds < region.end_seconds
+        })
+        .or_else(|| {
+            regions
+                .iter()
+                .rev()
+                .find(|region| position_seconds >= region.end_seconds)
+        })
+        .or_else(|| regions.first())
 }
 
 /// A track's mixer control (paso 03). The value comes from the mix mirror
@@ -1111,10 +1143,44 @@ fn map_cc_to_range(value: u8, min: u32, max: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        continuous_position, map_cc_to_range, next_region_index, next_track_mix,
-        previous_region_index, ControlMode, MidiBinding, MidiMessage, MidiTarget, MixControl,
+        continuous_position, map_cc_to_range, next_region_index, next_track_mix, nth_section,
+        previous_region_index, region_under_playhead, ControlMode, MidiBinding, MidiMessage, MidiTarget, MixControl,
         TrackMix,
     };
+
+    #[test]
+    fn marker_jumps_count_the_session_or_only_the_song_under_the_playhead() {
+        let regions: Vec<libretracks_core::SongRegion> = serde_json::from_str(
+            r#"[{"id":"a","name":"A","startSeconds":0,"endSeconds":60},
+                {"id":"b","name":"B","startSeconds":80,"endSeconds":120}]"#,
+        )
+        .expect("regions");
+        // Out of order on purpose; the build is a cue and never counts.
+        let markers: Vec<libretracks_core::Marker> = serde_json::from_str(
+            r#"[{"id":"b-chorus","name":"","startSeconds":100,"kind":"chorus"},
+                {"id":"a-verse","name":"","startSeconds":0,"kind":"verse"},
+                {"id":"b-build","name":"","startSeconds":80,"kind":"build"},
+                {"id":"a-chorus","name":"","startSeconds":30,"kind":"chorus"},
+                {"id":"b-verse","name":"","startSeconds":85,"kind":"verse"}]"#,
+        )
+        .expect("markers");
+        let id = |index, region| nth_section(&markers, index, region).map(|m| m.id.as_str());
+        let at = |seconds| region_under_playhead(&regions, seconds);
+
+        assert_eq!(id(1, None), Some("a-verse"));
+        assert_eq!(id(3, None), Some("b-verse"));
+
+        assert_eq!(id(1, at(90.0)), Some("b-verse"));
+        assert_eq!(id(2, at(90.0)), Some("b-chorus"));
+        assert_eq!(id(3, at(90.0)), None, "never reaches another song");
+        assert_eq!(id(3, at(10.0)), None);
+        assert_eq!(id(0, None), None);
+
+        // Between songs, the one just left; past the end, the last.
+        assert_eq!(at(70.0).map(|r| r.id.as_str()), Some("a"));
+        assert_eq!(at(500.0).map(|r| r.id.as_str()), Some("b"));
+        assert!(region_under_playhead(&[], 0.0).is_none());
+    }
 
     #[test]
     fn a_cc_at_the_middle_puts_the_band_at_632_hz_and_0_db() {

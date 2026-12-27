@@ -32,7 +32,9 @@ import { useTimelineUIStore } from "../uiStore";
 /** The current bindings, mirrored from the settings (narrow selectors). */
 export const useMidiMappingsStore = create<{
   mappings: Record<string, MidiBinding>;
-}>()(() => ({ mappings: {} }));
+  /** Marker jumps count the current song's sections (Settings › MIDI). */
+  markerJumpsFollowSong: boolean;
+}>()(() => ({ mappings: {}, markerJumpsFollowSong: false }));
 
 export function setMidiMappingsForMappable(mappings: Record<string, MidiBinding>) {
   if (useMidiMappingsStore.getState().mappings !== mappings) {

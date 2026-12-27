@@ -18,7 +18,7 @@ import {
   midiStripOrder,
   useMidiBankStore,
 } from "../midi/midiBankStore";
-import { setMidiMappingsForMappable } from "../midi/MidiMappable";
+import { setMidiMappingsForMappable, useMidiMappingsStore } from "../midi/MidiMappable";
 import { setSong } from "../songStore";
 import { useTransportStore } from "../store";
 
@@ -60,6 +60,7 @@ export function useMidiControllerSync({
     | "padEnabled"
     | "midiControllerOutput"
     | "midiStripsFollowSong"
+    | "midiMarkerJumpsFollowSong"
   >;
 }) {
   // Controller LEDs (paso 06): report the transport whenever it or a
@@ -107,6 +108,10 @@ export function useMidiControllerSync({
   useEffect(() => {
     setMidiMappingsForMappable(midiMappings);
   }, [midiMappings]);
+  const markerJumpsFollowSong = appSettings.midiMarkerJumpsFollowSong;
+  useEffect(() => {
+    useMidiMappingsStore.setState({ markerJumpsFollowSong });
+  }, [markerJumpsFollowSong]);
   const stripsActive = hasStripMappings(midiMappings);
   const followSong = appSettings.midiStripsFollowSong;
   const lastRegionRef = useRef<string | null>(null);

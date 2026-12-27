@@ -67,6 +67,7 @@ export type MidiPlatformPatch = Partial<
     | "keepMidiInBackground"
     | "midiControllerOutput"
     | "midiStripsFollowSong"
+    | "midiMarkerJumpsFollowSong"
     | "midiTakeoverMode"
   >
 >;
@@ -76,6 +77,8 @@ export type MidiPlatformSettings = {
   controllerOutput: string | null;
   /** Strips follow the active song (midi-controllers). */
   stripsFollowSong: boolean;
+  /** Marker jumps count the current song's sections, not the session's. */
+  markerJumpsFollowSong: boolean;
   /** Ableton's "Takeover Mode" for motorless faders. */
   takeoverMode: MidiTakeoverMode;
   networkSession: boolean;
@@ -331,6 +334,21 @@ export function MidiSettingsTab({
           <span className="lt-settings-toggle-copy">
             <span>{t("transport.midi.stripsFollowSong")}</span>
             <small>{t("transport.midi.stripsFollowSongHint")}</small>
+          </span>
+        </label>
+
+        <label className="lt-settings-toggle">
+          <input
+            type="checkbox"
+            checked={platform.markerJumpsFollowSong}
+            disabled={isLoading || isSaving}
+            onChange={(event) =>
+              platform.onChange({ midiMarkerJumpsFollowSong: event.target.checked })
+            }
+          />
+          <span className="lt-settings-toggle-copy">
+            <span>{t("transport.midi.markerJumpsFollowSong")}</span>
+            <small>{t("transport.midi.markerJumpsFollowSongHint")}</small>
           </span>
         </label>
 

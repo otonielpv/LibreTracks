@@ -38,6 +38,7 @@ function renderTab(onChange = vi.fn()) {
     platform: {
       controllerOutput: null,
       stripsFollowSong: true,
+      markerJumpsFollowSong: false,
       takeoverMode: "valueScaling",
       networkSession: false,
       virtualPort: false,
@@ -75,6 +76,14 @@ describe("MidiSettingsTab platform toggles", () => {
     renderTab();
     expect(screen.queryByLabelText(/virtual MIDI port/i)).toBeNull();
     expect(screen.queryByLabelText(/Network MIDI session/i)).toBeNull();
+  });
+
+  it("saves whether marker jumps count only the current song", () => {
+    const onChange = renderTab();
+    const toggle = screen.getByLabelText(/Marker jumps within the current song/i);
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenLastCalledWith({ midiMarkerJumpsFollowSong: true });
   });
 
   it("iOS shows both and saves each one", () => {

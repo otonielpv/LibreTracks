@@ -287,6 +287,7 @@ export function createSettingsHandlers(deps: SettingsHandlerDeps) {
           | "keepMidiInBackground"
           | "midiControllerOutput"
           | "midiStripsFollowSong"
+          | "midiMarkerJumpsFollowSong"
           | "midiTakeoverMode"
         >
       >,

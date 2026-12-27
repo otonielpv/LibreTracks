@@ -6,6 +6,7 @@ import type { SectionMarkerSummary, SongView } from "@libretracks/shared/models"
 
 import { resetFrameGateForTests } from "../frameGate";
 import { useTransportStore } from "../store";
+import { useMidiMappingsStore } from "../midi/MidiMappable";
 import { useTimelineUIStore } from "../uiStore";
 import { INITIAL_SETLIST_STATE, useSetlistStore } from "./setlistStore";
 import { SongMap } from "./SongMap";
@@ -233,6 +234,28 @@ describe("SongMap MIDI learn (paso 19, C2)", () => {
     );
     // Sections only, in time order; the implicit start has no marker.
     expect(targets).toEqual(["action:jump_marker_1", "action:jump_marker_2", "action:jump_marker_3"]);
+  });
+
+  it("starts again at 1 in each song when marker jumps follow the song", () => {
+    useTimelineUIStore.setState({ midiLearnMode: "" });
+    const props = mapProps();
+    const earlier = { ...props.song.sectionMarkers[0], id: "earlier", startSeconds: -5 };
+    const song = { ...props.song, sectionMarkers: [earlier, ...props.song.sectionMarkers] };
+    const targets = () => {
+      const { container, unmount } = render(<SongMap {...props} song={song} />);
+      const found = Array.from(container.querySelectorAll("[data-midi-target]")).map((element) =>
+        element.getAttribute("data-midi-target"),
+      );
+      unmount();
+      return found;
+    };
+    expect(targets()[0]).toBe("action:jump_marker_2");
+    useMidiMappingsStore.setState({ markerJumpsFollowSong: true });
+    try {
+      expect(targets()[0]).toBe("action:jump_marker_1");
+    } finally {
+      useMidiMappingsStore.setState({ markerJumpsFollowSong: false });
+    }
   });
 
   it("a tap in Map mode arms the learn instead of jumping", () => {

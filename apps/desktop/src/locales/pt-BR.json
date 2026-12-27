@@ -2368,6 +2368,8 @@
       "outputDeviceNone": "Sem saída",
       "stripsFollowSong": "Os canais seguem a música ativa",
       "stripsFollowSongHint": "Os 8 faders do controlador comandam só as faixas da música que está tocando e voltam ao primeiro banco quando a música muda.",
+      "markerJumpsFollowSong": "Saltos para marcadores dentro da música atual",
+      "markerJumpsFollowSongHint": "“Saltar para o marcador 1” vai para a primeira seção da música que está tocando, como as teclas numéricas. Desativado, os marcadores são contados na sessão inteira.",
       "takeoverMode": "Modo de takeover",
       "takeoverModes": {
         "none": "Nenhum",

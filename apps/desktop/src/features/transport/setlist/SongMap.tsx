@@ -13,6 +13,7 @@ import { markerCategory, transposeKey, type SongRegionSummary } from "@libretrac
 
 import { isMobileApp } from "../desktopApi";
 import { MidiLearnBadge } from "../midi/MidiMappable";
+import { useMarkerJumpIndexes } from "../midi/markerJumpIndexes";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import { openSongAnalysis } from "../songAnalysis/songAnalysisStore";
 import type {
@@ -28,7 +29,6 @@ import {
   barSecondsAtFor,
   blockIdForMarker,
   buildSongMapBlocks,
-  sectionJumpIndexes,
   type SongMapBlock,
 } from "./songMapModel";
 import { jumpToSongMapBlock } from "./setlistActivation";
@@ -105,7 +105,7 @@ function SongMapComponent({
   // The keyboard cursor (←/→, paso 19); null unless the arrows were used.
   const cursorId = useSetlistStore((state) => (editing ? null : state.sectionCursorId));
   // The MIDI learn index of each section: the same `jump_marker_N` Live maps.
-  const jumpIndexes = useMemo(() => sectionJumpIndexes(song.sectionMarkers), [song.sectionMarkers]);
+  const jumpIndexes = useMarkerJumpIndexes(song, region);
   const pendingBlockId = blockIdForMarker(blocks, pendingMarkerId);
   const loopingBlockId = activeVamp
     ? (blocks.find(

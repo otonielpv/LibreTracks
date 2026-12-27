@@ -2376,6 +2376,8 @@
       "outputDeviceNone": "No output",
       "stripsFollowSong": "Strips follow the active song",
       "stripsFollowSongHint": "The controller's 8 faders drive only the playing song's tracks and go back to the first bank when the song changes.",
+      "markerJumpsFollowSong": "Marker jumps within the current song",
+      "markerJumpsFollowSongHint": "“Jump to marker 1” goes to the first section of the playing song, like the number keys. Off, markers are counted across the whole session.",
       "takeoverMode": "Takeover mode",
       "takeoverModes": {
         "none": "None",

@@ -8,6 +8,7 @@ import {
 
 import { isMobileApp, type RulerMarkerRef, type SongView } from "../desktopApi";
 import { markerCategory } from "../markerKinds";
+import { useMarkerJumpIndexes } from "../midi/markerJumpIndexes";
 import {
   LANE_CUES,
   LANE_SECTIONS,
@@ -192,13 +193,7 @@ export function RulerMarkerHotspots({
     },
   });
 
-  // jump_marker_N counts section markers only, in time order (as dispatch).
-  const sectionJumpIndex = new Map(
-    [...(song?.sectionMarkers ?? [])]
-      .filter((candidate) => markerCategory(candidate) === "section")
-      .sort((left, right) => left.startSeconds - right.startSeconds)
-      .map((candidate, index) => [candidate.id, index + 1]),
-  );
+  const sectionJumpIndex = useMarkerJumpIndexes(song);
 
   return (
     <>
@@ -286,17 +281,9 @@ export function RulerMarkerHotspots({
                 return;
               }
               if (midiLearnMode !== null) {
-                // jump_marker_N indexes only section markers (cues are not
-                // jump targets), so the index must match the section-only,
-                // time-sorted order the jump dispatch uses.
-                const chronologicalMarkers = [...(song?.sectionMarkers ?? [])]
-                  .filter((candidate) => markerCategory(candidate) === "section")
-                  .sort((left, right) => left.startSeconds - right.startSeconds);
-                const markerIndex = chronologicalMarkers.findIndex(
-                  (candidate) => candidate.id === section.id,
-                );
-                if (markerIndex >= 0) {
-                  onMidiLearnTarget(`action:jump_marker_${markerIndex + 1}`);
+                const jumpIndex = sectionJumpIndex.get(section.id);
+                if (jumpIndex !== undefined) {
+                  onMidiLearnTarget(`action:jump_marker_${jumpIndex}`);
                 }
                 return;
               }

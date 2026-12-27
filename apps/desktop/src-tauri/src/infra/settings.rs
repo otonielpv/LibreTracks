@@ -263,6 +263,11 @@ pub struct AppSettings {
     /// keeps it so a save from Rust does not drop it.
     #[serde(default = "default_midi_strips_follow_song")]
     pub midi_strips_follow_song: bool,
+    /// `jump_marker_N` counts the sections of the song under the playhead, as
+    /// the number keys do, instead of the whole session's. Off by default:
+    /// pedals learned before this existed count the session.
+    #[serde(default)]
+    pub midi_marker_jumps_follow_song: bool,
     /// What a motorless fader does when it is not where its target is
     /// (Ableton's "Takeover Mode"). Absent in old settings: value scaling.
     #[serde(default)]
@@ -639,6 +644,7 @@ impl Default for AppSettings {
             selected_midi_output_device: None,
             midi_controller_output: None,
             midi_strips_follow_song: default_midi_strips_follow_song(),
+            midi_marker_jumps_follow_song: false,
             midi_takeover_mode: TakeoverMode::default(),
             suppress_missing_midi_device_warning: false,
             midi_network_session: false,
@@ -1043,6 +1049,17 @@ mod tests {
         let off = AppSettings { crossfade_short_mode: "off".into(), ..AppSettings::default() };
         assert!(on.crossfade_short_enabled());
         assert!(!off.crossfade_short_enabled());
+    }
+
+    #[test]
+    fn midi_marker_jumps_count_the_session_in_legacy_settings_and_round_trip() {
+        let legacy: AppSettings = serde_json::from_str("{}").expect("legacy settings");
+        assert!(!legacy.midi_marker_jumps_follow_song);
+        let on: AppSettings =
+            serde_json::from_str(r#"{"midiMarkerJumpsFollowSong":true}"#).expect("settings");
+        let restored: AppSettings =
+            serde_json::from_str(&serde_json::to_string(&on).unwrap()).unwrap();
+        assert!(restored.midi_marker_jumps_follow_song);
     }
 
     #[test]
