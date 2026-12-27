@@ -613,6 +613,7 @@ export const SHORTCUT_GROUP_ORDER: ShortcutGroup[] = [
   "navigation",
   "video",
   "setlist",
+  "rhythm",
 ];
 
 /** i18n key for a group heading (under `shortcuts.group.*`). */
