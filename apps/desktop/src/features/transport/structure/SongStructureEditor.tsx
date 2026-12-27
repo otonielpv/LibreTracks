@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import "./structure.css";
 
+import { mainKeyName } from "../keyboard/keybinding";
 import type { StructureSectionSummary } from "./types";
 import { useStructureStore, type ArrangementDraft, type DraftBlock } from "./structureStore";
 import {
@@ -85,7 +86,7 @@ export function SongStructureEditor({
   const onListKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
       if (!selectedBlockId) return;
-      const duplicate = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d";
+      const duplicate = (event.ctrlKey || event.metaKey) && mainKeyName(event) === "D";
       const remove = event.key === "Delete" || event.key === "Backspace";
       if (!duplicate && !remove) return;
       // The timeline shortcuts listen on window: without this, Delete would

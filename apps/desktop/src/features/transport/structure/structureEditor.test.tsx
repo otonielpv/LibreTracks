@@ -232,6 +232,25 @@ describe("structure editor — panel", () => {
     window.removeEventListener("keydown", windowKeys);
   });
 
+  it("Ctrl+D on a non-Latin layout duplicates the block, not the clip", async () => {
+    useSongStore.setState({ song: songWith(STRUCTURE) });
+    openStructureEditor("r1");
+    const windowKeys = vi.fn();
+    window.addEventListener("keydown", windowKeys);
+    render(<SongStructurePanel handlers={handlersSpy()} />);
+    const strip = await screen.findByRole("list", { name: en.transport.structure.strip });
+    await act(async () => {
+      useStructureStore.setState({ selectedBlockId: "b2" });
+    });
+
+    await act(async () => {
+      fireEvent.keyDown(strip, { key: "в", code: "KeyD", ctrlKey: true });
+    });
+    expect(sections(useStructureStore.getState().draft!)).toHaveLength(5);
+    expect(windowKeys).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", windowKeys);
+  });
+
   it("Apply saves and applies the working copy in one command", async () => {
     const desktopApi = await import("../desktopApi");
     const save = vi.spyOn(desktopApi, "saveSongArrangement").mockResolvedValue({

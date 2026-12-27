@@ -34,6 +34,37 @@ export function isModifierOnlyEvent(event: KeyboardEvent): boolean {
   return MODIFIER_KEY_NAMES.has(event.key);
 }
 
+type KeyPress = Pick<KeyboardEvent, "key" | "code" | "shiftKey">;
+
+const NON_LATIN_LETTER = /^(?!\p{Script=Latin})\p{L}$/u;
+
+/** Punctuation keys that carry a letter on some non-Latin layouts, with what
+ * a US layout types on them, plain and with Shift. */
+const US_PUNCTUATION: Record<string, readonly [plain: string, shifted: string]> = {
+  Backquote: ["`", "~"],
+  BracketLeft: ["[", "{"],
+  BracketRight: ["]", "}"],
+  Backslash: ["\\", "|"],
+  Semicolon: [";", ":"],
+  Quote: ["'", '"'],
+  Comma: [",", "<"],
+  Period: [".", ">"],
+  Slash: ["/", "?"],
+};
+
+/**
+ * The character a US layout types on this key, when the active layout types a
+ * non-Latin letter there (Cyrillic, Greek, Hebrew...). Null otherwise: Latin
+ * layouts keep going by the character, so AZERTY, QWERTZ or Dvorak don't move.
+ */
+function usCharacterForNonLatinLetter(event: KeyPress): string | null {
+  if (!NON_LATIN_LETTER.test(event.key)) {
+    return null;
+  }
+  const letter = /^Key([A-Z])$/.exec(event.code)?.[1];
+  return letter ?? US_PUNCTUATION[event.code]?.[event.shiftKey ? 1 : 0] ?? null;
+}
+
 /**
  * Canonical name for the "main" (non-modifier) key of an event.
  *
@@ -42,10 +73,12 @@ export function isModifierOnlyEvent(event: KeyboardEvent): boolean {
  * - Single printable characters → upper-cased ("s" → "S", "=" → "="). Upper-
  *   casing makes "S" and Shift+"s" describe the same physical key; the Shift
  *   modifier is tracked separately.
+ * - Non-Latin letters → the US character of the same physical key, so the
+ *   shortcuts work without switching the layout.
  * - Named keys (Arrow*, Home, End, Delete, Backspace, Escape, Tab, Enter, ...)
  *   → used verbatim from event.key.
  */
-function mainKeyName(event: KeyboardEvent): string | null {
+export function mainKeyName(event: KeyPress): string | null {
   if (event.code === "Space") {
     return "Space";
   }
@@ -62,7 +95,7 @@ function mainKeyName(event: KeyboardEvent): string | null {
   // Printable single character: normalise to upper case so the Shift modifier
   // is the only thing that distinguishes e.g. "S" from "s".
   if (key.length === 1) {
-    return key.toUpperCase();
+    return usCharacterForNonLatinLetter(event) ?? key.toUpperCase();
   }
 
   return key;
@@ -74,10 +107,20 @@ function mainKeyName(event: KeyboardEvent): string | null {
  */
 export function eventToBinding(event: KeyboardEvent): string | null {
   const main = mainKeyName(event);
-  if (main === null) {
-    return null;
-  }
+  return main === null ? null : withModifiers(event, main);
+}
 
+/**
+ * The binding a non-Latin letter had before it was named by its key position,
+ * or null for any other key. Only to honour the ones users already assigned.
+ */
+export function legacyNonLatinBinding(event: KeyboardEvent): string | null {
+  return usCharacterForNonLatinLetter(event) === null
+    ? null
+    : withModifiers(event, event.key.toUpperCase());
+}
+
+function withModifiers(event: KeyboardEvent, main: string): string {
   const parts: string[] = [];
   // Cmd (Meta) folds into the primary "Ctrl" modifier — see file header.
   if (event.ctrlKey || event.metaKey) {
