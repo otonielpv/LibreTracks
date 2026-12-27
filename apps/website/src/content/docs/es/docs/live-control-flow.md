@@ -60,8 +60,8 @@ Todos se pueden cambiar en **Configuración › Atajos** (ver
 | <kbd>Espacio</kbd> | Reproducir / pausar |
 | <kbd>Mayús</kbd>+<kbd>Espacio</kbd> | Detener (vuelve al principio) |
 | <kbd>Inicio</kbd> | Ir al inicio |
-| <kbd>0</kbd> … <kbd>9</kbd> | Saltar a la 1.ª … 10.ª marca de la sesión, por orden de tiempo y contando también los avisos (otra vez la misma tecla cancela) |
-| <kbd>Mayús</kbd>+<kbd>0</kbd> … <kbd>9</kbd> | Saltar a la canción nº 1 … 10 |
+| <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Saltar a la 1.ª … 10.ª sección de la canción actual, sin contar los avisos (otra vez la misma tecla cancela) |
+| <kbd>Mayús</kbd>+<kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> | Saltar a la canción nº 1 … 10 |
 | <kbd>Esc</kbd> | Cancelar un salto pendiente o quitar la selección |
 | <kbd>S</kbd> | Cortar los clips seleccionados en el cursor |
 | <kbd>Mayús</kbd>+<kbd>S</kbd> | Partir la canción en el cursor |
