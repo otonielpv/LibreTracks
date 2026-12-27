@@ -33,6 +33,18 @@ describe("resolveBindings", () => {
     const resolved = resolveBindings({ "edit.copy": null });
     expect(resolved["edit.copy"]).toBeNull();
   });
+
+  it("drops a default whose key the user already gave to another action", () => {
+    // Someone with Ctrl+, on the fade before Settings got it as its default.
+    const resolved = resolveBindings({ "transport.fadeOutStop": "Ctrl+," });
+    expect(resolved["view.settings"]).toBeNull();
+    expect(buildBindingIndex(resolved).get("Ctrl+,")).toBe("transport.fadeOutStop");
+  });
+
+  it("keeps a default that a Setlist key may shadow", () => {
+    const resolved = resolveBindings({ "setlist.nextSong": "S" });
+    expect(resolved["edit.splitClip"]).toBe("S");
+  });
 });
 
 describe("buildBindingIndex", () => {

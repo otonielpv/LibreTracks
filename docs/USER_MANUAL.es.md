@@ -18,7 +18,7 @@ Por qué es seguro para directo:
 
 ### Abre `Configuracion`
 
-1. Abre `Configuracion` desde el panel lateral.
+1. Abre `Configuracion` desde el panel lateral, o con `Ctrl+,` (`Cmd+,` en Mac).
 2. En el panel de audio, elige el `Dispositivo de audio` correcto.
 3. Verifica la salida antes del ensayo y antes del show.
 

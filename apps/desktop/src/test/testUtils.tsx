@@ -306,6 +306,7 @@ vi.mock("../features/transport/desktopApi", async (importOriginal) => {
     addAutomationTrack: vi.fn(testDesktopApiMock.addAutomationTrack),
     removeAutomationTrack: vi.fn(testDesktopApiMock.removeAutomationTrack),
     setAutomationTrackPosition: vi.fn(testDesktopApiMock.setAutomationTrackPosition),
+    toggleVamp: vi.fn(testDesktopApiMock.toggleVamp),
     createSectionMarker: vi.fn(testDesktopApiMock.createSectionMarker),
     updateSectionMarker: vi.fn(testDesktopApiMock.updateSectionMarker),
     deleteSectionMarker: vi.fn(testDesktopApiMock.deleteSectionMarker),

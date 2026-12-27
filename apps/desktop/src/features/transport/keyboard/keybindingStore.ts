@@ -70,11 +70,28 @@ function persistOverrides(overrides: BindingOverrides): void {
   }
 }
 
-/** Merge defaults with overrides into the effective action → binding map. */
+/**
+ * Merge defaults with overrides into the effective action → binding map. A key
+ * the user assigned beats a default on the same key: that default is dropped,
+ * so a shortcut added in an update never takes over one already in use.
+ */
 export function resolveBindings(
   overrides: BindingOverrides,
 ): Record<ShortcutActionId, string | null> {
-  return { ...DEFAULTS, ...overrides };
+  const resolved = { ...DEFAULTS, ...overrides };
+  const assigned = Object.entries(overrides) as [ShortcutActionId, string | null][];
+  for (const { id } of SHORTCUT_ACTIONS) {
+    if (
+      !(id in overrides) &&
+      assigned.some(
+        ([ownerId, binding]) =>
+          binding !== null && binding === DEFAULTS[id] && actionsCollide(ownerId, id),
+      )
+    ) {
+      resolved[id] = null;
+    }
+  }
+  return resolved;
 }
 
 /**
