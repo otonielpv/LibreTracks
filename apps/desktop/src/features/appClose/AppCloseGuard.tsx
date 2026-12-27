@@ -11,6 +11,7 @@ import {
   saveProject,
 } from "../transport/desktopApi";
 import { useSongStore } from "../transport/songStore";
+import { useTransportStore } from "../transport/store";
 import { registerAppCloseHandler } from "./appCloseService";
 
 /** Cuanto se queda a la vista "Proyecto guardado" antes de cerrar solo. */
@@ -18,6 +19,7 @@ export const SAVED_NOTICE_MS = 1500;
 
 type Phase =
   | { kind: "idle" }
+  | { kind: "confirm" }
   | { kind: "saving" }
   | { kind: "saved"; path: string | null }
   | { kind: "failed"; error: string };
@@ -25,7 +27,8 @@ type Phase =
 // Cierre de la app, venga de la X de la ventana o de ARCHIVO > Salir: guarda la
 // sesion, ENSEÑA que esta guardada y entonces cierra. En escritorio cerrar sin
 // ver nada deja la duda de si el trabajo se ha perdido; esto la quita. Si el
-// guardado falla no se cierra a ciegas: se pregunta.
+// guardado falla no se cierra a ciegas: se pregunta. Y si esta sonando, se
+// pregunta antes de nada: cerrar corta la musica en pleno directo.
 export function AppCloseGuard() {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -36,17 +39,8 @@ export function AppCloseGuard() {
     void exitApp().catch(() => undefined);
   }, []);
 
-  const requestClose = useCallback(async () => {
-    if (runningRef.current) return;
+  const saveAndClose = useCallback(async () => {
     runningRef.current = true;
-
-    // A network-session guest shows the host's session, which the host saves:
-    // there is nothing of this device's to save on the way out.
-    if (!useSongStore.getState().song || isGuestMirrorMode()) {
-      quit();
-      return;
-    }
-
     setPhase({ kind: "saving" });
     try {
       const snapshot = await saveProject();
@@ -57,7 +51,29 @@ export function AppCloseGuard() {
         error: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [quit]);
+  }, []);
+
+  const requestClose = useCallback(async () => {
+    if (runningRef.current) return;
+
+    // A network-session guest shows the host's session, which the host saves:
+    // there is nothing of this device's to save on the way out.
+    if (!useSongStore.getState().song || isGuestMirrorMode()) {
+      runningRef.current = true;
+      quit();
+      return;
+    }
+
+    if (useTransportStore.getState().playback?.playbackState === "playing") {
+      setPhase({ kind: "confirm" });
+      // The backend lets a second X through without asking, in case the UI is
+      // hung. It is not: drop the request so that X lands here again.
+      void cancelAppClose().catch(() => undefined);
+      return;
+    }
+
+    await saveAndClose();
+  }, [quit, saveAndClose]);
 
   useEffect(() => {
     if (!isTauriApp || isMobileApp) return;
@@ -91,11 +107,24 @@ export function AppCloseGuard() {
     return () => window.cancelAnimationFrame(id);
   }, [phase]);
 
-  const stay = () => {
+  const stay = useCallback(() => {
     runningRef.current = false;
     setPhase({ kind: "idle" });
     void cancelAppClose().catch(() => undefined);
-  };
+  }, []);
+
+  // The global shortcuts listen on the window: Space would pause the music
+  // instead of pressing the button. Caught on the window too, not on the
+  // dialog, because a click on its text or the backdrop takes the focus away.
+  useEffect(() => {
+    if (phase.kind !== "confirm") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.stopPropagation();
+      if (event.key === "Escape") stay();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [phase.kind, stay]);
 
   if (phase.kind === "idle") {
     return null;
@@ -103,7 +132,10 @@ export function AppCloseGuard() {
 
   let title: string;
   let message: string;
-  if (phase.kind === "saving") {
+  if (phase.kind === "confirm") {
+    title = t("appClose.playingTitle");
+    message = t("appClose.playingMessage");
+  } else if (phase.kind === "saving") {
     title = t("appClose.savingTitle");
     message = t("appClose.savingMessage");
   } else if (phase.kind === "saved") {
@@ -119,7 +151,11 @@ export function AppCloseGuard() {
   return (
     <div role="presentation" className="lt-dialog-layer">
       <div
-        role={phase.kind === "failed" ? "alertdialog" : "dialog"}
+        role={
+          phase.kind === "failed" || phase.kind === "confirm"
+            ? "alertdialog"
+            : "dialog"
+        }
         aria-modal="true"
         aria-labelledby="lt-app-close-title"
         aria-describedby="lt-app-close-message"
@@ -144,6 +180,25 @@ export function AppCloseGuard() {
         >
           {message}
         </p>
+        {phase.kind === "confirm" ? (
+          <div className="lt-dialog-actions">
+            <button
+              type="button"
+              className="lt-dialog-button lt-dialog-button--danger"
+              onClick={() => void saveAndClose()}
+            >
+              {t("appClose.stopAndClose")}
+            </button>
+            <button
+              type="button"
+              ref={primaryButtonRef}
+              className="lt-dialog-button lt-dialog-button--primary"
+              onClick={stay}
+            >
+              {t("appClose.keepPlaying")}
+            </button>
+          </div>
+        ) : null}
         {phase.kind === "saved" ? (
           <div className="lt-dialog-actions">
             <button

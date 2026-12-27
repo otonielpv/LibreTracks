@@ -60,8 +60,9 @@ pub fn exit_app(app: AppHandle) {
     app.exit(0);
 }
 
-/// El usuario ha cancelado el cierre (fallo al guardar y eligio quedarse): la
-/// proxima X vuelve a pasar por la interfaz.
+/// El cierre queda en suspenso (fallo al guardar y el usuario eligio quedarse,
+/// o se le esta preguntando porque suena la musica): la proxima X vuelve a
+/// pasar por la interfaz.
 #[tauri::command(async)]
 pub fn cancel_app_close(app: AppHandle) {
     if let Some(state) = app.try_state::<AppCloseState>() {
