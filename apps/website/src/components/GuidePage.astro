@@ -20,6 +20,16 @@ interface RelatedLink {
   label: string;
 }
 
+interface Comparison {
+  heading: string;
+  intro: string;
+  /** Last column is LibreTracks; the table style marks it. */
+  head: string[];
+  rows: string[][];
+  note: string;
+  links: RelatedLink[];
+}
+
 interface Props {
   title: string;
   description: string;
@@ -34,16 +44,19 @@ interface Props {
     height: number;
   };
   sections: Section[];
+  comparison?: Comparison;
+  faq?: { question: string; answer: string }[];
   related: RelatedLink[];
   nextGuide?: RelatedLink;
 }
 
-const { title, description, lang, eyebrow, heading, intro, hero, sections, related, nextGuide } = Astro.props;
+const { title, description, lang, eyebrow, heading, intro, hero, sections, comparison, faq = [], related, nextGuide } = Astro.props;
 const isSpanish = lang === "es";
 const isPortuguese = lang === "pt";
 const prefix = isSpanish ? "/es" : isPortuguese ? "/pt" : "";
 const hubSlug = isSpanish || isPortuguese ? "guias" : "guides";
 const L = (en: string, es: string, pt: string) => (isSpanish ? es : isPortuguese ? pt : en);
+const faqHeading = L("Frequently asked questions", "Preguntas frecuentes", "Perguntas frequentes");
 const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://libretracks.com");
 const guidesUrl = new URL(`${prefix}/${hubSlug}/`, canonical);
 const structuredData = [
@@ -94,6 +107,8 @@ const structuredData = [
       {sections.map((section, index) => (
         <a href={`#step-${index + 1}`}><span>{index + 1}</span>{section.heading.replace(/^\d+\.\s*/, "")}</a>
       ))}
+      {comparison && <a href="#comparison"><span aria-hidden="true">≡</span>{comparison.heading}</a>}
+      {faq.length > 0 && <a href="#faq"><span aria-hidden="true">?</span>{faqHeading}</a>}
     </nav>
 
     <article class="guide-sections">
@@ -123,6 +138,40 @@ const structuredData = [
         </section>
       ))}
     </article>
+
+    {comparison && (
+      <section class="guide-extra" id="comparison">
+        <h2>{comparison.heading}</h2>
+        <p>{comparison.intro}</p>
+        <div class="table-scroll" role="region" tabindex="0" aria-label={comparison.heading}>
+          <table class="compare-table">
+            <thead>
+              <tr>{comparison.head.map((head) => <th scope="col">{head}</th>)}</tr>
+            </thead>
+            <tbody>
+              {comparison.rows.map((row) => <tr>{row.map((cell) => <td>{cell}</td>)}</tr>)}
+            </tbody>
+          </table>
+        </div>
+        <p class="guide-extra-note">{comparison.note}</p>
+        <ul class="guide-extra-links">
+          {comparison.links.map((link) => (
+            <li><a href={link.href}>{link.label}<span aria-hidden="true">→</span></a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {faq.length > 0 && (
+      <section class="guide-extra" id="faq">
+        <h2>{faqHeading}</h2>
+        <div class="faq-list">
+          {faq.map(({ question, answer }) => (
+            <article class="feature-card"><h3>{question}</h3><p>{answer}</p></article>
+          ))}
+        </div>
+      </section>
+    )}
 
     <aside class="guide-actions-panel">
       <div>

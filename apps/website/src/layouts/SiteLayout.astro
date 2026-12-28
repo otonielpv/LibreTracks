@@ -331,6 +331,10 @@ const pageSchemas = structuredData
         </div>
       </footer>
     </div>
+    <script>
+      import { trackDownloadClicks } from "../lib/clickTracking";
+      trackDownloadClicks();
+    </script>
     <script is:inline>
       (() => {
         // <details> opens and closes on its own; this only adds the two things

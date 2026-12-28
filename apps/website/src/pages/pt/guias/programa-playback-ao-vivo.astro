@@ -29,7 +29,7 @@ const sections = [
     heading: "3. Click e guia só para a banda",
     paragraphs: [
       "Uma interface de áudio com quatro saídas basta para separar: 1-2 para a música que vai para a mesa e 3-4 para o click e a guia que vão para os fones in-ear. Com mais saídas você pode mandar cada instrumento para um canal próprio da mesa.",
-      "Se a música não tem click, o LibreTracks gera um a partir do andamento e da fórmula de compasso. A guia falada anuncia cada seção (intro, verso, refrão, ponte) e conta a entrada da banda, em inglês ou espanhol.",
+      "Se a música não tem click, o LibreTracks gera um a partir do andamento e da fórmula de compasso. A guia falada anuncia cada seção (intro, verso, refrão, ponte) e conta a entrada da banda, em português, inglês ou espanhol.",
     ],
     media: { src: "/guide/articles/en/track-route.webp", alt: "Atribuindo a faixa de click a uma saída de hardware no LibreTracks", width: 383, height: 408 },
   },
@@ -60,6 +60,97 @@ const sections = [
     ],
   },
 ];
+
+const comparison = {
+  "heading": "LibreTracks, Playback, Prime e AbleSet comparados",
+  "intro": "Os quatro servem para tocar com playback ao vivo. A escolha depende dos aparelhos que você usa, de precisar ou não de um catálogo de músicas e de já trabalhar com o Ableton Live.",
+  "head": [
+    "",
+    "Playback (MultiTracks)",
+    "Prime",
+    "AbleSet",
+    "LibreTracks"
+  ],
+  "rows": [
+    [
+      "Funciona em",
+      "iPhone, iPad e Mac",
+      "iPhone, iPad e Mac",
+      "Windows e macOS, com o Ableton Live aberto",
+      "Windows, macOS, Linux, Android, iPhone e iPad"
+    ],
+    [
+      "Preço",
+      "Versão Intro grátis; todos os recursos com a assinatura Premium",
+      "Plano Basic grátis; mais recursos com assinatura",
+      "Licença paga, além da licença do Ableton Live",
+      "Grátis, com todos os recursos incluídos"
+    ],
+    [
+      "Catálogo de músicas",
+      "Sim, o da MultiTracks.com",
+      "Sim, o da Loop Community",
+      "Não, usa o seu set do Live",
+      "Não, as faixas são suas"
+    ],
+    [
+      "Click e guia falada",
+      "Incluídos",
+      "Incluídos",
+      "Inclui a guia falada; o click sai do seu set do Live",
+      "Gerados a partir do andamento e dos marcadores da música"
+    ],
+    [
+      "Combina com você se",
+      "Quer músicas licenciadas prontas para tocar em aparelhos Apple",
+      "Compra suas faixas na Loop Community e usa aparelhos Apple",
+      "Já tem o show montado no Ableton Live",
+      "Tem suas próprias faixas e quer usar o aparelho que já possui"
+    ]
+  ],
+  "note": "Dados conferidos no site oficial de cada produto em dezembro de 2026. Planos e plataformas podem mudar.",
+  "links": [
+    {
+      "href": "/pt/alternativa-playback-multitracks/",
+      "label": "vs Playback"
+    },
+    {
+      "href": "/pt/alternativa-prime-worship/",
+      "label": "vs Prime"
+    },
+    {
+      "href": "/pt/alternativa-ableset/",
+      "label": "vs AbleSet"
+    }
+  ]
+};
+
+const faq = [
+  {
+    "question": "Dá para tocar playback sem internet?",
+    "answer": "Sim. Com o LibreTracks instalado e a música no seu aparelho, ela toca sem conexão. Você só precisa de internet para baixar o app e as atualizações, e para sincronizar com a sua própria nuvem."
+  },
+  {
+    "question": "Existe um app de playback grátis para Android?",
+    "answer": "Sim. O LibreTracks está no Google Play para celulares e tablets com Android 7 ou mais recente. Não tem assinatura nem versão paga e abre as mesmas sessões do computador."
+  },
+  {
+    "question": "Qual programa de playback funciona no Windows?",
+    "answer": "O LibreTracks funciona no Windows 10 e 11 sem nenhum outro programa de música. O AbleSet também roda no Windows, mas precisa do Ableton Live. O Playback e o Prime são feitos para iPhone, iPad e Mac."
+  },
+  {
+    "question": "De quantas saídas de áudio eu preciso?",
+    "answer": "Quatro já é um começo confortável: duas para a música e duas para o click e a guia. Com apenas duas, você pode mandar a música por uma e o click pela outra, as duas em mono. Com mais saídas, cada instrumento pode ir para um canal próprio da mesa."
+  },
+  {
+    "question": "O LibreTracks inclui músicas?",
+    "answer": "Não. Ele toca as faixas que você traz. Se você precisa de um catálogo licenciado dentro do app, o Playback ou o Prime combinam mais com você."
+  },
+  {
+    "question": "Preciso do Ableton Live ou de outra DAW?",
+    "answer": "Não. O LibreTracks é um player completo. Se você já tem um projeto no Ableton Live ou no Reaper, pode importar o arquivo .als ou .rpp como ponto de partida."
+  }
+];
 ---
 
 <GuidePage
@@ -71,6 +162,8 @@ const sections = [
   intro="Tudo o que você precisa para tocar com playback na igreja, no show ou no ensaio: como preparar, como mandar o click só para a banda e como se mover pela música ao vivo, com um programa grátis e sem assinatura."
   hero={{ src: "/guide/articles/en/compact-view.webp", alt: "Um repertório de playback na Visão Compacta do LibreTracks", width: 1600, height: 940 }}
   sections={sections}
+  comparison={comparison}
+  faq={faq}
   related={[
     { href: "/pt/download/", label: "Baixar o LibreTracks grátis" },
     { href: "/pt/guias/multitracks-gratis/", label: "Onde conseguir multitracks grátis" },

@@ -31,7 +31,7 @@ const sections = [
     heading: "3. Click and guide for the band only",
     paragraphs: [
       "An audio interface with four outputs is enough to split them: 1-2 for the music going to the desk and 3-4 for click and guide going to the in-ears. With more outputs you can send each instrument to its own desk channel.",
-      "If the song has no click, LibreTracks generates one from the tempo and time signature. The voice guide announces each section (intro, verse, chorus, bridge) and counts the band in, in English or Spanish.",
+      "If the song has no click, LibreTracks generates one from the tempo and time signature. The voice guide announces each section (intro, verse, chorus, bridge) and counts the band in, in English, Spanish or Portuguese.",
     ],
     media: { src: "/guide/articles/en/track-route.webp", alt: "Assigning the click track to a hardware output in LibreTracks", width: 383, height: 408 },
   },
@@ -62,6 +62,97 @@ const sections = [
     ],
   },
 ];
+
+const comparison = {
+  "heading": "LibreTracks, Playback, Prime and AbleSet compared",
+  "intro": "All four play backing tracks live. The choice depends on the devices you use, whether you need a song catalogue and whether you already work in Ableton Live.",
+  "head": [
+    "",
+    "Playback",
+    "Prime",
+    "AbleSet",
+    "LibreTracks"
+  ],
+  "rows": [
+    [
+      "Runs on",
+      "iPhone, iPad and Mac",
+      "iPhone, iPad and Mac",
+      "Windows and macOS, with Ableton Live open",
+      "Windows, macOS, Linux, Android, iPhone and iPad"
+    ],
+    [
+      "Price",
+      "Free Intro version; every feature with the Premium subscription",
+      "Free Basic plan; more features with a subscription",
+      "A paid licence, on top of Ableton Live",
+      "Free, with every feature included"
+    ],
+    [
+      "Song catalogue",
+      "Yes, from MultiTracks.com",
+      "Yes, from Loop Community",
+      "No, it uses your Live set",
+      "No, you bring your own stems"
+    ],
+    [
+      "Click and spoken guide",
+      "Included",
+      "Included",
+      "Spoken cues included; the click comes from your Live set",
+      "Both generated from the song's tempo and markers"
+    ],
+    [
+      "A good fit if",
+      "You want licensed songs ready to play on Apple devices",
+      "You buy your tracks from Loop Community and use Apple devices",
+      "Your show is already built in Ableton Live",
+      "You have your own stems and want to use the device you already own"
+    ]
+  ],
+  "note": "Checked on each product's official website in December 2026. Plans and platforms can change.",
+  "links": [
+    {
+      "href": "/playback-multitracks-alternative/",
+      "label": "vs Playback"
+    },
+    {
+      "href": "/prime-worship-alternative/",
+      "label": "vs Prime"
+    },
+    {
+      "href": "/ableset-alternative/",
+      "label": "vs AbleSet"
+    }
+  ]
+};
+
+const faq = [
+  {
+    "question": "Can I play backing tracks without internet?",
+    "answer": "Yes. Once LibreTracks is installed and the song is on your device, it plays with no connection. You only need internet to download the app and its updates, and to sync with your own cloud storage."
+  },
+  {
+    "question": "Is there a free backing track app for Android?",
+    "answer": "Yes. LibreTracks is on Google Play for phones and tablets with Android 7 or newer. It has no subscription and no paid version, and it opens the same sessions as the computer."
+  },
+  {
+    "question": "Which backing track software works on Windows?",
+    "answer": "LibreTracks runs on Windows 10 and 11 without any other music software. AbleSet also works on Windows, but it needs Ableton Live. Playback and Prime are made for iPhone, iPad and Mac."
+  },
+  {
+    "question": "How many audio outputs do I need?",
+    "answer": "Four is a comfortable start: two for the music and two for the click and guide. With only two outputs you can send the music to one and the click to the other, both in mono. More outputs let you give each instrument its own channel on the desk."
+  },
+  {
+    "question": "Does LibreTracks include songs?",
+    "answer": "No. It plays the tracks you bring. If you need a licensed catalogue inside the app, Playback or Prime will suit you better."
+  },
+  {
+    "question": "Do I need Ableton Live or another DAW?",
+    "answer": "No. LibreTracks is a complete player. If you already have a project in Ableton Live or Reaper, you can import the .als or .rpp file as a starting point."
+  }
+];
 ---
 
 <GuidePage
@@ -73,6 +164,8 @@ const sections = [
   intro="Everything you need to play with backing tracks at church, at a gig or in rehearsal: how to prepare them, how to send the click only to the band and how to move around the song live, with free software and no subscription."
   hero={{ src: "/guide/articles/en/compact-view.webp", alt: "A backing track set in LibreTracks Compact View", width: 1600, height: 940 }}
   sections={sections}
+  comparison={comparison}
+  faq={faq}
   related={[
     { href: "/download/", label: "Download LibreTracks free" },
     { href: "/guides/free-multitracks/", label: "Where to get free multitracks" },

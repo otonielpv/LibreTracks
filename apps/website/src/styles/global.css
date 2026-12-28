@@ -2725,6 +2725,98 @@ button.analytics-ranked-row:hover span,
   font-weight: 800;
 }
 
+/* Comparison and FAQ blocks that follow the numbered steps. */
+.guide-extra {
+  margin-top: 3rem;
+  scroll-margin-top: 1rem;
+}
+
+.guide-extra h2 {
+  margin: 0 0 1rem;
+  color: var(--lt-heading);
+  font-size: clamp(1.45rem, 1.05rem + 1.3vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.guide-extra > p {
+  max-width: 70ch;
+  color: color-mix(in srgb, var(--lt-text) 76%, transparent);
+  line-height: 1.7;
+}
+
+.guide-extra > .table-scroll {
+  margin-top: 1.25rem;
+}
+
+.guide-extra > .guide-extra-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+}
+
+.guide-extra-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-extra-links a {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--lt-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.guide-extra-links a:hover {
+  text-decoration: underline;
+}
+
+/* Five columns: narrower cells so more than one product fits on a phone. */
+@media (max-width: 720px) {
+  .guide-extra .compare-table th,
+  .guide-extra .compare-table td {
+    min-width: 9rem;
+  }
+
+  .guide-extra .compare-table th:first-child,
+  .guide-extra .compare-table td:first-child {
+    min-width: 6.5rem;
+  }
+}
+
+.analytics-site-clicks {
+  margin-top: 1rem;
+}
+
+.analytics-site-clicks .table-scroll {
+  margin-top: 0.75rem;
+}
+
+.analytics-site-clicks table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.analytics-site-clicks th,
+.analytics-site-clicks td {
+  padding: 0.55rem 0.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-site-clicks th:first-child,
+.analytics-site-clicks td:first-child {
+  text-align: left;
+}
+
 .guide-actions-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 1fr);

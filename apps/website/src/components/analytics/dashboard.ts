@@ -27,6 +27,7 @@ import {
   toggleFilter,
   FILTER_KEYS,
 } from "./filters";
+import { siteClicksCard } from "./siteClicks";
 import { createTokenPanel, type TokenPanel } from "./tokens";
 import type { AnalyticsMetric } from "./copy";
 
@@ -1153,6 +1154,7 @@ async function load(token: string): Promise<void> {
     persistRange(selection);
     syncRangeUi();
     render(data);
+    content?.append(siteClicksCard({ copy, numbers, token, from: data.from, to: data.to }));
     renderStatus(data);
   } catch (error) {
     const key = error instanceof Error ? error.message : "unavailable";

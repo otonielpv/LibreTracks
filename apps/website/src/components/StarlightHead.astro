@@ -18,6 +18,9 @@ const xDefault = new URL(englishPath, Astro.site ?? "https://libretracks.com");
 {path !== "/404" && <link rel="alternate" hreflang="x-default" href={xDefault.href} />}
 
 <script>
+  import { trackDownloadClicks } from "../lib/clickTracking";
+  trackDownloadClicks();
+
   // Click-to-zoom for docs screenshots: the column is ~900px and the
   // annotated captures are taken at 2x, so the detail is there to see.
   document.addEventListener("click", (event) => {
