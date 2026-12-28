@@ -604,6 +604,106 @@ describe("release video (desktop scenes)", function () {
       await done();
     }
 
+    // This computer's projection target is not part of the story: hide its alert.
+    await runInPage(() => {
+      const style = document.createElement("style");
+      style.textContent = "[class*=lyrics-status], [class*=lyrics-pill] { display: none !important; }";
+      document.head.append(style);
+    });
+
+    // 09 — Tempo ramps: the tempo lane, two points, and the ramp between them.
+    if (!skipped.includes("09-rampas")) {
+      const song = await firstSong();
+      const header = ".lt-track-header.is-tempo";
+      if (!(await rectOf(header))) {
+        const plain = await rectOf(plainHeader);
+        if (!plain) throw new Error("09: no track header");
+        await browser
+          .action("pointer", { id: "rv-mouse", parameters: { pointerType: "mouse" } })
+          .move({ x: Math.round(plain.x + plain.w * 0.4), y: Math.round(plain.y + plain.h / 2) })
+          .down({ button: 2 })
+          .up({ button: 2 })
+          .perform();
+        await browser.pause(600);
+        await (await $(await tagByText(menuItem, L("Añadir pista de tempo"), "rv-add-tempo"))).click();
+        await browser.pause(1200);
+      }
+      // A close look at the middle of the song: two points a few bars apart.
+      const from = song.startSeconds + 60;
+      const until = from + 16;
+      const zoom = 1300 / (36 * 18);
+      await setTimelineView({ zoomLevel: zoom, cameraX: Math.max(0, (from - 8) * zoom * 18) });
+      await runInPage((sel: string) => document.querySelector(sel)?.scrollIntoView({ block: "center" }), header);
+      await browser.pause(800);
+      const overlay = async () => {
+        const box = await rectOf(".lt-track-lane.is-tempo .lt-tempo-lane-overlay, .lt-tempo-lane-overlay");
+        if (!box) throw new Error("09: no tempo lane");
+        return box;
+      };
+      const { rec, done } = scene("09-rampas");
+      const at = async (seconds: number, fy: number) => {
+        const lane = await overlay();
+        const cam = await AppPage.timelineView();
+        return { x: lane.x + seconds * cam.zoomLevel * 18 - cam.cameraX, y: lane.y + lane.h * fy };
+      };
+      await rec.hold(1.2);
+      await doubleClickAt(rec, await at(from, 0.5));
+      await rec.hold(0.8);
+      await doubleClickAt(rec, await at(until, 0.22));
+      await rec.hold(1);
+      const points = (await AppPage.songView())!.tempoMarkers
+        .filter((m) => m.startSeconds > song.startSeconds + 5)
+        .sort((x, y) => x.startSeconds - y.startSeconds);
+      console.log(`[release-video] 09: points ${JSON.stringify(points)}`);
+      const mid = await at((from + until) / 2, 0.8);
+      await rec.rightClick(mid);
+      await rec.hold(0.8);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-rampas-menu.png"));
+      await clickText(rec, menuItem, L("Rampa hasta el siguiente punto"), 1200);
+      await rec.hold(3.5);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-rampas.png"));
+      await done();
+    }
+
+    // 10 — Languages: Settings › General › More languages, and the list of the
+    // languages «Analyze song» understands. Nothing is downloaded or saved.
+    if (!skipped.includes("10-idiomas")) {
+      const { rec, done } = scene("10-idiomas");
+      await runInPage(() => {
+        const b = Array.from(document.querySelectorAll("button")).find((x) => /configur/i.test((x.getAttribute("aria-label") ?? "") + (x.textContent ?? "")) && x.closest("nav, aside, [class*=sidebar]"));
+        (b as HTMLElement | undefined)?.click();
+      });
+      await browser.pause(1200);
+      await runInPage((label: string) => {
+        // The tab's text also carries its icon's name ("Generalchevron_right").
+        const t = Array.from(document.querySelectorAll(".lt-modal-backdrop button, [role=tab]")).find((x) => (x.textContent ?? "").trim().startsWith(label));
+        (t as HTMLElement | undefined)?.click();
+      }, L("General"));
+      await browser.pause(800);
+      const show = await tagByText(".lt-settings-field button", L("Ver idiomas"), "rv-langs").catch(() => "");
+      if (show) {
+        await runInPage((sel: string) => document.querySelector(sel)?.scrollIntoView({ block: "center" }), show);
+        await rec.hold(1);
+        await rec.click(show, 1000);
+        await browser.waitUntil(async () => (await rectOf(".lt-language-packs li")) !== null, { timeout: 30_000, timeoutMsg: "10: the language list did not load" });
+      }
+      await runInPage(() => document.querySelector(".lt-language-packs")?.scrollIntoView({ block: "center" }));
+      await rec.hold(1.5);
+      const first = await tagByText(".lt-language-packs button", L("Descargar"), "rv-download").catch(() => "");
+      if (first) await rec.moveTo(first, 900);
+      await rec.hold(2.5);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-idiomas.png"));
+      await AppPage.resetShell();
+      await fitSong();
+      await rightClickSong(rec);
+      await clickText(rec, menuItem, L("Analizar canción"), 1500);
+      await rec.hold(3);
+      await browser.saveScreenshot(path.join(tutorialDir, "explore-analizar.png"));
+      await done();
+      await browser.keys(["Escape"]);
+      await AppPage.resetShell();
+    }
+
     // 08 — AI assistant (MCP): Settings › «Asistente IA», turn it on, show how to connect and the activity log.
     // The token is a secret: every text node and input in the page that looks like one is masked while recording.
     if (!skipped.includes("08-mcp")) {

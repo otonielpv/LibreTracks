@@ -505,22 +505,37 @@ export function registerSessionTimelineEditFlows(fixture: SessionFixture) {
     expect(after?.endSeconds ?? -1).toBeCloseTo(region.endSeconds, 3);
   });
 
-  it("refuses to move a region left so it would overlap the preceding one", async () => {
+  it("crossfades a region dropped over the preceding one, as a single undo", async () => {
     const song = await songView();
     const regionA = song?.regions.find((r) => r.id === regionAId);
     const regionB = song?.regions.find((r) => r.id === regionBId);
     if (!regionA || !regionB) {
-      throw new Error("Both disposable regions must exist for the no-cross case");
+      throw new Error("Both disposable regions must exist for the overlap case");
     }
-    // Region B sits after region A. Try to slide B left far enough to overlap
-    // A — the backend bounces it (no symmetric push-left).
-    const overlappingDelta = -(regionB.startSeconds - regionA.startSeconds + 1);
-    await expect(
-      AppPage.moveSongRegion(regionBId, overlappingDelta),
-    ).rejects.toThrow();
-    // B's bounds unchanged.
-    const afterB = (await songView())?.regions.find((r) => r.id === regionBId);
-    expect(afterB?.startSeconds ?? -1).toBeCloseTo(regionB.startSeconds, 2);
+    // Dropping B 1 s inside A joins them with a crossfade that long.
+    await AppPage.moveSongRegion(
+      regionBId,
+      regionA.endSeconds - 1 - regionB.startSeconds,
+    );
+    await browser.waitUntil(
+      async () => {
+        const s = await songView();
+        const a = s?.regions.find((r) => r.id === regionAId);
+        const b = s?.regions.find((r) => r.id === regionBId);
+        return !!a && !!b && Math.abs(a.endSeconds - b.startSeconds - 1) < 0.05;
+      },
+      { timeout: 30_000, timeoutMsg: "Dropping B over A did not crossfade them" },
+    );
+    await AppPage.undoAction();
+    await browser.waitUntil(
+      async () => {
+        const b = (await songView())?.regions.find((r) => r.id === regionBId);
+        return Math.abs((b?.startSeconds ?? -1) - regionB.startSeconds) < 0.05;
+      },
+      { timeout: 30_000, timeoutMsg: "One undo did not take B back" },
+    );
+    const afterA = (await songView())?.regions.find((r) => r.id === regionAId);
+    expect(afterA?.endSeconds ?? -1).toBeCloseTo(regionA.endSeconds, 2);
   });
 
   it("cascade-pushes the following region when a region is moved right into it", async () => {
