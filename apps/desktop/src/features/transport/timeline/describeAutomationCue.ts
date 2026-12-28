@@ -92,6 +92,14 @@ export function describeAutomationCue(
           action.enabled ? "transport.automation.cueEqOn" : "transport.automation.cueEqOff",
           { name: trackName(action.trackId) },
         );
+      case "setSongVolume":
+        return t("transport.automation.cueSongVolume", {
+          volume: formatGainDb(action.volume),
+          ramp:
+            (action.rampSeconds ?? 0) > 0
+              ? t("transport.automation.cueEqRamp", { seconds: (action.rampSeconds ?? 0).toFixed(1) })
+              : "",
+        });
       case "applyScene":
         return t("transport.automation.cueScene", {
           name: sceneName(action.sceneId),

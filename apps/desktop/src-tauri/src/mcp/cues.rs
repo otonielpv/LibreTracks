@@ -5,7 +5,7 @@
 //! undo step. A reference that does not match anything is reported and
 //! nothing is placed (cue-library D5): the assistant decides what to do.
 
-use libretracks_core::automation::{AutomationTransition, AutomationTransitionMode, SceneMode};
+use libretracks_core::automation::{AutomationAction, AutomationTransition, AutomationTransitionMode, SceneMode};
 use libretracks_core::cue_library::{
     CueBody, CueItem, MarkerRef, MidiDestination, MusicalTime, PortableAction, PortableJumpTarget,
     PortableMidiEvent, PortableMidiKind, SceneRef, TrackRef,
@@ -209,6 +209,17 @@ fn action(song: &Song, region: &SongRegion, raw: &Value, index: usize) -> Result
                 ramp_seconds: in_range(raw, "rampSeconds", 0.0, 60.0)?,
             }
         }
+        Some("songVolume") => {
+            let Some(db) = in_range(raw, "volumeDb", -120.0, 10.0)? else {
+                return fail(format!("actions[{index}]: a songVolume action needs 'volumeDb' (up to +10)"));
+            };
+            PortableAction::Plain {
+                action: AutomationAction::SetSongVolume {
+                    volume: db_to_gain(db).min(MAX_TRACK_GAIN),
+                    ramp_seconds: in_range(raw, "rampSeconds", 0.0, 60.0)?,
+                },
+            }
+        }
         Some("eqEnabled") => PortableAction::SetTrackEqEnabled {
             track: track_ref(song, region, raw)?,
             enabled: flag("enabled").unwrap_or(true),
@@ -220,7 +231,7 @@ fn action(song: &Song, region: &SongRegion, raw: &Value, index: usize) -> Result
         },
         _ => {
             return fail(format!(
-                "actions[{index}].type must be jump, mute, solo, mix, eqEnabled or scene"
+                "actions[{index}].type must be jump, mute, solo, mix, songVolume, eqEnabled or scene"
             ))
         }
     })
@@ -571,6 +582,13 @@ mod tests {
             assert!(midi_item(&bad).is_err(), "{bad}");
         }
         assert!(automation_item(&song, region, &json!({"name": "x", "actions": [{"type": "mix", "track": "Guitarra", "volumeDb": 12}]})).is_err());
+        assert!(automation_item(&song, region, &json!({"name": "x", "actions": [{"type": "songVolume"}]})).is_err());
+        let item = automation_item(&song, region, &json!({"name": "x", "actions": [
+            {"type": "songVolume", "volumeDb": 0, "rampSeconds": 2}]})).unwrap();
+        let CueBody::Automation { actions, .. } = &item.body else { panic!("automation") };
+        assert_eq!(actions[0], PortableAction::Plain {
+            action: AutomationAction::SetSongVolume { volume: 1.0, ramp_seconds: Some(2.0) },
+        });
         assert!(automation_item(&song, region, &json!({"name": "x", "actions": [{"type": "jump"}]})).is_err());
         assert!(automation_item(&song, region, &json!({"name": "x", "actions": [{"type": "teleport"}]})).is_err());
         assert!(positions(&song, region, &json!({})).is_err());

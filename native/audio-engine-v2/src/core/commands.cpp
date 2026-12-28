@@ -391,6 +391,14 @@ EngineCommand command_from_json(const std::string& raw) {
         CmdSetRegionMasterGain cmd;
         cmd.region_id = j.at("region_id").get<Id>();
         cmd.master_gain = j.value("master_gain", 1.0f);
+        cmd.ramp_seconds = j.value("ramp_seconds", 0.0);
+        return cmd;
+    }
+
+    if (type == "SetClipsGain") {
+        CmdSetClipsGain cmd;
+        cmd.clip_ids = j.at("clip_ids").get<std::vector<Id>>();
+        cmd.gain = j.value("gain", 1.0f);
         return cmd;
     }
 

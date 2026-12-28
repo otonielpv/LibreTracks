@@ -2715,6 +2715,12 @@ export async function updateClipFades(
   });
 }
 
+/** Volumen de varios clips (ganancia lineal, 1 = 0 dB) en un solo paso de
+ * deshacer. Se multiplica con el de la pista. */
+export async function updateClipGain(clipIds: string[], gain: number): Promise<TransportSnapshot> {
+  return invokeCommand<TransportSnapshot>("update_clip_gain", { clipIds, gain });
+}
+
 export async function duplicateClip(
   clipId: string,
   timelineStartSeconds: number,
@@ -2959,6 +2965,12 @@ export async function setSongRegionTempo(
     regionId,
     bpm,
   });
+}
+
+/** Clip volume while its fader moves: heard at once, nothing is saved. Call
+ * `updateClipGain` on release to keep it (one undo step). */
+export async function updateLiveClipGain(clipIds: string[], gain: number): Promise<void> {
+  return invokeCommand<void>("update_live_clip_gain", { clipIds, gain });
 }
 
 /**

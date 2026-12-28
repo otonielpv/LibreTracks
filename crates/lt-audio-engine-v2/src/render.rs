@@ -162,6 +162,10 @@ pub struct RenderAutomation {
     /// Gain over every track (jump fades). Not over click, guide or pad.
     #[serde(default)]
     pub master_gain: Vec<RenderKey>,
+    /// The song's own volume as its cues move it. Part of the mix, so a
+    /// render without the mixer (raw stems) ignores it.
+    #[serde(default)]
+    pub song_gain: Vec<RenderKey>,
     #[serde(default)]
     pub metronome: Vec<RenderMetronomeChange>,
     #[serde(default)]

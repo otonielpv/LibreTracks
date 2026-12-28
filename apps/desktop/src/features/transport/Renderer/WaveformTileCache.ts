@@ -348,6 +348,8 @@ export function tileNamespace(request: TileRequest) {
     // El modo de canal cambia qué se pinta: sin él, cambiar a Solo derecho
     // seguiría mostrando el tile estéreo cacheado.
     request.clip.channelMode ?? "stereo",
+    // Igual con el volumen del clip: la onda se dibuja como suena.
+    String(request.clip.gain ?? 1),
   ].join(":");
 }
 
@@ -455,6 +457,7 @@ function renderWaveformTile(
       tileStartPixel,
       tileHeight * 0.25,
       tileHeight * 0.2,
+      request.clip.gain ?? 1,
     );
     drawChannelPeaks(
       context,
@@ -468,6 +471,7 @@ function renderWaveformTile(
       tileStartPixel,
       tileHeight * 0.75,
       tileHeight * 0.2,
+      request.clip.gain ?? 1,
     );
     return;
   }
@@ -484,6 +488,7 @@ function renderWaveformTile(
     tileStartPixel,
     tileHeight * 0.5,
     tileHeight * 0.42,
+    request.clip.gain ?? 1,
   );
 }
 
@@ -499,6 +504,7 @@ function drawChannelPeaks(
   tileStartPixel: number,
   centerY: number,
   amplitudeY: number,
+  gain: number,
 ) {
   const bucketBoundaryX = (index: number) =>
     ((index - clipStartIndex) / clipSampleCount) * clipPixelWidth -
@@ -511,7 +517,7 @@ function drawChannelPeaks(
   // sólo cambia en su frontera temporal real.
   context.beginPath();
   for (let index = startIndex; index < endIndex; index += 1) {
-    const y = centerY - clamp(maxPeaks[index], -1, 1) * amplitudeY;
+    const y = centerY - clamp(maxPeaks[index] * gain, -1, 1) * amplitudeY;
     if (index === startIndex) {
       context.moveTo(bucketBoundaryX(index), y);
     }
@@ -519,13 +525,13 @@ function drawChannelPeaks(
     context.lineTo(right, y);
     if (index + 1 < endIndex) {
       const nextY =
-        centerY - clamp(maxPeaks[index + 1], -1, 1) * amplitudeY;
+        centerY - clamp(maxPeaks[index + 1] * gain, -1, 1) * amplitudeY;
       context.lineTo(right, nextY);
     }
   }
 
   for (let index = endIndex - 1; index >= startIndex; index -= 1) {
-    const y = centerY - clamp(minPeaks[index], -1, 1) * amplitudeY;
+    const y = centerY - clamp(minPeaks[index] * gain, -1, 1) * amplitudeY;
     if (index === endIndex - 1) {
       context.lineTo(bucketBoundaryX(index + 1), y);
     }
@@ -533,7 +539,7 @@ function drawChannelPeaks(
     context.lineTo(left, y);
     if (index > startIndex) {
       const previousY =
-        centerY - clamp(minPeaks[index - 1], -1, 1) * amplitudeY;
+        centerY - clamp(minPeaks[index - 1] * gain, -1, 1) * amplitudeY;
       context.lineTo(left, previousY);
     }
   }
@@ -649,6 +655,7 @@ function drawSketchChannel(
   columns: SketchColumns,
   centerY: number,
   amplitude: number,
+  gain: number,
 ) {
   const { firstX, columnPx, left, right, indexAt, windowFirst, windowLast } = columns;
   const tops: number[] = [];
@@ -660,8 +667,8 @@ function drawSketchChannel(
     if (xb <= xa) continue;
     const from = clamp(indexAt(x), windowFirst, windowLast);
     const to = clamp(indexAt(x + columnPx), windowFirst, windowLast);
-    tops.push(centerY - aggregatePeak(maxPeaks, from, to, true) * amplitude);
-    bottoms.push(centerY - aggregatePeak(minPeaks, from, to, false) * amplitude);
+    tops.push(centerY - clamp(aggregatePeak(maxPeaks, from, to, true) * gain, -1, 1) * amplitude);
+    bottoms.push(centerY - clamp(aggregatePeak(minPeaks, from, to, false) * gain, -1, 1) * amplitude);
     edges.push(xa, xb);
   }
   if (tops.length === 0) return;
@@ -794,6 +801,7 @@ export function drawWaveformSketch(
       columns,
       rect.top + rect.height * 0.25,
       rect.height * 0.2,
+      clip.gain ?? 1,
     );
     drawSketchChannel(
       context,
@@ -802,6 +810,7 @@ export function drawWaveformSketch(
       columns,
       rect.top + rect.height * 0.75,
       rect.height * 0.2,
+      clip.gain ?? 1,
     );
   } else {
     drawSketchChannel(
@@ -811,6 +820,7 @@ export function drawWaveformSketch(
       columns,
       rect.top + rect.height * 0.5,
       rect.height * 0.42,
+      clip.gain ?? 1,
     );
   }
   context.restore();

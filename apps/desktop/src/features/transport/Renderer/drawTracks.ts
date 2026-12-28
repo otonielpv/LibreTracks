@@ -1,6 +1,8 @@
 import { accentRgba, themedHex, themedHexColor, themedRgb, themedRgba } from "../../../shared/theme";
 import type { SongView, VideoAssetSummary, WaveformSummaryDto } from "../desktopApi";
 import { getPendingClipLabel, type TimelineClipSummary, type TimelineTrackSummary } from "../library/pendingAudioImports";
+import { drawClipVolumeBadge } from "../clipVolume/clipVolume";
+import { clipGainDraft, clipWithGainDraft } from "../clipVolume/clipVolumeStore";
 import { clipDisplayName } from "../helpers";
 import { drawClipFades } from "../clipFades/drawClipFades";
 import {
@@ -982,7 +984,10 @@ export function drawTrackClipsLayer(
     const trackClips = snapshot.clipsByTrack[track.id] ?? [];
     // Clips de audio visibles de ESTA pista: la X sale solo entre clips de la misma.
     const trackCrossfadeSpans: ScreenSpan[] = [];
-    for (const storedClip of trackClips) {
+    for (const savedClip of trackClips) {
+      // El volumen que le está dando su fader. Antes del recorte, que compara
+      // por identidad para saber si hay un borde en movimiento.
+      const storedClip = clipWithGainDraft(savedClip);
       // Un borde que se está arrastrando (clipTrim): el clip ya recortado.
       const clip = clipWithTrimPreview(storedClip);
       const previewStartSeconds = snapshot.clipPreviewSecondsRef.current[clip.id] ?? clip.timelineStartSeconds;
@@ -1127,8 +1132,10 @@ export function drawTrackClipsLayer(
           const sourceSecondsPerViewSecond =
             (clip.sourceWindowDurationSeconds ?? clip.durationSeconds) /
             Math.max(Number.EPSILON, clip.durationSeconds);
+          // Con el fader de volumen del clip en movimiento también: la onda
+          // cambia en cada paso y no compensa rasterizar tiles que no se reusan.
           if (
-            directWaveforms &&
+            (directWaveforms || clipGainDraft(clip.id) !== null) &&
             snapshot.zoomLevel / sourceSecondsPerViewSecond <=
               waveformDetailThresholdPixelsPerSecond(waveform)
           ) {
@@ -1334,6 +1341,13 @@ export function drawTrackClipsLayer(
         context.fillText(clipDisplayName(clip), clippedLeft + 12, clipTop + 13);
         context.restore();
       }
+
+      drawClipVolumeBadge(context, clip, {
+        left: clippedLeft,
+        width: visibleWidth,
+        top: clipTop,
+        height: clipHeight,
+      });
 
       // Lo último: el asa del fade de entrada cae en la esquina del nombre.
       if (!clip.isPending) {

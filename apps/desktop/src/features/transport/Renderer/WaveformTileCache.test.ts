@@ -151,6 +151,8 @@ describe("WaveformTileCache", () => {
   it("keeps the namespace stable while a waveform is still being analysed", () => {
     const clip = buildClip();
     const complete = namespaceOf(clip, buildWaveform());
+    // El volumen del clip cambia lo que se pinta.
+    expect(namespaceOf({ ...clip, gain: 0.5 }, buildWaveform())).not.toBe(complete);
 
     expect(namespaceOf(clip, buildWaveform({ analyzedSeconds: 2 }))).toBe(
       complete,

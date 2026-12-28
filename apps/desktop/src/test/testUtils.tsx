@@ -56,6 +56,7 @@ import { resetApplyCuesStore } from "../features/transport/cues/applyCuesStore";
 import { resetCueImportStore } from "../features/transport/cues/cueImportStore";
 import { useCollectFilesStore } from "../features/transport/collectFiles/collectFilesStore";
 import { useMixSceneEditorStore } from "../features/transport/panels/mixScenes/mixSceneEditorStore";
+import { useClipVolumeStore } from "../features/transport/clipVolume/clipVolumeStore";
 import { useTrackEqStore } from "../features/transport/eq/trackEqStore";
 import { useRenderStore } from "../features/transport/render/renderStore";
 import { useReferenceExportStore } from "../features/transport/reference/referenceExportStore";
@@ -283,6 +284,7 @@ vi.mock("../features/transport/desktopApi", async (importOriginal) => {
     deleteClip: vi.fn(testDesktopApiMock.deleteClip),
     updateClipWindow: vi.fn(testDesktopApiMock.updateClipWindow),
     updateClipFades: vi.fn(testDesktopApiMock.updateClipFades),
+    updateClipGain: vi.fn(testDesktopApiMock.updateClipGain),
     duplicateClip: vi.fn(testDesktopApiMock.duplicateClip),
     splitClip: vi.fn(testDesktopApiMock.splitClip),
     createSongRegion: vi.fn(testDesktopApiMock.createSongRegion),
@@ -294,6 +296,7 @@ vi.mock("../features/transport/desktopApi", async (importOriginal) => {
     deleteSongArrangement: vi.fn(testDesktopApiMock.deleteSongArrangement),
     resetArrangementBlock: vi.fn(testDesktopApiMock.resetArrangementBlock),
     discardSongStructure: vi.fn(testDesktopApiMock.discardSongStructure),
+    updateLiveClipGain: vi.fn(testDesktopApiMock.updateLiveClipGain),
     updateLiveRegionMasterGain: vi.fn(testDesktopApiMock.updateLiveRegionMasterGain),
     updateSongRegionMasterGain: vi.fn(testDesktopApiMock.updateSongRegionMasterGain),
     deleteSongRegion: vi.fn(testDesktopApiMock.deleteSongRegion),
@@ -430,6 +433,7 @@ beforeEach(async () => {
   });
   resetTestDesktopApiMock();
   useMeterStore.setState(INITIAL_METER_STATE);
+  useClipVolumeStore.setState({ clipIds: [], draft: null });
   useGeneralFollowStore.setState({ focus: 1 });
   useChartStyleStore.setState({ style: DEFAULT_CHART_STYLE });
   useChartSourceStore.setState({ ...INITIAL_CHART_SOURCE_STATE });

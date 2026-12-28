@@ -104,3 +104,41 @@ TEST_CASE("no fades and unity gain report unity so the mixer can skip the multip
     const auto faded = session_with({region(0, 1000, 10, 0)});
     CHECK_FALSE(fill_region_envelope(faded, 0, kRegionEnvelopeChunk, gains.data()));
 }
+
+TEST_CASE("a live song volume change walks to its target without steps") {
+    auto r = region(0, 100000, 0, 0, 1.0f);
+    start_gain_ramp(r.master_gain, r.gain_ramp, 0.5f, 10000, 1000);
+    const auto session = session_with({r});
+    const auto gains = envelope(session, 9900, 1300);
+    CHECK(gains[0] == doctest::Approx(1.0f));
+    CHECK(gains[600] == doctest::Approx(0.75f));
+    CHECK(gains[1100] == doctest::Approx(0.5f));
+    for (std::size_t i = 1; i < gains.size(); ++i)
+        REQUIRE(std::abs(gains[i] - gains[i - 1]) <= 0.5f / 1000.0f + 1e-6f);
+    // Jumped far back: the change is done, it does not play again.
+    auto far = region(0, 400000, 0, 0, 1.0f);
+    start_gain_ramp(far.master_gain, far.gain_ramp, 0.5f, 300000, 1000);
+    CHECK(region_master_gain_at(far, 1000) == doctest::Approx(0.5f));
+}
+
+TEST_CASE("a new song volume change starts from where the running one is") {
+    auto r = region(0, 100000, 0, 0, 1.0f);
+    start_gain_ramp(r.master_gain, r.gain_ramp, 0.0f, 10000, 1000);
+    start_gain_ramp(r.master_gain, r.gain_ramp, 1.0f, 10500, 1000);
+    CHECK(region_master_gain_at(r, 10500) == doctest::Approx(0.5f));
+    CHECK(region_master_gain_at(r, 11000) == doctest::Approx(0.75f));
+    CHECK(region_master_gain_at(r, 12000) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("an edit during a song volume change keeps it running") {
+    auto r = region(0, 100000, 0, 0, 1.0f);
+    start_gain_ramp(r.master_gain, r.gain_ramp, 0.0f, 10000, 1000);
+    const auto previous = session_with({r});
+    auto rebuilt = region(0, 100000, 0, 0, 0.0f);
+    keep_region_gain_ramp(rebuilt, previous);
+    CHECK(region_master_gain_at(rebuilt, 10500) == doctest::Approx(0.5f));
+    // A different volume is a new order: it wins at once.
+    auto other = region(0, 100000, 0, 0, 0.8f);
+    keep_region_gain_ramp(other, previous);
+    CHECK(region_master_gain_at(other, 10500) == doctest::Approx(0.8f));
+}

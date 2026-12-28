@@ -1168,6 +1168,34 @@ impl DesktopSession {
         Ok(self.snapshot())
     }
 
+    /// Set the volume (linear gain, 1.0 = 0 dB) of several clips as one undo
+    /// step. It multiplies the track's own volume.
+    pub fn update_clip_gain(
+        &mut self,
+        clip_ids: &[String],
+        gain: f64,
+        audio: &AudioController,
+    ) -> Result<TransportSnapshot, DesktopError> {
+        check_clip_gain(gain)?;
+        let mut song = self
+            .engine
+            .song()
+            .cloned()
+            .ok_or(DesktopError::NoSongLoaded)?;
+        for clip_id in clip_ids {
+            song.clips
+                .iter_mut()
+                .find(|clip| &clip.id == clip_id)
+                .ok_or_else(|| DesktopError::ClipNotFound(clip_id.clone()))?
+                .gain = gain;
+        }
+
+        self.persist_song_update(song, audio, AudioChangeImpact::MixerOnly, true)?;
+        audio.update_live_clip_gain(clip_ids, gain as f32)?;
+
+        Ok(self.snapshot())
+    }
+
     /// Set the fade in and/or fade out of several clips as one undo step.
     /// `None` leaves that value as it is; a length of `Some(0.0)` removes the
     /// fade. Each fade is clamped to its clip, so a long fade on a short clip
@@ -1521,6 +1549,19 @@ pub(super) fn new_track(
         guide: None,
         song_region_id: None,
     }
+}
+
+/// Loudest clip volume, +20 dB: quiet parts of a multitrack need more than
+/// the track fader's +10 dB.
+const MAX_CLIP_GAIN: f64 = 10.0;
+
+pub(crate) fn check_clip_gain(gain: f64) -> Result<(), DesktopError> {
+    if !gain.is_finite() || !(0.0..=MAX_CLIP_GAIN).contains(&gain) {
+        return Err(DesktopError::AudioCommand(
+            "clip volume must be between silence and +20 dB".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// The fade curves `update_clip_fades` sets; `None` leaves that one as it is.

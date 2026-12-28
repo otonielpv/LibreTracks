@@ -49,6 +49,15 @@ const ramp = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const round = (values: Float32Array) => Array.from(values, (value) => Math.round(value * 100) / 100);
 
 describe("buildSongOverviewPeaks", () => {
+  it("draws a clip turned down lower, and notices the change", () => {
+    const flat = summary("a", new Array(10).fill(0.8));
+    const region = { startSeconds: 0, endSeconds: 10 };
+    const quiet = clip("a", { gain: 0.5 });
+    const peaks = buildSongOverviewPeaks([quiet], { a: flat }, region, 10, 0.8);
+    expect(round(peaks)).toEqual(new Array(10).fill(0.5));
+    expect(songOverviewClipsKey([quiet], region)).not.toBe(songOverviewClipsKey([clip("a")], region));
+  });
+
   it("one clip covering the song, one bucket per second", () => {
     const peaks = buildSongOverviewPeaks([clip("a")], { a: summary("a", ramp) }, { startSeconds: 0, endSeconds: 10 }, 10);
     expect(round(peaks)).toEqual(ramp);
@@ -121,10 +130,10 @@ describe("buildSongOverviewPeaks", () => {
 });
 
 describe("overview keys", () => {
-  it("change with placement and with an arriving summary, not with gain", () => {
+  it("change with placement and with an arriving summary", () => {
     const region = { startSeconds: 0, endSeconds: 10 };
     const base = songOverviewClipsKey([clip("a")], region);
-    expect(songOverviewClipsKey([clip("a", { gain: 0.2 })], region)).toBe(base);
+    expect(songOverviewClipsKey([clip("a")], region)).toBe(base);
     expect(songOverviewClipsKey([clip("a", { timelineStartSeconds: 1 })], region)).not.toBe(base);
 
     const before = songOverviewSummariesKey([clip("a")], {});

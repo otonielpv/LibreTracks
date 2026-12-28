@@ -5,7 +5,7 @@ import type { SongView, TransportSnapshot } from "@libretracks/shared/models";
 
 import { useSongStore } from "../songStore";
 import { useTransportStore } from "../store";
-import { mergeTrackMix, useAutomationMixSync } from "./useAutomationMixSync";
+import { mergeSongVolumes, mergeTrackMix, useAutomationMixSync } from "./useAutomationMixSync";
 
 const getSongViewMock = vi.fn<() => Promise<SongView | null>>();
 
@@ -24,6 +24,7 @@ function song(muted: boolean, extra: Partial<SongView> = {}): SongView {
       { id: "drums", name: "Drums", muted, solo: false, volume: 1, pan: 0 },
       { id: "bass", name: "Bass", muted: false, solo: false, volume: 1, pan: 0 },
     ],
+    regions: [],
     clips: [],
     waveforms: [{ waveformKey: "kept" }],
     ...extra,
@@ -80,5 +81,17 @@ describe("useAutomationMixSync", () => {
     renderHook(() => useAutomationMixSync());
     useTransportStore.setState({ playback: { ...snapshot(0), positionSeconds: 5 } });
     expect(getSongViewMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("mergeSongVolumes", () => {
+  const view = (gain: number) =>
+    ({ regions: [{ id: "r1", name: "A", master: { gain, fadeInSeconds: 2 } }], tracks: [] }) as unknown as SongView;
+
+  it("takes a song volume moved by a cue and keeps the rest of its master", () => {
+    const current = view(1);
+    const next = mergeSongVolumes(current, view(0.4));
+    expect(next?.regions[0].master).toEqual({ gain: 0.4, fadeInSeconds: 2 });
+    expect(mergeSongVolumes(current, view(1))).toBe(current);
   });
 });

@@ -284,6 +284,14 @@ struct CmdSetRegionWarp {
 struct CmdSetRegionMasterGain {
     Id    region_id;
     float master_gain = 1.0f;
+    double ramp_seconds = 0.0;   // 0 = at once (the engine still declicks)
+};
+
+// Volume of some clips while their fader moves: same session, new gain, with a
+// short ramp so the steps of the drag are not heard.
+struct CmdSetClipsGain {
+    std::vector<Id> clip_ids;
+    float           gain = 1.0f;
 };
 
 struct CmdSetSongRegions {
@@ -542,7 +550,7 @@ using EngineCommand = std::variant<
     CmdSetLoopPattern, CmdSetLoopTransport, CmdSetLoopRow, CmdSetLoopAllRows,
     CmdSetLoopConfig, CmdSetRegionLoops, CmdSetOneShotBank, CmdSetOneShotConfig,
     CmdSetTrackMeterMode,
-    CmdSetSongTranspose, CmdSetRegionTranspose, CmdSetRegionWarp, CmdSetRegionMasterGain, CmdSetSongRegions,
+    CmdSetSongTranspose, CmdSetRegionTranspose, CmdSetRegionWarp, CmdSetRegionMasterGain, CmdSetClipsGain, CmdSetSongRegions,
     CmdSetSongClips, CmdSetSongMarkers, CmdSetSongTiming, CmdSetSongTimelineWindow,
     CmdUpsertSongTracks, CmdPrepareSources,
     CmdSetOutputDevice, CmdSetSampleRate, CmdSetBufferSize, CmdSetLowLatency,

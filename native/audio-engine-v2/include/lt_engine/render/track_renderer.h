@@ -131,6 +131,7 @@ private:
         Frame  source_frame;     // source frame the first scratch[0] sample maps to
         int    frames_to_read;   // valid frames after block_offset
         float  effective_gain;   // pre-multiplied gain (track * clip)
+        bool   clip_gain_moving = false; // clip volume changing: effective_gain is the track's alone
         // Plan crossfade (paso 05): línea de tiempo del primer fotograma de
         // scratch (timeline_frame + block_offset) y la canción activa, para
         // aplicar la ganancia del dueño dentro de una ventana.

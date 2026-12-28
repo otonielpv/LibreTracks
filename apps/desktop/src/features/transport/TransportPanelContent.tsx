@@ -360,6 +360,7 @@ import {
   type LibraryDragDropDeps,
 } from "./library/libraryDragDrop";
 import { createColorHandlers } from "./colors/colorHandlers";
+import { ClipVolumePanel } from "./clipVolume/ClipVolumePanel";
 import { TrackEqEditorHost } from "./eq/TrackEqEditorHost";
 import { useClipFadeDrag } from "./clipFades/useClipFadeDrag";
 import {
@@ -7816,6 +7817,8 @@ export function TransportPanelContent() {
               onDelete={mixSceneHandlers.remove}
               onReorder={mixSceneHandlers.reorder}
             />
+
+            <ClipVolumePanel runAction={runAction} applyPlaybackSnapshot={applyPlaybackSnapshot} />
 
             <TrackEqEditorHost
               runAction={runAction}

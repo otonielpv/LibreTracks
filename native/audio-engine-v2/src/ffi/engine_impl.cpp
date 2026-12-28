@@ -5,6 +5,8 @@
 #include <lt_engine/core/events.h>
 #include <lt_engine/debug/logging.h>
 #include <lt_engine/render/pitch_resolution.h>
+#include <lt_engine/render/gain_ramp.h>
+#include <lt_engine/render/region_envelope.h>
 #include <lt_engine/render/track_renderer.h>
 #include <lt_engine/scheduler/jump_scheduler.h>
 #include <lt_engine/sources/io_throttle.h>
@@ -52,6 +54,17 @@ using json = nlohmann::json;
 
 namespace {
 
+// Shortest walk of a live volume change: long enough not to click, short
+// enough that a fader still feels immediate.
+constexpr double kGainDeclickSeconds = 0.02;
+
+/// Where a live volume change starts and how many frames it takes. Stopped,
+/// there is nothing to declick: the frame does not move and the ramp would
+/// play on the next start.
+std::pair<Frame, Frame> live_gain_ramp(const ClockPosition& pos, double seconds, int sample_rate) {
+    if (pos.state != TransportState::Playing) return {pos.frame, 0};
+    return {pos.frame, static_cast<Frame>(std::max(seconds, kGainDeclickSeconds) * sample_rate)};
+}
 constexpr float kMaxMetronomeVolume = kMaxAuxGain;
 
 #if defined(_WIN32)
@@ -3430,12 +3443,39 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                 for (auto& song : next_session->songs) {
                     for (auto& region : song.regions) {
                         if (region.id != c.region_id) continue;
-                        region.master_gain = c.master_gain;
+                        const auto [now, ramp_frames] = live_gain_ramp(
+                            clock_ ? clock_->position() : ClockPosition{},
+                            c.ramp_seconds, next_session->sample_rate);
+                        start_gain_ramp(region.master_gain, region.gain_ramp,
+                                        c.master_gain, now, ramp_frames);
                         changed = true;
                         break;
                     }
                     if (changed) break;
                 }
+                if (changed) {
+                    std::atomic_store(&session_, std::shared_ptr<const Session>(next_session));
+                    (void)session_generation_.fetch_add(1, std::memory_order_relaxed);
+                    if (mixer_) mixer_->swap_session_atomic(next_session);
+                }
+            }
+            return Result<void>::ok();
+        }
+        else if constexpr (std::is_same_v<T, CmdSetClipsGain>) {
+            if (session_) {
+                auto next_session = std::make_shared<Session>(*session_);
+                const std::unordered_set<Id> ids(c.clip_ids.begin(), c.clip_ids.end());
+                const auto [now, ramp_frames] = live_gain_ramp(
+                    clock_ ? clock_->position() : ClockPosition{}, 0.0,
+                    next_session->sample_rate);
+                bool changed = false;
+                for (auto& song : next_session->songs)
+                    for (auto& track : song.tracks)
+                        for (auto& clip : track.clips) {
+                            if (ids.count(clip.id) == 0) continue;
+                            start_gain_ramp(clip.gain, clip.gain_ramp, c.gain, now, ramp_frames);
+                            changed = true;
+                        }
                 if (changed) {
                     std::atomic_store(&session_, std::shared_ptr<const Session>(next_session));
                     (void)session_generation_.fetch_add(1, std::memory_order_relaxed);
@@ -3471,6 +3511,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         region.crossfade_in_frames = update.crossfade_in_frames;
                         region.crossfade_curve = update.crossfade_curve;
                         region.crossfade_crossing = update.crossfade_crossing;
+                        keep_region_gain_ramp(region, *session_);
                         song.regions.push_back(std::move(region));
                     }
                     changed = true;
@@ -3762,6 +3803,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         region.crossfade_in_frames = update.crossfade_in_frames;
                         region.crossfade_curve = update.crossfade_curve;
                         region.crossfade_crossing = update.crossfade_crossing;
+                        keep_region_gain_ramp(region, *session_);
                         song.regions.push_back(std::move(region));
                     }
 
@@ -3943,6 +3985,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                     region.crossfade_in_frames = update.crossfade_in_frames;
                     region.crossfade_curve = update.crossfade_curve;
                     region.crossfade_crossing = update.crossfade_crossing;
+                    keep_region_gain_ramp(region, *session_);
                     song.regions.push_back(std::move(region));
                 }
 

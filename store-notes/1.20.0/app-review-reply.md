@@ -1,4 +1,4 @@
-# Respuesta a App Review (1.20.0, build 231)
+# Respuesta a App Review (1.20.0, rechazo de la build 231)
 
 Enviar solo cuando la build nueva esté subida y el vídeo grabado. Rellenar los `[...]`.
 
@@ -12,7 +12,7 @@ Thank you for the detailed review. We have uploaded a new build, [BUILD NUMBER],
 
 **Guideline 4, sign-in in the default browser.** Signing in to Google Drive, OneDrive, Dropbox and Planning Center now happens inside the app, in Apple's ASWebAuthenticationSession sheet, which shows the page address. LibreTracks has no accounts of its own: there is no registration. These optional sign-ins only connect the user's existing account with that service, and each one can be disconnected at any time inside the app.
 
-**Guideline 2.1, demo video.** The video, filmed on a physical [iPhone/iPad MODEL], is here: [VIDEO LINK]. It shows this build pairing with a [PEDAL OR CONTROLLER MODEL] over Bluetooth and the whole workflow with it. The link is also in the App Review Information section.
+**Guideline 2.1, demo video.** As you confirmed, a simple video of the app running on a device is enough. It is filmed on a physical [iPhone/iPad MODEL] with this build, and it is here: [VIDEO LINK]. The link is also in the App Review Information section.
 
 External hardware is optional. LibreTracks is a multitrack player for musicians, and every feature can be used from the screen. It has no dedicated accessory: it works with any standard MIDI pedal or controller.
 
@@ -21,16 +21,12 @@ Otoniel
 
 ## Guion del vídeo
 
-Una sola toma, con otro móvil o cámara. Se tienen que ver a la vez el iPhone o iPad y la pedalera. Usar la build nueva (TestFlight). Olvidar antes la pedalera en LibreTracks y en los ajustes de Bluetooth, para que se vea el emparejamiento desde cero.
+Apple confirmó (2026-12-28) que basta un vídeo sencillo de la app en un dispositivo, sin MIDI ni accesorios. Usar la build nueva (TestFlight), en un iPhone o iPad físico.
 
-1. La pedalera apagada junto al iPhone. Encenderla.
-2. Abrir LibreTracks desde la pantalla de inicio. Enseñar la versión si está a mano.
-3. Ajustes > MIDI > Buscar dispositivos Bluetooth. Aceptar el permiso.
-4. Tocar la pedalera en la lista, esperar a que ponga que está conectada y cerrar.
-5. Elegirla como dispositivo de entrada MIDI.
-6. Con MIDI Learn, asignar un pedal a reproducir/parar y otro a la sección siguiente.
-7. Abrir una canción y manejarla solo con el pie: arrancar, saltar de sección y parar.
-8. Apagar la pedalera y arrancar la canción desde la pantalla, para que se vea que es opcional.
+1. Abrir LibreTracks desde la pantalla de inicio.
+2. Abrir una canción y reproducirla.
+3. Mover un par de volúmenes, silenciar una pista y saltar de sección.
+4. Parar.
 
 Subirlo con un enlace que se abra sin iniciar sesión y probarlo en una ventana privada.
 

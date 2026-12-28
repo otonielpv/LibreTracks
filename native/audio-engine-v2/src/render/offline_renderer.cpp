@@ -626,6 +626,8 @@ std::pair<float, float> automated_gain_pan(const Song& song, const Track& track,
     }
     if (muted) gain = 0.0f;
     gain *= linear_at(ai.automation->master_gain, t, 1.0f);
+    if (apply_mixer)
+        gain *= linear_at(ai.automation->song_gain, t, 1.0f);
     return {gain, pan};
 }
 
@@ -1727,6 +1729,7 @@ Result<OfflineRenderRequest> offline_render_request_from_json(const std::string&
                     automation.tracks.push_back(std::move(track));
                 }
             automation.master_gain = keys_from(a, "master_gain");
+            automation.song_gain = keys_from(a, "song_gain");
             if (a.contains("metronome"))
                 for (const auto& jm : a["metronome"]) {
                     OfflineMetronomeChange change;

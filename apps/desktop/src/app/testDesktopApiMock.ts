@@ -2077,6 +2077,14 @@ export const testDesktopApiMock = {
     });
     return clone(buildSnapshot());
   },
+  updateClipGain: async (clipIds: string[], gain: number) => {
+    const ids = new Set(clipIds);
+    replaceSong({
+      ...state.song,
+      clips: state.song.clips.map((clip) => (ids.has(clip.id) ? { ...clip, gain } : clip)),
+    });
+    return clone(buildSnapshot());
+  },
   updateClipFades: async (
     clipIds: string[],
     fadeInSeconds: number | null,
@@ -2284,6 +2292,7 @@ export const testDesktopApiMock = {
     });
     return clone(buildSnapshot());
   },
+  updateLiveClipGain: async (_clipIds: string[], _gain: number) => {},
   updateLiveRegionMasterGain: async (
     _regionId: string,
     _masterGain: number,

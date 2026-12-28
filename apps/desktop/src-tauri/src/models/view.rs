@@ -261,6 +261,11 @@ pub enum AutomationActionSummary {
         track_id: String,
         solo: bool,
     },
+    SetSongVolume {
+        volume: f64,
+        #[serde(rename = "rampSeconds", skip_serializing_if = "Option::is_none")]
+        ramp_seconds: Option<f64>,
+    },
     SetTrackMix {
         #[serde(rename = "trackId")]
         track_id: String,
@@ -1113,6 +1118,13 @@ pub(crate) fn automation_action_to_summary(
                 enabled: *enabled,
             }
         }
+        AutomationAction::SetSongVolume {
+            volume,
+            ramp_seconds,
+        } => AutomationActionSummary::SetSongVolume {
+            volume: *volume,
+            ramp_seconds: *ramp_seconds,
+        },
         AutomationAction::ApplyScene {
             scene_id,
             ramp_seconds,

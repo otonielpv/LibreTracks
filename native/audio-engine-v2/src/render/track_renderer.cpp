@@ -304,7 +304,11 @@ bool TrackRenderer::prepare_clip_block(const Clip&          clip,
     out_block.block_offset  = block_offset;
     out_block.source_frame  = source_frame;
     out_block.frames_to_read = frames_to_read;
-    out_block.effective_gain = track_gain * clip.gain;
+    // A clip volume on the move is applied sample by sample in
+    // finalise_clip_block; the block carries only the track's.
+    out_block.clip_gain_moving = gain_ramp_active(
+        clip.gain_ramp, timeline_frame + block_offset, frames_to_read);
+    out_block.effective_gain = out_block.clip_gain_moving ? track_gain : track_gain * clip.gain;
     return true;
 }
 
@@ -642,6 +646,15 @@ void TrackRenderer::finalise_clip_block(const ClipBlock& cb,
                 scratch_l_[static_cast<std::size_t>(f)] *= g;
                 scratch_r_[static_cast<std::size_t>(f)] *= g;
             }
+        }
+    }
+
+    if (cb.clip_gain_moving) {
+        const Frame at = clip.timeline_start_frame + (cb.source_frame - clip.source_start_frame);
+        for (int f = 0; f < read; ++f) {
+            const float g = ramped_gain(clip.gain, clip.gain_ramp, at + f);
+            scratch_l_[static_cast<std::size_t>(f)] *= g;
+            scratch_r_[static_cast<std::size_t>(f)] *= g;
         }
     }
 

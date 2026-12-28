@@ -762,9 +762,31 @@ impl DesktopSession {
     }
 
     /// Apply a single non-jump job action immediately (mute/solo/mix/scene).
+    #[cfg(test)]
     pub(super) fn apply_automation_action(
         &mut self,
         action: &AutomationAction,
+        audio: &AudioController,
+    ) -> Result<(), DesktopError> {
+        self.apply_automation_action_at(action, None, audio)
+    }
+
+    /// Where a cue sits, which is what says the song its song volume moves:
+    /// with a lead it fires while the previous song is still playing.
+    pub(super) fn automation_cue_anchor(&self, cue_id: &str) -> Option<f64> {
+        self.automation
+            .cues
+            .iter()
+            .find(|cue| cue.id == cue_id)
+            .map(|cue| cue.at_seconds)
+    }
+
+    /// Apply a single non-jump action of the cue at `anchor_seconds` (`None` =
+    /// the playhead).
+    pub(super) fn apply_automation_action_at(
+        &mut self,
+        action: &AutomationAction,
+        anchor_seconds: Option<f64>,
         audio: &AudioController,
     ) -> Result<(), DesktopError> {
         match action {
@@ -837,6 +859,13 @@ impl DesktopSession {
                     };
                     self.apply_track_eq_from_automation(track_id, next, 0.0, audio)?;
                 }
+            }
+            AutomationAction::SetSongVolume {
+                volume,
+                ramp_seconds,
+            } => {
+                let anchor = anchor_seconds.unwrap_or_else(|| self.engine.position_seconds());
+                self.apply_song_volume(anchor, *volume, ramp_seconds.unwrap_or(0.0), audio)?;
             }
             AutomationAction::ApplyScene {
                 scene_id,
@@ -1003,12 +1032,15 @@ impl DesktopSession {
         let position_seconds = self.engine.position_seconds();
 
         // Collect the actions that became due, then apply them (split borrow).
-        let mut due: Vec<AutomationAction> = Vec::new();
+        let mut due: Vec<(String, AutomationAction)> = Vec::new();
         if let Some(pending) = self.pending_automation_jump.as_mut() {
             while pending.fired_count < pending.timed_actions.len()
                 && pending.timed_actions[pending.fired_count].0 <= position_seconds + 0.001
             {
-                due.push(pending.timed_actions[pending.fired_count].1.clone());
+                due.push((
+                    pending.cue_id.clone(),
+                    pending.timed_actions[pending.fired_count].1.clone(),
+                ));
                 pending.fired_count += 1;
             }
         }
@@ -1018,7 +1050,10 @@ impl DesktopSession {
             while job.fired_count < job.timed_actions.len()
                 && job.timed_actions[job.fired_count].0 <= position_seconds + 0.001
             {
-                due.push(job.timed_actions[job.fired_count].1.clone());
+                due.push((
+                    job.cue_id.clone(),
+                    job.timed_actions[job.fired_count].1.clone(),
+                ));
                 job.fired_count += 1;
             }
             pure_job_done = job.fired_count >= job.timed_actions.len();
@@ -1027,8 +1062,9 @@ impl DesktopSession {
             }
         }
 
-        for action in due {
-            self.apply_automation_action(&action, audio)?;
+        for (cue_id, action) in due {
+            let anchor = self.automation_cue_anchor(&cue_id);
+            self.apply_automation_action_at(&action, anchor, audio)?;
         }
 
         // A pure (jumpless) job ends once all its actions have fired; count the

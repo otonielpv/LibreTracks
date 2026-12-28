@@ -34,6 +34,7 @@ The actions run **in order**, top to bottom; use the arrows to reorder them.
 | **Mute / unmute track** | Mutes a track or turns it back on. |
 | **Solo / unsolo track** | Sets or clears a track's solo. |
 | **Volume / pan** | Takes a track's volume (0–100) and pan to a value, at once or with a few seconds of **smoothing**. |
+| **Song volume** | Takes the volume of the whole song the cue sits in to a value in dB, at once or with **smoothing**. It is the same volume as the song's fader: it moves the tracks, but not the click, voice guide or pads. |
 | **Track EQ** | Puts an equalizer curve on a track: its current one, a preset or none (remove the EQ). With **smoothing**, the curve morphs gradually over those seconds, without steps, the same live and when rendering. |
 | **EQ on / off** | Turns a track's equalizer on or off without touching its curve. |
 | **Apply scene** | Engages, toggles or releases a [mix scene](/docs/live-scenes/). |
@@ -102,6 +103,9 @@ at an exact point in the song.
   [voice guide](/docs/voice-guide/) like any other: the band hears where they
   are going.
 - Use a short **smoothing** on volume changes so you don't hear a step.
+- A volume moved by a cue **stays there** until another cue or you change it.
+  If you bring the song down half way, put another cue at the start that takes
+  it back to its level, for the next time you play it.
 - If you want to rehearse without them jumping, turn the automation track off
   with its power button.
 - For jumps you decide on the spot (not scheduled), see

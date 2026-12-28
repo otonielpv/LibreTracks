@@ -105,14 +105,14 @@ function songOverviewLevels(
         );
       }
       // Weighted by how much of the bucket the clip covers.
-      out[bucket] += (total / (i1 - i0)) * ((t1 - t0) / bucketSeconds);
+      out[bucket] += (clip.gain ?? 1) * (total / (i1 - i0)) * ((t1 - t0) / bucketSeconds);
     }
   }
   return out;
 }
 
 /** Clips of the song, as a key that changes only when their placement or
- * their source window changes (not on mix changes). */
+ * their source window or their own volume changes (not on mix changes). */
 export function songOverviewClipsKey(
   clips: readonly ClipSummary[],
   region: Pick<SongRegionSummary, "startSeconds" | "endSeconds">,
@@ -125,7 +125,7 @@ export function songOverviewClipsKey(
     )
     .map(
       (clip) =>
-        `${clip.id}:${clip.waveformKey}:${clip.timelineStartSeconds}:${clip.durationSeconds}:${clip.sourceStartSeconds}:${clip.sourceWindowDurationSeconds}`,
+        `${clip.id}:${clip.waveformKey}:${clip.timelineStartSeconds}:${clip.durationSeconds}:${clip.sourceStartSeconds}:${clip.sourceWindowDurationSeconds}:${clip.gain ?? 1}`,
     )
     .join("|");
 }

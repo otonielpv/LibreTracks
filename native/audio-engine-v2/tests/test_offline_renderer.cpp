@@ -873,6 +873,29 @@ TEST_CASE("offline render: an automated solo silences the rest, the master fade 
     CHECK(out.at(120000, 0) == doctest::Approx(0.05f).epsilon(1e-3));   // master at half
 }
 
+TEST_CASE("offline render: a song volume cue moves the mix but not the raw stems") {
+    TempDir dir;
+    const std::string a = dir.file("a.wav");
+    write_float_wav(a, constant_stereo(3 * 48000, 0.2f), 2, 48000);
+    const json song = song_json(json::array({track_json("ta")}),
+        json::array({clip_json("ca", "ta", a, 0.0, 3.0)}));
+    auto req = base_request(song, 0.0, 3.0);
+    req.automation.active = true;
+    req.automation.segments = {{0.0, 3.0}};
+    req.automation.song_gain = {{0.0, 0.5f}, {1.0, 0.5f}, {2.0, 1.0f}};
+    req.outputs.push_back({dir.file("mix.wav"), {"ta"}});
+    REQUIRE(render_offline(req).is_ok());
+    const auto mix = read_wav(dir.file("mix.wav"));
+    CHECK(mix.at(24000, 0) == doctest::Approx(0.1f).epsilon(1e-3));
+    CHECK(mix.at(72000, 0) == doctest::Approx(0.15f).epsilon(1e-3));   // half way up
+    CHECK(mix.at(120000, 0) == doctest::Approx(0.2f).epsilon(1e-3));
+
+    req.apply_mixer = false;
+    req.outputs = {{dir.file("raw.wav"), {"ta"}}};
+    REQUIRE(render_offline(req).is_ok());
+    CHECK(read_wav(dir.file("raw.wav")).at(24000, 0) == doctest::Approx(0.2f).epsilon(1e-3));
+}
+
 TEST_CASE("offline render: a metronome change switches the click off on its frame") {
     TempDir dir;
     const std::string source = dir.file("silence.wav");
@@ -905,6 +928,7 @@ TEST_CASE("offline render automation crosses the JSON boundary") {
                                      {"gain", json::array({{{"seconds", 1.0}, {"value", 0.5}}})},
                                      {"solo", json::array({{{"seconds", 0.0}, {"value", 1.0}}})}}})},
             {"master_gain", json::array({{{"seconds", 3.0}, {"value", 0.0}}})},
+            {"song_gain", json::array({{{"seconds", 4.0}, {"value", 0.5}}})},
             {"metronome", json::array({{{"seconds", 2.0}, {"enabled", false},
                                         {"config", {{"volume", 0.5}, {"subdivision", 2}}}}})},
             {"voice_guide", json::array({{{"seconds", 1.0}, {"enabled", true},
@@ -927,6 +951,8 @@ TEST_CASE("offline render automation crosses the JSON boundary") {
     CHECK(a.tracks[0].gain[0].value == doctest::Approx(0.5f));
     CHECK(a.tracks[0].solo.size() == 1);
     CHECK(a.master_gain.size() == 1);
+    REQUIRE(a.song_gain.size() == 1);
+    CHECK(a.song_gain[0].value == doctest::Approx(0.5f));
     REQUIRE(a.metronome.size() == 1);
     CHECK_FALSE(a.metronome[0].config.enabled);
     CHECK(a.metronome[0].config.subdivision == 2);

@@ -80,6 +80,17 @@ const RECT = {
 };
 
 describe("drawWaveformSketch", () => {
+  it("dibuja la onda con el volumen del clip, sin salirse de su canal", () => {
+    const heightAt = (gain: number) => {
+      const { points, ctx } = createTracingContext();
+      drawWaveformSketch(ctx, { ...clip(), gain }, combWaveform(), RECT);
+      return RECT.height / 2 - Math.min(...points.map((point) => point.y));
+    };
+    expect(heightAt(0.5)).toBeCloseTo(heightAt(1) / 2, 3);
+    // 0.9 × 4 satura en el borde: 0.42 de la altura.
+    expect(heightAt(4)).toBeCloseTo(42, 3);
+  });
+
   it("agrega el máximo del tramo en vez de muestrear un punto", () => {
     const { points, ctx } = createTracingContext();
     expect(drawWaveformSketch(ctx, clip(), combWaveform(), RECT)).toBe(true);

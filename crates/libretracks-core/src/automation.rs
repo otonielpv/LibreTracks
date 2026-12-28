@@ -159,6 +159,21 @@ pub enum AutomationAction {
         track_id: String,
         enabled: bool,
     },
+    /// Move the volume of the song the cue sits in: the same value as the
+    /// song's own fader, over its tracks (never the click, guide or pads).
+    /// It names no region on purpose, so the cue keeps working when it is
+    /// copied to another song, saved to the cue library or its song is
+    /// renamed, split or reordered.
+    SetSongVolume {
+        /// Linear gain, 1.0 = 0 dB.
+        volume: f64,
+        #[serde(
+            rename = "rampSeconds",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        ramp_seconds: Option<f64>,
+    },
     ApplyScene {
         #[serde(rename = "sceneId")]
         scene_id: String,

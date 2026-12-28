@@ -111,6 +111,7 @@ struct OfflineAutomation {
     std::vector<OfflineSegment> segments;   // replaces [start, end) when active
     std::vector<OfflineTrackAutomation> tracks;
     std::vector<OfflineKey> master_gain;    // over every track, not click/guide/pad
+    std::vector<OfflineKey> song_gain;      // song volume cues; only with apply_mixer
     std::vector<OfflineMetronomeChange> metronome;
     std::vector<OfflineVoiceGuideChange> voice_guide;
     std::vector<OfflinePadChange> pad;

@@ -81,6 +81,7 @@ mod lead_runtime;
 mod medley;
 mod song_crossfade;
 mod song_transition;
+pub(crate) mod song_volume_runtime;
 mod click_tempo;
 mod library_cleanup;
 pub(crate) use library_cleanup::{LibraryCleanupResult, UnusedLibraryAsset};
@@ -91,6 +92,7 @@ mod video_library;
 mod video_audio;
 mod redundancy;
 mod regions;
+pub(crate) use arrangement::check_clip_gain;
 pub use redundancy::{FingerprintSource, Forwarder, IntentOrigin, OriginatedIntent};
 pub use regions::KeyChangeInput;
 use regions::set_region_key_changes;
@@ -4366,6 +4368,21 @@ pub(super) fn validate_automation_cue(
                     return Err(DesktopError::AudioCommand(format!(
                         "track not found: {track_id}"
                     )));
+                }
+                if ramp_seconds.is_some_and(|r| !r.is_finite() || r < 0.0) {
+                    return Err(DesktopError::AudioCommand(
+                        "automation ramp must be a finite, non-negative number".into(),
+                    ));
+                }
+            }
+            AutomationAction::SetSongVolume {
+                volume,
+                ramp_seconds,
+            } => {
+                if !volume.is_finite() || !(0.0..=10.0).contains(volume) {
+                    return Err(DesktopError::AudioCommand(
+                        "automation song volume must be between 0 and 10".into(),
+                    ));
                 }
                 if ramp_seconds.is_some_and(|r| !r.is_finite() || r < 0.0) {
                     return Err(DesktopError::AudioCommand(

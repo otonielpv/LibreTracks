@@ -819,3 +819,62 @@ fn saving_with_an_eq_scene_engaged_writes_the_eq_from_before() {
     // Sigue sonando la escena.
     assert_eq!(track_of(&session, "voz1").eq, Some(boosted_eq()));
 }
+
+// --- Song volume from a cue -------------------------------------------------
+
+fn song_volume(volume: f64, ramp_seconds: Option<f64>) -> AutomationAction {
+    AutomationAction::SetSongVolume { volume, ramp_seconds }
+}
+
+fn song_gain(session: &DesktopSession, index: usize) -> f64 {
+    session.engine.song().unwrap().regions[index].master.gain
+}
+
+#[test]
+fn a_song_volume_cue_moves_the_song_it_sits_in_not_the_one_playing() {
+    let mut session = two_song_session();
+    let audio = AudioController::default();
+    let second = session.engine.song().unwrap().regions[1].start_seconds;
+    let revision = session.snapshot().mix_revision;
+    let project = session.snapshot().project_revision;
+    let undo = session.undo_stack.len();
+
+    // A cue with a lead: anchored in song 2, fired while song 1 plays.
+    session
+        .apply_automation_action_at(&song_volume(0.4, None), Some(second), &audio)
+        .unwrap();
+    assert_eq!(song_gain(&session, 0), 1.0);
+    assert_eq!(song_gain(&session, 1), 0.4);
+    assert_ne!(session.snapshot().mix_revision, revision, "the screen hears about it");
+    assert_eq!(session.snapshot().project_revision, project, "not an edit");
+    assert_eq!(session.undo_stack.len(), undo);
+
+    // Outside every song there is nothing to move.
+    session
+        .apply_automation_action_at(&song_volume(0.1, None), Some(9_999.0), &audio)
+        .unwrap();
+    assert_eq!((song_gain(&session, 0), song_gain(&session, 1)), (1.0, 0.4));
+}
+
+#[test]
+fn a_song_volume_cue_in_a_crossfade_belongs_to_the_song_coming_in() {
+    let mut session = two_song_session();
+    let song = session.engine.song_mut().unwrap();
+    let second = song.regions[1].start_seconds;
+    song.regions[0].end_seconds = second + 2.0;
+    let song = session.engine.song().unwrap();
+    let at = |seconds| super::song_volume_runtime::song_region_id_at(song, seconds);
+    assert_eq!(at(second - 0.1), Some(song.regions[0].id.clone()));
+    assert_eq!(at(second + 1.0), Some(song.regions[1].id.clone()));
+}
+
+#[test]
+fn a_song_volume_cue_with_a_ramp_puts_its_target_in_the_model() {
+    let mut session = two_song_session();
+    let audio = AudioController::default();
+    session.engine.play().expect("play");
+    session.apply_automation_action(&song_volume(0.3, Some(4.0)), &audio).unwrap();
+    assert_eq!(song_gain(&session, 0), 0.3, "the engine walks there, the model knows where");
+    session.stop(&audio).expect("stop");
+    assert_eq!(song_gain(&session, 0), 0.3);
+}

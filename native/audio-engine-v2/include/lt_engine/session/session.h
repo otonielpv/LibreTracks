@@ -42,6 +42,16 @@ struct Source {
 // ---------------------------------------------------------------------------
 // Clip — a region of a Source placed on a Track timeline
 // ---------------------------------------------------------------------------
+/// Live change of a volume whose field already holds the target: walked from
+/// `from` in timeline frames, so it is sample accurate and stops with the
+/// transport. Only the running session has it, never the project.
+/// frames = 0: no change in progress. See ramped_gain (render/gain_ramp.h).
+struct GainRamp {
+    float from   = 1.0f;
+    Frame start  = 0;
+    Frame frames = 0;
+};
+
 struct Clip {
     Id    id;
     Id    source_id;
@@ -71,6 +81,8 @@ struct Clip {
     // (las dos canciones suenan a la vez). Vacío = el dueño es la región que
     // cubre su posición, como siempre. Lo calcula Rust (Clip::owner_region_id).
     Id owner_region_id;
+    // Live change of `gain`.
+    GainRamp gain_ramp;
 };
 
 // ---------------------------------------------------------------------------
@@ -329,6 +341,9 @@ struct Region {
     // curva de siempre. Van al final, tras crossfade_in_frames.
     int   crossfade_curve = 0;
     float crossfade_crossing = 0.5f;
+
+    // Live change of `master_gain`, see GainRamp.
+    GainRamp gain_ramp;
 };
 
 

@@ -177,7 +177,7 @@ impl DesktopSession {
             previous,
         );
 
-        let mut due: Vec<(f64, AutomationAction)> = Vec::new();
+        let mut due: Vec<(f64, f64, AutomationAction)> = Vec::new();
         let mut started: Vec<String> = Vec::new();
         for cue in lead_cues(&self.automation.cues) {
             for start in self
@@ -200,7 +200,7 @@ impl DesktopSession {
                 for (offset, action) in cue.timed_pre_jump_actions() {
                     let at = start + offset;
                     if at > previous && at <= now {
-                        due.push((at, action));
+                        due.push((at, cue.at_seconds, action));
                     }
                 }
             }
@@ -209,8 +209,8 @@ impl DesktopSession {
         for cue_id in started {
             self.record_automation_cue_run(&cue_id);
         }
-        for (_, action) in due {
-            self.apply_automation_action(&action, audio)?;
+        for (_, anchor, action) in due {
+            self.apply_automation_action_at(&action, Some(anchor), audio)?;
         }
         Ok(())
     }

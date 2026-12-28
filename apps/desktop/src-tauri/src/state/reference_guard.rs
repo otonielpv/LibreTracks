@@ -87,7 +87,10 @@ pub fn check_cues(cues: &[AutomationCue]) -> Result<(), DesktopError> {
     for cue in cues {
         for action in &cue.actions {
             let mut probe = action.clone();
-            if matches!(probe, AutomationAction::ApplyScene { .. }) || probe.track_id_mut().is_some() {
+            if matches!(
+                probe,
+                AutomationAction::ApplyScene { .. } | AutomationAction::SetSongVolume { .. }
+            ) || probe.track_id_mut().is_some() {
                 return Err(DesktopError::ReferenceReadOnly {
                     what: "mix".to_string(),
                 });

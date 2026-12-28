@@ -42,6 +42,23 @@ export function mergeTrackMix(
   return changed ? { ...current, tracks } : current;
 }
 
+/** Same for the songs' own volume, which a cue can also move. */
+export function mergeSongVolumes(
+  current: SongView | null,
+  fresh: SongView | null,
+): SongView | null {
+  if (!current || !fresh) return current;
+  const freshById = new Map(fresh.regions.map((region) => [region.id, region.master?.gain]));
+  let changed = false;
+  const regions = current.regions.map((region) => {
+    const gain = freshById.get(region.id);
+    if (gain === undefined || gain === (region.master?.gain ?? 1)) return region;
+    changed = true;
+    return { ...region, master: { ...region.master, gain } };
+  });
+  return changed ? { ...current, regions } : current;
+}
+
 /**
  * Automation cues change the mix in the backend model without bumping
  * `projectRevision` (it is playback state, not an edit), so the song-view
@@ -64,7 +81,7 @@ export function useAutomationMixSync() {
           .then((fresh) => {
             // A newer bump already asked for a fresher view; let that one win.
             if (!active || ownRequest !== requestId) return;
-            setSong((current) => mergeTrackMix(current, fresh));
+            setSong((current) => mergeSongVolumes(mergeTrackMix(current, fresh), fresh));
           })
           .catch(() => undefined);
       },

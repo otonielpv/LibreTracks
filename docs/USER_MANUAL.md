@@ -170,6 +170,12 @@ This is useful for loops, repeated hits, and support parts that return later in 
 
 ![Duplicate clips](../screenshots/DuplicateTrack.png)
 
+### Clip volume
+
+Right-click the clip (long-press on mobile) and choose `Clip volume`. It raises or lowers just that clip, up to +20 dB, without touching the track's fader. The fader opens without blocking the app: with the music playing you move it and hear it at once, and letting go saves it. The waveform is drawn at that volume. With several selected it changes them all in a single undo step. When it is not at 0 dB, the clip shows its volume in the corner.
+
+To change the volume of the whole song at a point, use the `Song volume` action of an automation cue.
+
 ### Split clips
 
 1. Move the cursor or playhead to the split point.

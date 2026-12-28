@@ -324,6 +324,14 @@ pub enum EngineCommand {
     SetRegionMasterGain {
         region_id: String,
         master_gain: f32,
+        /// Seconds to walk there from where it sounds now. 0 = at once.
+        #[serde(default)]
+        ramp_seconds: f64,
+    },
+    /// Volume of some clips while their fader moves (the engine declicks it).
+    SetClipsGain {
+        clip_ids: Vec<String>,
+        gain: f32,
     },
     SetSongRegions {
         song_id: String,

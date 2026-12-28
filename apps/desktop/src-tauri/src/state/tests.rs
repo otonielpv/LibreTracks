@@ -7320,3 +7320,28 @@ fn a_dropped_multitrack_lands_sorted_by_group() {
     assert_eq!(names, ["Click", "Guide", "Bass", "EG 1"]);
 }
 
+#[test]
+fn clip_volume_applies_to_every_clip_and_undoes_in_one_step() {
+    let mut song = demo_song();
+    let mut second = song.clips[0].clone();
+    second.id = "clip_2".into();
+    second.timeline_start_seconds = 6.0;
+    song.clips.push(second);
+    let mut session = session_with_song_dir("clip-volume-demo", song);
+    let audio = crate::audio::engine::AudioController::default();
+    let gains = |session: &DesktopSession| -> Vec<f64> {
+        session.engine.song().unwrap().clips.iter().map(|clip| clip.gain).collect()
+    };
+    let ids = ["clip_1".to_string(), "clip_2".to_string()];
+
+    session.update_clip_gain(&ids, 1.6, &audio).expect("volume should update");
+    assert_eq!(gains(&session), vec![1.6, 1.6]);
+    session.undo_action(&audio).expect("undo should work");
+    assert_eq!(gains(&session), vec![1.0, 1.0]);
+
+    for bad in [f64::NAN, -0.1, 10.5] {
+        assert!(session.update_clip_gain(&ids, bad, &audio).is_err(), "{bad}");
+    }
+    assert!(session.update_clip_gain(&["missing".to_string()], 1.0, &audio).is_err());
+    assert_eq!(gains(&session), vec![1.0, 1.0], "a refused change leaves nothing behind");
+}

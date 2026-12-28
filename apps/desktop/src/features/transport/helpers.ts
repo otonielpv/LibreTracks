@@ -642,6 +642,7 @@ function isClipStructurallyEqual(left: ClipSummary, right: ClipSummary) {
     left.sourceDurationSeconds === right.sourceDurationSeconds &&
     left.durationSeconds === right.durationSeconds &&
     left.color === right.color &&
+    left.gain === right.gain &&
     // Sin esto el timeline se quedaba con el clip sin fades: no se pintaban y
     // el asa arrastraba desde el valor viejo, borrando el otro fade.
     (left.fadeInSeconds ?? 0) === (right.fadeInSeconds ?? 0) &&

@@ -1957,6 +1957,20 @@ html.lt-mobile .lt-setlist-track-row {
   pointer-events: none;
 }
 
+.lt-setlist-lane-clip-volume {
+  position: absolute;
+  bottom: 2px;
+  left: 0.3rem;
+  padding: 0 0.25rem;
+  border-radius: 2px;
+  background: rgb(20 22 21 / 0.78);
+  color: rgb(240 242 240 / 0.95);
+  font-size: 0.62rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .lt-setlist-lane-trim {
   position: absolute;
   top: 0;

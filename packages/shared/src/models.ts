@@ -652,6 +652,9 @@ export type AutomationActionSummary =
     }
   /** Enciende o apaga el EQ de una pista (bypass). */
   | { type: "setTrackEqEnabled"; trackId: string; enabled: boolean }
+  /** El volumen de la canción donde está el cue (ganancia lineal, el mismo
+   * valor que su fader). No lleva id de canción a propósito. */
+  | { type: "setSongVolume"; volume: number; rampSeconds?: number | null }
   | {
       type: "applyScene";
       sceneId: string;

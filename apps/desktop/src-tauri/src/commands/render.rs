@@ -734,16 +734,6 @@ impl RenderJob<'_> {
     }
 
     fn engine_request_for_region(&self, write_path: &Path, stem_dir: &Path, region_id: Option<&str>) -> Result<RenderRequest, JobError> {
-        let (project_json, (start_seconds, end_seconds)) = if let Some(region_id) = region_id {
-            render_range(self.song_dir, self.song, region_id)?
-        } else if self.request.scope == RenderScope::Session {
-            let (json, runtime_song) = crate::audio::engine::runtime_session_json(self.song_dir, self.song)
-                .map_err(|error| JobError::Failed(error.to_string()))?;
-            (json, (0.0, runtime_song.duration_seconds))
-        } else {
-            render_range(self.song_dir, self.song, &self.request.region_id)?
-        };
-
         let request = self.request;
         // Automation belongs to one song: the per-song scope plans each
         // region, the song scope the chosen one.
@@ -763,6 +753,30 @@ impl RenderJob<'_> {
                 },
             )
         });
+        // A cue that moves the song's volume takes over its fader: the envelope
+        // carries the whole value and the region stays at unity.
+        let volume_song = automation
+            .as_ref()
+            .filter(|plan| !plan.song_gain.is_empty())
+            .and(automation_region)
+            .map(|region_id| {
+                let mut song = self.song.clone();
+                for region in song.regions.iter_mut().filter(|region| region.id == region_id) {
+                    region.master.gain = 1.0;
+                }
+                song
+            });
+        let song = volume_song.as_ref().unwrap_or(self.song);
+        let (project_json, (start_seconds, end_seconds)) = if let Some(region_id) = region_id {
+            render_range(self.song_dir, song, region_id)?
+        } else if self.request.scope == RenderScope::Session {
+            let (json, runtime_song) = crate::audio::engine::runtime_session_json(self.song_dir, song)
+                .map_err(|error| JobError::Failed(error.to_string()))?;
+            (json, (0.0, runtime_song.duration_seconds))
+        } else {
+            render_range(self.song_dir, song, &self.request.region_id)?
+        };
+
         // A cue may switch the guide to a voice that lives in another folder.
         if let (Some(plan), Some(voices)) = (automation.as_mut(), self.voices.as_ref()) {
             for change in &mut plan.voice_guide {

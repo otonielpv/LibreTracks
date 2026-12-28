@@ -169,7 +169,9 @@ pub fn access(command: &str) -> Option<ProxyAccess> {
         | "undo_action"
         | "update_clip_color"
         | "update_clip_fades"
+        | "update_clip_gain"
         | "update_clip_window"
+        | "update_live_clip_gain"
         | "update_live_region_master_gain"
         | "update_section_marker"
         | "update_song_master_eq_realtime"
@@ -683,7 +685,9 @@ pub const REFERENCE_BLOCKED: &[&str] = &[
     "trim_video_clip",
     "update_clip_color",
     "update_clip_fades",
+    "update_clip_gain",
     "update_clip_window",
+    "update_live_clip_gain",
     "update_live_region_master_gain",
     "update_section_marker",
     "update_song_master_eq_realtime",
@@ -881,7 +885,9 @@ pub const PROXIED_COMMANDS: &[&str] = &[
     "undo_action",
     "update_clip_color",
     "update_clip_fades",
+    "update_clip_gain",
     "update_clip_window",
+    "update_live_clip_gain",
     "update_live_region_master_gain",
     "update_section_marker",
     "update_song_master_eq_realtime",
@@ -2080,10 +2086,26 @@ pub async fn dispatch(app: &AppHandle, command: &str, args: Value) -> Result<Val
             .await
             .map_err(|error| error.to_string())?
         }
+        "update_clip_gain" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::timeline::update_clip_gain(arg(&args, "clipIds")?, arg(&args, "gain")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
         "update_clip_window" => {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
                 into_value_result(crate::commands::timeline::update_clip_window(arg(&args, "clipId")?, arg(&args, "timelineStartSeconds")?, arg(&args, "sourceStartSeconds")?, arg(&args, "durationSeconds")?, app.state()))
+            })
+            .await
+            .map_err(|error| error.to_string())?
+        }
+        "update_live_clip_gain" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
+                into_value_result(crate::commands::timeline::update_live_clip_gain(arg(&args, "clipIds")?, arg(&args, "gain")?, app.state()))
             })
             .await
             .map_err(|error| error.to_string())?

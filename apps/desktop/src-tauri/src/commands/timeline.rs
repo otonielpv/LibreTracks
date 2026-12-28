@@ -187,6 +187,35 @@ pub fn update_clip_color(
         .map_err(|error| error.to_string())
 }
 
+/// Clip volume while its fader moves: straight to the engine, no model write,
+/// no undo. `update_clip_gain` commits it on release.
+#[tauri::command(async)]
+pub fn update_live_clip_gain(
+    clip_ids: Vec<String>,
+    gain: f64,
+    state: State<'_, DesktopState>,
+) -> Result<(), String> {
+    crate::state::check_clip_gain(gain)
+        .and_then(|()| state.audio.update_live_clip_gain(&clip_ids, gain as f32))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn update_clip_gain(
+    clip_ids: Vec<String>,
+    gain: f64,
+    state: State<'_, DesktopState>,
+) -> Result<TransportSnapshot, String> {
+    let mut session = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?;
+
+    session
+        .update_clip_gain(&clip_ids, gain, &state.audio)
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command(async)]
 pub fn update_clip_fades(
     clip_ids: Vec<String>,

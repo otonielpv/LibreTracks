@@ -824,17 +824,36 @@ fn set_region_master_gain_round_trips_fields() {
     let cmd = EngineCommand::SetRegionMasterGain {
         region_id: "r1".into(),
         master_gain: 0.5,
+        ramp_seconds: 1.5,
     };
     assert_eq!(round_trip_type(&cmd), "SetRegionMasterGain");
     match round_trip(&cmd) {
         EngineCommand::SetRegionMasterGain {
             region_id,
             master_gain,
+            ramp_seconds,
         } => {
+            assert_eq!(ramp_seconds, 1.5);
             assert_eq!(region_id, "r1");
             assert!((master_gain - 0.5).abs() < 1e-6);
         }
         other => panic!("expected SetRegionMasterGain, got {other:?}"),
+    }
+}
+
+#[test]
+fn set_clips_gain_round_trips_fields() {
+    let cmd = EngineCommand::SetClipsGain {
+        clip_ids: vec!["a".into(), "b".into()],
+        gain: 2.0,
+    };
+    assert_eq!(round_trip_type(&cmd), "SetClipsGain");
+    match round_trip(&cmd) {
+        EngineCommand::SetClipsGain { clip_ids, gain } => {
+            assert_eq!(clip_ids, ["a", "b"]);
+            assert_eq!(gain, 2.0);
+        }
+        other => panic!("expected SetClipsGain, got {other:?}"),
     }
 }
 

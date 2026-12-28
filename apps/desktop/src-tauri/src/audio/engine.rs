@@ -1061,6 +1061,17 @@ impl AudioController {
         region_id: &str,
         master_gain: f32,
     ) -> Result<(), DesktopError> {
+        self.ramp_live_region_master_gain(region_id, master_gain, 0.0)
+    }
+
+    /// The song's volume, walked by the engine over `ramp_seconds` from where
+    /// it sounds now (0 = at once, with the engine's short declick).
+    pub fn ramp_live_region_master_gain(
+        &self,
+        region_id: &str,
+        master_gain: f32,
+        ramp_seconds: f64,
+    ) -> Result<(), DesktopError> {
         crate::redundancy::mix::emit(libretracks_link::redundancy::MixControl::SongMaster {
             region_id: region_id.to_string(),
             gain: f64::from(master_gain),
@@ -1069,6 +1080,19 @@ impl AudioController {
             engine.send_command(&EngineCommand::SetRegionMasterGain {
                 region_id: region_id.into(),
                 master_gain,
+                ramp_seconds: ramp_seconds.max(0.0),
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Volume of some clips as their fader moves. Audio only: the model gets it
+    /// from `DesktopSession::update_clip_gain` when the fader is let go.
+    pub fn update_live_clip_gain(&self, clip_ids: &[String], gain: f32) -> Result<(), DesktopError> {
+        self.with_engine_state("set_clips_gain", None, |engine, _state| {
+            engine.send_command(&EngineCommand::SetClipsGain {
+                clip_ids: clip_ids.to_vec(),
+                gain,
             })?;
             Ok(())
         })

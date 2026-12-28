@@ -17,6 +17,7 @@
 #include <cmath>
 
 #include <lt_engine/render/crossfade.h>
+#include <lt_engine/render/gain_ramp.h>
 #include <lt_engine/session/session.h>
 
 namespace lt {
@@ -34,9 +35,25 @@ inline const Region* region_at_frame(const Session& session, Frame frame) noexce
     return nullptr;
 }
 
+/// The song's volume at `frame`, with the live change in progress if any.
+inline float region_master_gain_at(const Region& region, Frame frame) noexcept {
+    return ramped_gain(region.master_gain, region.gain_ramp, frame);
+}
+
+/// A rebuilt region (an edit during playback) keeps the ramp of the one it
+/// replaces while both head for the same volume.
+inline void keep_region_gain_ramp(Region& region, const Session& previous) noexcept {
+    for (const auto& song : previous.songs)
+        for (const auto& old : song.regions)
+            if (old.id == region.id && old.master_gain == region.master_gain) {
+                region.gain_ramp = old.gain_ramp;
+                return;
+            }
+}
+
 /// Envelope value at `frame` inside `region`.
 inline float region_gain_at_frame(const Region& region, Frame frame) noexcept {
-    float gain = region.master_gain;
+    float gain = region_master_gain_at(region, frame);
     if (region.fade_in_frames > 0) {
         const Frame from_start = frame - region.start_frame;
         if (from_start < region.fade_in_frames)

@@ -424,3 +424,35 @@ fn renders_without_eq_cues_carry_no_eq_changes() {
     let json = serde_json::to_value(&plan).unwrap();
     assert!(json["tracks"][0].get("eq").is_none(), "sin cambios, la clave no viaja");
 }
+
+#[test]
+fn a_song_volume_cue_becomes_the_song_envelope_from_its_own_fader() {
+    let mut song = song();
+    song.regions[0].master.gain = 0.5;
+    let automation = document(serde_json::json!([
+        {"id": "down", "name": "Down", "atSeconds": 4.0,
+         "actions": [{"type": "setSongVolume", "volume": 0.25, "rampSeconds": 2.0}]},
+        {"id": "up", "name": "Up", "atSeconds": 10.0,
+         "actions": [{"type": "setSongVolume", "volume": 1.0}]},
+        {"id": "other", "name": "Other song", "atSeconds": 22.0,
+         "actions": [{"type": "setSongVolume", "volume": 0.0}]}
+    ]));
+    let settings = AppSettings::default();
+    let plan = plan_render_automation(&AutomationPlanInputs {
+        song: &song,
+        automation: &automation,
+        region_id: "a",
+        settings: &settings,
+        pads_dir: "pads".into(),
+    })
+    .unwrap();
+    let at = |seconds: f64| linear_value_at(&plan.song_gain, seconds, 9.0);
+    assert_eq!(at(0.0), 0.5, "starts at the song's own volume");
+    assert_eq!(at(3.9), 0.5);
+    assert!((at(5.0) - 0.375).abs() < 1e-6, "half way down the ramp");
+    assert_eq!(at(6.0), 0.25);
+    assert_eq!(at(9.9), 0.25);
+    assert_eq!(at(10.0), 1.0, "at once without a ramp");
+    assert_eq!(at(19.0), 1.0, "the other song's cue is not here");
+    assert!(plan.tracks.is_empty(), "no track fader moves");
+}

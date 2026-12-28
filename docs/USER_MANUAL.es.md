@@ -172,6 +172,12 @@ Esto va bien para loops, repeticiones y partes de apoyo que vuelven más adelant
 
 ![Duplicar Clips](../screenshots/DuplicateTrack.png)
 
+### Volumen de un clip
+
+Clic derecho sobre el clip (mantén pulsado en el móvil) y elige `Volumen del clip`. Sube o baja solo ese clip, hasta +20 dB, sin tocar el fader de la pista. El fader se abre sin tapar la app: con la música sonando lo mueves y se oye al momento, y al soltarlo se guarda. La onda se dibuja con ese volumen. Con varios seleccionados los cambia todos en un solo paso de deshacer. Cuando no está a 0 dB, el clip muestra su volumen en la esquina.
+
+Para cambiar el volumen de la canción entera en un punto, usa la acción `Volumen de la canción` de un automatismo.
+
 ### Cortar clips
 
 1. Lleva el cursor o playhead al punto de corte.

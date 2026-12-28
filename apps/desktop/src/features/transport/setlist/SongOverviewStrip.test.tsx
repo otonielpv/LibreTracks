@@ -275,7 +275,7 @@ describe("SongOverviewStrip peaks", () => {
     expect(afterMount).toBeGreaterThan(0);
 
     rerender(<SongOverviewStrip {...props} clips={[clip()]} />);
-    rerender(<SongOverviewStrip {...props} clips={[clip({ gain: 0.3 })]} />);
+    rerender(<SongOverviewStrip {...props} clips={[clip({ color: "#ff0000" })]} />);
     expect(peaksSpy.calls).toBe(afterMount);
 
     rerender(<SongOverviewStrip {...props} clips={[clip({ timelineStartSeconds: 120 })]} />);

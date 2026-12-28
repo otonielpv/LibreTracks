@@ -1415,6 +1415,49 @@ html.lt-ios body {
   padding: 0 0.6rem;
 }
 
+/* Longer travel than a dialog: half a dB has to be draggable. */
+.lt-dialog-card.lt-clip-volume-panel {
+  width: min(34rem, 100%);
+}
+
+.lt-clip-volume-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lt-volume-db-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.lt-volume-db-field > .lt-fader {
+  flex: 1 1 auto;
+  min-width: 6rem;
+}
+
+.lt-volume-db-field__value {
+  box-sizing: border-box;
+  flex: 0 0 4.25rem;
+  width: 4.25rem;
+  height: 2rem;
+  border: 1px solid rgb(var(--lt-c-bacac5, 186 202 197) / 0.22);
+  border-radius: 2px;
+  background: rgb(var(--lt-c-0e0e0e, 14 14 14));
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+  font: 600 0.86rem/1 Inter, sans-serif;
+  padding: 0 0.4rem;
+  text-align: right;
+}
+
+.lt-volume-db-field__unit {
+  color: rgb(var(--lt-c-bacac5, 186 202 197));
+  font: 600 0.78rem/1 Inter, sans-serif;
+}
+
 .lt-dialog-input:focus {
   border-color: rgb(var(--lt-accent-rgb) / 0.62);
   box-shadow: 0 0 0 2px rgb(var(--lt-accent-rgb) / 0.14);
@@ -3164,7 +3207,9 @@ html.lt-ios body {
 
 .lt-automation-action-fields {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Up to four per row; two fields share the whole width instead of leaving
+     half of it empty with their text squeezed. */
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: 0.55rem;
   /* Stretch cells to equal height so the label-grows rule below can bottom-
      align every input regardless of how many lines its label wraps to. */
@@ -3185,6 +3230,34 @@ html.lt-ios body {
   color: rgb(var(--lt-c-f3f0ef, 243 240 239));
   padding: 0.6rem 0.7rem;
   font: 600 0.88rem/1.2 "Space Grotesk", sans-serif;
+}
+
+/* A fader needs the whole width: one field per row, not four columns. */
+.lt-automation-song-volume {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lt-automation-song-volume .is-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lt-automation-song-volume .is-inline > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.lt-automation-song-volume .lt-settings-field input[type="number"] {
+  box-sizing: border-box;
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+  height: 2.4rem;
+  margin: 0;
+  padding: 0 0.6rem;
 }
 
 .lt-automation-add-row {

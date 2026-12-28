@@ -7,6 +7,7 @@ import {
   splitClips,
 } from "../desktopApi";
 import { clipFadeMenuActions } from "../clipFades/clipFadeMenu";
+import { clipVolumeMenuAction } from "../clipVolume/clipVolume";
 import { clipDisplayName, formatClock } from "../helpers";
 import type { ContextMenuAction } from "../types";
 import { menuSection } from "./menuSections";
@@ -126,6 +127,7 @@ export function clipContextMenuActions({
             (color) => d.handleSetClipColors(targetClips, color).then(() => undefined),
           ),
       },
+      clipVolumeMenuAction(targetClips, d),
       {
         label: `${t("transport.menu.clipFades")} ▸`,
         onSelect: () =>

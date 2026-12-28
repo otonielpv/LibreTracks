@@ -18,6 +18,14 @@ El Remote ya se puede encender y apagar también en iPhone y iPad.
 
 Importa proyectos de Ableton y Reaper eligiendo su carpeta, y arrastra carpetas y ficheros de la biblioteca con una pulsación larga.
 
+Cambia el tono de una canción eligiendo la nota, sin contar semitonos.
+
+Volumen por clip: sube o baja solo un trozo de audio. Mantén pulsado el clip → «Volumen del clip».
+
+Automatiza el volumen de la canción: que baje o suba en un punto exacto, de golpe o poco a poco.
+
+Metrónomo: acentos en los pulsos principales de 6/8, 9/8 y 12/8.
+
 Archivos que faltan: si mueves la carpeta de tus multitracks, elige la nueva y se enlazan todos de una vez.
 
 Correcciones: el medley ya no falla con canciones pegadas, deshacerlo devuelve cada canción a su tempo y el invitado de una sesión de red conserva su rol al reconectar.

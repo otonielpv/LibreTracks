@@ -20,6 +20,7 @@ import {
   type TrackEq,
 } from "../desktopApi";
 import { defaultTrackEq } from "@libretracks/shared/eq/trackEqModel";
+import { SongVolumeActionEditor } from "./SongVolumeActionEditor";
 import { TrackEqActionEditor } from "./TrackEqActionEditor";
 import { formatClock, formatCompactTime } from "../helpers";
 import { duplicateMarkerNames, groupMarkersBySong } from "./jumpTargetGroups";
@@ -78,6 +79,7 @@ const ACTION_LABEL_KEYS: Record<AutomationActionSummary["type"], string> = {
   setTrackMix: "transport.automation.actionMix",
   setTrackEq: "transport.automation.actionEq",
   setTrackEqEnabled: "transport.automation.actionEqEnabled",
+  setSongVolume: "transport.automation.actionSongVolume",
   applyScene: "transport.automation.actionScene",
   setPad: "transport.automation.actionPad",
   setMetronome: "transport.automation.actionMetronome",
@@ -107,6 +109,15 @@ function decodeTarget(
     return { kind: "marker", markerId: value.slice("marker:".length) };
   }
   return null;
+}
+
+/** The volume the song at `seconds` has now: what a new cue starts from. */
+function songVolumeAt(song: SongView | null, seconds: number): number {
+  // Inside a crossfade two songs share the spot: the one coming in counts.
+  const region = song?.regions
+    .filter((candidate) => seconds >= candidate.startSeconds && seconds < candidate.endSeconds)
+    .pop();
+  return region?.master?.gain ?? 1;
 }
 
 /** A fresh action of the given type, seeded with sensible defaults. */
@@ -150,6 +161,8 @@ function makeAction(
     }
     case "setTrackEqEnabled":
       return { type: "setTrackEqEnabled", trackId: firstTrack, enabled: false };
+    case "setSongVolume":
+      return { type: "setSongVolume", volume: songVolumeAt(song, atSeconds) };
     case "applyScene":
       return { type: "applyScene", sceneId: firstScene };
     case "setPad":
@@ -396,6 +409,7 @@ export function AutomationCueModal({
                   "setTrackMix",
                   "setTrackEq",
                   "setTrackEqEnabled",
+                  "setSongVolume",
                   "applyScene",
                   "setPad",
                   "setMetronome",
@@ -508,6 +522,8 @@ function validateActions(actions: AutomationActionSummary[]): boolean {
         );
       case "setTrackEqEnabled":
         return action.trackId !== "";
+      case "setSongVolume":
+        return Number.isFinite(action.volume) && action.volume >= 0 && action.volume <= 10;
       case "applyScene":
         return action.sceneId !== "";
       case "setPad":
@@ -767,6 +783,10 @@ function ActionEditor({
         </label>
       </div>
     );
+  }
+
+  if (action.type === "setSongVolume") {
+    return <SongVolumeActionEditor action={action} t={t} onChange={onChange} />;
   }
 
   if (action.type === "applyScene") {

@@ -5,8 +5,9 @@ Novedades de la 1.20.0:
 • Descarga más idiomas; Analizar canción entiende 15
 • Anacrusa en la letra y modo enfoque en Setlist
 • Remote activable también en el móvil
-• Importa proyectos de Ableton y Reaper eligiendo su carpeta
-• Arrastra carpetas y ficheros de la biblioteca con pulsación larga
+• Volumen por clip y automatismo del volumen de la canción
+• Importa proyectos de Ableton y Reaper
+• Arrastra carpetas de la biblioteca
 </es-ES>
 <en-US>
 What's new in 1.20.0:
@@ -15,6 +16,7 @@ What's new in 1.20.0:
 • Download more languages; Analyze song understands 15
 • Pickup in the lyrics and focus mode in Setlist
 • Remote can be switched on on the phone too
-• Import Ableton and Reaper projects by picking their folder
-• Drag library folders and files with a long press
+• Volume per clip, and automation of the song volume
+• Import Ableton and Reaper projects
+• Drag library folders with a long press
 </en-US>

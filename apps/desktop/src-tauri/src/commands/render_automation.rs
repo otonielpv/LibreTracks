@@ -11,6 +11,7 @@
 //!   mute/solo (steps), on the OUTPUT timeline so they keep running across a
 //!   jump;
 //! - a master envelope for the jump fades (tracks only, as in playback);
+//! - the song's volume when a cue moves it, in place of its fader;
 //! - the click, voice guide and pad changes, also on the output timeline.
 //!
 //! Only cues inside the song (region) count. Rules that differ from playback,
@@ -250,6 +251,9 @@ struct Simulation<'a> {
     key_order: Vec<String>,
     solo_touched: bool,
     master: Vec<RenderKey>,
+    /// The song's volume before any cue, and how its cues move it.
+    initial_song_gain: f64,
+    song_gain: Vec<RenderKey>,
     metronome: Vec<RenderMetronomeChange>,
     voice_guide: Vec<RenderVoiceGuideChange>,
     pad: Vec<RenderPadChange>,
@@ -271,6 +275,8 @@ impl<'a> Simulation<'a> {
             key_order: Vec::new(),
             solo_touched: false,
             master: Vec::new(),
+            initial_song_gain: region.master.gain,
+            song_gain: Vec::new(),
             metronome: Vec::new(),
             voice_guide: Vec::new(),
             pad: Vec::new(),
@@ -458,6 +464,15 @@ impl<'a> Simulation<'a> {
                     self.set_mix(track_id, mix, ramp_seconds.unwrap_or(0.0).max(0.0), at, fields);
                 }
             }
+            AutomationAction::SetSongVolume { volume, ramp_seconds } => {
+                set_linear(
+                    &mut self.song_gain,
+                    self.initial_song_gain as f32,
+                    at,
+                    *volume as f32,
+                    ramp_seconds.unwrap_or(0.0),
+                );
+            }
             AutomationAction::ApplyScene { scene_id, ramp_seconds, mode } => {
                 self.apply_scene(scene_id, *mode, ramp_seconds.unwrap_or(0.0).max(0.0), at_source);
             }
@@ -641,6 +656,7 @@ impl<'a> Simulation<'a> {
             segments: self.segments,
             tracks,
             master_gain: self.master,
+            song_gain: self.song_gain,
             metronome: self.metronome,
             voice_guide: self.voice_guide,
             pad: self.pad,
