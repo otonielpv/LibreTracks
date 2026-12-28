@@ -13,6 +13,8 @@ import android.webkit.MimeTypeMap
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
@@ -108,6 +110,7 @@ class MainActivity : TauriActivity() {
     super.onWebViewCreate(webView)
     RendererGoneGuard.install(this, webView)
     installBackHandler(webView)
+    installKeyboardReporter(webView)
   }
 
   // ── Botón atrás ──────────────────────────────────────────────────────────
@@ -120,6 +123,37 @@ class MainActivity : TauriActivity() {
   // la gastó; si no, lo de siempre.
   override val handleBackNavigation: Boolean
     get() = false
+
+  // Full screen, the WebView is told nothing about the on-screen keyboard; the
+  // page lifts its dialogs with this (mobile/keepFieldAboveKeyboard.ts).
+  private fun installKeyboardReporter(webView: android.webkit.WebView) {
+    var reported = 0
+    val report = {
+      val ime = ViewCompat.getRootWindowInsets(webView)
+        ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+      if (ime != reported) {
+        reported = ime
+        val cssPx = ime / resources.displayMetrics.density
+        webView.evaluateJavascript(
+          "window.__ltKeyboardHeight=$cssPx;window.dispatchEvent(new Event('lt-keyboard'))",
+          null,
+        )
+      }
+    }
+    ViewCompat.setWindowInsetsAnimationCallback(
+      window.decorView,
+      object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+        override fun onProgress(
+          insets: WindowInsetsCompat,
+          runningAnimations: MutableList<WindowInsetsAnimationCompat>,
+        ) = insets
+
+        override fun onEnd(animation: WindowInsetsAnimationCompat) = report()
+      },
+    )
+    // Without animations (battery saver, accessibility) only the layout says it.
+    webView.viewTreeObserver.addOnGlobalLayoutListener { report() }
+  }
 
   private fun installBackHandler(webView: android.webkit.WebView) {
     val callback = object : androidx.activity.OnBackPressedCallback(true) {

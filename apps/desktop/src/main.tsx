@@ -9,6 +9,7 @@ import { ErrorBoundary } from "./app/ErrorBoundary";
 import { installGlobalErrorHandlers } from "./shared/errorLogging";
 import { installBackdropClickGuard } from "./shared/backdropClickGuard";
 import { isIOSApp, isMobileApp } from "./features/transport/desktopApi";
+import { installKeepFieldAboveKeyboard } from "./features/transport/mobile/keepFieldAboveKeyboard";
 import "./shared/styles.css";
 import "./shared/faders.css";
 import { getZoomedRectScale } from "./shared/zoomedRects";
@@ -26,6 +27,9 @@ if (isMobileApp) {
   // Keep the historical hook while the existing touch rules migrate to the
   // platform-neutral `.lt-mobile` contract.
   document.documentElement.classList.add("lt-android");
+}
+if (isMobileApp && !isIOSApp) {
+  installKeepFieldAboveKeyboard();
 }
 if (isIOSApp) {
   document.documentElement.classList.add("lt-ios");
