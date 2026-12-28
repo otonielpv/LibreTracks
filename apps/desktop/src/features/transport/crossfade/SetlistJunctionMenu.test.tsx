@@ -92,6 +92,8 @@ describe("menú de una unión del Setlist", () => {
     expect(screen.getByRole("radio", { name: "crossingCentre" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "curveLinear" }));
     await waitFor(() => expect(api.setSongCrossfadeShape).toHaveBeenLastCalledWith("b", "linear", 0.5));
+    // Clicks are ignored while the first change is still being applied.
+    await waitFor(() => expect(document.querySelector(".lt-setlist-junction-menu")?.getAttribute("aria-busy")).toBe("false"));
     fireEvent.click(screen.getByRole("radio", { name: "crossingEarly" }));
     await waitFor(() => expect(api.setSongCrossfadeShape).toHaveBeenLastCalledWith("b", "equalPower", 0.35));
   });
