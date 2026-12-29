@@ -48,6 +48,7 @@ function renderLanding() {
     <MobileLanding
       onCreateSession={vi.fn()}
       onCreateSessionFromTemplate={vi.fn()}
+      onImportExternalProject={vi.fn()}
       onOpenSessionFromPath={vi.fn()}
     />,
   );

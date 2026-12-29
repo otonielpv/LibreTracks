@@ -74,6 +74,8 @@ pub mod android_create_document;
 #[cfg(target_os = "android")]
 pub mod android_library_tree;
 #[cfg(target_os = "android")]
+pub mod android_external_project;
+#[cfg(target_os = "android")]
 pub mod android_memory;
 #[cfg(target_os = "android")]
 pub mod android_device_name;

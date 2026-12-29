@@ -1758,6 +1758,8 @@
       "notATemplate": "Ese archivo no es una plantilla de LibreTracks (.lttemplate).",
       "externalProjectEmpty": "El proyecto no tiene audio ni MIDI que importar.",
       "notExternalProject": "No se puede leer ese proyecto. Elige un .als de Ableton Live o un .rpp de Reaper que se abra bien en su programa.",
+      "externalProjectNotInFolder": "No hay ningún proyecto de Ableton (.als) ni de Reaper (.rpp) en esa carpeta. Elige la carpeta del proyecto, la que tiene el .als o el .rpp junto a su audio.",
+      "externalProjectAudioMissing": "No se encontró el audio del proyecto. Elige la carpeta que contiene el proyecto y sus archivos de audio.",
       "unsupportedAudioFormat": "Este formato de audio no es compatible. Convierte el archivo a WAV, FLAC, MP3, OGG, M4A o AAC.",
       "insufficientSpace": "No hay espacio suficiente: hacen falta {{needed}} GB y solo quedan {{free}} GB libres. Libera espacio y vuelve a intentarlo.",
       "fileTooLargeForVolume": "Este archivo ocupa unos {{size}} GB y el destino solo admite archivos de hasta {{limit}} GB (un pendrive o tarjeta SD en FAT32). Guárdalo en otro disco o formatea la unidad en exFAT.",

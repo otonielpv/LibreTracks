@@ -52,6 +52,7 @@ describe("MobileLanding / recientes en iOS", () => {
       <MobileLanding
         onCreateSession={vi.fn()}
         onCreateSessionFromTemplate={vi.fn()}
+        onImportExternalProject={vi.fn()}
         onOpenSessionFromPath={vi.fn()}
       />,
     );

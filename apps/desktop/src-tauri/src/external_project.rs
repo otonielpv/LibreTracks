@@ -2874,11 +2874,27 @@ fn tokenize_space_separated(line: &str) -> Vec<&str> {
 
 fn resolve_source_path(root: &Path, value: &str) -> PathBuf {
     let path = Path::new(value);
-    if path.is_absolute() {
-        return path.to_path_buf();
+    let as_written = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        root.join(path)
+    };
+    if as_written.is_file() {
+        return as_written;
     }
-
-    root.join(path)
+    // A project made on Windows and opened elsewhere writes `Media\\x.wav`, and
+    // one moved from its machine points at that machine's folders: look for the
+    // file next to the project, as with Ableton's.
+    let portable = root.join(value.replace('\\', "/"));
+    if portable.is_file() {
+        return portable;
+    }
+    value
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|name| !name.is_empty())
+        .and_then(|name| find_file_by_name(root, name, ABLETON_SEARCH_MAX_DEPTH))
+        .unwrap_or(as_written)
 }
 
 /// Un clip MIDI del Arrangement de Ableton tal como está en el fichero: tiempos
@@ -3052,7 +3068,7 @@ pub fn scan_ableton_midi(path: &Path, clip_file: bool) -> Result<AbletonCueScan,
 mod tests {
     use super::{
         detect_external_project_kind, is_ableton_default_track_name, parse_ableton_project,
-        parse_reaper_project, song_name_from_file_stem, tokenize_reaper_line,
+        parse_reaper_project, resolve_source_path, song_name_from_file_stem, tokenize_reaper_line,
         ExternalProjectKind,
     };
     use std::fs;
@@ -4266,6 +4282,28 @@ mod tests {
         let notes = note_events(&track.midi_items[0]);
         assert_eq!(notes.len(), 1, "{notes:?}");
         assert!(approx(notes[0].0, 2.0) && notes[0].1 == 36 && approx(notes[0].2, 2.0));
+    }
+
+    #[test]
+    fn reaper_finds_audio_written_with_windows_or_foreign_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let bass = dir.path().join("Media").join("bass.wav");
+        std::fs::create_dir_all(bass.parent().unwrap()).unwrap();
+        std::fs::write(&bass, b"x").unwrap();
+        for written in [
+            "Media/bass.wav",
+            "Media\\bass.wav",
+            "Z:\\Songs\\Old\\Bass.wav",
+            "/Users/someone/Songs/bass.wav",
+        ] {
+            assert_eq!(
+                resolve_source_path(dir.path(), written).canonicalize().unwrap(),
+                bass.canonicalize().unwrap(),
+                "{written}"
+            );
+        }
+        // Nowhere to be found: the path as written, for the error message.
+        assert_eq!(resolve_source_path(dir.path(), "gone.wav"), dir.path().join("gone.wav"));
     }
 
     #[test]

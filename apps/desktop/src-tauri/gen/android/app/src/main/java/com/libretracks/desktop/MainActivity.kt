@@ -522,6 +522,10 @@ class MainActivity : TauriActivity() {
     return out.toTypedArray()
   }
 
+  /** Arboles con permiso persistible: los lugares de la biblioteca. */
+  fun heldLibraryTrees(): Array<String> =
+    contentResolver.persistedUriPermissions.map { it.uri.toString() }.toTypedArray()
+
   /** Quitar un lugar: suelta su permiso persistible para no acumularlos. */
   fun releaseLibraryTree(treeUri: String) {
     try {

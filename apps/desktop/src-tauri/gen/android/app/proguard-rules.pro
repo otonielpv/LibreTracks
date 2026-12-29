@@ -46,6 +46,7 @@
     public void pickLibraryTree();
     public java.lang.String[] listLibraryTree(java.lang.String);
     public void releaseLibraryTree(java.lang.String);
+    public java.lang.String[] heldLibraryTrees();
 }
 
 # MidiBridge: el transporte MIDI de Android (src/midi/transport/android.rs).

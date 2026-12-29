@@ -21,10 +21,19 @@ use crate::infra::error::DesktopError;
 use crate::models::SongPackageImportResponse;
 
 use super::{
-    import_audio_files_from_paths_to_library, list_library_assets, reconcile_regions_and_clips,
-    slugify, song_templates, timestamp_suffix, AudioChangeImpact, AudioFilePathImportPayload,
+    import_audio_files_from_paths_to_library, import_staged_audio_files_to_library,
+    list_library_assets, reconcile_regions_and_clips, slugify, song_templates, timestamp_suffix, AudioChangeImpact, AudioFilePathImportPayload,
     DesktopSession,
 };
+
+/// Where the audio of an external project stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExternalAudio {
+    /// Referenced where it is, next to the project.
+    InPlace,
+    /// A copy we made for this import: it moves into the session.
+    Staged,
+}
 
 impl DesktopSession {
     pub fn import_external_project(
@@ -51,7 +60,13 @@ impl DesktopSession {
         audio: &AudioController,
     ) -> Result<SongPackageImportResponse, DesktopError> {
         let parsed = parse_external_project(project_path)?;
-        self.import_parsed_external_project_at(parsed, desired_seconds, resolve_overlap, audio)
+        self.import_parsed_external_project_at(
+            parsed,
+            desired_seconds,
+            resolve_overlap,
+            ExternalAudio::InPlace,
+            audio,
+        )
     }
 
     /// Second half of [`Self::import_external_project_at`], for callers that
@@ -62,6 +77,7 @@ impl DesktopSession {
         parsed: ReaperProject,
         desired_seconds: f64,
         resolve_overlap: bool,
+        external_audio: ExternalAudio,
         audio: &AudioController,
     ) -> Result<SongPackageImportResponse, DesktopError> {
         let started_at = Instant::now();
@@ -70,7 +86,7 @@ impl DesktopSession {
         } else {
             desired_seconds
         };
-        let result = self.import_reaper_project(parsed, insert, audio);
+        let result = self.import_reaper_project(parsed, insert, external_audio, audio);
 
         match &result {
             Ok(response) => {
@@ -96,6 +112,7 @@ impl DesktopSession {
         &mut self,
         project: ReaperProject,
         insert_at_seconds: f64,
+        external_audio: ExternalAudio,
         audio: &AudioController,
     ) -> Result<SongPackageImportResponse, DesktopError> {
         let started_at = Instant::now();
@@ -165,11 +182,11 @@ impl DesktopSession {
                 skipped: Vec::new(),
             }
         } else {
-            import_audio_files_from_paths_to_library(
-                &song_dir,
-                Some(&current_song),
-                &import_payloads,
-            )?
+            let import = match external_audio {
+                ExternalAudio::InPlace => import_audio_files_from_paths_to_library,
+                ExternalAudio::Staged => import_staged_audio_files_to_library,
+            };
+            import(&song_dir, Some(&current_song), &import_payloads)?
         };
         eprintln!(
             "[libretracks-import] imported assets count={} skipped={}",

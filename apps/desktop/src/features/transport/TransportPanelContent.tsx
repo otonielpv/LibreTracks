@@ -7756,6 +7756,10 @@ export function TransportPanelContent() {
                         setIsMobileSessionsModalOpen(false);
                         void importSessionWithChoice(handleImportSessionClick);
                       }}
+                      onImportExternalProject={() => {
+                        setIsMobileSessionsModalOpen(false);
+                        void runAction(() => pickAndImportExternalProject(true));
+                      }}
                     />
                   </div>
                 </section>

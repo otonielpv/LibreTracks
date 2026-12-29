@@ -440,6 +440,61 @@ pub fn start_import_external_project_from_path(
     Ok(true)
 }
 
+/// A picked project copied into the session; what the import did not move into
+/// `audio/` goes away with this.
+#[cfg(target_os = "android")]
+struct StagedExternalProject {
+    root: std::path::PathBuf,
+    project: String,
+}
+
+#[cfg(target_os = "android")]
+impl Drop for StagedExternalProject {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// `None` when `project_path` is an ordinary path.
+#[cfg(target_os = "android")]
+fn stage_picked_external_project(
+    app: &AppHandle,
+    state: &DesktopState,
+    project_path: &str,
+) -> Result<Option<StagedExternalProject>, String> {
+    let song_dir = state
+        .session
+        .lock()
+        .map_err(|_| DesktopError::StatePoisoned.to_string())?
+        .song_dir
+        .clone()
+        .ok_or_else(|| DesktopError::NoSongLoaded.to_string())?;
+    // Inside the session: the audio then moves to `audio/` with a rename.
+    let mut staged = StagedExternalProject {
+        root: song_dir.join("cache").join("external-import"),
+        project: String::new(),
+    };
+    let copied = crate::platform::android_external_project::stage_picked_project(
+        project_path,
+        &staged.root,
+        |done, total| {
+            let percent = 5 + ((done as u64 * 35) / total.max(1) as u64) as u8;
+            crate::state::emit_project_load_message(
+                app,
+                percent,
+                format!("Copiando {done}/{total}..."),
+            );
+        },
+    );
+    match copied {
+        None => Ok(None),
+        Some(project) => {
+            staged.project = project?.to_string_lossy().into_owned();
+            Ok(Some(staged))
+        }
+    }
+}
+
 fn import_external_project_off_lock(
     app: &AppHandle,
     state: &DesktopState,
@@ -447,6 +502,18 @@ fn import_external_project_off_lock(
     insert_at_seconds: f64,
 ) -> Result<TransportSnapshot, String> {
     crate::state::emit_project_load_message(app, 5, "Leyendo proyecto externo...".into());
+
+    // Android: the "path" is a folder the user picked, not one we can read.
+    // Copy the project into the open session first and import from there.
+    #[cfg(target_os = "android")]
+    let staged = stage_picked_external_project(app, state, project_path)?;
+    #[cfg(target_os = "android")]
+    let (project_path, external_audio) = match &staged {
+        Some(staged) => (staged.project.as_str(), crate::state::ExternalAudio::Staged),
+        None => (project_path, crate::state::ExternalAudio::InPlace),
+    };
+    #[cfg(not(target_os = "android"))]
+    let external_audio = crate::state::ExternalAudio::InPlace;
 
     // Parse and validate BEFORE the bootstrap below: a project that cannot be
     // imported must not leave an empty `import-session-…` open behind the
@@ -469,7 +536,13 @@ fn import_external_project_off_lock(
     // existing songs (falling back to the setlist end if it would overlap),
     // since a whole project becomes song region(s) that may not overlap.
     let response = session
-        .import_parsed_external_project_at(parsed, insert_at_seconds, true, &state.audio)
+        .import_parsed_external_project_at(
+            parsed,
+            insert_at_seconds,
+            true,
+            external_audio,
+            &state.audio,
+        )
         .map_err(|error| error.to_string())?;
     // Return as soon as the model is ready; `spawn_project_work` emits
     // project:load-complete and THEN drains the decode in the background (see
@@ -548,7 +621,13 @@ pub fn pick_and_import_external_project_from_dialog(
         .map_err(|error| error.to_string())?;
     let insert_at_seconds = session.transport_position_seconds();
     session
-        .import_parsed_external_project_at(parsed, insert_at_seconds, false, &state.audio)
+        .import_parsed_external_project_at(
+            parsed,
+            insert_at_seconds,
+            false,
+            crate::state::ExternalAudio::InPlace,
+            &state.audio,
+        )
         .map_err(|error| error.to_string())?;
     eprintln!("[libretracks-import] wizard waiting for post-import audio preparation");
     session
@@ -641,8 +720,8 @@ pub fn pick_and_import_external_project_into_session_from_dialog(
 /// the picker handed over, so on iOS the user picks the project FOLDER: the
 /// plugin keeps a security-scoped bookmark on the whole tree and the parser's
 /// search for stems relative to the project works as it does on a PC. Android
-/// has no folder chooser, so it picks the project file and maps it to its real
-/// path; the siblings are readable only where the storage permission allows.
+/// also picks the folder, but gives no path to it: what comes back is a handle
+/// the import turns into a copy (see `platform::android_external_project`).
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[tauri::command(async)]
 pub async fn pick_external_project_path(app: AppHandle) -> Result<Option<String>, String> {
@@ -659,32 +738,11 @@ pub async fn pick_external_project_path(app: AppHandle) -> Result<Option<String>
 
     #[cfg(target_os = "android")]
     {
-        let Some(picked) = crate::platform::mobile_files::pick_file(
-            &app,
-            &crate::infra::ui_text::ui_text("nativeDialogs.selectExternalProject"),
-        ) else {
-            return Ok(None);
-        };
-        let Some(path) = crate::platform::mobile_files::resolve_picked_file_to_path(&picked)
-        else {
-            return Err(
-                "No se puede leer el proyecto desde esa ubicación, porque el audio queda \
-                 junto al archivo. Elígelo desde el almacenamiento del dispositivo (por \
-                 ejemplo Música o Documentos) y no desde un acceso directo como 'Descargas' \
-                 o una unidad en la nube."
-                    .to_string(),
-            );
-        };
-        let is_project = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| {
-                extension.eq_ignore_ascii_case("als") || extension.eq_ignore_ascii_case("rpp")
-            });
-        if !is_project {
-            return Err("El archivo elegido no es un proyecto de Ableton (.als) ni de Reaper (.rpp).".to_string());
-        }
-        Ok(Some(path.to_string_lossy().into_owned()))
+        let _ = app;
+        // The picker blocks until the user answers.
+        tauri::async_runtime::spawn_blocking(crate::platform::android_external_project::pick_project)
+            .await
+            .map_err(|error| format!("folder picker worker failed: {error}"))?
     }
 }
 

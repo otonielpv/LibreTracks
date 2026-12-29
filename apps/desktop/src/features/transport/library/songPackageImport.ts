@@ -9,6 +9,7 @@ import {
   pickExternalProjectPath,
   pickSessionFolder,
 } from "../desktopApi";
+import { alertDialog } from "../../../shared/dialog/dialogService";
 import { formatClock } from "../helpers";
 import { rememberRecentSession } from "../recentSessions";
 import { getSong } from "../songStore";
@@ -142,6 +143,17 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
     projectPath: string,
     dropSeconds: number,
   ) {
+    try {
+      await importExternalProjectAt(projectPath, dropSeconds);
+    } catch (error) {
+      deps().setStatus(deps().formatErrorStatus(error));
+    }
+  }
+
+  async function importExternalProjectAt(
+    projectPath: string,
+    dropSeconds: number,
+  ) {
     deps().setPackageUnpackUiState({ active: true, percent: 0 });
     const regionIdsBefore = currentRegionIds();
     try {
@@ -163,16 +175,14 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
           defaultValue: "Proyecto Reaper/Ableton importado en {{time}}.",
         }),
       );
-    } catch (error) {
-      deps().setStatus(deps().formatErrorStatus(error));
     } finally {
       deps().setPackageUnpackUiState({ active: false, percent: 0 });
     }
   }
 
-  // Mobile: the system picker (a project FOLDER on iOS, the project file on
-  // Android) hands back the path of the `.als`/`.rpp`, and from there it is the
-  // same import as the timeline drop. Lands after the last song of the setlist.
+  // Mobile: the user picks the project FOLDER in the system picker, which hands
+  // back the `.als`/`.rpp` in it (on Android a handle, not a real path), and from
+  // there it is the same import as the timeline drop. Lands after the last song of the setlist.
   //
   // `asNewSession` (the landing, with nothing open): the project becomes its own
   // session, named after the file and saved where the user chooses (iOS) or in
@@ -184,7 +194,7 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
         return;
       }
       if (!asNewSession) {
-        await handleDroppedExternalProjectPath(projectPath, getSong()?.durationSeconds ?? 0);
+        await importExternalProjectAt(projectPath, getSong()?.durationSeconds ?? 0);
         return;
       }
       const name = externalProjectName(projectPath);
@@ -207,9 +217,13 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
         await rememberRecentSession(created.songFilePath);
       }
       deps().applyPlaybackSnapshot(created);
-      await handleDroppedExternalProjectPath(projectPath, 0);
+      await importExternalProjectAt(projectPath, 0);
     } catch (error) {
-      deps().setStatus(deps().formatErrorStatus(error));
+      const message = deps().formatErrorStatus(error);
+      deps().setStatus(message);
+      // A phone shows no status line: without this, a folder with no project
+      // in it looks like a button that does nothing.
+      void alertDialog(message);
     }
   }
 

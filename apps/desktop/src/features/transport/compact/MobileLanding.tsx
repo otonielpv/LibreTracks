@@ -43,8 +43,9 @@ type MobileLandingProps = {
   /** Import a whole `.ltset` as a new session via the system file picker.
    * Optional so the embedded "Sesiones…" modal can omit it. */
   onImportSession?: () => void;
-  /** Import a Reaper/Ableton project (iOS: its folder) as a new session. */
-  onImportExternalProject?: () => void;
+  /** Import a Reaper/Ableton project (iOS: its folder) as a new session.
+   * Required: the landing and the "Sesiones…" modal must offer the same. */
+  onImportExternalProject: () => void;
   /** Render just the card (no full-stage backdrop) — used inside the
    * "Sesiones…" modal reachable from the FILE menu once a session is open. */
   embedded?: boolean;
@@ -350,15 +351,13 @@ export function MobileLanding({
                 })}
               </button>
             ) : null}
-            {onImportExternalProject ? (
-              <button
-                type="button"
-                data-lt-tour={TOUR_TARGETS.landingImportExternal}
-                onClick={onImportExternalProject}
-              >
-                {t("timelineTopbar.importExternalProject")}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              data-lt-tour={TOUR_TARGETS.landingImportExternal}
+              onClick={onImportExternalProject}
+            >
+              {t("timelineTopbar.importExternalProject")}
+            </button>
             {/* Antes quedaba fuera porque el login de nube no existia en movil.
                 Ya existe (deep link), y aqui es donde mas falta hace: bajarte
                 una sesion del escritorio es lo primero que haces en el telefono. */}

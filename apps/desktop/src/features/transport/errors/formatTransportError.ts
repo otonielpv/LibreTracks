@@ -398,6 +398,12 @@ export function formatTransportError(
   ) {
     return t("transport.errors.notExternalProject");
   }
+  if (lower.includes("no hay ningún proyecto de ableton")) {
+    return t("transport.errors.externalProjectNotInFolder");
+  }
+  if (lower.includes("no se encontró ninguno de los archivos de audio")) {
+    return t("transport.errors.externalProjectAudioMissing");
+  }
   if (lower.includes("unsupported audio format")) {
     return t("transport.errors.unsupportedAudioFormat");
   }

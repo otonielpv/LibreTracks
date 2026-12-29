@@ -98,7 +98,7 @@ pub use regions::KeyChangeInput;
 use regions::set_region_key_changes;
 mod ruler_markers;
 mod session;
-pub use external_import::parse_external_project;
+pub use external_import::{parse_external_project, ExternalAudio};
 pub use session::ExistingProjectDir;
 pub use ruler_markers::{RulerMarkerKind, RulerMarkerPlacement, RulerMarkerRef};
 pub use tempo_automation::SpeedPointRef;

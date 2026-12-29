@@ -35,6 +35,7 @@ describe("la cancion de demostracion", () => {
       <MobileLanding
         onCreateSession={vi.fn()}
         onCreateSessionFromTemplate={vi.fn()}
+        onImportExternalProject={vi.fn()}
         onOpenSessionFromPath={onOpenSessionFromPath}
       />,
     );

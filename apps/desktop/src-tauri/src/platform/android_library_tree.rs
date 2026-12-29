@@ -71,6 +71,29 @@ pub fn pick_library_tree() -> Result<Option<String>, String> {
 
 /// Un nivel de una carpeta del árbol (la raíz del lugar o una subcarpeta).
 pub fn list_library_tree(folder_uri: &str) -> Result<Vec<TreeChild>, String> {
+    let flat = call_string_array("listLibraryTree", Some(folder_uri))?;
+    if flat.first().map(String::as_str) == Some(LIST_ERROR) {
+        return Err(flat.get(1).cloned().unwrap_or_default());
+    }
+    Ok(flat
+        .chunks_exact(3)
+        .map(|chunk| TreeChild {
+            name: chunk[0].clone(),
+            uri: chunk[1].clone(),
+            mime: chunk[2].clone(),
+        })
+        .collect())
+}
+
+/// Los árboles cuyo permiso persistible ya tiene la app (los lugares de la
+/// biblioteca), para no soltar uno de ellos al terminar un import.
+pub fn held_library_trees() -> Result<Vec<String>, String> {
+    call_string_array("heldLibraryTrees", None)
+}
+
+/// Llama a un método de la Activity que devuelve `String[]`, con o sin un
+/// argumento `String`.
+fn call_string_array(method: &str, argument: Option<&str>) -> Result<Vec<String>, String> {
     let ctx = ndk_context::android_context();
     let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }
         .map_err(|e| format!("JavaVM::from_raw: {e}"))?;
@@ -78,20 +101,25 @@ pub fn list_library_tree(folder_uri: &str) -> Result<Vec<TreeChild>, String> {
     let mut env = vm
         .attach_current_thread()
         .map_err(|e| format!("attach_current_thread: {e}"))?;
-    let uri = env
-        .new_string(folder_uri)
-        .map_err(|e| format!("new_string: {e}"))?;
-    let result = env.call_method(
-        &activity,
-        "listLibraryTree",
-        "(Ljava/lang/String;)[Ljava/lang/String;",
-        &[JValue::Object(&uri)],
-    );
+    let result = match argument {
+        Some(argument) => {
+            let argument = env
+                .new_string(argument)
+                .map_err(|e| format!("new_string: {e}"))?;
+            env.call_method(
+                &activity,
+                method,
+                "(Ljava/lang/String;)[Ljava/lang/String;",
+                &[JValue::Object(&argument)],
+            )
+        }
+        None => env.call_method(&activity, method, "()[Ljava/lang/String;", &[]),
+    };
     let array = match result.and_then(|value| value.l()) {
         Ok(array) => array,
         Err(error) => {
             super::android_content_uri::clear_pending_exception(&mut env);
-            return Err(format!("listLibraryTree: {error}"));
+            return Err(format!("{method}: {error}"));
         }
     };
     let array = JObjectArray::from(array);
@@ -110,17 +138,7 @@ pub fn list_library_tree(folder_uri: &str) -> Result<Vec<TreeChild>, String> {
             .into();
         flat.push(value);
     }
-    if flat.first().map(String::as_str) == Some(LIST_ERROR) {
-        return Err(flat.get(1).cloned().unwrap_or_default());
-    }
-    Ok(flat
-        .chunks_exact(3)
-        .map(|chunk| TreeChild {
-            name: chunk[0].clone(),
-            uri: chunk[1].clone(),
-            mime: chunk[2].clone(),
-        })
-        .collect())
+    Ok(flat)
 }
 
 /// Suelta el permiso persistible de un lugar que el usuario quitó.
