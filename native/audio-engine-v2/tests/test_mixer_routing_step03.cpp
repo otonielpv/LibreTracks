@@ -221,3 +221,43 @@ TEST_CASE("step03 routing is bit-exact for 200 blocks against the fallback path"
     REQUIRE(a.size() == b.size());
     for (std::size_t i = 0; i < a.size(); ++i) CHECK(a[i] == b[i]);
 }
+
+// Stereo phone (iOS publishes its channel map, Oboe does not): a hard-panned or
+// single-output signal must leave the other side digitally silent.
+TEST_CASE("stereo device: hard pan and single-channel routes leave the other side silent") {
+    for (const bool publishes_map : {true, false}) {
+        CAPTURE(publishes_map);
+        for (const int side : {0, 1}) {
+            CAPTURE(side);
+            for (const bool by_pan : {true, false}) {
+                CAPTURE(by_pan);
+                SourceManager sources;
+                add_sources(sources, 1);
+                Session session = routed_session(
+                    {by_pan ? std::string("master") : "ext:" + std::to_string(side)});
+                if (by_pan)
+                    session.songs[0].tracks[0].pan = side == 0 ? -1.0f : 1.0f;
+                TransportClock clock(test::kFixtureSampleRate);
+                JumpScheduler scheduler;
+                Mixer mixer(std::make_shared<Session>(session), &sources, &clock, &scheduler);
+                if (publishes_map)
+                    mixer.set_active_output_channels({0, 1});
+                const auto audio = render(mixer, clock, 2, 2);
+                CHECK(peak_channel(audio, 2, side) > 0.001f);
+                CHECK(peak_channel(audio, 2, 1 - side) == 0.0f);
+            }
+
+            SourceManager sources;
+            TransportClock clock(test::kFixtureSampleRate);
+            JumpScheduler scheduler;
+            Mixer mixer(std::make_shared<Session>(routed_session({}, false, kBlock * 20)),
+                        &sources, &clock, &scheduler);
+            if (publishes_map)
+                mixer.set_active_output_channels({0, 1});
+            mixer.set_metronome_config({true, 1.0f, "ext:" + std::to_string(side), true});
+            const auto click = render(mixer, clock, 2, 8);
+            CHECK(peak_channel(click, 2, side) > 0.001f);
+            CHECK(peak_channel(click, 2, 1 - side) == 0.0f);
+        }
+    }
+}
