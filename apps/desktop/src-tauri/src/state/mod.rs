@@ -84,6 +84,7 @@ mod song_transition;
 pub(crate) mod song_volume_runtime;
 mod click_tempo;
 mod library_cleanup;
+mod make_room;
 pub(crate) use library_cleanup::{LibraryCleanupResult, UnusedLibraryAsset};
 pub(crate) use medley::MedleyPlan;
 pub(crate) mod lyrics_runtime;

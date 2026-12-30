@@ -186,4 +186,4 @@ pub(super) fn carry_cues_with_regions(
 
 #[cfg(test)]
 #[path = "cue_follow_tests.rs"]
-mod tests;
+pub(super) mod tests;

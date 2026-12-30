@@ -58,7 +58,7 @@ fn clip(id: &str, start: f64) -> Clip {
 }
 
 /// 120 BPM 4/4 (un compás = 2 s). Tres canciones de 8 s pegadas.
-fn three_songs() -> Song {
+pub(in crate::state) fn three_songs() -> Song {
     let regions = vec![
         region("r1", 0.0, 8.0),
         region("r2", 8.0, 16.0),
@@ -106,7 +106,7 @@ fn three_songs() -> Song {
     }
 }
 
-fn mute_cue(id: &str, at: f64) -> AutomationCue {
+pub(in crate::state) fn mute_cue(id: &str, at: f64) -> AutomationCue {
     AutomationCue {
         origin: None,
         lead: None,
@@ -139,7 +139,7 @@ fn frame_jump_cue(id: &str, at: f64, target: f64) -> AutomationCue {
     }
 }
 
-fn session_with(song: Song, cues: Vec<AutomationCue>) -> DesktopSession {
+pub(in crate::state) fn session_with(song: Song, cues: Vec<AutomationCue>) -> DesktopSession {
     let root = tempdir().expect("temp dir").keep();
     let song_dir = create_song_folder(&root, "cues").expect("song dir");
     fs::create_dir_all(song_dir.join("audio")).expect("audio dir");
@@ -157,7 +157,7 @@ fn session_with(song: Song, cues: Vec<AutomationCue>) -> DesktopSession {
     session
 }
 
-fn cue_at(session: &DesktopSession, id: &str) -> f64 {
+pub(in crate::state) fn cue_at(session: &DesktopSession, id: &str) -> f64 {
     session
         .automation
         .cues
@@ -177,7 +177,7 @@ fn frame_target(cue: &AutomationCue) -> f64 {
     }
 }
 
-fn region_start(session: &DesktopSession, id: &str) -> f64 {
+pub(in crate::state) fn region_start(session: &DesktopSession, id: &str) -> f64 {
     session
         .engine
         .song()
@@ -189,7 +189,7 @@ fn region_start(session: &DesktopSession, id: &str) -> f64 {
         .start_seconds
 }
 
-fn assert_close(actual: f64, expected: f64, what: &str) {
+pub(in crate::state) fn assert_close(actual: f64, expected: f64, what: &str) {
     assert!(
         (actual - expected).abs() < 1e-6,
         "{what}: esperado {expected}, obtenido {actual}"
