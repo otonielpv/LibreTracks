@@ -4,7 +4,7 @@ import type { SongRegionSummary, SongView } from "../desktopApi";
 import type { TimelineClipSummary } from "../library/pendingAudioImports";
 import {
   getElementScaleX,
-  getTimelineWorkspaceEndSeconds,
+  getTimelineLimitSeconds,
   snapToTimelineBar,
 } from "./timelineMath";
 import { snapToTimelineGrid } from "./useTimelineGrid";
@@ -254,7 +254,7 @@ export function useRegionDrag({
       song.regions,
       region,
       Object.values(clipsByTrack).flat(),
-      getTimelineWorkspaceEndSeconds(song.durationSeconds),
+      getTimelineLimitSeconds(song.durationSeconds),
     );
 
     regionResizeDragRef.current = {

@@ -54,7 +54,15 @@ export function HorizontalScrollbar({
   // Latest geometry, read inside the rAF loop and the drag handler without
   // re-subscribing them on every render.
   const geometryRef = useRef({ trackWidth, maxCameraX });
-  geometryRef.current = { trackWidth, maxCameraX };
+  const latestGeometryRef = useRef(geometryRef.current);
+  latestGeometryRef.current = { trackWidth, maxCameraX };
+  // The timeline grows while the thumb is dragged to its end. Holding the
+  // geometry until release keeps the thumb under the pointer and stops the
+  // growth from feeding itself.
+  const draggingRef = useRef(false);
+  if (!draggingRef.current) {
+    geometryRef.current = latestGeometryRef.current;
+  }
 
   // Measure the track width and keep it current across panel/splitter resizes.
   useLayoutEffect(() => {
@@ -149,12 +157,15 @@ export function HorizontalScrollbar({
     // the cursor when the drag starts.
     const grabOffset = event.clientX - (trackBounds.left + thumbLeft);
 
+    draggingRef.current = true;
     const onMove = (moveEvent: PointerEvent) => {
       const pointerTrackX =
         moveEvent.clientX - trackBounds.left - grabOffset + thumbWidth / 2;
       onScrollTo(cameraXForPointer(pointerTrackX));
     };
     const onUp = () => {
+      draggingRef.current = false;
+      geometryRef.current = latestGeometryRef.current;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);

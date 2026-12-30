@@ -3,7 +3,16 @@ import { getGridSetting, gridStepBeats, type GridSetting } from "./gridMode";
 export const BASE_PIXELS_PER_SECOND = 18;
 export const TIMELINE_TIMEBASE_HZ = 48_000;
 export const TIMELINE_ZOOM_MULTIPLIER = 1.15;
+/** Empty room the timeline shows past its content before the user scrolls. */
 export const TIMELINE_WORKSPACE_TAIL_SECONDS = 3600;
+/** The workspace grows when the view gets this close to its end. */
+export const TIMELINE_WORKSPACE_GROW_MARGIN_SECONDS = 1800;
+/**
+ * How far the timeline can be scrolled: in practice, endless. It is finite only
+ * so a runaway scroll can't build a grid with millions of lines; content that
+ * reaches further moves it along (see getTimelineLimitSeconds).
+ */
+export const TIMELINE_LIMIT_SECONDS = 24 * 3600;
 
 export type TimelineGridParams = {
   durationSeconds: number;
@@ -419,6 +428,42 @@ export function getTimelineWorkspaceEndSeconds(
   return Math.max(0, durationSeconds, contentEndSeconds) + Math.max(0, tailSeconds);
 }
 
+/**
+ * The furthest second the user may scroll to or place something at. Never less
+ * than the content plus its tail, so existing content is always reachable.
+ */
+export function getTimelineLimitSeconds(
+  durationSeconds: number,
+  contentEndSeconds = durationSeconds,
+) {
+  return Math.max(
+    TIMELINE_LIMIT_SECONDS,
+    getTimelineWorkspaceEndSeconds(durationSeconds, contentEndSeconds),
+  );
+}
+
+/**
+ * Workspace end once the view has reached `visibleEndSeconds`: it grows in
+ * whole-tail steps, so scrolling rebuilds the grid once per step and not per
+ * frame.
+ */
+export function growTimelineWorkspaceEndSeconds(
+  workspaceEndSeconds: number,
+  visibleEndSeconds: number,
+  limitSeconds: number,
+) {
+  const missingSeconds =
+    visibleEndSeconds + TIMELINE_WORKSPACE_GROW_MARGIN_SECONDS - workspaceEndSeconds;
+  if (!(missingSeconds > 0)) {
+    return workspaceEndSeconds;
+  }
+  const steps = Math.ceil(missingSeconds / TIMELINE_WORKSPACE_TAIL_SECONDS);
+  return Math.max(
+    workspaceEndSeconds,
+    Math.min(limitSeconds, workspaceEndSeconds + steps * TIMELINE_WORKSPACE_TAIL_SECONDS),
+  );
+}
+
 export function getMaxCameraX(
   durationSeconds: number,
   pixelsPerSecond: number,
@@ -427,16 +472,9 @@ export function getMaxCameraX(
 ) {
   return Math.max(
     0,
-    getContentWidth(durationSeconds, pixelsPerSecond, contentEndSeconds) - Math.max(0, viewportWidth),
+    getTimelineLimitSeconds(durationSeconds, contentEndSeconds) * clampPositive(pixelsPerSecond, 1) -
+      Math.max(0, viewportWidth),
   );
-}
-
-export function getContentWidth(
-  durationSeconds: number,
-  pixelsPerSecond: number,
-  contentEndSeconds = durationSeconds,
-) {
-  return getTimelineWorkspaceEndSeconds(durationSeconds, contentEndSeconds) * clampPositive(pixelsPerSecond, 1);
 }
 
 export function clampCameraX(

@@ -4,11 +4,14 @@ import {
   buildVisibleTimelineGrid,
   clientXToLocalX,
   clientXToTimelineSeconds,
-  getContentWidth,
   getCumulativeMusicalPosition,
   getFollowPlayheadCameraX,
   getMusicalPosition,
+  clampCameraX,
+  getMaxCameraX,
+  getTimelineLimitSeconds,
   getTimelineWorkspaceEndSeconds,
+  growTimelineWorkspaceEndSeconds,
   getZoomLevelDelta,
   secondsToAbsoluteX,
   localXToClientX,
@@ -269,7 +272,23 @@ describe("timelineMath", () => {
 
   it("extends the workspace by one hour past the furthest content", () => {
     expect(getTimelineWorkspaceEndSeconds(12, 45)).toBe(3645);
-    expect(getContentWidth(12, 18, 45)).toBe(3645 * 18);
+  });
+
+  it("lets the camera scroll far past the initial workspace", () => {
+    // Ten minutes of content used to end the timeline at 1h10.
+    const day = 24 * 3600;
+    expect(getMaxCameraX(600, 18, 1000)).toBe(day * 18 - 1000);
+    expect(clampCameraX(77 * 60 * 18, 600, 18, 1000)).toBe(77 * 60 * 18);
+    // Content beyond the limit stays reachable.
+    expect(getTimelineLimitSeconds(day * 2)).toBe(day * 2 + 3600);
+  });
+
+  it("grows the workspace in steps as the view nears its end", () => {
+    const limit = 24 * 3600;
+    expect(growTimelineWorkspaceEndSeconds(4200, 2400, limit)).toBe(4200);
+    expect(growTimelineWorkspaceEndSeconds(4200, 2401, limit)).toBe(7800);
+    expect(growTimelineWorkspaceEndSeconds(4200, 10000, limit)).toBe(15000);
+    expect(growTimelineWorkspaceEndSeconds(4200, limit, limit)).toBe(limit);
   });
 
   it("returns a camera adjustment when playhead follow reaches the leading edge", () => {
