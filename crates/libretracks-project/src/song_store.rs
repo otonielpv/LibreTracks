@@ -262,6 +262,10 @@ pub fn load_song_from_file_with_recovery(
         }
         None => Default::default(),
     };
+    // Sessions saved with repeated marker ids (two songs imported from the same
+    // DAW) made the engine refuse the whole session: heal them on open. Before
+    // expanding, while each marker's position still tells which song owns it.
+    libretracks_core::marker_ids::repair_duplicate_marker_ids(&mut song);
     // Forma de fichero → forma de trabajo (no-op sin crossfades).
     libretracks_core::crossfade::expand_crossfades(&mut song);
     Ok((song, recovery))

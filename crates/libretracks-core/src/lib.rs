@@ -12,6 +12,7 @@ pub mod lead_time;
 pub mod lyrics_config;
 pub mod crossfade;
 pub mod crossfade_shape;
+pub mod marker_ids;
 pub mod medley;
 pub mod lyrics_match;
 pub mod lyrics_schedule;

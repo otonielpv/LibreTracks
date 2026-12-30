@@ -7,7 +7,7 @@ use std::{
 };
 
 use libretracks_core::{
-    Clip, MidiClip, Song, SongRegion, TempoMarker, TimeSignatureMarker, Track, VideoClip,
+    marker_ids, Clip, MidiClip, Song, SongRegion, TempoMarker, TimeSignatureMarker, Track, VideoClip,
 };
 use serde::{Deserialize, Serialize};
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
@@ -1517,8 +1517,35 @@ pub fn merge_extracted_song_package(
         next_song.video_clips.push(imported);
     }
 
+    // Two songs imported from the same DAW carry the same marker ids
+    // ("marker_import_intro"), and so does a package imported twice. The engine
+    // refuses the whole session over one repeated id, so the incoming markers
+    // are the ones renamed, together with whatever names them in their song.
+    let mut used_marker_bases = marker_ids::used_marker_bases(&next_song);
+    let mut marker_id_map = marker_ids::MarkerIdMap::new();
+    let structure_markers = manifest
+        .structure
+        .iter()
+        .flat_map(|structure| structure.original.section_markers.iter());
+    let incoming_bases: std::collections::BTreeSet<&str> = manifest
+        .section_markers
+        .iter()
+        .chain(structure_markers)
+        .map(|marker| libretracks_core::chart_link_marker_id(&marker.id))
+        .collect();
+    let clashing: Vec<&str> = incoming_bases
+        .iter()
+        .copied()
+        .filter(|base| used_marker_bases.contains(*base))
+        .collect();
+    used_marker_bases.extend(incoming_bases.iter().map(|base| base.to_string()));
+    for base in clashing {
+        let fresh = marker_ids::fresh_marker_base(base, &mut used_marker_bases);
+        marker_id_map.insert(base.to_string(), fresh);
+    }
     for marker in &manifest.section_markers {
         let mut marker = marker.clone();
+        marker_ids::remap_marker_id(&mut marker.id, &marker_id_map);
         marker.start_seconds += insert_at_seconds;
         next_song.section_markers.push(marker);
     }
@@ -1553,7 +1580,7 @@ pub fn merge_extracted_song_package(
         .duration_seconds
         .max(furthest_clip_end_offset)
         .max(furthest_video_end_offset);
-    next_song.regions.push(SongRegion { crossfade_seconds: None, crossfade_shape: None,
+    let mut region = SongRegion { crossfade_seconds: None, crossfade_shape: None,
         drum_loop: manifest.region_loop.clone(),
         lyrics: manifest.region_lyrics.clone(),
         id: region_id,
@@ -1579,7 +1606,9 @@ pub fn merge_extracted_song_package(
             .transpose()?,
             pitch_changes: Vec::new(),
             medley: None,
-    });
+    };
+    marker_ids::remap_region_marker_ids(&mut region, &marker_id_map);
+    next_song.regions.push(region);
     next_song.regions.sort_by(|left, right| {
         left.start_seconds
             .partial_cmp(&right.start_seconds)
@@ -2246,6 +2275,38 @@ mod tests {
             .expect("la pista del bloque existe en el destino");
         assert_eq!(track.name, "Solo coro 2");
         assert!(validate_song(&result.song).is_ok());
+    }
+
+    #[test]
+    fn importing_a_song_twice_keeps_marker_ids_unique_and_its_links_attached() {
+        let dir = tempdir().expect("tempdir");
+        let song_dir = dir.path();
+        let mut source = song();
+        source.regions[0].chart = Some(
+            serde_json::from_value(serde_json::json!({
+                "text": "[Drop]", "links": [{"markerId": "m1", "section": 0}]
+            }))
+            .expect("chart"),
+        );
+        let package_path = song_dir.join("dos.ltsong");
+        export_region_as_package(song_dir, song_dir, &source, "r1", &package_path, false)
+            .expect("export region");
+
+        let result = import_song_package(
+            song_dir,
+            &source,
+            &package_path,
+            60.0,
+            SongImportTrackMode::default(),
+        )
+        .expect("import package");
+
+        let ids: Vec<&str> = result.song.section_markers.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, ["m1", "m1_2"]);
+        let link = |i: usize| {
+            result.song.regions[i].chart.as_ref().unwrap().links[0].marker_id.as_str()
+        };
+        assert_eq!((link(0), link(1)), ("m1", "m1_2"));
     }
 
     #[test]

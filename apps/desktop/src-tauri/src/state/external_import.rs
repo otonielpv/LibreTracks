@@ -996,9 +996,15 @@ fn ensure_unique_imported_song_entity_ids(song: &mut Song) {
         used.insert(clip.id.clone());
     }
 
+    // A generated id must not take the one a LATER marker already has: that
+    // marker (possibly another song's, with its lyrics linked to it) would then
+    // be the one renamed.
+    let mut reserved = used.clone();
+    reserved.extend(song.section_markers.iter().map(|marker| marker.id.clone()));
     for marker in &mut song.section_markers {
         if marker.id.trim().is_empty() || !used.insert(marker.id.clone()) {
-            marker.id = unique_song_entity_id("marker_import", &marker.name, &mut used);
+            marker.id = unique_song_entity_id("marker_import", &marker.name, &mut reserved);
+            used.insert(marker.id.clone());
         }
     }
 
