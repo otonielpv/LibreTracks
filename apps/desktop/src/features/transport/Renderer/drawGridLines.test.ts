@@ -33,7 +33,6 @@ function grid(overrides: Partial<TimelineGrid> = {}): TimelineGrid {
     barNumbers: [1, 2, 3, 4, 5, 6, 7, 8],
     barLineStep: 1,
     beats: [],
-    subdivisions: [],
     markers: [],
     beatsPerBar: 4,
     beatDurationSeconds: 0.25,

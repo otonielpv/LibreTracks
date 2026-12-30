@@ -208,7 +208,6 @@ function createSnapshot(withWaveform: boolean): TrackSceneSnapshot {
     timelineGrid: {
       bars: [],
       beats: [],
-      subdivisions: [],
       markers: [],
       beatsPerBar: 4,
       beatDurationSeconds: 0.5,
