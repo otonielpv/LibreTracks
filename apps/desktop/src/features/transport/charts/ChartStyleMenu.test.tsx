@@ -8,7 +8,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 import { ChartStyleMenu, resetSystemFontsCache, useChartStyleStore } from "./ChartStyleMenu";
-import { DEFAULT_CHART_STYLE } from "./chartStyle";
+import { DEFAULT_CHART_STYLE } from "@libretracks/shared/charts/chartStyle";
 
 describe("ChartStyleMenu", () => {
   beforeEach(() => {

@@ -2785,7 +2785,9 @@ button {
 
 .live-widget-name {
   width: 100%;
-  font-size: clamp(0.72rem, min(14cqi, 34cqh), 3.5rem);
+  /* As big as the tile allows, and small enough for the whole name: a
+     letter is about 0.6 of the font size wide (see `textFit`). */
+  font-size: clamp(0.72rem, min(26cqi, 45cqh, 155cqi / var(--chars, 11)), 7rem);
   font-weight: 700;
   line-height: 1.15;
   color: var(--text);
@@ -2812,6 +2814,20 @@ button {
   font-weight: 700;
   line-height: 1;
   color: var(--live-widget-accent);
+}
+
+.live-widget-song-time {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: clamp(0.8rem, min(13cqi, 42cqh), 3.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.live-widget-song-time > span {
+  color: var(--muted);
 }
 
 .live-widget-sub {
@@ -3062,6 +3078,20 @@ button {
   font-size: clamp(0.8rem, min(20cqi, 48cqh), 6rem);
   line-height: 1;
   text-align: center;
+}
+
+/* A song or session name: the whole of it, on two lines if one would be too
+   small to read. */
+.remote-shell .readout-solo.is-name .readout-card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: none;
+  overflow: hidden;
+  font-size: clamp(0.95rem, min(20cqi, 46cqh, 140cqi / var(--chars, 7)), 6rem);
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @container (max-height: 42px) {
@@ -5463,6 +5493,8 @@ button {
 /* Lyrics & chords widget: the desktop live view's lyrics panel, read-only. */
 .lyrics-widget {
   --lyrics-font-scale: 1;
+  --lt-accent: var(--accent);
+  container-type: inline-size;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -5491,12 +5523,35 @@ button {
   flex: 0 0 auto;
   min-width: 2.2rem;
   min-height: 2rem;
+  padding-inline: 0.5rem;
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 4px;
   background: rgb(255 255 255 / 0.05);
   color: inherit;
   font: inherit;
   font-weight: 700;
+}
+
+.lyrics-toolbar button:disabled {
+  opacity: 0.45;
+}
+
+/* On a phone the buttons take the whole row: the title goes above, whole. */
+@container (max-width: 34rem) {
+  .lyrics-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .lyrics-toolbar .lyrics-title {
+    flex-basis: 100%;
+    font-size: 0.82rem;
+  }
+
+  .lyrics-toolbar button {
+    flex: 1 1 auto;
+    padding-inline: 0.3rem;
+    white-space: nowrap;
+  }
 }
 
 .lyrics-toolbar button.is-active {
@@ -5528,6 +5583,12 @@ button {
   -webkit-overflow-scrolling: touch;
   padding: 0.3rem 0.6rem 45vh;
   font-size: calc(1rem * var(--lyrics-font-scale));
+}
+
+/* Until someone picks a size: the phone's on a narrow panel, larger as the
+   panel gets wider, since a tablet stands further away. */
+.lyrics-widget.is-auto-size .lyrics-scroller {
+  font-size: clamp(1rem, 0.47rem + 1.76cqi, 2rem);
 }
 
 .lyrics-block {
@@ -5591,13 +5652,15 @@ button {
 .lyrics-chord {
   min-height: 1.15em;
   padding-right: 0.45em;
-  color: #f6a14c;
+  color: var(--lt-chart-chord-color, #f6a14c);
+  font-family: var(--lt-chart-chord-font, inherit);
   font-size: 0.86em;
-  font-weight: 750;
+  font-weight: var(--lt-chart-chord-weight, 750);
   white-space: pre;
 }
 
 .lyrics-text {
+  font-family: var(--lt-chart-lyric-font, inherit);
   font-size: 1.05em;
   line-height: 1.3;
   white-space: pre;
@@ -5614,6 +5677,39 @@ button {
   padding-right: 0;
   font-size: 1em;
   line-height: 1.4;
+}
+
+/* "G / / / |": one cell per beat, like the desktop panel. */
+.lyrics-rhythm {
+  align-items: baseline;
+  gap: 0.2em 0.85em;
+}
+
+.lyrics-rhythm-beat {
+  min-width: 0.8em;
+}
+
+.lyrics-rhythm .lyrics-chord {
+  min-height: 0;
+  padding-right: 0;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.lyrics-rhythm-slash,
+.lyrics-rhythm-bar {
+  color: #8fa29c;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.lyrics-rhythm-slash {
+  font-family: var(--lt-chart-lyric-font, inherit);
+}
+
+.lyrics-rhythm-bar {
+  color: #5d6b67;
+  font-weight: 700;
 }
 
 .lyrics-notes-bar {
@@ -5650,6 +5746,7 @@ button {
 }
 
 .lyrics-comment {
+  font-family: var(--lt-chart-lyric-font, inherit);
   margin: 0 0 0.3em;
   font-style: italic;
   opacity: 0.75;
@@ -5771,6 +5868,15 @@ button {
 
 .transport-controls-solo .pill-button.transport-button {
   font-size: clamp(0.62rem, min(11cqi, 15cqh), 1.3rem);
+}
+
+/* "Reproducir" whole on a sixth of a small phone. */
+.transport-controls-solo .transport-button-label {
+  font-size: min(1em, 15cqi);
+}
+
+.layout-widget-type-transportButtons .transport-button-label {
+  font-size: max(0.5rem, min(1em, 2.5cqi));
 }
 
 .transport-button-label {

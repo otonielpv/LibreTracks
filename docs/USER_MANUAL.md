@@ -658,6 +658,7 @@ LibreTracks desktop can publish a web remote surface for transport and mixer con
 ### Use the remote during rehearsal/show
 
 - Use transport controls (`Play`, `Pause`, `Stop`) from the phone.
+- Use the `Layouts` button to choose what each device shows (singer, drummer, director, mixer...), save your own in LibreTracks and hand them out with the QR code in the `Remote` panel.
 - Arm and cancel jumps from the remote when you need to adapt sections live.
 - Enable `Vamp`, adjust marker/song jumps, and select song transition mode from the remote.
 - Switch to `Mixer` to adjust volume, pan, mute, and solo per track without touching the desktop.

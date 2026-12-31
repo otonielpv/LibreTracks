@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseLyricLine } from "@libretracks/shared/charts/chordChart";
+import { parseLyricLine } from "./chordChart";
 import { parseRhythmLine } from "./rhythmLine";
 
 const beats = (line: string) =>

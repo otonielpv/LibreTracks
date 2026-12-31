@@ -661,6 +661,7 @@ LibreTracks desktop puede publicar una superficie web remota para controlar tran
 
 - Usa controles de transporte (`Reproducir`, `Pausar`, `Detener`) desde el movil.
 - Arma y cancela saltos desde remote cuando necesites adaptar secciones en vivo.
+- Elige con el boton `Layouts` que ve cada dispositivo (cantante, bateria, director, mixer...), guarda los tuyos en LibreTracks y repartelos con el QR del panel `Remote`.
 - Activa `Vamp`, ajusta saltos de marca/cancion y selecciona el modo de transicion de cancion desde el remote.
 - Cambia a `Mixer` para ajustar volumen, paneo, mute y solo por pista sin tocar el desktop.
 

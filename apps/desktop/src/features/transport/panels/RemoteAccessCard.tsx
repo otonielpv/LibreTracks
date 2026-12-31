@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+import { remoteLayoutUrl } from "@libretracks/shared/remoteLayouts";
+
 import { isMobileApp, type RemoteServerInfo } from "../desktopApi";
+import { RemoteLayoutPicker } from "./RemoteLayoutPicker";
 
 type RemoteAccessCardProps = {
   remoteServerInfo: RemoteServerInfo | null;
@@ -12,16 +15,19 @@ type RemoteAccessCardProps = {
 export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
   const { t } = useTranslation();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  /** The layout the code and the links open on; null: whatever the device had. */
+  const [layoutId, setLayoutId] = useState<string | null>(null);
+  const ipUrl = remoteServerInfo ? remoteLayoutUrl(remoteServerInfo.origin, layoutId) : null;
 
   useEffect(() => {
     let cancelled = false;
 
-    if (!remoteServerInfo?.origin) {
+    if (!ipUrl) {
       setQrDataUrl(null);
       return;
     }
 
-    void QRCode.toDataURL(remoteServerInfo.origin, {
+    void QRCode.toDataURL(ipUrl, {
       margin: 1,
       width: 132,
       color: {
@@ -41,14 +47,16 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [remoteServerInfo?.origin]);
+  }, [ipUrl]);
 
-  if (!remoteServerInfo) {
+  if (!remoteServerInfo || !ipUrl) {
     return null;
   }
 
-  const ipUrl = remoteServerInfo.origin;
-  const hostnameUrl = remoteServerInfo.localHostnameOrigin ?? `http://${remoteServerInfo.hostname}.local:${remoteServerInfo.port}`;
+  const hostnameUrl = remoteLayoutUrl(
+    remoteServerInfo.localHostnameOrigin ?? `http://${remoteServerInfo.hostname}.local:${remoteServerInfo.port}`,
+    layoutId,
+  );
 
   return (
     <aside className="lt-remote-card" aria-label={t("remoteAccess.title")}>
@@ -56,6 +64,8 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
         <span className="lt-remote-card-eyebrow">{t("remoteAccess.eyebrow")}</span>
         <strong>{t("remoteAccess.title")}</strong>
         <p>{t("remoteAccess.sameNetwork")}</p>
+
+        <RemoteLayoutPicker value={layoutId} onChange={setLayoutId} />
 
         <div className="lt-remote-link-list">
           <div className="lt-remote-link-row">
