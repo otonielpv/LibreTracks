@@ -1,0 +1,219 @@
+/**
+ * The layouts that ship with the remote, one per job on stage. Unlike a saved
+ * layout, which is a fixed grid, these are laid out for the screen they open
+ * on: the grid's rows have a fixed height, so a fixed design would end halfway
+ * down a tablet and need scrolling on a phone. Recomputed when the device
+ * turns, until someone edits one (from then on it is a layout like any other).
+ */
+import type { BuiltInLayoutId } from "@libretracks/shared/remoteLayouts";
+
+import { getRemoteStrings } from "./i18n";
+import {
+  DEFAULT_METRONOME_WIDGET_HEIGHT,
+  DEFAULT_TAB_HEIGHT_REM,
+  LAYOUT_COLUMNS,
+  LAYOUT_MAX_ROWS,
+  LAYOUT_VERSION,
+  defaultLayout,
+  type LayoutPresetProfile,
+  type LayoutTab,
+  type RemoteLayout,
+  type WidgetPlacement,
+  type WidgetType,
+} from "./remoteLayout";
+
+/** The room a layout has: grid rows that fit without scrolling. */
+export type LayoutScreen = {
+  profile: LayoutPresetProfile;
+  /** Too narrow for two columns (a phone held upright). */
+  narrow: boolean;
+  rows: number;
+};
+
+type Cell = [type: WidgetType, x: number, y: number, w: number, h: number];
+
+/** Ids that do not change between builds, so turning the device moves the
+ * widgets instead of mounting new ones (the lyrics keep their place). */
+function tab(id: string, name: string, cells: Cell[]): LayoutTab {
+  const seen = new Map<WidgetType, number>();
+  const widgets = cells.map(([type, x, y, w, h]): WidgetPlacement => {
+    const nth = (seen.get(type) ?? 0) + 1;
+    seen.set(type, nth);
+    return { id: `${id}-${type}-${nth}`, type, x, y, w, h };
+  });
+  return { id, name, widgets };
+}
+
+/** `rows` shared out by weight, always adding up to exactly `rows`. */
+export function shareRows(rows: number, weights: readonly number[]): number[] {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let used = 0;
+  let weightSoFar = 0;
+  return weights.map((weight) => {
+    weightSoFar += weight;
+    const end = Math.round((rows * weightSoFar) / total);
+    const size = Math.max(1, end - used);
+    used += size;
+    return size;
+  });
+}
+
+/** Rows of cells stacked from `x`,`y`: each row is its height and its cells'
+ * types with their widths. */
+function stack(x: number, y: number, rows: [height: number, cells: [WidgetType, number][]][]): Cell[] {
+  const cells: Cell[] = [];
+  let top = y;
+  for (const [height, row] of rows) {
+    let left = x;
+    for (const [type, width] of row) {
+      cells.push([type, left, top, width, height]);
+      left += width;
+    }
+    top += height;
+  }
+  return cells;
+}
+
+const FULL = LAYOUT_COLUMNS;
+
+/** The words, as big as they can be, and just enough around them. */
+function singer({ narrow, rows }: LayoutScreen): LayoutTab[] {
+  const r = Math.max(14, rows);
+  const cells = narrow
+    ? stack(0, 0, [
+        [3, [["readoutSong", FULL]]],
+        [4, [["songTime", 13], ["nextMarker", 11]]],
+        [r - 7, [["lyrics", FULL]]],
+      ])
+    : stack(0, 0, [
+        [4, [["readoutSong", 8], ["songTime", 6], ["nextMarker", 6], ["currentKey", 4]]],
+        [r - 4, [["lyrics", FULL]]],
+      ]);
+  return [tab("singer", getRemoteStrings().layoutTabLyrics, cells)];
+}
+
+/** A screen to read from afar: nothing to touch. */
+function stage({ narrow, rows }: LayoutScreen): LayoutTab[] {
+  const r = Math.max(14, rows);
+  let cells: Cell[];
+  if (narrow) {
+    const [song, now, next, bar, time, last] = shareRows(r, [3, 5, 5, 4, 4, 3]);
+    cells = stack(0, 0, [
+      [song, [["readoutSong", FULL]]],
+      [now, [["currentMarker", FULL]]],
+      [next, [["nextMarker", 13], ["countdownMarkerBars", 11]]],
+      [bar, [["readoutBar", 13], ["currentKey", 11]]],
+      [time, [["songTime", FULL]]],
+      [last, [["nextSong", FULL]]],
+    ]);
+  } else {
+    const [song, now, next, last] = shareRows(r, [3, 6, 5, 4]);
+    cells = stack(0, 0, [
+      [song, [["readoutSong", 14], ["currentKey", 5], ["readoutBpm", 5]]],
+      [now, [["currentMarker", 14], ["readoutBar", 10]]],
+      [next, [["nextMarker", 14], ["countdownMarkerBars", 10]]],
+      [last, [["songTime", 12], ["nextSong", 12]]],
+    ]);
+  }
+  return [tab("stage", getRemoteStrings().layoutTabStage, cells)];
+}
+
+/** Runs the show: transport, sections and songs, with the words at hand. */
+function director({ narrow, rows }: LayoutScreen): LayoutTab[] {
+  const texts = getRemoteStrings();
+  const lyrics = tab("director-lyrics", texts.layoutTabLyrics, [["lyrics", 0, 0, FULL, Math.max(14, rows)]]);
+  if (narrow) {
+    const r = Math.max(24, rows);
+    return [
+      tab(
+        "director",
+        texts.layoutTabLive,
+        stack(0, 0, [
+          [3, [["readoutSong", FULL]]],
+          [4, [["transportButtons", FULL]]],
+          [4, [["songTime", 13], ["nextMarker", 11]]],
+          [r - 17, [["markerGrid", FULL]]],
+          [6, [["jumpToSongButton", FULL]]],
+        ]),
+      ),
+      lyrics,
+    ];
+  }
+  const r = Math.max(20, rows);
+  const left = 14;
+  return [
+    tab("director", texts.layoutTabLive, [
+      ...stack(0, 0, [
+        [4, [["transportButtons", FULL]]],
+        [4, [["readoutSong", 8], ["songTime", 6], ["nextMarker", 6], ["countdownMarkerBars", 4]]],
+      ]),
+      ...stack(0, 8, [
+        [r - 14, [["markerGrid", left]]],
+        [6, [["deckVamp", 7], ["jumpToSongButton", left - 7]]],
+      ]),
+      ["lyrics", left, 8, FULL - left, r - 8],
+    ]),
+    tab("director-mixer", texts.defaultTabMixer, [["mixer", 0, 0, FULL, 28]]),
+  ];
+}
+
+/** Where we are, what comes next and the click. */
+function drummer({ narrow, rows }: LayoutScreen): LayoutTab[] {
+  const texts = getRemoteStrings();
+  // The settings go beside the readouts when the whole panel fits there.
+  const beside = !narrow && rows >= DEFAULT_METRONOME_WIDGET_HEIGHT;
+  const width = beside ? 15 : FULL;
+  const half = Math.ceil(width / 2);
+  const r = Math.max(16, rows);
+  const [bar, now, next, song, keys] = shareRows(r, [6, 5, 5, 4, 5]);
+  const button = Math.floor(width / 4);
+  const main = stack(0, 0, [
+    [bar, [["readoutBar", width - half + 2], ["readoutBpm", half - 2]]],
+    [now, [["currentMarker", width]]],
+    [next, [["nextMarker", half], ["countdownMarkerBars", width - half]]],
+    [song, [["readoutSong", half], ["songTime", width - half]]],
+    [
+      keys,
+      [
+        ["playButton", button],
+        ["stopButton", button],
+        ["clickButton", button],
+        ["guideButton", width - button * 3],
+      ],
+    ],
+  ]);
+  if (beside) {
+    return [tab("drummer", texts.click, [...main, ["metronomeSettings", width, 0, FULL - width, r]])];
+  }
+  return [
+    tab("drummer", texts.click, main),
+    tab("drummer-metronome", texts.metronomeSettings, [
+      ["metronomeSettings", 0, 0, FULL, DEFAULT_METRONOME_WIDGET_HEIGHT],
+    ]),
+  ];
+}
+
+function mixer(): LayoutTab[] {
+  return [tab("mixer", getRemoteStrings().defaultTabMixer, [["mixer", 0, 0, FULL, 28]])];
+}
+
+export function builtInLayout(id: BuiltInLayoutId, screen: LayoutScreen): RemoteLayout {
+  if (id === "builtin-full") {
+    const full = defaultLayout(screen.profile);
+    const tabs = full.tabs.map(({ name, widgets }, index) =>
+      tab(`full-${index}`, name, widgets.map(({ type, x, y, w, h }) => [type, x, y, w, h])),
+    );
+    return { ...full, tabs, activeTabId: tabs[0].id };
+  }
+  // Taller screens than the grid can describe keep a margin at the bottom.
+  const fitting = { ...screen, rows: Math.min(LAYOUT_MAX_ROWS, Math.floor(screen.rows)) };
+  const tabs = { "builtin-singer": singer, "builtin-stage": stage, "builtin-director": director, "builtin-drummer": drummer, "builtin-mixer": mixer }[id](fitting);
+  return {
+    version: LAYOUT_VERSION,
+    tabs,
+    activeTabId: tabs[0].id,
+    presetProfile: screen.profile,
+    placementMode: "free",
+    tabHeightRem: DEFAULT_TAB_HEIGHT_REM,
+  };
+}

@@ -70,6 +70,11 @@ export type LiveMusicalContext = {
    * marker or the song's end. Null between songs. */
   currentMarkerId: string | null;
   currentMarkerProgress: number | null;
+  currentMarkerName: string | null;
+  currentMarkerColor: string | null;
+  /** Where the playhead is inside the current song, and how long it lasts. */
+  songElapsedSeconds: number | null;
+  songDurationSeconds: number | null;
   /** Identity and display data of the next section marker ahead of the playhead. */
   nextMarkerId: string | null;
   nextMarkerName: string | null;
@@ -90,6 +95,10 @@ const EMPTY_CONTEXT: LiveMusicalContext = {
   nextRegion: null,
   currentMarkerId: null,
   currentMarkerProgress: null,
+  currentMarkerName: null,
+  currentMarkerColor: null,
+  songElapsedSeconds: null,
+  songDurationSeconds: null,
   nextMarkerId: null,
   nextMarkerName: null,
   nextMarkerColor: null,
@@ -200,6 +209,10 @@ export function deriveLiveMusicalContext(
     nextRegion,
     currentMarkerId: currentMarker?.id ?? null,
     currentMarkerProgress,
+    currentMarkerName: currentMarker?.name ?? null,
+    currentMarkerColor: currentMarker ? markerColor(currentMarker) : null,
+    songElapsedSeconds: currentRegion ? position - currentRegion.startSeconds : null,
+    songDurationSeconds: currentRegion ? currentRegion.endSeconds - currentRegion.startSeconds : null,
     nextMarkerId: nextMarker?.id ?? null,
     nextMarkerName: nextMarker?.name ?? null,
     nextMarkerColor: nextMarker ? markerColor(nextMarker) : null,
@@ -247,6 +260,9 @@ export function useLiveMusicalContext(
           current.nextMarkerId !== next.nextMarkerId ||
           current.currentMarkerId !== next.currentMarkerId ||
           current.nextMarkerName !== next.nextMarkerName ||
+          current.currentMarkerName !== next.currentMarkerName ||
+          roundedSecond(current.songElapsedSeconds) !== roundedSecond(next.songElapsedSeconds) ||
+          current.songDurationSeconds !== next.songDurationSeconds ||
           current.currentKey !== next.currentKey ||
           roundedSecond(current.secondsToMarker) !== roundedSecond(next.secondsToMarker) ||
           roundedSecond(current.secondsToSong) !== roundedSecond(next.secondsToSong) ||
@@ -312,6 +328,48 @@ export const NextMarkerWidget = memo(function NextMarkerWidget({
       <strong className="live-widget-name" title={context.nextMarkerName ?? undefined}>
         {context.nextMarkerName ?? STRINGS.widgetNone}
       </strong>
+    </WidgetTile>
+  );
+});
+
+/** The section playing now, in its colour. */
+export const CurrentMarkerWidget = memo(function CurrentMarkerWidget({
+  context,
+}: {
+  context: LiveMusicalContext;
+}) {
+  return (
+    <WidgetTile
+      label={STRINGS.widgetCurrentMarker}
+      tone="marker"
+      style={
+        context.currentMarkerColor
+          ? ({ "--live-widget-accent": context.currentMarkerColor } as CSSProperties)
+          : undefined
+      }
+    >
+      <strong className="live-widget-name" title={context.currentMarkerName ?? undefined}>
+        {context.currentMarkerName ?? STRINGS.widgetNone}
+      </strong>
+    </WidgetTile>
+  );
+});
+
+/** How much of the current song has played, out of its whole length. */
+export const SongTimeWidget = memo(function SongTimeWidget({
+  context,
+}: {
+  context: LiveMusicalContext;
+}) {
+  const { songElapsedSeconds: elapsed, songDurationSeconds: duration } = context;
+  const known = elapsed !== null && duration !== null && duration > 0;
+  return (
+    <WidgetTile label={STRINGS.widgetSongTime} tone="song">
+      <strong className="live-widget-song-time">
+        {known ? formatClock(elapsed) : "—"}
+        {known ? <span> / {formatClock(duration)}</span> : null}
+      </strong>
+      <ProgressBar ratio={known ? elapsed / duration : 0} />
     </WidgetTile>
   );
 });

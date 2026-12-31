@@ -2814,6 +2814,20 @@ button {
   color: var(--live-widget-accent);
 }
 
+.live-widget-song-time {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: clamp(0.8rem, min(13cqi, 42cqh), 3.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.live-widget-song-time > span {
+  color: var(--muted);
+}
+
 .live-widget-sub {
   font-size: clamp(0.48rem, min(8cqi, 12cqh), 1rem);
   color: var(--muted);
