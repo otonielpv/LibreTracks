@@ -464,6 +464,9 @@ fn build_router(state: AppState, static_dir: Option<PathBuf>) -> Router {
                     ServeFile::new(static_dir.join("manifest.json")),
                 )
                 .nest_service("/assets", ServeDir::new(static_dir.join("assets")))
+                // Without this route the page's own fonts got the HTML below
+                // and every device fell back to its system font.
+                .nest_service("/fonts", ServeDir::new(static_dir.join("fonts")))
                 .fallback_service(ServeFile::new(index_path));
         }
     }
@@ -727,6 +730,23 @@ mod tests {
         assert!(get().await.contains(r#""languages":[]"#));
         runtime.handle.publish_languages(&json!({ "languages": [{ "code": "uk" }], "voices": [] }));
         assert!(get().await.contains(r#""code":"uk""#));
+    }
+
+    #[tokio::test]
+    async fn the_fonts_of_the_web_app_are_served() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let dir = std::env::temp_dir().join(format!("lt-remote-fonts-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("fonts")).unwrap();
+        std::fs::write(dir.join("index.html"), "<html>").unwrap();
+        std::fs::write(dir.join("fonts/inter.woff2"), "a font").unwrap();
+        let runtime = spawn_remote_server(0, Some(dir)).await.expect("server");
+        let address = ("127.0.0.1", runtime.handle.info().port);
+        let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+        let request = "GET /fonts/inter.woff2 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.ends_with("a font"), "{answer}");
     }
 
     /// Redundancy step 17 C1: a browser that connects after the backup's
