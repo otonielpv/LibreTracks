@@ -18,6 +18,7 @@
     "./charts/chartSync": "./src/charts/chartSync.ts",
     "./charts/personalChords": "./src/charts/personalChords.ts",
     "./charts/chartStyle": "./src/charts/chartStyle.ts",
+    "./charts/rhythmLine": "./src/charts/rhythmLine.ts",
     "./charts/sectionVocab": "./src/charts/sectionVocab.ts",
     "./charts/chartMatch": "./src/charts/chartMatch.ts",
     "./charts/chartImport": "./src/charts/chartImport.ts",

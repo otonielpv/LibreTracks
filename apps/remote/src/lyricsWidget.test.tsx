@@ -201,4 +201,15 @@ describe("LyricsWidget", () => {
     fireEvent.click(screen.getByRole("button", { name: /Default style|Estilo por defecto/ }));
     expect(vars.getPropertyValue("--lt-chart-chord-color")).toBe("");
   });
+
+  it("draws a rhythm line beat by beat, with this musician's capo", () => {
+    window.localStorage.setItem(
+      "libretracks.remote.lyrics.personalChords",
+      JSON.stringify({ accidentals: "auto", bySong: { song: { capo: 2, transpose: 0 } } }),
+    );
+    const rhythm = { ...chart, text: "{section: Intro}\n[D] / / / | [A] / [G] / |\n{section: Coro}\n[D]Coro" };
+    const { container } = show(region("song", 0, 40, rhythm));
+    const cells = [...container.querySelector(".lyrics-rhythm")!.children].map((cell) => cell.textContent);
+    expect(cells).toEqual(["C", "/", "/", "/", "|", "G", "/", "F", "/", "|"]);
+  });
 });

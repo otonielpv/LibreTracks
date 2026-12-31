@@ -5679,6 +5679,39 @@ button {
   line-height: 1.4;
 }
 
+/* "G / / / |": one cell per beat, like the desktop panel. */
+.lyrics-rhythm {
+  align-items: baseline;
+  gap: 0.2em 0.85em;
+}
+
+.lyrics-rhythm-beat {
+  min-width: 0.8em;
+}
+
+.lyrics-rhythm .lyrics-chord {
+  min-height: 0;
+  padding-right: 0;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.lyrics-rhythm-slash,
+.lyrics-rhythm-bar {
+  color: #8fa29c;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.lyrics-rhythm-slash {
+  font-family: var(--lt-chart-lyric-font, inherit);
+}
+
+.lyrics-rhythm-bar {
+  color: #5d6b67;
+  font-weight: 700;
+}
+
 .lyrics-notes-bar {
   opacity: 0.5;
 }

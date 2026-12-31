@@ -23,7 +23,7 @@ import {
 import { useChartEditorStore } from "./chartEditorStore";
 import { ChartFullscreenDock, type ChartSongsControls } from "./ChartFullscreenDock";
 import { usePerformanceHistory } from "./usePerformanceHistory";
-import { parseRhythmLine } from "./rhythmLine";
+import { parseRhythmLine } from "@libretracks/shared/charts/rhythmLine";
 import { parseChordPro, spellChart, type ChartLine } from "@libretracks/shared/charts/chordChart";
 import { keyPrefersFlats, parseNoteRun } from "@libretracks/shared/charts/chordNotation";
 import {

@@ -19,6 +19,7 @@ import {
 import { parseNoteRun } from "@libretracks/shared/charts/chordNotation";
 import { chartStyleVars } from "@libretracks/shared/charts/chartStyle";
 import { personalChordShift, personalPrefersFlats, type AccidentalPreference } from "@libretracks/shared/charts/personalChords";
+import { parseRhythmLine } from "@libretracks/shared/charts/rhythmLine";
 import {
   advancePlayHistory,
   buildPerformanceBlocks,
@@ -147,6 +148,26 @@ function LyricLine({
       );
     }
     return <pre className={`lyrics-tab is-${state}`} data-line-key={lineKey}>{line.text}</pre>;
+  }
+  const rhythm = showChords ? parseRhythmLine(line.segments) : null;
+  if (rhythm) {
+    return (
+      <p className={`lyrics-line lyrics-rhythm is-${state}`} data-line-key={lineKey}>
+        {rhythm.map((cell, index) =>
+          cell.kind === "bar" ? (
+            <span key={index} className="lyrics-rhythm-bar" aria-hidden="true">{cell.mark}</span>
+          ) : (
+            <span key={index} className="lyrics-rhythm-beat">
+              {cell.chord ? (
+                <span className="lyrics-chord">{cell.chord}</span>
+              ) : (
+                <span className="lyrics-rhythm-slash">{cell.mark}</span>
+              )}
+            </span>
+          ),
+        )}
+      </p>
+    );
   }
   const hasChords = showChords && line.segments.some((segment) => segment.chord);
   const hasText = line.segments.some((segment) => segment.text.trim());
