@@ -77,6 +77,7 @@ add_executable(lt_engine_tests
     test_warp_map.cpp
     test_custom_cues.cpp
     test_fs_path.cpp
+    test_problems.cpp
     test_pitch_changes.cpp
 )
 

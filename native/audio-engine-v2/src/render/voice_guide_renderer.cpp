@@ -1,3 +1,4 @@
+#include <lt_engine/core/problems.h>
 #include <lt_engine/render/voice_guide_renderer.h>
 #include <lt_engine/core/fs_path.h>
 #include <lt_engine/session/tempo_ramp.h>
@@ -6,6 +7,7 @@
 #include <lt_engine/sources/audio_decoder.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <atomic>
 #include <cctype>
 #include <cmath>
@@ -269,6 +271,15 @@ std::size_t trim_silence(std::vector<float>& mono, int sample_rate) {
     return first;
 }
 
+// A missing recording is normal in a bank; one that is there and cannot be read
+// is not.
+void report_unreadable_clip(const std::string& path, const std::string& reason) {
+    errno = 0;
+    if (std::FILE* file = open_file(path, "rb")) std::fclose(file);
+    else if (errno == ENOENT) return;
+    report_problem("voice guide clip failed to load: " + path + ": " + reason);
+}
+
 // Decode one file to mono at the target rate, trimming silence. Returns empty on
 // any failure (missing file, decode error) — a missing clip is a valid "silent
 // slot".
@@ -277,7 +288,10 @@ std::vector<float> decode_mono(const std::string& path, int target_sample_rate,
     int channels = 0;
     Frame duration = 0;
     auto decoded = decode_file_to_float32(path, target_sample_rate, &channels, &duration);
-    if (!decoded.is_ok() || channels <= 0) return {};
+    if (!decoded.is_ok() || channels <= 0) {
+        report_unreadable_clip(path, decoded.is_ok() ? "no audio channels" : decoded.error());
+        return {};
+    }
     const std::vector<float>& interleaved = decoded.unwrap();
     std::vector<float> mono;
     if (channels == 1) {
@@ -457,9 +471,18 @@ std::shared_ptr<VoiceGuideClipBank> load_voice_guide_bank(
         VoiceGuideClip clip;
         clip.samples = decode_mono(cue.path, target_sample_rate);
         if (!clip.samples.empty()) bank->custom_cues.emplace_back(cue.name, std::move(clip));
+        // Recorded or picked by the user: here a missing file is a failure too.
+        else report_problem("voice guide custom cue failed to load: " + cue.path
+                            + ": no such file or no audio");
     }
     std::sort(bank->custom_cues.begin(), bank->custom_cues.end(),
               [](const auto& a, const auto& b) { return a.first < b.first; });
+    const auto silent = [](const VoiceGuideClip& clip) { return clip.samples.empty(); };
+    if (std::all_of(bank->counts.begin(), bank->counts.end(), silent)
+        && std::all_of(bank->cues.begin(), bank->cues.end(), silent)
+        && std::all_of(bank->sections.begin(), bank->sections.end(),
+                       [&](const VoiceGuideSection& section) { return silent(section.base); }))
+        report_problem("voice guide has no recordings: " + base + "/counts/1.wav: no such file");
     return bank;
 }
 

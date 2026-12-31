@@ -94,6 +94,12 @@ LT_API void lt_audio_engine_service_control_thread(LtEngine* engine);
  *  The pointer is valid until the next call to poll_event on this instance. */
 LT_API const char* lt_audio_engine_poll_event(LtEngine* engine);
 
+/** Take the oldest problem the engine survived without reporting it to any
+ *  caller, as {"message":"...","site":"file.cpp:12"}. Returns NULL when there
+ *  are none left. Process-wide: needs no engine and never waits for one.
+ *  The pointer is valid until the next call on the same thread. */
+LT_API const char* lt_audio_engine_take_problem(void);
+
 /** Read the current EngineSnapshot as a JSON string.
  *  Always returns a valid JSON object even before Initialize(). */
 LT_API const char* lt_audio_engine_get_snapshot(LtEngine* engine);

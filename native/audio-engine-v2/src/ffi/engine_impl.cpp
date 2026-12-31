@@ -1,3 +1,4 @@
+#include <lt_engine/core/problems.h>
 #include <lt_engine/engine_impl.h>
 #include <lt_engine/core/device_profile.h>
 #include <lt_engine/core/engine_core.h>
@@ -649,6 +650,8 @@ struct EngineImpl::EventQueue {
 
     void push(const std::string& ev_json) {
         std::lock_guard lock(mtx);
+        // Polling is optional: without a reader it must not grow for hours.
+        if (events.size() >= 1000) events.pop();
         events.push(ev_json);
     }
 
@@ -806,6 +809,7 @@ Result<void> EngineImpl::initialize() {
     if (open_result.is_err()) {
         // Non-fatal: engine works without a device (useful in tests).
         push_event(EvDeviceError{ "Could not open default device: " + open_result.error() });
+        report_problem("audio device could not be opened: " + open_result.error());
     } else {
         // Update clock sample rate to the negotiated device rate.
         int sr = device_manager_->actual_sample_rate();
@@ -2016,6 +2020,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                 fprintf(stderr,
                         "[LT_AUDIO] resume for playback failed (%s); reopening device\n",
                         started.error().c_str());
+                report_problem("audio device could not resume: " + started.error());
                 (void)dispatch_command(EngineCommand{CmdReopenOutputDevice{}});
             }
         } else if (reopens_device) {
@@ -4156,6 +4161,8 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                         req.device_id.c_str(), req.sample_rate, req.buffer_size,
                         req.active_output_channels.size(), r.error().c_str());
                 push_event(EvDeviceError{ r.error() });
+                // Also when the watchdog retries: nobody reads that result.
+                report_problem("audio device could not be opened: " + r.error());
                 if (was_playing && clock_) clock_->play();
                 return r;
             }
@@ -4333,6 +4340,7 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             if (!c.suspended && r.is_err()) {
                 fprintf(stderr, "[LT_AUDIO] resume failed (%s); reopening device\n",
                         r.error().c_str());
+                report_problem("audio device could not resume: " + r.error());
                 output_suspended_.store(false, std::memory_order_relaxed);
                 return dispatch_command(EngineCommand{CmdReopenOutputDevice{}});
             }

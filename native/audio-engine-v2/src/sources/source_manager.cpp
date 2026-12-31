@@ -1,3 +1,4 @@
+#include <lt_engine/core/problems.h>
 #include <lt_engine/sources/source_manager.h>
 #include <lt_engine/core/audio_thread_context.h>
 #include <lt_engine/core/denormals.h>
@@ -2314,6 +2315,10 @@ bool SourceManager::FillReader::open_for(const Id& id,
             const unsigned shift = std::min(consecutive_open_failures - 1, 5u);
             const uint64_t delay_ms = std::min<uint64_t>(500, 20ull << shift);
             retry_after_ms = now_ms + delay_ms;
+            // Not the first: a cache being replaced fails once and recovers.
+            if (consecutive_open_failures == 4)
+                report_problem("audio cache could not be opened (its track plays silence): "
+                               + file_path + ": " + (detail ? detail : "unknown"));
             // First failure explains the source/path; powers of two show a
             // persistent problem without recreating the log storm itself.
             if ((consecutive_open_failures & (consecutive_open_failures - 1)) == 0) {
@@ -2618,9 +2623,11 @@ void SourceManager::fill_blocks_from_disk(const Id& source_id,
             while (previous < elapsed &&
                    !fill_read_max_us_.compare_exchange_weak(
                        previous, elapsed, std::memory_order_relaxed)) {}
-            if (frames_read <= 0)
+            if (frames_read <= 0) {
                 fill_read_failures_.fetch_add(1, std::memory_order_relaxed);
-            else
+                report_problem("audio cache could not be read (its track plays silence): "
+                               + entry.cache_file_path + ": read error");
+            } else
                 fill_frames_read_.fetch_add(static_cast<uint64_t>(frames_read),
                                             std::memory_order_relaxed);
         }

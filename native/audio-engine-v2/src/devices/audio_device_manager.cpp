@@ -1,3 +1,4 @@
+#include <lt_engine/core/problems.h>
 #include <lt_engine/devices/audio_device_manager.h>
 #include <lt_engine/core/realtime_thread.h>
 #include <lt_engine/devices/device_channel_layout.h>
@@ -414,6 +415,7 @@ void AudioDeviceManager::Impl::monitor_main() {
                 "[LT_AUDIO] output device \"%s\" declared dead (%s; callbacks "
                 "frozen %.0f ms) — switching to the internal fallback clock\n",
                 device_name.c_str(), reason.c_str(), stalled_ms);
+        report_problem("audio device lost, the transport runs in silence: " + reason);
         last_error = reason;
         close_stream_locked();
         start_pump_locked();
@@ -577,6 +579,7 @@ std::vector<DeviceDescriptor> AudioDeviceManager::list_devices(bool force_rescan
         fprintf(stderr,
                 "[LT_AUDIO] list_devices ensure_initialized FAILED: %s\n",
                 impl_->last_error.c_str());
+        report_problem("audio devices could not be listed: " + impl_->last_error);
         return result;
     }
 
@@ -619,6 +622,7 @@ std::vector<DeviceDescriptor> AudioDeviceManager::list_devices(bool force_rescan
         fprintf(stderr,
                 "[LT_AUDIO] list_devices: 0 backend type(s) available — "
                 "JUCE failed to enumerate audio backends\n");
+        report_problem("audio devices could not be listed: no audio backends");
     }
     // If a device is currently open, find which backend owns it. Re-running
     // scanForDevices() on the backend that holds the live stream tears the
@@ -776,6 +780,8 @@ std::vector<DeviceDescriptor> AudioDeviceManager::list_devices(bool force_rescan
                     "device \"%s\": %s\n",
                     saved_setup.outputDeviceName.toRawUTF8(),
                     reopen_err.toRawUTF8());
+            report_problem("audio device could not be opened: after a rescan: "
+                           + reopen_err.toStdString());
         } else {
             device_debug_log(
                 "[LT_AUDIO_DEBUG] list_devices(force): reopened active device "
