@@ -94,7 +94,7 @@ added up on the device and sent in batches to `/api/telemetry/operations`.
 | Source | Captures | Where |
 | --- | --- | --- |
 | `command` | Every Tauri command, success or failure, including the end of background jobs and each file an import left out. | `setCommandObserver` in `packages/shared/src/desktopApi.ts` |
-| `backend` | Whatever Rust writes with `error_log::write_error` without failing a command: tracks that play silence, a device opened at another rate, panics, the previous run's crash. | `infra/diagnostics.rs` |
+| `backend` | Whatever Rust writes with `error_log::write_error` without failing a command: tracks that play silence, a device opened at another rate, panics, the previous run's crash. Also what the C++ engine reports with `report_problem`. | `infra/diagnostics.rs`, `core/problems.h` |
 | `flow` | Failures of the UI's own logic. | `recordFlowFailure`, called from `runAction` and the main dialogs |
 | `js` | Uncaught exceptions and render crashes. | `shared/errorLogging.ts`, `app/ErrorBoundary.tsx` |
 
@@ -105,8 +105,11 @@ to give it an operation. An error that travels from a command to the UI is
 counted once.
 
 **A failure nobody reports stays invisible.** If code swallows an error and
-carries on, call `write_error` there: it then arrives as `degraded`. Code in
-the C++ engine reaches it only through the state it reports to Rust.
+carries on, call `write_error` there: it then arrives as `degraded`. In the C++
+engine call `report_problem("what failed: path: reason")`, never from the audio
+thread, and give its text an operation in `BACKEND_MESSAGES` (a test fails
+otherwise). It keeps each message once per run; Rust collects them into
+`errors.log` with `write_engine_problems`, with or without statistics.
 
 ### What a row holds
 

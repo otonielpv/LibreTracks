@@ -170,7 +170,7 @@ export function parseOperationRow(value: unknown): OperationRow | null {
   if (words.length > 12 || !words.every((word) => HINT_SET.has(word))) return null;
   if (
     typeof row.site !== "string" ||
-    !/^(?:[A-Za-z0-9_.-]{1,60}\.(?:rs|m?js|tsx?):\d{1,7}(?::\d{1,7})?)?$/.test(row.site)
+    !/^(?:[A-Za-z0-9_.-]{1,60}\.(?:rs|cpp|mm|m?js|tsx?):\d{1,7}(?::\d{1,7})?)?$/.test(row.site)
   ) {
     return null;
   }

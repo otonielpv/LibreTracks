@@ -81,7 +81,7 @@ const PATTERNS: Array<[RegExp, ErrorCode]> = [
   [/file too large/, "file_too_large"],
   [/spans the boundary|falls outside every region|would overlap|out of order or overlap|does not fit|doesn.t fit|no cabe|not enough room/, "no_room"],
   [/unsupported song format version|\.ltthumbs no soportada|newer version|version mas (nueva|reciente)|formato anterior/, "unsupported_version"],
-  [/unsupported (audio )?(format|codec|feature)|format not (supported|recognized)|no suitable format|formato (de audio )?no (soportado|compatible|admitido)|unsupported file/, "unsupported_format"],
+  [/unsupported (audio )?(format|codec|feature)|format not (supported|recogni[sz]ed)|no suitable format|formato (de audio )?no (soportado|compatible|admitido)|unsupported file/, "unsupported_format"],
   [/requires at least one|at least one (audio|block)|nothing selected|no (files|audio) selected/, "empty_selection"],
   [/folder name is empty|invalid file ?name|invalid name|nombre (no valido|invalido|vacio)/, "invalid_name"],
   [/state is unavailable|state locked|poisoned|try again later|resource busy/, "state_busy"],
@@ -100,7 +100,7 @@ const PATTERNS: Array<[RegExp, ErrorCode]> = [
   [/\d+ hz\b/, "sample_rate"],
   [/cpu lacks|not supported on this (cpu|device)|no admite/, "unsupported_hardware"],
   [/libmpv no disponible|worker is\s+missing|no executable|library .*not (found|loaded)|not available in this build/, "component_missing"],
-  [/audio device error|device (is )?(not available|unavailable|lost|removed|failed)|no (audio |output )?device|\[audio-driver\]|\basio\b|wasapi|coreaudio|aaudio|oboe/, "device_error"],
+  [/audio device error|audio devices? (could not|lost)|device (is )?(not available|unavailable|lost|removed|failed)|no (audio |output )?device|\[audio-driver\]|\basio\b|wasapi|coreaudio|aaudio|oboe/, "device_error"],
   [/panic at|panicked/, "rust_panic"],
   [/command .*not found/, "command_missing"],
   [/invalid args|missing required key|invalid argument/, "invalid_arguments"],
@@ -114,7 +114,7 @@ const PATTERNS: Array<[RegExp, ErrorCode]> = [
   [/(clip|cue|track|region|section|marker|asset|arrangement|item|pattern|pad|scene|kit|song).*not found|unknown (section|track|clip)|no encontrad/, "entity_not_found"],
   [/chart-pdf-no-text/, "unsupported_format"],
   [/incomplete|is invalid|must be|invalid|non-finite|no valid/, "invalid_input"],
-  [/io error|input\/output|i\/o/, "io_error"],
+  [/io error|input\/output|i\/o|system error|read error/, "io_error"],
 ];
 
 const CANCELLED = /cancell?ed|cancelad|aborterror|the user aborted/;

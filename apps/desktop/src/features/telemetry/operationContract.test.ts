@@ -30,15 +30,26 @@ describe("operation telemetry contract", () => {
     }
   });
 
-  it("still finds in Rust the lines it recognises", () => {
-    const files = execFileSync("git", ["ls-files", "*.rs"], {
-      cwd: resolve(repository, "apps/desktop/src-tauri/src"),
-      encoding: "utf8",
-    }).trim().split("\n");
-    const rust = files
-      .map((file) => readFileSync(resolve(repository, "apps/desktop/src-tauri/src", file), "utf8"))
-      .join("\n");
-    expect(BACKEND_MESSAGES.map(([text]) => text).filter((text) => !rust.includes(text))).toEqual([]);
+  it("still finds in Rust or C++ the lines it recognises", () => {
+    const read = (folder: string, pattern: string) =>
+      execFileSync("git", ["ls-files", pattern], { cwd: resolve(repository, folder), encoding: "utf8" })
+        .trim()
+        .split("\n")
+        .map((file) => readFileSync(resolve(repository, folder, file), "utf8"))
+        .join("\n");
+    const engine =
+      read("native/audio-engine-v2/src", "*.cpp") + read("native/audio-engine-v2/src", "*.mm");
+    const backend = read("apps/desktop/src-tauri/src", "*.rs") + engine;
+    expect(BACKEND_MESSAGES.map(([text]) => text).filter((text) => !backend.includes(text))).toEqual([]);
+
+    // And the other way round: what the engine reports has an operation.
+    const reported = [...engine.matchAll(/report_problem\((?:std::string\()?\s*"([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(reported.length).toBeGreaterThan(10);
+    expect(
+      reported.filter((text) => !BACKEND_MESSAGES.some(([known]) => text.startsWith(known))),
+    ).toEqual([]);
   });
 
   it("gives every command of the app an operation", () => {

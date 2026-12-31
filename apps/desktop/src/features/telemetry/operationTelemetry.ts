@@ -292,6 +292,13 @@ export const BACKEND_MESSAGES: Array<[string, Operation, Outcome] | [string, nul
   ["selector persistible", "audio_import", "degraded"],
   ["could not copy project audio", "external_project_import", "degraded"],
   ["audio source failed to load", "playback", "degraded"],
+  // From the C++ engine (report_problem), which carries on in silence.
+  ["pad failed to load", "pads", "degraded"],
+  ["voice guide", "voice_guide", "degraded"],
+  ["audio cache could not be", "playback", "degraded"],
+  ["audio device could not", "audio_device", "degraded"],
+  ["audio devices could not", "audio_device", "degraded"],
+  ["audio device lost", "audio_device", "degraded"],
   ["background audio preparation failed", "playback", "degraded"],
   ["could not switch to", "audio_device", "degraded"],
   ["asked for", "audio_device", "degraded"],

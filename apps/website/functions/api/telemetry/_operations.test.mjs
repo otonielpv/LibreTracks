@@ -88,6 +88,7 @@ test("stores valid rows and drops, one by one, whatever is outside the vocabular
     operations: [
       failure({ traits: ["spaces", "non_ascii"], count: 3 }),
       failure({ operation: "made_up" }),
+      failure({ site: "pad_renderer.exe:12" }),
       failure({ hint: "could not open jose.wav" }),
       failure({ hint: "secreto" }),
       failure({ command: "C:\\Users\\José" }),

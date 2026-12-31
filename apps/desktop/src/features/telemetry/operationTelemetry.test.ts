@@ -132,6 +132,24 @@ describe("operation telemetry", () => {
     expect(describeBackendDiagnostic({ message: "[audio-driver] asio \"X\" desbloqueado por el usuario", site: "" })).toBeNull();
   });
 
+  it("reads the reason of what the engine survived in silence", () => {
+    const read = (message: string) => {
+      const details = describeBackendDiagnostic({ message, site: "pad_renderer.cpp:120" });
+      return [details?.operation, details?.outcome, details?.failure?.code];
+    };
+    const folder = "C:\\Users\\José\\AppData\\Local\\pads/warm";
+    expect(read(`pad failed to load: ${folder}/C.wav: no such file`)).toEqual(["pads", "degraded", "file_not_found"]);
+    expect(read(`pad failed to load: ${folder}/C.wav: sndfile: Format not recognised.`)).toEqual(["pads", "degraded", "unsupported_format"]);
+    expect(read("voice guide has no recordings: /v/es/counts/1.wav: no such file")).toEqual(["voice_guide", "degraded", "file_not_found"]);
+    expect(read("audio cache could not be opened (its track plays silence): /c/1.wav: System error.")).toEqual(["playback", "degraded", "io_error"]);
+    expect(read("audio cache could not be read (its track plays silence): /c/1.wav: read error")).toEqual(["playback", "degraded", "io_error"]);
+    expect(read("audio device lost, the transport runs in silence: output device stopped delivering audio callbacks (system suspend or endpoint power-down?)")).toEqual(["audio_device", "degraded", "device_error"]);
+    expect(read("audio devices could not be listed: no audio backends")).toEqual(["audio_device", "degraded", "device_error"]);
+    expect(
+      describeBackendDiagnostic({ message: `pad failed to load: ${folder}/C.wav: no such file`, site: "" })?.paths,
+    ).toEqual([`${folder}/C.wav`]);
+  });
+
   it("sends a batch with the version and keeps it when there is no network", async () => {
     await submitAppSession("1.21.0");
     observeCommand("save_project", undefined, { ok: false, error: "x" });
