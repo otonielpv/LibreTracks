@@ -51,6 +51,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
   align-content: start;
+  grid-auto-rows: max-content;
   gap: 0.5rem;
   flex: 1 1 auto;
   min-height: 0;
@@ -83,6 +84,10 @@
   text-align: left;
 }
 
+.layout-picker-option > * {
+  flex: none;
+}
+
 .layout-picker-option.is-active {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -92,7 +97,9 @@
   max-width: 100%;
   overflow: hidden;
   font-size: 0.95rem;
+  line-height: 1.25;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .layout-picker-option span {
@@ -122,7 +129,7 @@
 }
 
 .layout-picker-row input {
-  flex: 1 1 12rem;
+  flex: 1 1 9rem;
   min-width: 0;
   min-height: 2.75rem;
   box-sizing: border-box;

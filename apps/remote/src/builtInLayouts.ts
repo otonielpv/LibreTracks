@@ -76,6 +76,9 @@ function stack(x: number, y: number, rows: [height: number, cells: [WidgetType, 
 
 const FULL = LAYOUT_COLUMNS;
 
+/** Shorter than this, the faders have no travel left. */
+const mixerRows = (rows: number) => Math.min(LAYOUT_MAX_ROWS, Math.max(20, rows));
+
 /** The words, as big as they can be, and just enough around them. */
 function singer({ narrow, rows }: LayoutScreen): LayoutTab[] {
   const r = Math.max(14, rows);
@@ -157,7 +160,7 @@ function director({ narrow, rows }: LayoutScreen): LayoutTab[] {
       ]),
       ["lyrics", left, top, FULL - left, r - top],
     ]),
-    tab("director-mixer", texts.defaultTabMixer, [["mixer", 0, 0, FULL, 28]]),
+    tab("director-mixer", texts.defaultTabMixer, [["mixer", 0, 0, FULL, mixerRows(rows)]]),
   ];
 }
 
@@ -197,7 +200,7 @@ function drummer({ narrow, rows }: LayoutScreen): LayoutTab[] {
     ]);
   }
   if (beside) {
-    return [tab("drummer", texts.click, [...main, ["metronomeSettings", width, 0, FULL - width, r]])];
+    return [tab("drummer", texts.click, [...main, ["metronomeSettings", width, 0, FULL - width, Math.min(LAYOUT_MAX_ROWS, r)]])];
   }
   return [
     tab("drummer", texts.click, main),
@@ -207,8 +210,8 @@ function drummer({ narrow, rows }: LayoutScreen): LayoutTab[] {
   ];
 }
 
-function mixer(): LayoutTab[] {
-  return [tab("mixer", getRemoteStrings().defaultTabMixer, [["mixer", 0, 0, FULL, 28]])];
+function mixer({ rows }: LayoutScreen): LayoutTab[] {
+  return [tab("mixer", getRemoteStrings().defaultTabMixer, [["mixer", 0, 0, FULL, mixerRows(rows)]])];
 }
 
 export function builtInLayout(id: BuiltInLayoutId, screen: LayoutScreen): RemoteLayout {

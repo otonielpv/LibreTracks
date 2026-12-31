@@ -5810,6 +5810,15 @@ button {
   font-size: clamp(0.62rem, min(11cqi, 15cqh), 1.3rem);
 }
 
+/* "Reproducir" whole on a sixth of a small phone. */
+.transport-controls-solo .transport-button-label {
+  font-size: min(1em, 15cqi);
+}
+
+.layout-widget-type-transportButtons .transport-button-label {
+  font-size: max(0.5rem, min(1em, 2.5cqi));
+}
+
 .transport-button-label {
   max-width: 100%;
   overflow: hidden;
