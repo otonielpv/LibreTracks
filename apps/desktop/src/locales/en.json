@@ -3972,13 +3972,13 @@
   "telemetry": {
     "eyebrow": "Privacy",
     "title": "Help improve LibreTracks",
-    "description": "Allow optional product statistics: app starts, UTC time and local weekday, broad platform and country, feature adoption, completed or failed actions, coarse installation maturity and active-session milestones. LibreTracks never sends precise location, project content, audio, names, paths or connected hardware.",
+    "description": "Allow optional product statistics: app starts, UTC time and local weekday, broad platform and country, feature adoption, completed or failed actions with an error code and its context (such as whether the path had accents), coarse installation maturity and active-session milestones. LibreTracks never sends precise location, project content, audio, names, paths, full error messages or connected hardware.",
     "detail": "A random secret stays on this device. Only a token that changes every day is sent, so it cannot build a long-term device history.",
     "allow": "Allow usage statistics",
     "decline": "No, thanks",
     "policy": "Read privacy policy",
     "setting": "Optional usage statistics",
-    "settingHint": "Share aggregated activation, feature adoption, reliability and session-depth signals. No precise location, project content, audio, names, paths or hardware information is sent."
+    "settingHint": "Share aggregated activation, feature adoption, reliability with error codes, and session-depth signals. No precise location, project content, audio, names, paths, full error messages or hardware information is sent."
   },
   "update": {
     "eyebrow": "Update available",

@@ -91,10 +91,25 @@ pub fn clear() -> Result<(), String> {
     }
 }
 
+/// Append one error line and queue it for the opt-in reliability statistics,
+/// with the caller's position (see [`super::diagnostics`]).
+#[track_caller]
+pub fn write_error(message: &str) {
+    let caller = std::panic::Location::caller();
+    super::diagnostics::note(
+        message,
+        super::diagnostics::site(caller.file(), caller.line()),
+    );
+    append_line(message);
+}
+
 /// Append one error line. Thread-safe and panic-free — callable from any
 /// thread, including the panic hook. A no-op until `init` runs or if the log
 /// dir is not writable.
-pub fn write_error(message: &str) {
+///
+/// Only for lines the UI already knows about (failed commands, its own
+/// errors) and for the panic hook; anything else goes through [`write_error`].
+pub fn append_line(message: &str) {
     let Some(logger) = LOGGER.get() else {
         return;
     };
@@ -173,7 +188,13 @@ pub fn install_panic_hook() {
             .unwrap_or_else(|| "<non-string panic payload>".to_string());
         let backtrace = std::backtrace::Backtrace::force_capture();
 
-        write_error(&format!(
+        super::diagnostics::note_panic(
+            &format!("PANIC at {location}: {payload}"),
+            info.location()
+                .map(|location| super::diagnostics::site(location.file(), location.line()))
+                .unwrap_or_default(),
+        );
+        append_line(&format!(
             "PANIC at {location}: {payload}\nbacktrace:\n{backtrace}"
         ));
     }));
@@ -187,6 +208,6 @@ pub fn install_panic_hook() {
 /// ```
 pub fn log_command_err(command: &str, message: impl Display) -> String {
     let message = message.to_string();
-    write_error(&format!("command {command} failed: {message}"));
+    append_line(&format!("command {command} failed: {message}"));
     message
 }

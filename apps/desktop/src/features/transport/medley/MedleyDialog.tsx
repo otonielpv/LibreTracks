@@ -17,6 +17,7 @@ import { formatTempoBpm } from "../tempo/tempoEnvelope";
 import { medleyErrorMessage, type MedleyErrorMessage } from "./medleyError";
 import { planMedleyTransposes, type MedleyKeyStrategy } from "./medleyKeys";
 import { songsInOrder, useMedleyStore } from "./medleyStore";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type KeyChoice = "keep" | "first" | "smooth" | "lift1" | "lift2";
 type TempoChoice = "keep" | "first" | "custom";
@@ -210,6 +211,7 @@ function MedleyDialog({
       onStatus?.(t("transport.medley.created", { name: name.trim(), count: entries.length }));
       close();
     } catch (cause) {
+      void recordFlowFailure("medley", cause);
       setError(medleyErrorMessage(cause, t, useSongStore.getState().song));
     } finally {
       setBusy(false);

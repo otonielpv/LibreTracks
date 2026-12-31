@@ -27,6 +27,7 @@ import {
   toggleFilter,
   FILTER_KEYS,
 } from "./filters";
+import { operationCards } from "./operationErrors";
 import { siteClicksCard } from "./siteClicks";
 import { createTokenPanel, type TokenPanel } from "./tokens";
 import type { AnalyticsMetric } from "./copy";
@@ -1154,6 +1155,12 @@ async function load(token: string): Promise<void> {
     persistRange(selection);
     syncRangeUi();
     render(data);
+    const operationQuery = new URLSearchParams({
+      from: String(selection.from),
+      to: String(selection.to),
+    });
+    appendToQuery(filters, operationQuery);
+    content?.append(...operationCards({ locale, numbers, token, query: operationQuery }));
     content?.append(siteClicksCard({ copy, numbers, token, from: data.from, to: data.to }));
     renderStatus(data);
   } catch (error) {

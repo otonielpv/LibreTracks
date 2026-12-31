@@ -3016,3 +3016,145 @@ button.analytics-ranked-row:hover span,
     text-align: left;
   }
 }
+
+/* Operation outcomes: reliability and classified errors. */
+.analytics-errors {
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.analytics-error-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.analytics-error-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.analytics-error-controls input,
+.analytics-error-controls select,
+.analytics-error-controls button {
+  min-height: 2.25rem;
+  box-sizing: border-box;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #53615d;
+  border-radius: 4px;
+  background: #19211e;
+  color: #f3f0ef;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.analytics-error-controls input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.analytics-error-controls button {
+  cursor: pointer;
+}
+
+.analytics-error-controls button:hover,
+.analytics-error-controls button[aria-pressed="true"] {
+  border-color: var(--lt-primary);
+  color: var(--lt-primary);
+}
+
+.analytics-errors-scroll {
+  max-height: 32rem;
+  overflow: auto;
+}
+
+.analytics-errors table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.analytics-errors table[hidden] {
+  display: none;
+}
+
+.analytics-errors thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #201f1f;
+  color: #bacac5;
+}
+
+.analytics-errors th,
+.analytics-errors td {
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid #3c4744;
+  text-align: left;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-error-toggle {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f3f0ef;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.analytics-error-toggle small {
+  color: #bacac5;
+}
+
+.analytics-error-toggle:hover strong,
+.analytics-error-toggle[aria-expanded="true"] strong {
+  color: var(--lt-primary);
+}
+
+.analytics-error-badge {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  color: #bacac5;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.analytics-error-badge.is-fixable { color: #ff8f8f; }
+.analytics-error-badge.is-unclassified { color: #ffd98a; }
+.analytics-error-badge.is-environment { color: #9cc7ff; }
+
+.analytics-error-detail dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+  margin: 0;
+}
+
+.analytics-error-detail dt {
+  color: #bacac5;
+}
+
+.analytics-error-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.analytics-error-suspect {
+  margin: 0 0 0.6rem;
+  color: #ffd98a;
+}
+
+.analytics-error-controls :focus-visible,
+.analytics-error-toggle:focus-visible,
+.analytics-errors-scroll:focus-visible {
+  outline: 2px solid var(--lt-primary);
+  outline-offset: 2px;
+}

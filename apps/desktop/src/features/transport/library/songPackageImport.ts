@@ -14,6 +14,7 @@ import { formatClock } from "../helpers";
 import { rememberRecentSession } from "../recentSessions";
 import { getSong } from "../songStore";
 import type { LibraryDragDropDeps } from "./libraryDragDrop";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type SongPackageImportDeps = Pick<
   LibraryDragDropDeps,
@@ -129,6 +130,7 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
         }),
       );
     } catch (error) {
+      void recordFlowFailure("song_add", error);
       deps().setStatus(deps().formatErrorStatus(error));
     } finally {
       deps().setPackageUnpackUiState({ active: false, percent: 0 });
@@ -146,6 +148,7 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
     try {
       await importExternalProjectAt(projectPath, dropSeconds);
     } catch (error) {
+      void recordFlowFailure("external_project_import", error);
       deps().setStatus(deps().formatErrorStatus(error));
     }
   }
@@ -219,6 +222,7 @@ export function createSongPackageImport(getDeps: () => SongPackageImportDeps) {
       deps().applyPlaybackSnapshot(created);
       await importExternalProjectAt(projectPath, 0);
     } catch (error) {
+      void recordFlowFailure("external_project_import", error);
       const message = deps().formatErrorStatus(error);
       deps().setStatus(message);
       // A phone shows no status line: without this, a folder with no project

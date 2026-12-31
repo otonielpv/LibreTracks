@@ -35,7 +35,8 @@ Consent version 3 enables the closed product-event taxonomy defined by
 `PRODUCT_EVENT_NAMES`. It covers activation, feature adoption, selected action
 outcomes and 5/15/30/60-minute active-session milestones. Every product event
 is emitted at most once per app process. No event accepts names, paths, error
-messages or arbitrary properties. Installation age and cumulative active days
+messages or arbitrary properties. Consent version 4 adds the operation outcomes
+described below. Installation age and cumulative active days
 are computed locally and sent only as broad buckets.
 
 Migration `0008_feature_adoption.sql` extends that same consent-v3 taxonomy;
@@ -80,6 +81,72 @@ explanation in the dashboard language. Click, tap, Enter or Space opens it;
 clicking again, clicking outside, opening another explanation or pressing Escape
 closes it. The explanations clarify device-day counting, rate denominators and
 the limits of once-per-process signals; opening them collects no new telemetry.
+
+## Operation outcomes
+
+Requires consent version 4 and migration `0012_operation_outcomes.sql`. Answers
+which operations fail, why, and whether the reason is ours, the user's or the
+environment's. Unlike product events it counts every attempt: equal results are
+added up on the device and sent in batches to `/api/telemetry/operations`.
+
+### Where results come from
+
+| Source | Captures | Where |
+| --- | --- | --- |
+| `command` | Every Tauri command, success or failure, including the end of background jobs and each file an import left out. | `setCommandObserver` in `packages/shared/src/desktopApi.ts` |
+| `backend` | Whatever Rust writes with `error_log::write_error` without failing a command: tracks that play silence, a device opened at another rate, panics, the previous run's crash. | `infra/diagnostics.rs` |
+| `flow` | Failures of the UI's own logic. | `recordFlowFailure`, called from `runAction` and the main dialogs |
+| `js` | Uncaught exceptions and render crashes. | `shared/errorLogging.ts`, `app/ErrorBoundary.tsx` |
+
+A new command needs no work: it is observed already and its name decides its
+operation (`COMMAND_OPERATIONS`; a test fails if it falls into `other`). A new
+background failure only needs `write_error`; add its text to `BACKEND_MESSAGES`
+to give it an operation. An error that travels from a command to the UI is
+counted once.
+
+**A failure nobody reports stays invisible.** If code swallows an error and
+carries on, call `write_error` there: it then arrives as `degraded`. Code in
+the C++ engine reaches it only through the state it reports to Rust.
+
+### What a row holds
+
+Operation, outcome (`success`, `error`, `cancelled`, `degraded`), source,
+count, and on failures: a code, the numeric OS error, the command name, the
+`file:line` in LibreTracks' own code, a hint and the file extension. All of it
+comes from the closed lists in `operationTaxonomy.ts`. `_operations.ts` is the
+server's copy and drops any row outside it; a contract test compares both.
+
+- The **hint** is the message with paths, quoted text and file names removed
+  and every word outside `HINT_WORDS` replaced by `*`: "could not open *
+  permission denied". Never add a word to that list that could be content.
+- **Path traits** are yes/no facts computed on the device: `non_ascii`,
+  `non_ascii_home` (accents in the user folder), `decomposed`, `long_path`,
+  `network_share`, `synced_folder`... Commands without a path use the open
+  session's. Successes carry them too, because "90% of failures have accents"
+  means nothing until compared with how many successes do.
+
+### Reading it
+
+`operation-stats` gives each code a category: fixable, user, environment or
+unclassified. They live in `_operations.ts` so that changing one needs no app
+release. When a trait appears in the failures of an operation at least twice as
+often as in its successes (and in half of them, with 3 failures and 10
+successes at least), the row names it as a possible cause and becomes fixable
+whatever its code. Reliability leaves out user errors and cancellations.
+
+Unclassified rows are the to-do list of the classifier: use the hint, the
+command and the site to add a pattern to `errorClassifier.ts`.
+
+### Limits
+
+Nothing is recorded without consent, and what happened before giving it is
+thrown away. Results that cannot be sent (no network) wait in local storage, at
+most 200 rows, and are deleted when consent is withdrawn. The server stores at
+most 400 rows per device and day, for 90 days.
+
+Release order: apply 0012, deploy the website, then release the app. Update the
+App Store privacy label and Google Play's data safety form (crash data and
+other diagnostics, not linked to identity) before publishing that release.
 
 ## Cross-filtering
 
@@ -127,7 +194,7 @@ in the dashboard itself.
   some people need standing access, and a date far enough out to fake it is a
   lie. What actually bounds the risk is that every token is revocable on its
   own, which the shared admin secret never was.
-- A share token reaches `product-stats` and nothing else. Presenting one to
+- A share token reaches `product-stats` and `operation-stats` and nothing else. Presenting one to
   `access-tokens` is answered with the same 401 as a wrong token, so its holder
   cannot mint more tokens or revoke the maintainer's, and cannot learn that the
   token is genuine but insufficient.
@@ -151,7 +218,8 @@ this page.
    chart requires `0005_local_weekday.sql`, DAW view adoption requires
    `0006_daw_view_telemetry.sql`, and share tokens require
    `0007_analytics_access_tokens.sql`. Extended feature adoption requires
-   `0008_feature_adoption.sql`. Until migration 0007 is applied the
+   `0008_feature_adoption.sql`, and operation outcomes require
+   `0012_operation_outcomes.sql`. Until migration 0007 is applied the
    dashboard still works for the maintainer and says which migration is
    missing when the token panel is opened.
 3. In the LibreTracks Pages project, add a D1 binding named exactly
@@ -172,7 +240,8 @@ this page.
    token is never put in a URL, so there is no link to share. Revoke it from
    the same panel when it is no longer needed.
 8. As defence in depth, protect `/admin/*`, `/es/admin/*` and
-   `/api/telemetry/product-stats*` with a Cloudflare Access self-hosted
+   `/api/telemetry/product-stats*` and `/api/telemetry/operation-stats*` with a
+   Cloudflare Access self-hosted
    application restricted to the maintainer identity. Note that this also gates
    share tokens: anyone given one has to be able to reach the page, so either
    add them to the Access policy or keep Access limited to `/admin/*` and leave
@@ -191,7 +260,7 @@ add a monthly scheduled Worker that runs the same deletion query.
   do not add regions, cities or coordinates.
 - Keep the local calendar signal limited to the weekday; a local date, clock
   time or UTC offset would narrow a device far more than a weekday does.
-- Do not add project names, paths, audio/MIDI device names, precise OS versions,
+- Do not add project names, paths, error message text, audio/MIDI device names, precise OS versions,
   IP addresses, full User-Agent strings or persistent identifiers.
 - If a new event or field is added, update both privacy pages and request fresh
   consent when the purpose materially changes.

@@ -26,6 +26,7 @@ import { confirmDialog } from "../../../shared/dialog/dialogService";
 import { decideVideoAudioExtraction } from "./videoAudioExtraction";
 import { useVideoStore } from "./videoStore";
 import { recordProductEvent } from "../../telemetry/telemetry";
+import { observeCommand } from "../../telemetry/operationTelemetry";
 
 /**
  * Handlers for video: importing files, placing them on the timeline and every
@@ -189,6 +190,11 @@ export function createVideoClipHandlers(deps: VideoClipHandlerDeps) {
   const finishDeviceImport = (done: DeviceVideoImportDone) => {
     const placement = pendingDevicePlacement;
     pendingDevicePlacement = null;
+    observeCommand(
+      "import_video_files",
+      undefined,
+      done.error ? { ok: false, error: done.error } : { ok: true, result: done.result },
+    );
     if (done.error) {
       setStatus(done.error);
       return;

@@ -13,6 +13,7 @@ import * as desktopApi from "../transport/desktopApi";
 
 import { useChartSourceStore, type ChartSourceState } from "./chartSourceStore";
 import { toPcoError } from "./pcoErrors";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 /**
  * Every chart-source action, defined once (plan smart-chart-import, D15). The
@@ -67,6 +68,7 @@ export function createChartSourceHandlers({ api, store }: ChartSourceHandlerDeps
     try {
       store.setState({ status: await api.getPcoStatus() });
     } catch (cause) {
+      void recordFlowFailure("planning_center", cause);
       store.setState({ error: toPcoError(cause) });
     }
   }
@@ -79,6 +81,7 @@ export function createChartSourceHandlers({ api, store }: ChartSourceHandlerDeps
         await api.signInPco();
         await refreshStatus();
       } catch (cause) {
+        void recordFlowFailure("planning_center", cause);
         const error = toPcoError(cause);
         // Closing the sign-in (iOS shows it as a sheet) is not a failure.
         const closed =
@@ -96,6 +99,7 @@ export function createChartSourceHandlers({ api, store }: ChartSourceHandlerDeps
     try {
       await api.signOutPco();
     } catch (cause) {
+      void recordFlowFailure("planning_center", cause);
       store.setState({ error: toPcoError(cause) });
     }
     await refreshStatus();
@@ -172,6 +176,7 @@ export function createChartSourceHandlers({ api, store }: ChartSourceHandlerDeps
         });
         entries.push({ ...pair, review, clear: isClearReview(review), error: null });
       } catch (error) {
+        void recordFlowFailure("planning_center", error);
         entries.push({ ...pair, review: null, clear: false, error });
       }
       options.onProgress?.(entries.length, pairs.length);

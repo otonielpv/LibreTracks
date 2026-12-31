@@ -3961,13 +3961,13 @@
   "telemetry": {
     "eyebrow": "Privacidade",
     "title": "Ajude a melhorar o LibreTracks",
-    "description": "Permita estatísticas opcionais do produto: inícios do app, hora UTC e dia da semana local, plataforma e país de forma ampla, adoção de funções, ações concluídas ou com falha, maturidade aproximada da instalação e marcos de sessões ativas. O LibreTracks nunca envia localização precisa, conteúdo dos projetos, áudio, nomes, caminhos ou hardware conectado.",
+    "description": "Permita estatísticas opcionais do produto: inícios do app, hora UTC e dia da semana local, plataforma e país de forma ampla, adoção de funções, ações concluídas ou com falha com um código de erro e seu contexto (por exemplo, se o caminho tinha acentos), maturidade aproximada da instalação e marcos de sessões ativas. O LibreTracks nunca envia localização precisa, conteúdo dos projetos, áudio, nomes, caminhos, mensagens de erro completas ou hardware conectado.",
     "detail": "Um segredo aleatório fica neste dispositivo. Só é enviado um token que muda todo dia, então não é possível montar um histórico de longo prazo do dispositivo.",
     "allow": "Permitir estatísticas de uso",
     "decline": "Não, obrigado",
     "policy": "Ler a política de privacidade",
     "setting": "Estatísticas de uso opcionais",
-    "settingHint": "Compartilhe sinais agregados de ativação, adoção de funções, confiabilidade e profundidade de sessão. Nenhuma localização precisa, conteúdo de projeto, áudio, nomes, caminhos ou informações de hardware é enviado."
+    "settingHint": "Compartilhe sinais agregados de ativação, adoção de funções, confiabilidade com códigos de erro e profundidade de sessão. Nenhuma localização precisa, conteúdo de projeto, áudio, nomes, caminhos, mensagens de erro completas ou informações de hardware é enviado."
   },
   "update": {
     "eyebrow": "Atualização disponível",

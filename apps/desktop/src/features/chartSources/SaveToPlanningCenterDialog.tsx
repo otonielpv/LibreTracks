@@ -21,6 +21,7 @@ import { chartSourceHandlers } from "./chartSourceHandlers";
 import { pcoErrorMessage, toPcoError } from "./pcoErrors";
 import { PcoSaveTargetPicker } from "./PcoSaveTargetPicker";
 import "./chartSources.css";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 type Props = {
   region: SongRegionSummary;
@@ -188,6 +189,7 @@ function SaveToPlanningCenterForm({
       });
       setSaved(true);
     } catch (cause) {
+      void recordFlowFailure("planning_center", cause);
       setError(pcoErrorMessage(t, toPcoError(cause)));
     } finally {
       setBusy(false);

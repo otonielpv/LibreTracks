@@ -434,6 +434,7 @@ import {
   parseBpmDraft,
   parseTimeSignatureDraft,
 } from "./tempo/tempoFieldInput";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 // Zustand actions are stable: read once so handlers need no extra deps.
 const {
@@ -1569,6 +1570,8 @@ export function TransportPanelContent() {
         }
         await work();
       } catch (error) {
+        // Whatever no command reported: the UI's own logic went wrong.
+        void recordFlowFailure("ui", error);
         setStatus(formatErrorStatus(error));
       } finally {
         if (options?.busy) {
