@@ -96,11 +96,23 @@ pub fn clear() -> Result<(), String> {
 #[track_caller]
 pub fn write_error(message: &str) {
     let caller = std::panic::Location::caller();
-    super::diagnostics::note(
+    write_error_at(
         message,
         super::diagnostics::site(caller.file(), caller.line()),
     );
+}
+
+fn write_error_at(message: &str, site: String) {
+    super::diagnostics::note(message, site);
     append_line(message);
+}
+
+/// Write down what the C++ engine survived in silence. Each problem comes once
+/// per run, so this is nearly always free: call it from anything periodic.
+pub fn write_engine_problems() {
+    while let Some(problem) = lt_audio_engine_v2::take_problem() {
+        write_error_at(&problem.message, problem.site);
+    }
 }
 
 /// Append one error line. Thread-safe and panic-free — callable from any

@@ -719,6 +719,7 @@ pub fn append_frontend_error(message: String) -> Result<(), String> {
 /// UI reduces it to closed codes for the opt-in statistics, on this device.
 #[tauri::command(async)]
 pub fn take_backend_diagnostics() -> Vec<crate::infra::diagnostics::Diagnostic> {
+    crate::infra::error_log::write_engine_problems();
     crate::infra::diagnostics::take()
 }
 

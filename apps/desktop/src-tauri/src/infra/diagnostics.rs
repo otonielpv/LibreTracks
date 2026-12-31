@@ -25,7 +25,7 @@ const MAX_PANIC_FILE_BYTES: u64 = 16 * 1024;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Diagnostic {
     pub message: String,
-    /// `file.rs:line` in this repository.
+    /// `file.rs:line` or `file.cpp:line` in this repository.
     pub site: String,
 }
 

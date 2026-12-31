@@ -107,6 +107,7 @@ extern "C" {
     ) -> LtResult;
     pub fn lt_audio_engine_service_control_thread(engine: *mut LtEngine);
     pub fn lt_audio_engine_poll_event(engine: *mut LtEngine) -> *const c_char;
+    pub fn lt_audio_engine_take_problem() -> *const c_char;
     pub fn lt_audio_engine_get_snapshot(engine: *mut LtEngine) -> *const c_char;
     pub fn lt_audio_engine_get_meter_snapshot(engine: *mut LtEngine) -> *const c_char;
     pub fn lt_audio_engine_get_audio_clock(engine: *mut LtEngine, out: *mut LtAudioClock)
@@ -250,6 +251,13 @@ pub unsafe fn lt_audio_engine_service_control_thread(_: *mut LtEngine) {}
     all(target_os = "android", not(lt_engine_android_link))
 ))]
 pub unsafe fn lt_audio_engine_poll_event(_: *mut LtEngine) -> *const c_char {
+    std::ptr::null()
+}
+#[cfg(any(
+    feature = "no-link",
+    all(target_os = "android", not(lt_engine_android_link))
+))]
+pub unsafe fn lt_audio_engine_take_problem() -> *const c_char {
     std::ptr::null()
 }
 #[cfg(any(
