@@ -1,0 +1,148 @@
+.lyrics-sheet {
+  display: grid;
+  gap: 0.6rem;
+  min-height: 0;
+  padding: 0.9rem 1rem 1.1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lyrics-sheet p {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+.lyrics-sheet h2 {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.lyrics-sheet-keys,
+.lyrics-sheet .lyrics-sheet-hint {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lyrics-sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3rem;
+  font-weight: 700;
+}
+
+.lyrics-sheet-row input[type="checkbox"] {
+  width: 1.6rem;
+  height: 1.6rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.lyrics-stepper {
+  display: flex;
+  align-items: center;
+}
+
+.lyrics-stepper output {
+  min-width: 3.4rem;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.lyrics-stepper button,
+.lyrics-choices button,
+.lyrics-sheet-reset {
+  min-height: 2.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 0.5rem;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.lyrics-stepper button {
+  width: 3.2rem;
+  font-size: 1.4rem;
+}
+
+.lyrics-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+  gap: 0.4rem;
+}
+
+.lyrics-choices button.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.lyrics-sheet button:disabled {
+  opacity: 0.4;
+}
+
+.lyrics-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.lyrics-swatch {
+  width: 2.6rem;
+  height: 2.6rem;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 50%;
+}
+
+.lyrics-swatch.is-active {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* The browser's own colour picker, told apart by its rainbow ring. */
+input.lyrics-swatch {
+  border: 0;
+  padding: 4px;
+  background: conic-gradient(#ff5c5c, #ffd23f, #5fd35f, #3fd0e0, #5c9dff, #b07cff, #ff5c5c);
+}
+
+input.lyrics-swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+/* Two rules: a browser drops a whole rule over a selector it does not know. */
+input.lyrics-swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+input.lyrics-swatch::-moz-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.lyrics-sheet-preview {
+  --lt-accent: var(--accent);
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--bg-soft);
+  font-size: 1.35rem;
+}
+
+/* Centred, a list of settings reads better narrower than the layouts grid. */
+.layout-picker:has(> .lyrics-sheet) {
+  max-width: 30rem;
+}
+
+@media (max-width: 600px) {
+  .layout-picker:has(> .lyrics-sheet) {
+    max-width: none;
+  }
+}

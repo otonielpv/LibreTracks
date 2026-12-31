@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SongChart, SongRegionSummary, SongView } from "@libretracks/shared/models";
@@ -151,5 +151,54 @@ describe("LyricsWidget", () => {
     );
     expect(currentLines(container)).toEqual(["Primera línea", "Segunda línea"]);
     expect(screen.getByRole("button", { name: /Follow|Seguimiento/ }).textContent).toMatch(/2/);
+  });
+
+  const chordsOf = (container: HTMLElement) =>
+    [...container.querySelectorAll(".lyrics-chord")].map((node) => node.textContent);
+  const show = (target: SongRegionSummary) =>
+    render(<LyricsWidget songView={songView([target])} getPositionSeconds={() => 0} pendingMarkerId={null} />);
+
+  it("a pitch change in the middle of the song moves the chords of that part", () => {
+    const target = {
+      ...region("song", 0, 40, chart),
+      pitchChanges: [{ id: "up", startSeconds: 20, semitones: 2 }],
+    } as SongRegionSummary;
+    expect(chordsOf(show(target).container)).toEqual(["C", "F", "A"]);
+  });
+
+  it("with a capo shows the shapes to play, for this song and on this device", () => {
+    // Written in C, +2: sounds in D. Capo 2 → C shapes again.
+    const first = show(region("song", 0, 40, chart, 2));
+    expect(chordsOf(first.container)).toEqual(["D", "G", "A"]);
+    fireEvent.click(screen.getByRole("button", { name: "Capo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Capo +" }));
+    fireEvent.click(screen.getByRole("button", { name: "Capo +" }));
+    expect(chordsOf(first.container)).toEqual(["C", "F", "G"]);
+    expect(screen.getByRole("dialog").textContent).toMatch(/ D .* C/);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    first.unmount();
+
+    const again = show(region("song", 0, 40, chart, 2));
+    expect(chordsOf(again.container)).toEqual(["C", "F", "G"]);
+    expect(screen.getByRole("button", { name: "Capo 2" })).toBeTruthy();
+    again.unmount();
+    expect(chordsOf(show(region("other", 0, 40, chart, 2)).container)).toEqual(["D", "G", "A"]);
+  });
+
+  it("changes fonts and chord colour, remembers them and goes back", () => {
+    const first = show(region("song", 0, 40, chart));
+    fireEvent.click(screen.getByRole("button", { name: /Lyrics style|Estilo de la letra/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "#5c9dff" }));
+    fireEvent.click(screen.getAllByRole("radio", { name: "Serif" })[0]);
+    first.unmount();
+
+    const { container } = show(region("song", 0, 40, chart));
+    const vars = (container.querySelector(".lyrics-widget") as HTMLElement).style;
+    expect(vars.getPropertyValue("--lt-chart-chord-color")).toBe("#5c9dff");
+    expect(vars.getPropertyValue("--lt-chart-lyric-font")).toContain("Georgia");
+    fireEvent.click(screen.getByRole("button", { name: /Lyrics style|Estilo de la letra/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Default style|Estilo por defecto/ }));
+    expect(vars.getPropertyValue("--lt-chart-chord-color")).toBe("");
   });
 });

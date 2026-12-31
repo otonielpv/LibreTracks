@@ -6,6 +6,7 @@ import { loadLayoutLibrary } from "./layoutLibraryStore";
 import "./styles.css";
 import "./faders.css";
 import "./layoutPicker.css";
+import "./lyricsSheets.css";
 
 // `App` is imported afterwards on purpose: its modules read their texts as
 // they load, so a downloaded language has to be registered by then.

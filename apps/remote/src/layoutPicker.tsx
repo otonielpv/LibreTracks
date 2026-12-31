@@ -1,8 +1,9 @@
 import { BUILT_IN_LAYOUT_IDS, isBuiltInLayoutId, type BuiltInLayoutId } from "@libretracks/shared/remoteLayouts";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { getRemoteStrings } from "./i18n";
 import { DEVICE_LAYOUT, type LayoutSource } from "./layoutLibrary";
+import { Sheet } from "./sheet";
 import type { RemoteLayoutControl } from "./useRemoteLayout";
 
 const STRINGS = getRemoteStrings();
@@ -21,26 +22,14 @@ const BUILT_IN_TEXTS: Record<BuiltInLayoutId, { name: string; hint: string }> = 
 export function LayoutPicker({ control, onClose }: { control: RemoteLayoutControl; onClose: () => void }) {
   const { source, library, edited, removed, name, saveState } = control;
   const [newName, setNewName] = useState("");
-  const dialogRef = useRef<HTMLElement | null>(null);
   const isLibraryLayout = source !== DEVICE_LAYOUT && !isBuiltInLayoutId(source);
   const { clearSaveState } = control;
 
-  useEffect(() => {
-    clearSaveState();
-    dialogRef.current?.focus();
-  }, [clearSaveState]);
+  useEffect(() => clearSaveState(), [clearSaveState]);
 
   useEffect(() => {
     if (saveState === "saved") setNewName("");
   }, [saveState]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const option = (id: LayoutSource, title: string, hint: string | null) => {
     const active = id === source;
@@ -70,23 +59,7 @@ export function LayoutPicker({ control, onClose }: { control: RemoteLayoutContro
   };
 
   return (
-    <div className="layout-picker-backdrop" role="presentation" onPointerDown={onClose}>
-      <section
-        ref={dialogRef}
-        className="layout-picker"
-        role="dialog"
-        aria-modal="true"
-        aria-label={STRINGS.layouts}
-        tabIndex={-1}
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <header>
-          <strong>{STRINGS.layouts}</strong>
-          <button type="button" onClick={onClose} aria-label={STRINGS.close}>
-            ×
-          </button>
-        </header>
-
+    <Sheet title={STRINGS.layouts} onClose={onClose}>
         <div className="layout-picker-list" role="radiogroup" aria-label={STRINGS.layouts}>
           {option(DEVICE_LAYOUT, STRINGS.layoutDevice, STRINGS.layoutDeviceHint)}
 
@@ -144,7 +117,6 @@ export function LayoutPicker({ control, onClose }: { control: RemoteLayoutContro
             </p>
           </footer>
         ) : null}
-      </section>
-    </div>
+    </Sheet>
   );
 }
