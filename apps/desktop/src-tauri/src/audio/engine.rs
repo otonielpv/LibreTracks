@@ -3001,6 +3001,9 @@ impl AudioController {
     /// percent is REAL: each source's live `progress_percent` is averaged, with
     /// terminal sources counted as 100%.
     pub fn source_readiness_summary(&self) -> SourceReadinessSummary {
+        // The UI polls this all along, so the log gets them with or without
+        // statistics. Before the lock: they need no engine.
+        crate::infra::error_log::write_engine_problems();
         let mut state = match self.state.lock() {
             Ok(state) => state,
             Err(_) => return SourceReadinessSummary::default(),

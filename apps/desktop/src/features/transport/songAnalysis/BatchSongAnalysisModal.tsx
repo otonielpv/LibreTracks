@@ -40,6 +40,7 @@ import {
   type AnalysisSetup,
 } from "./songAnalysisReview";
 import { useBatchSongAnalysisStore } from "./songAnalysisStore";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type ItemStatus = "pending" | "ready" | "applied" | "failed";
 
@@ -160,6 +161,7 @@ function BatchDialog({
       setSpeechModel(await downloadSpeechModel());
       setModelDownload({ kind: "idle" });
     } catch (error) {
+      void recordFlowFailure("song_analysis", error);
       setModelDownload({
         kind: "failed",
         message: error instanceof Error ? error.message : String(error),
@@ -217,6 +219,7 @@ function BatchDialog({
           }
           patchItem(item.regionId, { status: "ready", result, error: null });
         } catch (error) {
+          void recordFlowFailure("song_analysis", error);
           const raw = error instanceof Error ? error.message : String(error);
           patchItem(item.regionId, {
             status: "failed",
@@ -259,6 +262,7 @@ function BatchDialog({
         patchItem(item.regionId, { status: "applied" });
         fresh = await getSongView().catch(() => null);
       } catch (error) {
+        void recordFlowFailure("song_analysis", error);
         const raw = error instanceof Error ? error.message : String(error);
         const message = applyErrorMessage(raw, error, t, current);
         patchItem(item.regionId, { status: "failed", error: message });

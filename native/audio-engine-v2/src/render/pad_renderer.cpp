@@ -1,4 +1,6 @@
+#include <lt_engine/core/problems.h>
 #include <lt_engine/render/pad_renderer.h>
+#include <lt_engine/core/fs_path.h>
 #include <lt_engine/devices/device_channel_layout.h>
 
 #include <lt_engine/sources/audio_decoder.h>
@@ -64,7 +66,7 @@ const char* key_stem(int key) noexcept {
 }
 
 bool file_exists(const std::string& path) noexcept {
-    if (FILE* f = std::fopen(path.c_str(), "rb")) {
+    if (FILE* f = open_file(path, "rb")) {
         std::fclose(f);
         return true;
     }
@@ -110,7 +112,11 @@ std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
         return clip;  // empty
 
     const std::string path = resolve_pad_key_path(pads_dir, pad_id, key);
-    if (path.empty()) return clip;  // no file for this key
+    if (path.empty()) {
+        report_problem("pad failed to load: " + pads_dir + "/" + pad_id + "/" + stem
+                       + ".wav: no such file");
+        return clip;
+    }
 
     int channels = 0;
     Frame duration = 0;
@@ -120,7 +126,11 @@ std::shared_ptr<PadClip> load_pad_clip(const std::string& pads_dir,
     // switching packs; render() now steps through the clip at the device rate.
     auto decoded = decode_file_to_float32(path, /*target_sample_rate=*/0, &channels,
                                           &duration, {}, {}, &native_rate);
-    if (!decoded.is_ok() || channels <= 0) return clip;  // empty on failure
+    if (!decoded.is_ok() || channels <= 0) {
+        report_problem("pad failed to load: " + path + ": "
+                       + (decoded.is_ok() ? std::string("no audio channels") : decoded.error()));
+        return clip;  // empty on failure
+    }
     if (native_rate > 0) clip->sample_rate = static_cast<double>(native_rate);
 
     clip->channels = std::min(channels, 2);  // we only ever mix a stereo pair
@@ -155,9 +165,8 @@ std::string pad_clip_source_signature(const std::string& pads_dir,
                                       int key) {
     const std::string path = resolve_pad_key_path(pads_dir, pad_id, key);
     if (path.empty()) return {};
-    // Same narrow-string path as the fopen above, so both see the same file.
     std::error_code ec;
-    const std::filesystem::path fs_path(path);
+    const std::filesystem::path fs_path(native_path(path));
     const auto size = std::filesystem::file_size(fs_path, ec);
     if (ec) return {};
     const auto mtime = std::filesystem::last_write_time(fs_path, ec);

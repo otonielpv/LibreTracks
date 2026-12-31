@@ -60,6 +60,7 @@ import { chartStyleVars } from "./chartStyle";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import "./LiveChartPanel.css";
 import { barSecondsAtFor } from "../setlist/songMapModel";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 const FONT_SCALE_KEY = "lt.liveChart.fontScale";
 const SHOW_CHORDS_KEY = "lt.liveChart.showChords";
@@ -536,6 +537,7 @@ export const LiveChartPanel = memo(function LiveChartPanel({
         initialImport: { imported: { title: region.name, text } },
       });
     } catch (cause) {
+      void recordFlowFailure("charts", cause);
       setError(errorMessage(cause, file.name));
     } finally {
       setBusy(false);

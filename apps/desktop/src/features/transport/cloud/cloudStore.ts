@@ -17,6 +17,7 @@ import {
   type CloudStatus,
   type CloudTransferQueueEvent,
 } from "../desktopApi";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 /**
  * State for moving packages in and out of the user's own cloud accounts
@@ -261,6 +262,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
     try {
       set({ statuses: await getCloudStatus() });
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       // A status probe that fails must not present as "disconnected": the
       // difference between "no account" and "could not ask" changes what the
       // user should do about it.
@@ -277,6 +279,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       await get().refreshStatus();
       await get().refreshQuota();
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       // Closing the sign-in (iOS shows it as a sheet) is not a failure.
       if (!isCloudTransferCancellation(error)) set({ error: messageOf(error) });
     } finally {
@@ -296,6 +299,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       set({ error: null });
       await get().refreshStatus();
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       set({ error: messageOf(error) });
     }
   },
@@ -309,6 +313,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
         set({ quota });
       }
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       set({ error: messageOf(error) });
     }
   },
@@ -322,6 +327,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
         set((state) => ({ files: { ...state.files, [folder]: listed } }));
       }
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       set({ error: messageOf(error) });
     } finally {
       set({ loadingFolder: null });
@@ -373,6 +379,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       await get().refreshQuota();
       return uploaded;
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       if (!isCloudTransferCancellation(error)) {
         set({ error: messageOf(error) });
       }
@@ -389,6 +396,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
     try {
       await cancelCloudTransfer(transfer.id);
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       set({ cancelling: false, error: messageOf(error) });
     }
   },
@@ -404,6 +412,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       }));
       await get().refreshQuota();
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       set({ error: messageOf(error) });
     }
   },

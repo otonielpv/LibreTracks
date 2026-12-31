@@ -21,6 +21,7 @@ import {
   type TransportSnapshot,
 } from "../desktopApi";
 import { useCueLibraryStore } from "./cueLibraryStore";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 /**
  * Acciones de la biblioteca de cues (plan cue-library, paso 07).
@@ -52,6 +53,7 @@ export function createCueLibraryHandlers(deps: CueLibraryHandlerDeps) {
     try {
       store().setData(await listCueLibrary());
     } catch (error) {
+      void recordFlowFailure("cues", error);
       setStatus(String(error));
     } finally {
       store().setLoading(false);

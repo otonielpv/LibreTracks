@@ -8,6 +8,7 @@ import { isCueFilePath } from "../library/dragDrop";
 import { useCueImportStore } from "./cueImportStore";
 import { useCueLibraryStore } from "./cueLibraryStore";
 import type { TimelineDrop } from "./cueDropTarget";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 export const CUE_FILE_FILTER = ["ltcues", "mid", "midi", "alc", "als"];
 
@@ -34,6 +35,7 @@ async function readOrReport(paths: string[]) {
   try {
     return await readCueFiles(paths);
   } catch (error) {
+    void recordFlowFailure("cues", error);
     reportUnreadableCues(paths, error);
     return null;
   }
@@ -45,6 +47,7 @@ export async function importCueFiles() {
   try {
     paths = await pickCueFiles();
   } catch (error) {
+    void recordFlowFailure("cues", error);
     await alertDialog(formatTransportError(error, i18n.t));
     return;
   }

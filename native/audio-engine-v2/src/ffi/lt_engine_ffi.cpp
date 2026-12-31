@@ -5,6 +5,7 @@
 // No C++ exceptions cross the ABI boundary.
 // ---------------------------------------------------------------------------
 
+#include <lt_engine/core/problems.h>
 #include <lt_engine/lt_engine.h>
 #include <lt_engine/engine_impl.h>
 #include <lt_engine/sources/source_manager.h>
@@ -112,6 +113,16 @@ LT_API const char* lt_audio_engine_poll_event(LtEngine* engine) {
     return buf.empty() ? nullptr : buf.c_str();
 }
 
+LT_API const char* lt_audio_engine_take_problem(void) {
+    thread_local std::string buf;
+    try {
+        buf = lt::take_problem_json();
+    } catch (...) {
+        buf.clear();
+    }
+    return buf.empty() ? nullptr : buf.c_str();
+}
+
 LT_API const char* lt_audio_engine_get_snapshot(LtEngine* engine) {
     if (!engine) return "{}";
     as_impl(engine)->service_control_thread_tasks();
@@ -154,10 +165,12 @@ LT_API const char* lt_audio_engine_list_devices(LtEngine* engine,
     } catch (const std::exception& e) {
         lt::lt_debug_log("[LT_AUDIO] list_devices threw: %s - returning an empty list\n",
                          e.what());
+        lt::report_problem(std::string("audio devices could not be listed: ") + e.what());
         buf = "[]";
     } catch (...) {
         lt::lt_debug_log("[LT_AUDIO] list_devices threw a non-std exception - "
                          "returning an empty list\n");
+        lt::report_problem("audio devices could not be listed: unknown exception");
         buf = "[]";
     }
     return buf.c_str();
@@ -381,8 +394,11 @@ LT_API int32_t lt_audio_engine_load_pad_clip(LtEngine* engine,
                                                   static_cast<int>(sample_rate))
                    ? 1
                    : 0;
-    } catch (...) {
+    } catch (const std::exception& e) {
         // Never throw across the FFI boundary.
+        lt::report_problem(std::string("pad failed to load: ") + e.what());
+        return 0;
+    } catch (...) {
         return 0;
     }
 }

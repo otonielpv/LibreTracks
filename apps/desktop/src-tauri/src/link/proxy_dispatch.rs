@@ -529,6 +529,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "start_save_project_as",
     "stop_transport",
     "take_audio_idle_wake",
+    "take_backend_diagnostics",
     "take_pending_open_with_file",
     "toggle_vamp",
     "unblock_audio_driver",

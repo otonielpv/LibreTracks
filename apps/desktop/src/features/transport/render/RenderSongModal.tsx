@@ -31,6 +31,7 @@ import {
 import { useRenderStore } from "./renderStore";
 import { recordProductEvent } from "../../telemetry/telemetry";
 import { useTouchRangeDrag } from "../tracks/useTouchRangeDrag";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type Phase =
   | { kind: "form"; notice: string | null }
@@ -298,6 +299,7 @@ function RenderSongDialog({ regionId, regionName, tracks: songTracks, sessionTra
         });
       }
     } catch (error) {
+      void recordFlowFailure("audio_render", error);
       setPhase({
         kind: "error",
         message: error instanceof Error ? error.message : String(error),

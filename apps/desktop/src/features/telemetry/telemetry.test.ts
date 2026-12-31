@@ -73,7 +73,7 @@ describe("privacy-preserving telemetry", () => {
     const body = JSON.parse(String(request?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
       event: "app_started",
-      consentVersion: 3,
+      consentVersion: 4,
       version: "1.10.0",
       installationAgeBucket: "day_0",
       activeDaysBucket: "1",
@@ -111,7 +111,7 @@ describe("privacy-preserving telemetry", () => {
     const body = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
       event: "feature_metronome",
-      consentVersion: 3,
+      consentVersion: 4,
     });
     expect(body).not.toHaveProperty("installationAgeBucket");
     expect(body).not.toHaveProperty("localWeekday");

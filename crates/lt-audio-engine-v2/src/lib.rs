@@ -638,6 +638,26 @@ pub fn purge_decoding_cache_detailed() -> (u64, u32) {
     (freed, failed)
 }
 
+/// Something the engine survived without failing any call: a pad that would not
+/// decode, a cache file that would not open, a device that died.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct EngineProblem {
+    pub message: String,
+    /// `file.cpp:line` in the engine.
+    pub site: String,
+}
+
+/// The oldest problem not taken yet. Process-wide: needs no [`Engine`] and
+/// never waits for one, so it is safe to call from anywhere.
+pub fn take_problem() -> Option<EngineProblem> {
+    let ptr = unsafe { lt_audio_engine_take_problem() };
+    if ptr.is_null() {
+        return None;
+    }
+    let text = unsafe { std::ffi::CStr::from_ptr(ptr).to_string_lossy() };
+    serde_json::from_str(&text).ok()
+}
+
 // ---------------------------------------------------------------------------
 // Internal helper
 // ---------------------------------------------------------------------------

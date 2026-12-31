@@ -10,6 +10,7 @@ import {
   type CommunityUploadMeta,
 } from "../../desktopApi";
 import { useCommunityStore } from "./communityStore";
+import { recordFlowFailure } from "../../../telemetry/operationTelemetry";
 
 /**
  * Acciones de la biblioteca comunitaria de cues (plan reference-mode, paso 06).
@@ -53,6 +54,7 @@ export function createCommunityHandlers(deps: CommunityHandlerDeps) {
         loading: false,
       });
     } catch (error) {
+      void recordFlowFailure("cue_community", error);
       fail(error);
     }
   }
@@ -63,6 +65,7 @@ export function createCommunityHandlers(deps: CommunityHandlerDeps) {
       const data = await communityGet(info.id);
       store().set({ detail: { info, data, loading: false } });
     } catch (error) {
+      void recordFlowFailure("cue_community", error);
       store().set({ detail: { info, data: null, loading: false } });
       fail(error);
     }
@@ -75,6 +78,7 @@ export function createCommunityHandlers(deps: CommunityHandlerDeps) {
       deps.setStatus(deps.translate("community.installed", { name: info.name }));
       return true;
     } catch (error) {
+      void recordFlowFailure("cue_community", error);
       fail(error);
       return false;
     }
@@ -86,6 +90,7 @@ export function createCommunityHandlers(deps: CommunityHandlerDeps) {
       store().set({ reported: [...store().reported, info.id] });
       deps.setStatus(deps.translate("community.reportedMessage"));
     } catch (error) {
+      void recordFlowFailure("cue_community", error);
       fail(error);
     }
   }
@@ -97,6 +102,7 @@ export function createCommunityHandlers(deps: CommunityHandlerDeps) {
       deps.setStatus(deps.translate("community.uploaded", { name: upload.name }));
       return upload;
     } catch (error) {
+      void recordFlowFailure("cue_community", error);
       fail(error);
       return null;
     }

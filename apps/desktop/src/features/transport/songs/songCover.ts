@@ -1,4 +1,5 @@
 import { findSongCoverImages, isTauriApp, setSongRegionCover } from "../desktopApi";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 export const MAX_COVER_FILE_BYTES = 8 * 1024 * 1024;
 export const MAX_COVER_DATA_LENGTH = 128 * 1024;
@@ -61,6 +62,7 @@ export async function assignFolderCover(regionId: string, paths: string[], folde
       return await setSongRegionCover(regionId, image);
     }
   } catch (error) {
+    void recordFlowFailure("song_edit", error);
     console.warn("Could not assign folder cover", error);
   }
   return null;

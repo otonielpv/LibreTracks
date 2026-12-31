@@ -711,8 +711,16 @@ pub fn read_error_log() -> Result<String, String> {
 /// failed invoke) to the same error log as backend panics/command failures.
 #[tauri::command(async)]
 pub fn append_frontend_error(message: String) -> Result<(), String> {
-    crate::infra::error_log::write_error(&format!("frontend: {message}"));
+    crate::infra::error_log::append_line(&format!("frontend: {message}"));
     Ok(())
+}
+
+/// Hand over what the backend wrote to the error log since the last call. The
+/// UI reduces it to closed codes for the opt-in statistics, on this device.
+#[tauri::command(async)]
+pub fn take_backend_diagnostics() -> Vec<crate::infra::diagnostics::Diagnostic> {
+    crate::infra::error_log::write_engine_problems();
+    crate::infra::diagnostics::take()
 }
 
 /// Refresh the last-known UI breadcrumb in native memory. Heartbeats do not

@@ -33,6 +33,7 @@ import { SimpleLyricsEditor } from "./simple/SimpleLyricsEditor";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import { markerBars } from "./markerBars";
 import { readEditorMode, storeEditorMode, type ChartEditorMode } from "./simple/editorMode";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type ChartEditorModalProps = {
   region: SongRegionSummary;
@@ -261,6 +262,7 @@ export function ChartEditorModal({
       // would change, and nothing changes until it is applied.
       bringIn({ imported: { title: region.name, text: converted } }, undefined);
     } catch (cause) {
+      void recordFlowFailure("charts", cause);
       const message = cause instanceof Error ? cause.message : String(cause);
       setError(
         message === "chart-pdf-no-text"
@@ -278,6 +280,7 @@ export function ChartEditorModal({
     try {
       await onSave(next);
     } catch (cause) {
+      void recordFlowFailure("charts", cause);
       setError(cause instanceof Error ? cause.message : String(cause));
       setSaving(false);
     }

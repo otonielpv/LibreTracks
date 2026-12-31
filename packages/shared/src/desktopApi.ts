@@ -157,6 +157,45 @@ export function setIpcObserver(observer: IpcObserver | null) {
   ipcObserver = observer;
 }
 
+/** What a command ended in. `result` or `error`, as the caller sees it. */
+export type CommandOutcome =
+  | { ok: true; result: unknown }
+  | { ok: false; error: unknown };
+/** One line of errors.log, handed over with the position that wrote it. */
+export type BackendDiagnostic = { message: string; site: string };
+
+export type CommandObserver = (
+  command: string,
+  args: Record<string, unknown> | undefined,
+  outcome: CommandOutcome,
+  /** False for `start_*` commands: the job has only begun. */
+  finished: boolean,
+) => void;
+
+let commandObserver: CommandObserver | null = null;
+
+/**
+ * Observer of the outcome of every `invokeCommand` call, for the opt-in
+ * reliability statistics (features/telemetry/operationTelemetry.ts). Separate
+ * from {@link setIpcObserver}, whose single slot belongs to the perf HUD.
+ */
+export function setCommandObserver(observer: CommandObserver | null) {
+  commandObserver = observer;
+}
+
+function notifyCommand(
+  command: string,
+  args: Record<string, unknown> | undefined,
+  outcome: CommandOutcome,
+  finished = !command.startsWith("start_"),
+) {
+  try {
+    commandObserver?.(command, args, outcome, finished);
+  } catch {
+    // Statistics never change what a command returns.
+  }
+}
+
 // --- Network sessions, guest mirror mode (docs/plans/completed/network-sessions) ---
 //
 // A device that joined a host runs this same UI against the HOST's session:
@@ -185,6 +224,18 @@ export function sessionEventName(name: string) {
   return guestMirrorMode && GUEST_MIRRORED_EVENTS.has(name) ? `link-mirror://${name}` : name;
 }
 
+/**
+ * How a job that a command left running in the background ended. The command
+ * returned long before, so `invokeCommand` cannot tell.
+ */
+function reportJobFinished(
+  command: string,
+  args: Record<string, unknown> | undefined,
+  outcome: CommandOutcome,
+) {
+  notifyCommand(command, args, outcome, true);
+}
+
 /** Exported for feature APIs that live in their own module (networkApi). */
 export async function invokeCommand<T>(command: string, args?: Record<string, unknown>) {
   const { invoke } = await import("@tauri-apps/api/core");
@@ -195,7 +246,14 @@ export async function invokeCommand<T>(command: string, args?: Record<string, un
     }
     if (route === "host") {
       if (!guestCanInvoke(guestRole, command)) throw new Error("guest:forbidden");
-      return invoke<T>("link_proxy_invoke", { command, args: args ?? {} });
+      try {
+        const result = await invoke<T>("link_proxy_invoke", { command, args: args ?? {} });
+        notifyCommand(command, args, { ok: true, result });
+        return result;
+      } catch (error) {
+        notifyCommand(command, args, { ok: false, error });
+        throw error;
+      }
     }
   }
   // Only read the clock when someone is listening: an unobserved call pays a
@@ -204,9 +262,11 @@ export async function invokeCommand<T>(command: string, args?: Record<string, un
   try {
     const result = await invoke<T>(command, args);
     ipcObserver?.(command, performance.now() - startedAt, true);
+    notifyCommand(command, args, { ok: true, result });
     return result;
   } catch (error) {
     ipcObserver?.(command, performance.now() - startedAt, false);
+    notifyCommand(command, args, { ok: false, error });
     // Central capture point for ALL command failures that surface to the
     // frontend — covers the many commands not explicitly instrumented on the
     // Rust side. Never let logging mask the original error: swallow its own
@@ -897,6 +957,15 @@ export async function appendFrontendError(message: string): Promise<void> {
   }
 }
 
+/**
+ * Empties the queue of lines the backend wrote to errors.log since the last
+ * call, plus the panic that ended the previous run. The text stays on the
+ * device: operationTelemetry.ts reduces it to codes before sending anything.
+ */
+export async function takeBackendDiagnostics(): Promise<BackendDiagnostic[]> {
+  return invokeCommand<BackendDiagnostic[]>("take_backend_diagnostics");
+}
+
 export async function readErrorLog(): Promise<string> {
   return invokeCommand<string>("read_error_log");
 }
@@ -1487,9 +1556,11 @@ async function runProjectLoadCommand(
     void listenToProjectLoadComplete((event) => {
       clearListener();
       if (event.error) {
+        reportJobFinished(startCommand, args, { ok: false, error: event.error });
         reject(new Error(event.error));
         return;
       }
+      reportJobFinished(startCommand, args, { ok: true, result: true });
       resolve(event.snapshot);
     }).then((unlisten) => {
       dispose = unlisten;
@@ -1706,10 +1777,13 @@ export async function importLibraryAssetsFromDialog(): Promise<LibraryAssetSumma
   const completion = new Promise<LibraryAssetSummary[] | null>((resolve, reject) => {
     void listenToLibraryImportComplete((event) => {
       clearListener();
+      const job = "start_import_library_assets_from_dialog";
       if (event.error) {
+        reportJobFinished(job, undefined, { ok: false, error: event.error });
         reject(new Error(event.error));
         return;
       }
+      reportJobFinished(job, undefined, { ok: true, result: { skipped: event.skipped ?? [] } });
       resolve(event.assets);
     }).then((unlisten) => {
       dispose = unlisten;

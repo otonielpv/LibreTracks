@@ -41,6 +41,7 @@ import { readStoredDefaultViewMode } from "../defaultViewMode";
 import { DEFAULT_VIEW_MODE, useTimelineUIStore } from "../uiStore";
 import type { PackageUnpackUiState } from "../library/packageUnpackProgress";
 import { previewCueFiles } from "../cues/cueFiles";
+import { observeCommand } from "../../telemetry/operationTelemetry";
 
 type UseProjectActionsProps = {
   runAction: (
@@ -368,6 +369,11 @@ export function useProjectActions({
           message: event.message,
         });
         if (event.done) {
+          observeCommand(
+            "start_export_session_package",
+            writePath ? { writePath } : undefined,
+            event.error ? { ok: false, error: event.error } : { ok: true, result: true },
+          );
           if (event.error) {
             rejectFinished?.(new Error(event.error));
           } else {

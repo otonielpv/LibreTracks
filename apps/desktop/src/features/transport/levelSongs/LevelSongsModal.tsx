@@ -29,6 +29,7 @@ import {
 import { useLevelSongsStore } from "./levelSongsStore";
 import { LevelTrackPicker } from "./LevelTrackPicker";
 import { recordProductEvent } from "../../telemetry/telemetry";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type Phase =
   | { kind: "setup"; notice: string | null }
@@ -198,6 +199,7 @@ function LevelSongsDialog({ song, cueRoutes, onClose: closeDialog, onApplied }: 
       );
       setPhase({ kind: "review", result });
     } catch (error) {
+      void recordFlowFailure("level_songs", error);
       setPhase({
         kind: "error",
         message: error instanceof Error ? error.message : String(error),
@@ -227,6 +229,7 @@ function LevelSongsDialog({ song, cueRoutes, onClose: closeDialog, onApplied }: 
       onApplied(snapshot);
       setPhase({ kind: "applied", count: gains.length });
     } catch (error) {
+      void recordFlowFailure("level_songs", error);
       setPhase({
         kind: "error",
         message: error instanceof Error ? error.message : String(error),

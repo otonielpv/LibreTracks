@@ -12,6 +12,7 @@ import { useChartSourceStore } from "./chartSourceStore";
 import type { AdjustInput, ChartImportSession } from "./chartImportStore";
 import { pcoErrorMessage, toPcoError } from "./pcoErrors";
 import "./chartSources.css";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 type Props = {
   session: ChartImportSession;
@@ -53,6 +54,7 @@ export function ChartImportDialog({ session, onPicked, onClose }: Props) {
     try {
       await work();
     } catch (cause) {
+      void recordFlowFailure("charts", cause);
       setError(
         cause instanceof ChartImportError ? t(`chartSources.errors.${cause.code}`) : pcoErrorMessage(t, toPcoError(cause)),
       );

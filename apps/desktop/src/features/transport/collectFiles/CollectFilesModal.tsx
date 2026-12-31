@@ -12,6 +12,7 @@ import {
 import { formatTransportError } from "../errors/formatTransportError";
 import { collectDoesNotFit, formatCollectSize } from "./collectFilesFormat";
 import { useCollectFilesStore } from "./collectFilesStore";
+import { observeCommand } from "../../telemetry/operationTelemetry";
 
 type Phase =
   | { kind: "loading" }
@@ -83,6 +84,13 @@ function CollectFilesDialog({
         }
         unlistenRef.current?.();
         unlistenRef.current = null;
+        observeCommand(
+          "start_collect_files_into_session",
+          undefined,
+          event.error
+            ? { ok: false, error: event.error }
+            : { ok: true, result: { cancelled: event.cancelled } },
+        );
         if (event.error) {
           setPhase({ kind: "error", message: formatTransportError(new Error(event.error), t) });
           return;

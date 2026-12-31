@@ -7,6 +7,7 @@ import { alertDialog } from "../../../shared/dialog/dialogService";
 import { recordProductEvent } from "../../telemetry/telemetry";
 import { forgetLibraryAssets } from "../desktopApi";
 import { useTransportStore } from "../store";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 /** Shared audio-import pipeline for ALL entry points (drag files, drag paths,
  * library dialog). It owns the pending-status transitions and the library
@@ -141,6 +142,7 @@ export async function runAudioImportPipeline({
       setStatus(successMessage(importedAssets));
     }
   } catch (error) {
+    void recordFlowFailure("audio_import", error);
     recordProductEvent("audio_import_failed");
     const message = importErrorMessage(error);
     store.markPendingAudioImportsFailed(pendingIds, message);

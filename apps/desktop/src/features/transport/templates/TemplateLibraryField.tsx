@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatUserFacingError } from "../errors/formatTransportError";
 import { useSongTemplateList } from "../hooks/useSongTemplateList";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 /**
  * The cloud flows load on first click: Settings renders this block in many
@@ -32,6 +33,7 @@ export function TemplateLibraryField({ disabled }: { disabled: boolean }) {
       const text = await work();
       if (text) setMessage({ text, isError: false });
     } catch (error) {
+      void recordFlowFailure("template", error);
       setMessage({
         text: formatUserFacingError(error, t),
         isError: true,
