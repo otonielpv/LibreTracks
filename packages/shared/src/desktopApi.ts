@@ -6,6 +6,7 @@ import type { PcoArrangement, PcoPlanItem } from "./charts/importedChart";
 
 export type { PcoArrangement, PcoPlanItem };
 import type { BlockedAudioDriver, CrossfadeCurve } from "./models";
+import type { LibraryLayout } from "./remoteLayouts";
 import type {
   CustomVoiceCue,
   DrumKit as RhythmDrumKit,
@@ -899,6 +900,30 @@ export async function unblockAudioDriver(
 
 export async function getMidiInputs(): Promise<string[]> {
   return invokeCommand<string[]>("get_midi_inputs");
+}
+
+/** The remote layouts saved in LibreTracks, by name. */
+export async function listRemoteLayouts(): Promise<LibraryLayout[]> {
+  return invokeCommand<LibraryLayout[]>("list_remote_layouts");
+}
+
+/** Both resolve to the library as it is afterwards. */
+export async function renameRemoteLayout(id: string, name: string): Promise<LibraryLayout[]> {
+  return invokeCommand<LibraryLayout[]>("rename_remote_layout", { id, name });
+}
+
+export async function deleteRemoteLayout(id: string): Promise<LibraryLayout[]> {
+  return invokeCommand<LibraryLayout[]>("delete_remote_layout", { id });
+}
+
+/** A device saved a layout, or the main computer sent its own. */
+export async function listenToRemoteLayouts(
+  handler: (layouts: LibraryLayout[]) => void,
+): Promise<() => void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<LibraryLayout[]>("remote-layouts:updated", (event) => {
+    handler(event.payload);
+  });
 }
 
 /** `null` while the Remote server is off. */

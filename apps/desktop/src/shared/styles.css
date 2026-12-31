@@ -1006,6 +1006,48 @@ html.lt-ios body {
   opacity: 0.7;
 }
 
+.lt-remote-layouts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.lt-remote-layouts label {
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+  font: 700 0.84rem/1.3 "Space Grotesk", sans-serif;
+}
+
+.lt-remote-layouts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.lt-remote-layouts-row select,
+.lt-remote-layouts-row button {
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(var(--lt-accent-rgb) / 0.3);
+  border-radius: 2px;
+  background: rgb(var(--lt-c-1c1b1b, 28 27 27));
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225));
+  font: 600 0.82rem/1.2 Inter, sans-serif;
+}
+
+.lt-remote-layouts-row select {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.lt-remote-layouts-row button {
+  cursor: pointer;
+}
+
+.lt-remote-card-copy .lt-remote-layouts-error {
+  color: rgb(var(--lt-c-f0a096, 240 160 150));
+}
+
 .lt-remote-link-list {
   display: flex;
   flex-direction: column;
