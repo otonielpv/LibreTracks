@@ -2652,6 +2652,8 @@
       "actionMetronome": "Ajustar click",
       "actionVoiceGuide": "Ajustar voz guía",
       "actionWait": "Esperar",
+      "actionUnknown": "Acción de una versión más nueva",
+      "actionUnknownHint": "Esta versión de LibreTracks no puede ejecutarla. Se guarda tal cual; actualiza la app para usarla.",
       "actionVamp": "Vamp",
       "vampLoops": "Repetir",
       "vampHint": "El bucle empieza solo aquí y se repite hasta que apagues el Vamp o saltes a otro sitio.",

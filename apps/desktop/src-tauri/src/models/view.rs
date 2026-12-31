@@ -346,6 +346,9 @@ pub enum AutomationActionSummary {
         #[serde(rename = "durationSeconds")]
         duration_seconds: f64,
     },
+    /// From a newer version, as it came: the UI sends it back untouched.
+    #[serde(untagged)]
+    Unknown(serde_json::Value),
 }
 
 // Internally-tagged enum: rename_all renames the tags but not struct-variant
@@ -1188,6 +1191,7 @@ pub(crate) fn automation_action_to_summary(
             count_style: *count_style,
         },
         AutomationAction::StartVamp { bars } => AutomationActionSummary::StartVamp { bars: *bars },
+        AutomationAction::Unknown(raw) => AutomationActionSummary::Unknown(raw.clone()),
         AutomationAction::Wait { duration_seconds } => AutomationActionSummary::Wait {
             duration_seconds: *duration_seconds,
         },

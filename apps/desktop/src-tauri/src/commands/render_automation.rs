@@ -566,7 +566,8 @@ impl<'a> Simulation<'a> {
             // The vamp has no end of its own: a render plays its section once.
             AutomationAction::StartVamp { .. }
             | AutomationAction::Jump { .. }
-            | AutomationAction::Wait { .. } => {}
+            | AutomationAction::Wait { .. }
+            | AutomationAction::Unknown(_) => {}
         }
     }
 

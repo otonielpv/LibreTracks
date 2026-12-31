@@ -173,6 +173,9 @@ export function describeAutomationCue(
         return t("transport.automation.cueWait", {
           seconds: action.durationSeconds,
         });
+      // An action from a newer version, kept but not run by this one.
+      default:
+        return t("transport.automation.actionUnknown");
     }
   });
 

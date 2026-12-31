@@ -967,7 +967,10 @@ impl DesktopSession {
                 self.start_vamp_from_automation(*bars, at, audio)?;
             }
             // Jump and Wait are handled by the scheduler/executor, not here.
-            AutomationAction::Jump { .. } | AutomationAction::Wait { .. } => {}
+            // An action from a newer version does nothing.
+            AutomationAction::Jump { .. }
+            | AutomationAction::Wait { .. }
+            | AutomationAction::Unknown(_) => {}
         }
         Ok(())
     }

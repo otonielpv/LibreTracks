@@ -4555,6 +4555,8 @@ pub(super) fn validate_automation_cue(
                     )));
                 }
             }
+            // From a newer version: kept as it is, there is nothing to check.
+            AutomationAction::Unknown(_) => {}
             AutomationAction::Wait { duration_seconds } => {
                 if !duration_seconds.is_finite() || *duration_seconds < 0.0 {
                     return Err(DesktopError::AudioCommand(

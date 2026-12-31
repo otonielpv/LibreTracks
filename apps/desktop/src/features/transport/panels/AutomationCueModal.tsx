@@ -346,7 +346,7 @@ export function AutomationCueModal({
                       {collapsed.has(index) ? "▸" : "▾"}
                     </span>
                     <span className="lt-automation-action-kind">
-                      {t(ACTION_LABEL_KEYS[action.type])}
+                      {t(ACTION_LABEL_KEYS[action.type] ?? "transport.automation.actionUnknown")}
                     </span>
                   </button>
                   <div className="lt-automation-action-tools">
@@ -548,6 +548,9 @@ function validateActions(actions: AutomationActionSummary[]): boolean {
       case "wait":
         return Number.isFinite(action.durationSeconds) &&
           action.durationSeconds >= 0;
+      // An action from a newer version goes back as it came.
+      default:
+        return true;
     }
   });
 }
@@ -978,7 +981,14 @@ function ActionEditor({
     );
   }
 
-  // wait
+  if (action.type !== "wait") {
+    return (
+      <small className="lt-settings-field-hint">
+        {t("transport.automation.actionUnknownHint")}
+      </small>
+    );
+  }
+
   return (
     <div className="lt-automation-action-fields">
       <label className="lt-settings-field">

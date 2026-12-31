@@ -2587,6 +2587,8 @@
       "actionMetronome": "Set click",
       "actionVoiceGuide": "Set voice guide",
       "actionWait": "Wait",
+      "actionUnknown": "Action from a newer version",
+      "actionUnknownHint": "This version of LibreTracks can't run it. It is kept as it is; update the app to use it.",
       "actionVamp": "Vamp",
       "vampLoops": "Loop",
       "vampHint": "The loop starts by itself here and repeats until you turn Vamp off or jump elsewhere.",
