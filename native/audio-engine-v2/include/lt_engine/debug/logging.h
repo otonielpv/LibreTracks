@@ -14,31 +14,12 @@
 // Forward-declare the one Win32 call we need instead of pulling in <windows.h>,
 // which would leak the min/max macros into every TU that includes this header
 // (breaks std::min/std::max in decoded_source.cpp etc.). Signature matches the
-// Windows SDK (DWORD = unsigned long, LPSTR = char*, LPCSTR = const char*).
-extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA(
-    const char* lpName, char* lpBuffer, unsigned long nSize);
+// Windows SDK (DWORD = unsigned long, LPWSTR = wchar_t*, LPCWSTR = const wchar_t*).
+extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableW(
+    const wchar_t* lpName, wchar_t* lpBuffer, unsigned long nSize);
 #endif
 
 namespace lt {
-
-// Read an env var via the live Win32 block on Windows (GetEnvironmentVariableA),
-// not the MSVC CRT's frozen getenv copy. Rust sets LIBRETRACKS_AUDIO_DEBUG_LOG
-// at runtime via SetEnvironmentVariableW; getenv would NOT see it in the same
-// process, so the log would fall back to a CWD-relative path. See the
-// "Windows env FFI desync" note / read_env() in source_manager.cpp.
-inline std::string lt_read_runtime_env(const char* name) {
-#if defined(_WIN32)
-    unsigned long needed = GetEnvironmentVariableA(name, nullptr, 0);
-    if (needed == 0) return {};
-    std::string value(needed, '\0');
-    unsigned long written = GetEnvironmentVariableA(name, value.data(), needed);
-    value.resize(written);
-    return value;
-#else
-    const char* raw = std::getenv(name);
-    return raw ? std::string(raw) : std::string();
-#endif
-}
 
 inline bool lt_env_flag_enabled(const char* name) {
     const char* raw = std::getenv(name);
@@ -49,19 +30,36 @@ inline bool lt_env_flag_enabled(const char* name) {
     return value == "1" || value == "true" || value == "yes" || value == "on";
 }
 
-inline const char* lt_debug_log_path() {
-    // Cached once; the path is set at startup by the Rust side and doesn't change
-    // during a run. Read via the live Win32 block (not getenv) so the value Rust
-    // sets at runtime is honored on Windows.
-    static const std::string s_path = [] {
-        std::string from_env = lt_read_runtime_env("LIBRETRACKS_AUDIO_DEBUG_LOG");
-        return from_env.empty() ? std::string("lt_audio_debug.log") : from_env;
+// The log file, opened with `mode` ("w" or "a"); nullptr when it cannot be.
+//
+// The path is read once: Rust sets LIBRETRACKS_AUDIO_DEBUG_LOG at startup and it
+// does not change during a run. On Windows it comes from the live Win32 block,
+// not from the CRT's frozen getenv copy, which does not see what Rust set in
+// this same process ("Windows env FFI desync", read_env() in
+// source_manager.cpp), and it stays in UTF-16 from there to the open: the narrow
+// calls lose any letter the ANSI codepage lacks.
+inline std::FILE* lt_open_debug_log(const char* mode) {
+#if defined(_WIN32)
+    static const std::wstring s_path = [] {
+        const wchar_t* name = L"LIBRETRACKS_AUDIO_DEBUG_LOG";
+        std::wstring value(GetEnvironmentVariableW(name, nullptr, 0), L'\0');
+        if (!value.empty())
+            value.resize(GetEnvironmentVariableW(
+                name, value.data(), static_cast<unsigned long>(value.size())));
+        return value.empty() ? std::wstring(L"lt_audio_debug.log") : value;
     }();
-    return s_path.c_str();
+    return _wfopen(s_path.c_str(), mode[0] == 'w' ? L"w" : L"a");
+#else
+    static const std::string s_path = [] {
+        const char* raw = std::getenv("LIBRETRACKS_AUDIO_DEBUG_LOG");
+        return std::string(raw && raw[0] ? raw : "lt_audio_debug.log");
+    }();
+    return std::fopen(s_path.c_str(), mode);
+#endif
 }
 
 inline void lt_reset_debug_log_file() {
-    FILE* f = std::fopen(lt_debug_log_path(), "w");
+    FILE* f = lt_open_debug_log("w");
     if (f) std::fclose(f);
 }
 
@@ -112,7 +110,7 @@ inline void lt_debug_vlog(const char* fmt, va_list args) {
 
     const std::string stamp = lt_debug_timestamp();
 
-    FILE* f = std::fopen(lt_debug_log_path(), "a");
+    FILE* f = lt_open_debug_log("a");
     if (f) {
         va_list copy;
         va_copy(copy, args);
