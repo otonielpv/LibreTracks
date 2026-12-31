@@ -611,6 +611,9 @@ async fn run(
                             trusted,
                         });
                     }
+                    GuestEvent::Redundancy(RedundancyMessage::RemoteLayouts { layouts }) => {
+                        crate::remote::layouts::merge_from_main(&app, layouts);
+                    }
                     GuestEvent::Redundancy(RedundancyMessage::SessionManifest { request_id, name, song_document, files }) => {
                         if explain_requested == Some(request_id) {
                             explain_requested = None;

@@ -30,7 +30,7 @@ use crate::midi::output::{get_midi_output_names, OutboundMidiMessage};
 use crate::models::{DesktopPerformanceSnapshot, SystemResourceSnapshot};
 use crate::remote;
 use crate::state::DesktopState;
-use libretracks_remote::RemoteServerInfo;
+use libretracks_remote::{layouts::LibraryLayout, RemoteServerInfo};
 #[tauri::command(async)]
 pub fn healthcheck() -> &'static str {
     "libretracks-ready"
@@ -398,6 +398,26 @@ pub fn get_remote_start_on_launch(app: AppHandle) -> bool {
 #[tauri::command(async)]
 pub fn set_remote_start_on_launch(app: AppHandle, enabled: bool) -> Result<bool, String> {
     remote::set_remote_start_on_launch(&app, enabled)
+}
+
+/// The layouts the Remote serves besides its built-in ones.
+#[tauri::command(async)]
+pub fn list_remote_layouts(app: AppHandle) -> Vec<LibraryLayout> {
+    remote::layouts::list(&app)
+}
+
+#[tauri::command(async)]
+pub fn rename_remote_layout(
+    app: AppHandle,
+    id: String,
+    name: String,
+) -> Result<Vec<LibraryLayout>, String> {
+    remote::layouts::rename(&app, &id, &name).map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn delete_remote_layout(app: AppHandle, id: String) -> Result<Vec<LibraryLayout>, String> {
+    remote::layouts::delete(&app, &id).map_err(|error| error.to_string())
 }
 
 /// Turns the Remote server on or off (and persists it). Returns its address,

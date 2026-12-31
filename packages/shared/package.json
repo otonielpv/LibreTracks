@@ -28,6 +28,7 @@
     "./featureFlags": "./src/featureFlags.ts",
     "./networkApi": "./src/networkApi.ts",
     "./networkRoles": "./src/networkRoles.ts",
+    "./remoteLayouts": "./src/remoteLayouts.ts",
     "./charts/chartTimes": "./src/charts/chartTimes.ts",
     "./charts/plainChart": "./src/charts/plainChart.ts",
     "./charts/chartParts": "./src/charts/chartParts.ts",

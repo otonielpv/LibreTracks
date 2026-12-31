@@ -332,6 +332,8 @@ pub async fn run(
         }
         core.on_backup_connected(&io, current_fingerprint(&app));
         send_guest_access(&app, &handle);
+        let mut layouts_sent = None;
+        send_remote_layouts(&app, &handle, &mut layouts_sent);
         let mut feed = app.state::<SessionFeed>().subscribe();
         let mut access_ticks = 0u64;
         let mut tick = tokio::time::interval(STATE_INTERVAL);
@@ -344,6 +346,7 @@ pub async fn run(
                     if changed.is_err() { return }
                     if backup.borrow_and_update().is_none() { break }
                     // Another backup replaced the old one.
+                    layouts_sent = None;
                     core.on_backup_connected(&io, current_fingerprint(&app));
                 }
                 received = intents.recv() => match received {
@@ -362,6 +365,7 @@ pub async fn run(
                     access_ticks += 1;
                     if access_ticks % FULL_MIX_EVERY_TICKS == 0 {
                         send_guest_access(&app, &handle);
+                        send_remote_layouts(&app, &handle, &mut layouts_sent);
                     }
                     // No session to describe when the backup connected (or
                     // the fingerprint could not be computed): try again every
@@ -408,6 +412,15 @@ pub async fn run(
 fn send_guest_access(app: &AppHandle, handle: &HostHandle) {
     if let Some(message) = super::failover::guest_access_message(app) {
         handle.send_to_backup(&message);
+    }
+}
+
+/// The remote's layouts, to the backup, when there is something new.
+fn send_remote_layouts(app: &AppHandle, handle: &HostHandle, sent: &mut Option<u64>) {
+    if let Some(message) = crate::remote::layouts::backup_message(app, sent) {
+        if !handle.send_to_backup(&message) {
+            *sent = None;
+        }
     }
 }
 
