@@ -13,6 +13,7 @@ import {
 import { useSongStore } from "../transport/songStore";
 import { useTransportStore } from "../transport/store";
 import { registerAppCloseHandler } from "./appCloseService";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 /** Cuanto se queda a la vista "Proyecto guardado" antes de cerrar solo. */
 export const SAVED_NOTICE_MS = 1500;
@@ -46,6 +47,7 @@ export function AppCloseGuard() {
       const snapshot = await saveProject();
       setPhase({ kind: "saved", path: snapshot.songFilePath ?? null });
     } catch (error) {
+      void recordFlowFailure("project_save", error);
       setPhase({
         kind: "failed",
         error: error instanceof Error ? error.message : String(error),

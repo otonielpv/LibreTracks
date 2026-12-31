@@ -356,6 +356,12 @@ pub enum RedundancyMessage {
         #[serde(default)]
         trusted: Vec<TrustedDevice>,
     },
+    /// A → B, on connecting and whenever it changes: the main's library of
+    /// remote layouts, so a tablet sent to the backup finds its own. Opaque
+    /// here (`libretracks_remote::layouts::LibraryLayout`).
+    RemoteLayouts {
+        layouts: serde_json::Value,
+    },
     /// B → A: send me your session (step 18).
     SessionRequest {
         request_id: u64,
@@ -419,6 +425,7 @@ impl RedundancyMessage {
             | RedundancyMessage::Handover { .. }
             | RedundancyMessage::BackupInfo { .. }
             | RedundancyMessage::GuestAccess { .. }
+            | RedundancyMessage::RemoteLayouts { .. }
             | RedundancyMessage::SessionRequest { .. }
             | RedundancyMessage::SessionManifest { .. }
             | RedundancyMessage::FileChunkRequest { .. }
@@ -522,6 +529,14 @@ mod tests {
         let back: RedundancyMessage = serde_json::from_str(&text).unwrap();
         assert_eq!(&back, message, "round trip of {text}");
         serde_json::from_str(&text).unwrap()
+    }
+
+    #[test]
+    fn the_remote_layouts_travel_as_they_are() {
+        let layouts = json!([{ "id": "a", "name": "Voz", "updatedAt": 3, "layout": { "tabs": [] } }]);
+        let value = round_trip(&RedundancyMessage::RemoteLayouts { layouts: layouts.clone() });
+        assert_eq!(value["kind"], "remoteLayouts");
+        assert_eq!(value["layouts"], layouts);
     }
 
     fn intent(intent: TransportIntent) -> Value {

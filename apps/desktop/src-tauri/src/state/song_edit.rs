@@ -25,11 +25,20 @@ pub(super) fn normalize_timeline_start_seconds(value: f64) -> f64 {
     }
 }
 
-/// Format a duration as `m:ss` so rejection messages talk in the units the
-/// user reads off the timeline instead of raw seconds.
+/// Format a duration with its units spelled out, for rejection messages. A bare
+/// `1:10` was read as an hour and ten minutes when it meant 70 seconds.
 fn format_duration_label(seconds: f64) -> String {
     let total = seconds.max(0.0).round() as i64;
-    format!("{}:{:02}", total / 60, total % 60)
+    let parts: Vec<String> = [(total / 3600, "h"), (total / 60 % 60, "min"), (total % 60, "s")]
+        .into_iter()
+        .filter(|(value, _)| *value > 0)
+        .map(|(value, unit)| format!("{value} {unit}"))
+        .collect();
+    if parts.is_empty() {
+        "0 s".into()
+    } else {
+        parts.join(" ")
+    }
 }
 
 /// The UI language, lowercased: the one the frontend reports it is showing,
@@ -502,8 +511,8 @@ mod region_message_tests {
     #[test]
     fn rejection_names_the_file_the_space_left_and_the_overflow() {
         let mut song = setlist_song();
-        // A 4-minute track dropped 20s into the first song. Only 2:40 is free
-        // before "Si tu presencia" starts, so it overflows by 1:20.
+        // A 4-minute track dropped 20s into the first song. Only 2 min 40 s is free
+        // before "Si tu presencia" starts, so it overflows by 1 min 20 s.
         let message = error_text(ensure_region_covers_clip_for_file(
             &mut song,
             20.0,
@@ -517,11 +526,11 @@ mod region_message_tests {
             "must name the offending file, got: {message}"
         );
         assert!(
-            message.contains("2:40"),
+            message.contains("2 min 40 s"),
             "must state the free space, got: {message}"
         );
         assert!(
-            message.contains("1:20"),
+            message.contains("1 min 20 s"),
             "must state the overflow, got: {message}"
         );
         assert!(
@@ -548,8 +557,8 @@ mod region_message_tests {
 
         assert!(message.contains("Guia.wav"), "got: {message}");
         assert!(message.contains("Si tu presencia"), "got: {message}");
-        // 180s of audio -> needs a 3:00 slot.
-        assert!(message.contains("3:00"), "got: {message}");
+        // 180s of audio -> needs a 3 min slot.
+        assert!(message.contains("3 min"), "got: {message}");
     }
 
     #[test]
@@ -625,13 +634,15 @@ mod region_message_tests {
     }
 
     #[test]
-    fn duration_labels_render_as_minutes_and_seconds() {
-        assert_eq!(format_duration_label(0.0), "0:00");
-        assert_eq!(format_duration_label(59.4), "0:59");
-        assert_eq!(format_duration_label(60.0), "1:00");
-        assert_eq!(format_duration_label(245.0), "4:05");
+    fn duration_labels_spell_out_their_units() {
+        assert_eq!(format_duration_label(0.0), "0 s");
+        assert_eq!(format_duration_label(59.4), "59 s");
+        assert_eq!(format_duration_label(60.0), "1 min");
+        assert_eq!(format_duration_label(245.0), "4 min 5 s");
         // Never renders a negative slot.
-        assert_eq!(format_duration_label(-5.0), "0:00");
+        assert_eq!(format_duration_label(-5.0), "0 s");
+        assert_eq!(format_duration_label(70.0), "1 min 10 s");
+        assert_eq!(format_duration_label(4620.0), "1 h 17 min");
     }
 
     #[test]

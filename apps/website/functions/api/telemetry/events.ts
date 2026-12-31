@@ -1,5 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import { CORS_HEADERS, edgeCountry, isValidDevice, response } from "./_ingest";
+
 interface Env {
   TELEMETRY_DB: D1Database;
 }
@@ -15,13 +17,6 @@ type TelemetryEvent = {
   installationAgeBucket?: string;
   activeDaysBucket?: string;
   localWeekday?: string;
-};
-
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Max-Age": "86400",
 };
 
 const PRODUCT_EVENTS = new Set([
@@ -60,21 +55,6 @@ const PRODUCT_EVENTS = new Set([
   "active_30m",
   "active_60m",
 ]);
-const ALLOWED_OS = new Set([
-  "windows",
-  "macos",
-  "linux",
-  "android",
-  "ios",
-  "unknown",
-]);
-const ALLOWED_ARCH = new Set(["x86_64", "arm64", "unknown"]);
-const ALLOWED_DEVICE_CLASS = new Set([
-  "desktop",
-  "mobile",
-  "tablet",
-  "unknown",
-]);
 const INSTALLATION_AGE_BUCKETS = new Set([
   "day_0",
   "days_1_7",
@@ -86,19 +66,15 @@ const ACTIVE_DAYS_BUCKETS = new Set(["1", "2_3", "4_7", "8_30", "31_plus"]);
 // "0" is Sunday, matching both Date.getDay() and SQLite's strftime('%w').
 const LOCAL_WEEKDAYS = new Set(["0", "1", "2", "3", "4", "5", "6"]);
 
-function response(status: number, body: Record<string, unknown>): Response {
-  return Response.json(body, { status, headers: CORS_HEADERS });
-}
-
 function isValidEvent(value: unknown): value is TelemetryEvent {
   if (!value || typeof value !== "object") return false;
   const event = value as Record<string, unknown>;
   const eventName = typeof event.event === "string" ? event.event : "";
   const consentVersion = event.consentVersion;
   const isAppStart = eventName === "app_started";
-  const isProductEvent = PRODUCT_EVENTS.has(eventName) && consentVersion === 3;
+  const isProductEvent = PRODUCT_EVENTS.has(eventName) && (consentVersion === 3 || consentVersion === 4);
   const profileIsValid =
-    consentVersion !== 3 ||
+    (consentVersion !== 3 && consentVersion !== 4) ||
     !isAppStart ||
     (typeof event.installationAgeBucket === "string" &&
       INSTALLATION_AGE_BUCKETS.has(event.installationAgeBucket) &&
@@ -113,18 +89,12 @@ function isValidEvent(value: unknown): value is TelemetryEvent {
   return (
     (isAppStart || isProductEvent) &&
     weekdayIsValid &&
-    (consentVersion === undefined || consentVersion === 2 || consentVersion === 3) &&
+    (consentVersion === undefined ||
+      consentVersion === 2 ||
+      consentVersion === 3 ||
+      consentVersion === 4) &&
     profileIsValid &&
-    typeof event.version === "string" &&
-    /^[0-9A-Za-z.+_-]{1,32}$/.test(event.version) &&
-    typeof event.dailyDeviceToken === "string" &&
-    /^[a-f0-9]{64}$/.test(event.dailyDeviceToken) &&
-    typeof event.os === "string" &&
-    ALLOWED_OS.has(event.os) &&
-    typeof event.arch === "string" &&
-    ALLOWED_ARCH.has(event.arch) &&
-    typeof event.deviceClass === "string" &&
-    ALLOWED_DEVICE_CLASS.has(event.deviceClass)
+    isValidDevice(event)
   );
 }
 
@@ -145,13 +115,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const now = Date.now();
   const utcDay = new Date(now).toISOString().slice(0, 10);
-  const edgeCountry = request.cf?.country;
-  const countryCode =
-    (payload.consentVersion ?? 0) >= 2 &&
-    typeof edgeCountry === "string" &&
-    /^[A-Z]{2}$/.test(edgeCountry)
-      ? edgeCountry
-      : "XX";
+  const countryCode = (payload.consentVersion ?? 0) >= 2 ? edgeCountry(request) : "XX";
   const isAppStart = payload.event === "app_started";
   const table = isAppStart ? "telemetry_events" : "telemetry_product_events";
   const limit = isAppStart ? 100 : 60;

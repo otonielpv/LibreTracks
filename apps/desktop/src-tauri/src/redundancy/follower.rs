@@ -537,6 +537,7 @@ impl FollowerCore {
             | RedundancyMessage::Handover { .. }
             | RedundancyMessage::BackupInfo { .. }
             | RedundancyMessage::GuestAccess { .. }
+            | RedundancyMessage::RemoteLayouts { .. }
             // The session copy is handled by the runtime (step 18).
             | RedundancyMessage::SessionRequest { .. }
             | RedundancyMessage::SessionManifest { .. }

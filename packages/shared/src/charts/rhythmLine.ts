@@ -1,4 +1,4 @@
-import type { ChartSegment } from "@libretracks/shared/charts/chordChart";
+import type { ChartSegment } from "./chordChart";
 
 /** One cell of a rhythm line: a chord, a slash beat or a bar line. */
 export type RhythmCell =

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { isMobileApp, pickDriveFiles, type PickedCloudFiles } from "../desktopApi";
 import { isCloudTransferCancellation, useCloudStore } from "./cloudStore";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 /**
  * "Add files from my Drive": Google only shows the app the files it uploaded
@@ -25,6 +26,7 @@ export function AddFromDrive({ onAdded }: { onAdded: () => void }) {
       setPicked(await pickDriveFiles());
       onAdded();
     } catch (error) {
+      void recordFlowFailure("cloud", error);
       if (!isCloudTransferCancellation(error)) {
         useCloudStore.setState({ error: error instanceof Error ? error.message : String(error) });
       }

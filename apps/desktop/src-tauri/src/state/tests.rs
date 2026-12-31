@@ -6252,7 +6252,7 @@ fn changing_the_output_device_reopens_the_stream() {
     assert!(plan.rebuild_stream);
 }
 
-fn song_with_intro_chorus_bridge() -> Song {
+pub(crate) fn song_with_intro_chorus_bridge() -> Song {
     let mut song = demo_song();
     for (id, name, start_seconds, digit) in [
         ("intro", "Intro", 0.0, 1),

@@ -21,6 +21,7 @@ import {
 import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatUserFacingError } from "../errors/formatTransportError";
 import { useDismissOnBack } from "../mobile/backNavigation";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type Props = {
   open: boolean;
@@ -173,6 +174,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
         await deletePad(padId);
         await refresh();
       } catch (e) {
+        void recordFlowFailure("pads", e);
         setError(formatError(e));
       } finally {
         setBusyGlobal(false);
@@ -192,6 +194,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
       await refresh();
       setSelectedId(created.id);
     } catch (e) {
+      void recordFlowFailure("pads", e);
       setError(formatError(e));
     } finally {
       setBusyGlobal(false);
@@ -208,6 +211,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
       await renameUserPad(selected.id, name);
       await refresh();
     } catch (e) {
+      void recordFlowFailure("pads", e);
       setError(formatError(e));
     } finally {
       setBusyGlobal(false);
@@ -229,6 +233,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
       await deletePad(selected.id);
       await refresh();
     } catch (e) {
+      void recordFlowFailure("pads", e);
       setError(formatError(e));
     } finally {
       setBusyGlobal(false);
@@ -247,6 +252,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
           const [file] = await pickFilesForImport(false, true);
           if (file) path = file.path;
         } catch (e) {
+          void recordFlowFailure("pads", e);
           setError(formatError(e));
         }
       } else {
@@ -269,6 +275,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
         await assignPadKey(selected.id, keyIndex, path);
         await refresh();
       } catch (e) {
+        void recordFlowFailure("pads", e);
         setError(formatError(e));
       } finally {
         setBusyKey(null);
@@ -286,6 +293,7 @@ function PadManagerModalImpl({ open: isOpen, onClose, onCatalogChanged }: Props)
         await clearPadKey(selected.id, keyIndex);
         await refresh();
       } catch (e) {
+        void recordFlowFailure("pads", e);
         setError(formatError(e));
       } finally {
         setBusyKey(null);

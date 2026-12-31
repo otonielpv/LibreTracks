@@ -14,6 +14,7 @@ import {
 import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatRhythmError } from "./rhythmErrors";
 import { useRhythmStore } from "./rhythmStore";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 function megabytes(bytes: number) {
   return (bytes / (1024 * 1024)).toFixed(1);
@@ -53,6 +54,7 @@ export function PackCatalog({ onInstalled, confirm }: { onInstalled?: () => void
       await refresh();
       onInstalled?.();
     } catch (e) {
+      void recordFlowFailure("rhythm", e);
       setError(formatRhythmError(e, t));
     }
   };

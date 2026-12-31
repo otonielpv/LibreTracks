@@ -1,3 +1,5 @@
+pub mod layouts;
+
 use std::path::PathBuf;
 
 use libretracks_audio::{JumpTrigger, TransitionType};
@@ -63,6 +65,7 @@ pub fn initialize_remote(app: &App) -> Result<(), String> {
         running: std::sync::Mutex::new(None),
         resume_port: std::sync::Mutex::new(None),
     });
+    app.manage(layouts::RemoteLayoutsState::load(app.handle()));
     // The panel's switch is for the current run; at launch only the explicit
     // "start with the app" choice decides.
     let store = app.state::<AppSettingsStore>();
@@ -192,6 +195,7 @@ async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<Running
     desktop_state.audio.attach_remote_handle(handle.clone());
     // Straight to this handle: the service lock is held while it starts.
     crate::commands::languages::publish_to_remote(app, &handle);
+    layouts::publish_to_remote(app, &handle);
 
     let tasks = vec![
         tauri::async_runtime::spawn(run_remote_command_bridge(
@@ -372,6 +376,16 @@ async fn run_remote_command_bridge(
                     catalog_handle.publish_pads_catalog(&catalog);
                 }
             });
+            continue;
+        }
+
+        // The layout library has its own file: no session involved either.
+        if let RemoteCommand::SaveLayout { id, name, layout } = command {
+            // The remote notices by itself: the library never brings its
+            // layout back, and it says so.
+            if let Err(error) = layouts::save(&app, &id, &name, layout) {
+                crate::infra::error_log::write_error(&format!("remote layout not saved: {error}"));
+            }
             continue;
         }
 
@@ -617,7 +631,9 @@ async fn run_remote_command_bridge(
                 handle.publish_settings(&next_settings);
                 session.snapshot_with_sync(&state.audio)
             }
-            RemoteCommand::RequestPadsCatalog | RemoteCommand::VideoLiveAction { .. } => {
+            RemoteCommand::RequestPadsCatalog
+            | RemoteCommand::VideoLiveAction { .. }
+            | RemoteCommand::SaveLayout { .. } => {
                 unreachable!("handled before session lock")
             }
             RemoteCommand::Ping => continue,

@@ -75,6 +75,11 @@ import {
 } from "./transportIcons";
 import { currentScreenSize, isPhoneShapedScreen } from "./deviceShape";
 import { getRemoteStrings, remoteLanguage, remoteVoiceLanguageOptions } from "./i18n";
+import { DEVICE_LAYOUT } from "./layoutLibrary";
+import { useLayoutLibraryStore } from "./layoutLibraryStore";
+import { LayoutPicker } from "./layoutPicker";
+import { useRemoteLayout } from "./useRemoteLayout";
+import { useLayoutScreen } from "./useLayoutScreen";
 import { RemoteEqButton, RemoteTrackEqHost, remoteSpectrumFeed } from "./remoteEq";
 import { buildMarkerCards, buildTimelineMarkerChips } from "./markerCards";
 import {
@@ -87,10 +92,13 @@ import { resolveMarkerAutoScrollTop } from "./markerAutoScroll";
 import {
   CountdownWidget,
   CurrentKeyWidget,
+  CurrentMarkerWidget,
   NextMarkerWidget,
   NextSongWidget,
   ProgressToMarkerWidget,
   ProgressToSongWidget,
+  SongTimeWidget,
+  textFit,
   useLiveMusicalContext,
 } from "./liveWidgets";
 import { LyricsWidget } from "./lyricsWidget";
@@ -103,22 +111,17 @@ import {
   TAB_HEIGHT_MAX_REM,
   TAB_HEIGHT_MIN_REM,
   clampTabHeight,
-  clearStoredLayout,
   computeFoldRow,
   containingGroupId,
-  defaultLayout,
   layoutExportFilename,
   makeEmptyTab,
   moveWidgetWithGroup,
   newWidgetId,
   parseLayoutFile,
   pushWidgetsDown,
-  readStoredLayout,
-  resolveStartupLayout,
   reconcileWidgetGroup,
   rectContainsPoint,
   serializeLayoutFile,
-  writeStoredLayout,
   type LayoutPlacementMode,
   type LayoutTab,
   type LayoutPresetProfile,
@@ -588,12 +591,14 @@ function getSocketUrl() {
   return `${protocol}//${window.location.host}/ws`;
 }
 
-function sendCommand(command: Record<string, unknown>) {
+/** Whether it went out (false while disconnected). */
+function sendCommand(command: Record<string, unknown>): boolean {
   const socket = useRemoteConnectionStore.getState().socket;
   if (!socket || socket.readyState !== WebSocket.OPEN) {
-    return;
+    return false;
   }
   socket.send(JSON.stringify(command));
+  return true;
 }
 
 /**
@@ -993,6 +998,11 @@ function useRemoteBridge() {
 
         if (message.event === "padsCatalog") {
           useRemoteSyncStore.getState().setPadsCatalog(message.payload as PadsCatalog);
+          return;
+        }
+
+        if (message.event === "layouts") {
+          useLayoutLibraryStore.getState().receive(message.payload);
           return;
         }
 
@@ -4049,12 +4059,20 @@ function ReadoutsWidget() {
 }
 
 /** A single readout tile — the atomic building block for the split readouts. */
-function ReadoutTile({ label, value, title }: { label: string; value: string; title?: string }) {
+function ReadoutTile({ label, value, isName = false }: {
+  label: string;
+  value: string;
+  /** A name of any length, not digits: sized so the whole of it fits. */
+  isName?: boolean;
+}) {
   return (
-    <div className="transport-readouts transport-readouts-inline readout-solo">
+    <div
+      className={`transport-readouts transport-readouts-inline readout-solo ${isName ? "is-name" : ""}`}
+      style={isName ? textFit(value) : undefined}
+    >
       <div className="readout-card readout-card-song">
         <span>{label}</span>
-        <strong title={title ?? value}>{value}</strong>
+        <strong title={value}>{value}</strong>
       </div>
     </div>
   );
@@ -4078,14 +4096,14 @@ function ReadoutSignatureWidget() {
 }
 function ReadoutSongWidget() {
   const readout = useTransportReadout();
-  return <ReadoutTile label={STRINGS.region} value={readout.regionName} />;
+  return <ReadoutTile label={STRINGS.region} value={readout.regionName} isName />;
 }
 /** Name of the loaded project — the session folder, not the song under the
  * playhead (that is ReadoutSongWidget). Older desktops don't send it. */
 function ReadoutSessionWidget() {
   const sessionName = useRemoteSyncStore((state) => state.songView?.sessionName);
   const trimmed = sessionName?.trim();
-  return <ReadoutTile label={STRINGS.session} value={trimmed || "--"} />;
+  return <ReadoutTile label={STRINGS.session} value={trimmed || "--"} isName />;
 }
 
 /** The whole control deck as a widget (registry needs a zero-arg component). */
@@ -4192,6 +4210,12 @@ function useSharedLiveContext() {
   });
 }
 
+function CurrentMarkerWidgetHost() {
+  return <CurrentMarkerWidget context={useSharedLiveContext()} />;
+}
+function SongTimeWidgetHost() {
+  return <SongTimeWidget context={useSharedLiveContext()} />;
+}
 function NextMarkerWidgetHost() {
   return <NextMarkerWidget context={useSharedLiveContext()} />;
 }
@@ -4281,6 +4305,8 @@ const WIDGET_REGISTRY: Record<WidgetType, WidgetDefinition> = {
   spacer: { labelKey: "widgetSpacer", Component: SpacerWidget, defaultW: 6, defaultH: 4 },
   separator: { labelKey: "widgetSeparator", Component: SeparatorWidget, defaultW: LAYOUT_COLUMNS, defaultH: 2 },
   performanceSettings: { labelKey: "widgetPerformanceSettings", Component: LegacyPerformanceSettingsWidget, defaultW: 12, defaultH: 20, palette: false },
+  currentMarker: { labelKey: "widgetCurrentMarker", Component: CurrentMarkerWidgetHost, defaultW: 4, defaultH: 4 },
+  songTime: { labelKey: "widgetSongTime", Component: SongTimeWidgetHost, defaultW: 6, defaultH: 4 },
   nextMarker: { labelKey: "widgetNextMarker", Component: NextMarkerWidgetHost, defaultW: 4, defaultH: 4 },
   nextSong: { labelKey: "widgetNextSong", Component: NextSongWidgetHost, defaultW: 4, defaultH: 4 },
   currentKey: { labelKey: "widgetKey", Component: CurrentKeyWidgetHost, defaultW: 4, defaultH: 4 },
@@ -4318,6 +4344,8 @@ const WIDGET_CATEGORY: Record<WidgetType, WidgetCategory> = {
   deckRegion: "live",
   jumpToSongButton: "live",
   markerGrid: "live",
+  currentMarker: "live",
+  songTime: "live",
   nextMarker: "live",
   nextSong: "live",
   currentKey: "live",
@@ -4358,7 +4386,9 @@ function widgetDefaultSize(type: WidgetType, canvasWidth: number): WidgetDefault
     switch (type) {
       case "readoutTime": case "readoutBar": case "readoutBpm":
       case "readoutSignature": case "readoutSong": case "readoutSession":
-      case "nextMarker": case "nextSong": case "currentKey":
+      case "currentMarker": case "songTime":
+      case "currentMarker": case "songTime":
+    case "nextMarker": case "nextSong": case "currentKey":
       case "progressMarker": case "progressSong":
       case "countdownMarkerBars": case "countdownSongTime":
         return { w: 8, h: 5 };
@@ -5709,18 +5739,18 @@ export function App() {
   const [sizeLevel, setSizeLevel] = useState(readRemoteSizeLevel);
   const { showRotateGuard, dismissRotateGuard } = useRotateGuard();
   const presetProfile = currentLayoutPresetProfile();
-  // An untouched preset follows the device (and the preset's own changes);
-  // an edited layout is kept as it is.
-  const [layout, setLayout] = useState<RemoteLayout>(() =>
-    resolveStartupLayout(readStoredLayout(), presetProfile),
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const layoutControl = useRemoteLayout(
+    useLayoutScreen(contentRef, presetProfile, ROW_HEIGHT_PX + GRID_GAP_PX),
+    sendCommand,
   );
-  const [editing, setEditing] = useState(false);
+  const { layout, editing, startEditing, finishEditing, cancelEditing } = layoutControl;
+  const updateLayout = layoutControl.update;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [missingDismissed, setMissingDismissed] = useState(false);
   const [tabSlot, setTabSlot] = useState<HTMLDivElement | null>(null);
   const { immersive, enterImmersive, exitImmersive } = useImmersive();
   const chromeHidden = immersive && !editing;
-  // Snapshot of the layout taken when edit mode opens, so "Cancel" can revert
-  // every change made during the session. null when not editing.
-  const editBaselineRef = useRef<RemoteLayout | null>(null);
   const snapshot = useRemoteSyncStore((state) => state.snapshot);
   const connectionStatus = useRemoteConnectionStore((state) => state.status);
   // Both editor preferences are rendered by the header toolbar but consumed by
@@ -5732,40 +5762,8 @@ export function App() {
     window.localStorage.setItem(REMOTE_SIZE_STORAGE_KEY, String(sizeLevel));
   }, [sizeLevel]);
 
+  const closePicker = useCallback(() => setPickerOpen(false), []);
   const importInputRef = useRef<HTMLInputElement | null>(null);
-
-  const updateLayout = useCallback((next: RemoteLayout) => {
-    setLayout(next);
-    writeStoredLayout(next);
-  }, []);
-
-  const startEditing = useCallback(() => {
-    editBaselineRef.current = layout;
-    setEditing(true);
-  }, [layout]);
-
-  const finishEditing = useCallback(() => {
-    editBaselineRef.current = null;
-    setEditing(false);
-  }, []);
-
-  // Cancel: restore the layout as it was when editing started, persist that,
-  // and leave edit mode. Discards every move/resize/add/tab change since.
-  const cancelEditing = useCallback(() => {
-    const baseline = editBaselineRef.current;
-    if (baseline) {
-      setLayout(baseline);
-      writeStoredLayout(baseline);
-    }
-    editBaselineRef.current = null;
-    setEditing(false);
-  }, []);
-
-  const resetLayout = useCallback(() => {
-    const fresh = defaultLayout(currentLayoutPresetProfile());
-    clearStoredLayout();
-    setLayout(fresh);
-  }, []);
 
   // Export the current layout as a JSON file so it can be carried to another
   // device (AirDrop / email / USB) and imported there. Uses a Blob + object
@@ -5797,18 +5795,28 @@ export function App() {
       try {
         const text = await file.text();
         const imported = parseLayoutFile(text);
-        setLayout(imported);
-        writeStoredLayout(imported);
+        updateLayout(imported);
       } catch {
         window.alert(STRINGS.importFailed);
       }
     },
-    [],
+    [updateLayout],
   );
 
   return (
     <>
-    <RedundancyNoticeBanner strings={REDUNDANCY_NOTICE_STRINGS} />
+    <RedundancyNoticeBanner
+      strings={REDUNDANCY_NOTICE_STRINGS}
+      layoutId={layoutControl.source === DEVICE_LAYOUT ? null : layoutControl.source}
+    />
+    {layoutControl.missing && !missingDismissed ? (
+      <div className="remote-redundancy-notice" role="status">
+        <span>{STRINGS.layoutMissing}</span>
+        <button type="button" onClick={() => setMissingDismissed(true)}>
+          {STRINGS.close}
+        </button>
+      </div>
+    ) : null}
     <RemoteEqEditorMount />
     <main
       className={`remote-shell remote-profile-${presetProfile} remote-size-${sizeLevel} ${sizeLevel > 0 ? "is-large-controls" : ""} ${editing ? "is-editing-layout" : ""} ${showRotateGuard ? "is-rotate-locked" : ""} ${chromeHidden ? "is-immersive" : ""}`}
@@ -5899,7 +5907,7 @@ export function App() {
               >
                 {STRINGS.importLayout}
               </button>
-              <button type="button" className="layout-reset-button" onClick={resetLayout}>
+              <button type="button" className="layout-reset-button" onClick={layoutControl.reset}>
                 {STRINGS.resetLayout}
               </button>
             </div>
@@ -5944,6 +5952,20 @@ export function App() {
         {editing ? null : (
           <button
             type="button"
+            className="immersive-button layout-picker-button"
+            aria-haspopup="dialog"
+            aria-label={STRINGS.layouts}
+            title={STRINGS.layouts}
+            onClick={() => setPickerOpen(true)}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d="M4 4h7v9H4zm9 0h7v5h-7zm0 7h7v9h-7zm-9 4h7v5H4z" />
+            </svg>
+          </button>
+        )}
+        {editing ? null : (
+          <button
+            type="button"
             className="layout-edit-button"
             aria-pressed={false}
             aria-label={STRINGS.editLayout}
@@ -5978,10 +6000,11 @@ export function App() {
         </div>
       </header>
 
-      <div className="remote-content">
+      <div className="remote-content" ref={contentRef}>
         <LayoutCanvas layout={layout} editing={editing} onChange={updateLayout} tabSlot={tabSlot} />
       </div>
     </main>
+    {pickerOpen ? <LayoutPicker control={layoutControl} onClose={closePicker} /> : null}
     </>
   );
 }

@@ -5,6 +5,7 @@
  * the main, so it cannot simply reconnect elsewhere after a reload: the last
  * backup address is also kept in localStorage.
  */
+import { remoteLayoutUrl } from "@libretracks/shared/remoteLayouts";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
@@ -84,7 +85,10 @@ export const useRedundancyNoticeStore = create<NoticeState>()((set, get) => ({
 
 export function RedundancyNoticeBanner({
   strings,
+  layoutId = null,
 }: {
+  /** The shared layout on screen, to open the backup's remote on it too. */
+  layoutId?: string | null;
   strings: { handover: string; lost: string; goToBackup: string; dismiss: string };
 }) {
   const state = useRedundancyNoticeStore();
@@ -99,7 +103,7 @@ export function RedundancyNoticeBanner({
   return (
     <div className="remote-redundancy-notice" role="alert">
       <span>{notice.kind === "handover" ? strings.handover : strings.lost}</span>
-      <a className="remote-redundancy-go" href={notice.url}>
+      <a className="remote-redundancy-go" href={layoutId ? remoteLayoutUrl(notice.url, layoutId) : notice.url}>
         {strings.goToBackup}
       </a>
       <button type="button" onClick={state.dismiss}>

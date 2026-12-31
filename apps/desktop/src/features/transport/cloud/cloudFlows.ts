@@ -20,6 +20,7 @@ import {
   type StorageChoice,
   type StorageKind,
 } from "./cloudStore";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 /**
  * The local-or-cloud flows behind the ordinary import and export actions.
@@ -159,6 +160,7 @@ export async function importFromCloud(
     await runImport(localPath);
     return true;
   } catch (error) {
+    void recordFlowFailure("cloud", error);
     if (!isCloudTransferCancellation(error)) {
       useCloudStore.setState({
         error: cloudErrorMessage(error),
@@ -304,6 +306,7 @@ export async function finishExportWithChoice(
       void discardStagedPackage(stagedPath).catch(() => {});
     }
   } catch (error) {
+    void recordFlowFailure("cloud", error);
     if (!isCloudTransferCancellation(error)) {
       useCloudStore.setState({
         error: cloudErrorMessage(error),

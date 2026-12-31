@@ -323,6 +323,8 @@ Esto te permite reaccionar en tiempo real si la banda alarga un estribillo, se s
 
 Usa `Vamp` para mantener la reproduccion en un bucle musical cuando la banda o la accion de escenario necesita mas tiempo. `Modo Vamp` puede repetir la `Seccion` actual (Las esccines están delimitadas por los marcadores) o un nume-ro fijo de `Compases`. Pulsa `Vamp` de nuevo para salir del bucle.
 
+Para que una sección entre en vamp sola, clic derecho en su marca y elige `Vamp automático en esta sección` (o añade la acción `Vamp` a un automatismo). El bucle empieza al llegar la canción; pulsa `Vamp` cuando toque seguir.
+
 Salir de Vamp no cambia los ajustes de tono ni de warp. Con warp activado, mantén `T` activado en los instrumentos que deban seguir los cambios de tono de la canción y desactivado en las pistas de clic/guía que deban conservar su tono original. Desactivar `T` no desactiva warp: esas pistas siguen el tempo compartido.
 
 ![Configuración del Vamp](../screenshots/Vamp-Config.png)
@@ -659,6 +661,7 @@ LibreTracks desktop puede publicar una superficie web remota para controlar tran
 
 - Usa controles de transporte (`Reproducir`, `Pausar`, `Detener`) desde el movil.
 - Arma y cancela saltos desde remote cuando necesites adaptar secciones en vivo.
+- Elige con el boton `Layouts` que ve cada dispositivo (cantante, bateria, director, mixer...), guarda los tuyos en LibreTracks y repartelos con el QR del panel `Remote`.
 - Activa `Vamp`, ajusta saltos de marca/cancion y selecciona el modo de transicion de cancion desde el remote.
 - Cambia a `Mixer` para ajustar volumen, paneo, mute y solo por pista sin tocar el desktop.
 

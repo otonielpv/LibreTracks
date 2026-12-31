@@ -363,13 +363,29 @@ impl AudioEngine {
     pub fn toggle_vamp(&mut self, mode: VampMode) -> Result<Option<ActiveVamp>, AudioEngineError> {
         self.pending_marker_jump = None;
         self.pending_fade_jump = None;
-        let song = self.ensure_song_loaded()?;
+        self.ensure_song_loaded()?;
 
         if self.active_vamp.is_some() {
             self.active_vamp = None;
             return Ok(None);
         }
 
+        self.start_vamp_at(mode, self.position_seconds).map(Some)
+    }
+
+    /// Turn the vamp off without touching a programmed jump.
+    pub fn clear_vamp(&mut self) {
+        self.active_vamp = None;
+    }
+
+    /// Turn the vamp on over the stretch around `position_seconds`, replacing
+    /// the one that was on.
+    pub fn start_vamp_at(
+        &mut self,
+        mode: VampMode,
+        position_seconds: f64,
+    ) -> Result<ActiveVamp, AudioEngineError> {
+        let song = self.ensure_song_loaded()?;
         let active_vamp = match mode {
             VampMode::Section | VampMode::SectionMarker | VampMode::Cue => {
                 let category = match mode {
@@ -377,12 +393,12 @@ impl AudioEngine {
                     VampMode::Cue => Some(MarkerCategory::Cue),
                     _ => None,
                 };
-                let current_region = find_region_for_position(song, self.position_seconds);
+                let current_region = find_region_for_position(song, position_seconds);
                 let start_seconds = song
                     .sorted_markers()
                     .into_iter()
                     .rev()
-                    .find(|marker| marker.start_seconds <= self.position_seconds)
+                    .find(|marker| marker.start_seconds <= position_seconds)
                     .map(|marker| marker.start_seconds)
                     .or_else(|| current_region.map(|region| region.start_seconds))
                     .unwrap_or(0.0);
@@ -406,7 +422,7 @@ impl AudioEngine {
             VampMode::Bars(bars) => {
                 let resolved_regions = resolve_song_regions(song)?;
                 let current_bar_index =
-                    current_bar_index_for_position(&resolved_regions, self.position_seconds)?;
+                    current_bar_index_for_position(&resolved_regions, position_seconds)?;
                 let safe_bars = bars.max(1) as usize;
                 let start_seconds =
                     cumulative_bar_start_seconds(&resolved_regions, current_bar_index);
@@ -427,13 +443,13 @@ impl AudioEngine {
         if jump_debug_enabled() {
             eprintln!(
                 "[LT_JUMP_DEBUG][audio-model] vamp_enabled mode={mode:?} position={:.9} start={:.9} end={:.9}",
-                self.position_seconds,
+                position_seconds,
                 active_vamp.start_seconds,
                 active_vamp.end_seconds
             );
         }
         self.active_vamp = Some(active_vamp.clone());
-        Ok(Some(active_vamp))
+        Ok(active_vamp)
     }
 
     pub fn advance_transport(

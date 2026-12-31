@@ -223,6 +223,7 @@ pub fn run() {
             // rather than aborting startup.
             if let Ok(app_data_dir) = app.handle().path().app_data_dir() {
                 infra::error_log::init(app_data_dir.clone());
+                infra::diagnostics::init(&app_data_dir.join("logs"));
                 // Desktop only: a phone's OS kills backgrounded apps as a
                 // matter of course, which would read as a crash every time.
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -425,6 +426,9 @@ pub fn run() {
             commands::system::set_remote_enabled,
             commands::system::get_remote_start_on_launch,
             commands::system::set_remote_start_on_launch,
+            commands::system::list_remote_layouts,
+            commands::system::rename_remote_layout,
+            commands::system::delete_remote_layout,
             commands::system::get_remote_firewall_status,
             commands::system::allow_remote_through_firewall,
             commands::system::get_midi_inputs,
@@ -553,6 +557,7 @@ pub fn run() {
             commands::system::append_picker_diagnostic,
             commands::system::read_error_log,
             commands::system::append_frontend_error,
+            commands::system::take_backend_diagnostics,
             commands::system::report_ui_diagnostic_state,
             commands::system::reveal_error_log,
             commands::system::read_diagnostics_log,

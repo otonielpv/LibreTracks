@@ -8,11 +8,13 @@ type TelemetryState = {
   setPreference: (preference: TelemetryPreference) => void;
 };
 
-const TELEMETRY_ENDPOINT =
-  "https://libretracks.com/api/telemetry/events";
-const TELEMETRY_CONSENT_VERSION = 3;
+const TELEMETRY_BASE = "https://libretracks.com/api/telemetry";
+// 4: outcomes and classified errors of each operation, with yes/no traits of
+// the paths involved (operationTelemetry.ts).
+export const TELEMETRY_CONSENT_VERSION = 4;
 const INSTALL_SECRET_KEY = "libretracks.telemetry.install-secret.v1";
 const INSTALL_PROFILE_KEY = "libretracks.telemetry.install-profile.v1";
+export const PENDING_OPERATIONS_KEY = "libretracks.telemetry.operations.v1";
 let submittedThisSession = false;
 let configuredVersion = "";
 let platformThisSession: Promise<TelemetryPlatform> | null = null;
@@ -117,6 +119,7 @@ export const useTelemetryStore = create<TelemetryState>()(
         if (preference !== "enabled") {
           localStorage.removeItem(INSTALL_SECRET_KEY);
           localStorage.removeItem(INSTALL_PROFILE_KEY);
+          localStorage.removeItem(PENDING_OPERATIONS_KEY);
         }
         set({ preference });
       },
@@ -126,7 +129,7 @@ export const useTelemetryStore = create<TelemetryState>()(
       version: TELEMETRY_CONSENT_VERSION,
       migrate: (persistedState) => ({
         ...(persistedState as Partial<TelemetryState>),
-        // Country-level analytics expands the originally described dataset.
+        // Each consent version expands the originally described dataset.
         // Ask every existing participant for fresh, informed consent.
         preference: "undecided",
       }),
@@ -296,6 +299,25 @@ async function submitTelemetryEvent(
   profile?: InstallationProfile,
 ): Promise<boolean> {
   if (!configuredVersion || useTelemetryStore.getState().preference !== "enabled") return false;
+  return postTelemetry("events", configuredVersion, {
+    event,
+    ...profile,
+    ...(event === "app_started" ? { localWeekday: localWeekday() } : {}),
+  });
+}
+
+/** Version of this build once an opted-in session has started, "" before. */
+export function telemetryVersion(): string {
+  return useTelemetryStore.getState().preference === "enabled" ? configuredVersion : "";
+}
+
+/** Sends one payload with the common, coarse device fields. Never throws. */
+export async function postTelemetry(
+  endpoint: "events" | "operations",
+  version: string,
+  fields: Record<string, unknown>,
+): Promise<boolean> {
+  if (useTelemetryStore.getState().preference !== "enabled") return false;
   const [platform, token] = await Promise.all([
     sessionPlatform(),
     sessionDailyDeviceToken(getInstallSecret()),
@@ -304,7 +326,7 @@ async function submitTelemetryEvent(
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(TELEMETRY_ENDPOINT, {
+    const response = await fetch(`${TELEMETRY_BASE}/${endpoint}`, {
       method: "POST",
       mode: "cors",
       cache: "no-store",
@@ -312,16 +334,15 @@ async function submitTelemetryEvent(
       signal: controller.signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        event,
         consentVersion: TELEMETRY_CONSENT_VERSION,
-        version: configuredVersion,
+        version,
         dailyDeviceToken: token,
         ...platform,
-        ...profile,
-        ...(event === "app_started" ? { localWeekday: localWeekday() } : {}),
+        ...fields,
       }),
     });
-    return response.ok;
+    // Refused for good: sending the same thing again cannot end differently.
+    return response.ok || response.status === 400 || response.status === 413;
   } catch {
     // Best effort only. Never log telemetry failures into the user's error log.
     return false;

@@ -20,7 +20,7 @@ import { useSongStore } from "../features/transport/songStore";
 import { useChartEditorStore } from "../features/transport/charts/chartEditorStore";
 import { useGeneralFollowStore } from "../features/transport/charts/LyricsFollowMenu";
 import { useChartStyleStore } from "../features/transport/charts/ChartStyleMenu";
-import { DEFAULT_CHART_STYLE } from "../features/transport/charts/chartStyle";
+import { DEFAULT_CHART_STYLE } from "@libretracks/shared/charts/chartStyle";
 import {
   DEFAULT_VIEW_MODE,
   TIMELINE_DEFAULT_FOLLOW_PLAYHEAD_ENABLED,

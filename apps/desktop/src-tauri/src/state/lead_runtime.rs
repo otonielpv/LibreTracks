@@ -27,14 +27,14 @@ const LEAD_LANDING_EPSILON_SECONDS: f64 = 0.001;
 /// stays in the armed-cue slot.)
 fn lead_cues(cues: &[AutomationCue]) -> impl Iterator<Item = &AutomationCue> + Clone {
     cues.iter()
-        .filter(|cue| cue.enabled && has_lead(cue.lead.as_ref()))
+        .filter(|cue| cue.enabled && has_lead(cue.effective_lead()))
 }
 
 fn cue_lead_item(cue: &AutomationCue) -> LeadItem<'_> {
     LeadItem {
         id: &cue.id,
         anchor: cue.at_seconds,
-        lead: cue.lead.as_ref(),
+        lead: cue.effective_lead(),
     }
 }
 

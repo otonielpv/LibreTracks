@@ -1,8 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import { isTauriApp } from "../transport/desktopApi";
+import { useTransportStore } from "../transport/store";
+import { startOperationTracking } from "./operationTelemetry";
 import {
   canAskTelemetryConsent,
   startEngagementTracking,
@@ -30,13 +32,21 @@ export function TelemetryController({ version }: Props) {
       isWebDriver,
     }) && Boolean(version);
 
+  // Consent given in this run does not reach back to what happened before it.
+  const consentedBefore = useRef(preference === "enabled");
   useEffect(() => {
     if (!activeInThisBuild || preference !== "enabled") return;
     void submitAppSession(version);
     // Views count when used, not when shown: see viewUsageTelemetry.ts.
     const stopViewUsage = startViewUsageTracking();
     const stopEngagement = startEngagementTracking();
+    const stopOperations = startOperationTracking({
+      getSessionPath: () => useTransportStore.getState().playback?.songFilePath,
+      fresh: !consentedBefore.current,
+    });
+    consentedBefore.current = false;
     return () => {
+      stopOperations();
       stopViewUsage();
       stopEngagement();
     };
@@ -61,7 +71,7 @@ export function TelemetryController({ version }: Props) {
         <p>
           {t("telemetry.description", {
             defaultValue:
-              "Allow optional product statistics: app starts and UTC time, broad platform and country, feature adoption, completed or failed actions, coarse installation maturity and active-session milestones. LibreTracks never sends precise location, project content, audio, names, paths or connected hardware.",
+              "Allow optional product statistics: app starts and UTC time, broad platform and country, feature adoption, completed or failed actions with an error code and its context (such as whether the path had accents), coarse installation maturity and active-session milestones. LibreTracks never sends precise location, project content, audio, names, paths, full error messages or connected hardware.",
           })}
         </p>
         <p className="lt-telemetry-detail">
@@ -119,7 +129,7 @@ export function TelemetrySettingsField() {
         <small>
           {t("telemetry.settingHint", {
             defaultValue:
-              "Share aggregated activation, feature adoption, reliability and session-depth signals. No precise location, project content, audio, names, paths or hardware information is sent.",
+              "Share aggregated activation, feature adoption, reliability with error codes, and session-depth signals. No precise location, project content, audio, names, paths, full error messages or hardware information is sent.",
           })}
         </small>
       </span>

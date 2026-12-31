@@ -30,7 +30,7 @@ use crate::midi::output::{get_midi_output_names, OutboundMidiMessage};
 use crate::models::{DesktopPerformanceSnapshot, SystemResourceSnapshot};
 use crate::remote;
 use crate::state::DesktopState;
-use libretracks_remote::RemoteServerInfo;
+use libretracks_remote::{layouts::LibraryLayout, RemoteServerInfo};
 #[tauri::command(async)]
 pub fn healthcheck() -> &'static str {
     "libretracks-ready"
@@ -400,6 +400,26 @@ pub fn set_remote_start_on_launch(app: AppHandle, enabled: bool) -> Result<bool,
     remote::set_remote_start_on_launch(&app, enabled)
 }
 
+/// The layouts the Remote serves besides its built-in ones.
+#[tauri::command(async)]
+pub fn list_remote_layouts(app: AppHandle) -> Vec<LibraryLayout> {
+    remote::layouts::list(&app)
+}
+
+#[tauri::command(async)]
+pub fn rename_remote_layout(
+    app: AppHandle,
+    id: String,
+    name: String,
+) -> Result<Vec<LibraryLayout>, String> {
+    remote::layouts::rename(&app, &id, &name).map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn delete_remote_layout(app: AppHandle, id: String) -> Result<Vec<LibraryLayout>, String> {
+    remote::layouts::delete(&app, &id).map_err(|error| error.to_string())
+}
+
 /// Turns the Remote server on or off (and persists it). Returns its address,
 /// or `None` once it is off.
 #[tauri::command(async)]
@@ -711,8 +731,16 @@ pub fn read_error_log() -> Result<String, String> {
 /// failed invoke) to the same error log as backend panics/command failures.
 #[tauri::command(async)]
 pub fn append_frontend_error(message: String) -> Result<(), String> {
-    crate::infra::error_log::write_error(&format!("frontend: {message}"));
+    crate::infra::error_log::append_line(&format!("frontend: {message}"));
     Ok(())
+}
+
+/// Hand over what the backend wrote to the error log since the last call. The
+/// UI reduces it to closed codes for the opt-in statistics, on this device.
+#[tauri::command(async)]
+pub fn take_backend_diagnostics() -> Vec<crate::infra::diagnostics::Diagnostic> {
+    crate::infra::error_log::write_engine_problems();
+    crate::infra::diagnostics::take()
 }
 
 /// Refresh the last-known UI breadcrumb in native memory. Heartbeats do not

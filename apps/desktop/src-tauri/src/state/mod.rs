@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use libretracks_audio::{AudioEngine, JumpTrigger, PlaybackState, TransitionType, VampMode};
+use libretracks_audio::{ActiveVamp, AudioEngine, JumpTrigger, PlaybackState, TransitionType, VampMode};
 use libretracks_core::mix_scene::SceneLatches;
 use libretracks_core::{
     region_warp_ratio_in_song, source_seconds_at_view, warp_timeline_seconds_at, Song, SongRegion,
@@ -65,6 +65,9 @@ mod lyrics_edit;
 mod covers;
 mod disk_space_notice;
 mod automation_runtime;
+mod vamp_cue_runtime;
+#[cfg(test)]
+mod vamp_cue_tests;
 mod cue_follow;
 mod cue_library;
 mod cue_place;
@@ -84,6 +87,7 @@ mod song_transition;
 pub(crate) mod song_volume_runtime;
 mod click_tempo;
 mod library_cleanup;
+mod make_room;
 pub(crate) use library_cleanup::{LibraryCleanupResult, UnusedLibraryAsset};
 pub(crate) use medley::MedleyPlan;
 pub(crate) mod lyrics_runtime;
@@ -460,6 +464,9 @@ pub struct DesktopSession {
     /// tick-resolution Rust fallback instead of the sample-exact native path.
     /// Marker jumps never had this problem because they are scheduled once.
     pub(super) scheduled_native_vamp_loop: Option<(f64, f64)>,
+    /// The loop the person just left. While the playhead keeps going from
+    /// there, a cue inside it must not start the vamp again.
+    pub(super) released_vamp: Option<ActiveVamp>,
     pub(super) automation: AutomationDocument,
     /// Set when the open session came from a reference package (plan
     /// `reference-mode`): `reference.json` in its folder. Turns on the guards
@@ -660,6 +667,7 @@ impl Default for DesktopSession {
             last_native_song_end_pause_count: 0,
             song_gap_vamp_holding: false,
             scheduled_native_vamp_loop: None,
+            released_vamp: None,
             automation: AutomationDocument::default(),
             intents: redundancy::IntentBus::default(),
             pending_automation_jump: None,
@@ -2233,6 +2241,7 @@ impl DesktopSession {
             .unwrap_or(position_seconds);
         let was_playing = self.engine.playback_state() == PlaybackState::Playing;
         self.engine.seek(position_seconds)?;
+        self.settle_vamp_after_landing(position_seconds, audio)?;
         // A programmed jump survives the seek; its fade out starts again when
         // the playhead reaches its window, so the master must not stay down.
         self.restore_gain_after_abandoned_jump_fade(audio)?;
@@ -2525,7 +2534,11 @@ impl DesktopSession {
         self.pending_automation_jump = None;
         self.active_automation_job = None;
         self.cancel_native_scheduled_jumps(audio)?;
-        self.engine.toggle_vamp(mode)?;
+        let previous_vamp = self.engine.active_vamp().cloned();
+        self.released_vamp = match self.engine.toggle_vamp(mode)? {
+            Some(_) => None,
+            None => previous_vamp,
+        };
         if self.engine.playback_state() == PlaybackState::Playing {
             if let (Some(source_song), Some(active_vamp)) = (
                 self.engine.song().cloned(),
@@ -4262,6 +4275,9 @@ pub(super) fn automation_target_source_seconds(
 /// models): sine … clickTrack. A cue naming one past the end would play nothing.
 const METRONOME_SOUND_PRESET_COUNT: i32 = 8;
 
+/// Longest vamp, in bars, a cue may start.
+const MAX_VAMP_CUE_BARS: u32 = 64;
+
 pub(super) fn validate_automation_cue(
     song: &Song,
     automation: &AutomationDocument,
@@ -4527,6 +4543,20 @@ pub(super) fn validate_automation_cue(
                     ));
                 }
             }
+            AutomationAction::StartVamp { bars } => {
+                if cue.jump_action().is_some() {
+                    return Err(DesktopError::AudioCommand(
+                        "a cue cannot start the vamp and jump away".into(),
+                    ));
+                }
+                if bars.is_some_and(|bars| !(1..=MAX_VAMP_CUE_BARS).contains(&bars)) {
+                    return Err(DesktopError::AudioCommand(format!(
+                        "automation vamp bars must be between 1 and {MAX_VAMP_CUE_BARS}"
+                    )));
+                }
+            }
+            // From a newer version: kept as it is, there is nothing to check.
+            AutomationAction::Unknown(_) => {}
             AutomationAction::Wait { duration_seconds } => {
                 if !duration_seconds.is_finite() || *duration_seconds < 0.0 {
                     return Err(DesktopError::AudioCommand(

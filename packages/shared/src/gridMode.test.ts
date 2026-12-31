@@ -89,7 +89,28 @@ describe("ajustar con la rejilla elegida", () => {
       viewportStartSeconds: 0,
       viewportEndSeconds: 2,
     });
-    expect(grid.subdivisions.length).toBeGreaterThan(0);
+    // Tres divisiones por tiempo: la cuarta es el propio tiempo.
+    expect(grid.subdivisionsBetween?.(0, 0.5, 200)).toEqual([0.125, 0.25, 0.375]);
+    // Demasiado juntas para distinguirse: ninguna.
+    expect(grid.subdivisionsBetween?.(0, 0.5, 20)).toEqual([]);
     expect(grid.snapIntervalSeconds).toBeCloseTo(0.125);
+  });
+
+  it("la rejilla fina no se corta en sesiones largas", () => {
+    setGridSetting(fixed("1/16"));
+    const hours = 5 * 3600;
+    const grid = buildVisibleTimelineGrid({
+      durationSeconds: hours + 3600,
+      bpm: 120,
+      timeSignature: "4/4",
+      zoomLevel: 5,
+      pixelsPerSecond: 200,
+      viewportStartSeconds: 0,
+      viewportEndSeconds: hours + 3600,
+    });
+    const lines = grid.subdivisionsBetween?.(hours, hours + 1, 200) ?? [];
+    expect(lines.map((seconds) => seconds - hours)).toEqual([
+      0.125, 0.25, 0.375, 0.625, 0.75, 0.875,
+    ]);
   });
 });

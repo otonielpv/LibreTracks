@@ -1,3 +1,4 @@
+#include <lt_engine/core/problems.h>
 #include <lt_engine/sources/source_manager.h>
 #include <lt_engine/core/audio_thread_context.h>
 #include <lt_engine/core/denormals.h>
@@ -256,13 +257,13 @@ std::string parent_path_compat(const std::string& path) {
 
 std::string temp_directory_compat() {
 #if defined(_WIN32)
-    const char* candidates[] = {std::getenv("TEMP"), std::getenv("TMP")};
+    const char* names[] = {"TEMP", "TMP"};
 #else
-    const char* candidates[] = {std::getenv("TMPDIR"), std::getenv("TEMP"), std::getenv("TMP")};
+    const char* names[] = {"TMPDIR", "TEMP", "TMP"};
 #endif
-    for (const char* candidate : candidates) {
-        if (candidate && candidate[0] != '\0') {
-            std::string dir(candidate);
+    for (const char* name : names) {
+        // read_env, not getenv: on Windows that one answers in the ANSI codepage.
+        if (std::string dir = read_env(name); !dir.empty()) {
             while (dir.size() > 1 && is_path_separator(dir.back()))
                 dir.pop_back();
             return dir;
@@ -658,7 +659,7 @@ bool query_device_rotational(unsigned major_id, unsigned minor_id) {
                              std::to_string(minor_id);
     // A partition has no queue/ of its own; its parent disk does.
     for (const char* suffix : {"/queue/rotational", "/../queue/rotational"}) {
-        std::ifstream in(base + suffix);
+        std::ifstream in(native_path(base + suffix));
         int value = 0;
         if (in >> value)
             return value == 1;
@@ -1155,7 +1156,7 @@ Result<void> SourceManager::store_decoded_source(const Id& source_id,
         if (written != static_cast<sf_count_t>(duration_frames))
             return Result<void>::err("Could not write complete PCM cache: " + cache_file);
 #else
-        std::ofstream out(cache_file, std::ios::binary | std::ios::trunc);
+        std::ofstream out(native_path(cache_file), std::ios::binary | std::ios::trunc);
         if (!out)
             return Result<void>::err("Could not create PCM cache: " + cache_file);
         if (!samples.empty()) {
@@ -1933,7 +1934,7 @@ SourcePeakOverview SourceManager::source_peaks(const Id& source_id,
         if (frames_read <= 0)
             break;
 #else
-    std::ifstream in(entry.cache_file_path, std::ios::binary);
+    std::ifstream in(native_path(entry.cache_file_path), std::ios::binary);
     if (!in)
         return overview;
     while (cursor < entry.duration_frames) {
@@ -2101,7 +2102,7 @@ SourcePeakWindow SourceManager::source_peaks_window(const Id& source_id,
             return window;
         }
 #else
-        std::ifstream in(entry.cache_file_path, std::ios::binary);
+        std::ifstream in(native_path(entry.cache_file_path), std::ios::binary);
         if (!in) {
             window.min_peaks.clear();
             window.max_peaks.clear();
@@ -2314,6 +2315,10 @@ bool SourceManager::FillReader::open_for(const Id& id,
             const unsigned shift = std::min(consecutive_open_failures - 1, 5u);
             const uint64_t delay_ms = std::min<uint64_t>(500, 20ull << shift);
             retry_after_ms = now_ms + delay_ms;
+            // Not the first: a cache being replaced fails once and recovers.
+            if (consecutive_open_failures == 4)
+                report_problem("audio cache could not be opened (its track plays silence): "
+                               + file_path + ": " + (detail ? detail : "unknown"));
             // First failure explains the source/path; powers of two show a
             // persistent problem without recreating the log storm itself.
             if ((consecutive_open_failures & (consecutive_open_failures - 1)) == 0) {
@@ -2345,7 +2350,7 @@ bool SourceManager::FillReader::open_for(const Id& id,
     handle = sf;
     pcm16 = (info.format & SF_FORMAT_SUBMASK) == SF_FORMAT_PCM_16;
 #else
-    auto in = std::make_unique<std::ifstream>(file_path, std::ios::binary);
+    auto in = std::make_unique<std::ifstream>(native_path(file_path), std::ios::binary);
     if (!in || !*in)
         return finish_open(false, std::strerror(errno));
     handle = in.release();
@@ -2618,9 +2623,11 @@ void SourceManager::fill_blocks_from_disk(const Id& source_id,
             while (previous < elapsed &&
                    !fill_read_max_us_.compare_exchange_weak(
                        previous, elapsed, std::memory_order_relaxed)) {}
-            if (frames_read <= 0)
+            if (frames_read <= 0) {
                 fill_read_failures_.fetch_add(1, std::memory_order_relaxed);
-            else
+                report_problem("audio cache could not be read (its track plays silence): "
+                               + entry.cache_file_path + ": read error");
+            } else
                 fill_frames_read_.fetch_add(static_cast<uint64_t>(frames_read),
                                             std::memory_order_relaxed);
         }

@@ -1,5 +1,7 @@
 import { appendFrontendError } from "@libretracks/shared/desktopApi";
 
+import { recordJsException } from "../features/telemetry/operationTelemetry";
+
 let installed = false;
 
 /// Forward uncaught frontend errors and unhandled promise rejections to the
@@ -20,6 +22,7 @@ export function installGlobalErrorHandlers(): void {
     const where = event.filename
       ? ` (${event.filename}:${event.lineno}:${event.colno})`
       : "";
+    recordJsException(event.error ?? event.message);
     void appendFrontendError(`uncaught: ${detail}${where}`);
   });
 
@@ -29,6 +32,7 @@ export function installGlobalErrorHandlers(): void {
       reason instanceof Error
         ? `${reason.message}\n${reason.stack ?? ""}`
         : String(reason);
+    recordJsException(reason);
     void appendFrontendError(`unhandledrejection: ${detail}`);
   });
 }

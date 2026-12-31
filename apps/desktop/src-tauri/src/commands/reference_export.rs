@@ -75,7 +75,11 @@ pub(crate) fn reference_automation(document: &AutomationDocument) -> AutomationD
     filtered.track_after_id = None;
     for cue in &mut filtered.cues {
         cue.actions.retain_mut(|action| {
-            if matches!(action, AutomationAction::ApplyScene { .. }) || action.track_id_mut().is_some() {
+            // Una acción de una versión más nueva podría tocar la mezcla.
+            if matches!(
+                action,
+                AutomationAction::ApplyScene { .. } | AutomationAction::Unknown(_)
+            ) || action.track_id_mut().is_some() {
                 return false;
             }
             if let AutomationAction::Jump { mix_scene_id, .. } = action {

@@ -10,6 +10,7 @@ import {
   listenToLanguageDownloadProgress,
 } from "../transport/desktopApi";
 import { useLanguagesStore } from "./languagesStore";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 async function applyInstalled(installed: InstalledLanguages, preferred?: string | null) {
   await applyDownloadedLocales(installed.texts, preferred);
@@ -36,6 +37,7 @@ export async function refreshLanguagesCatalog(): Promise<void> {
     const { languages, offline } = await getLanguagesCatalog();
     useLanguagesStore.setState({ catalog: languages, offline });
   } catch (error) {
+    void recordFlowFailure("languages", error);
     useLanguagesStore.setState({ error });
   } finally {
     useLanguagesStore.setState({ loadingCatalog: false });
@@ -60,6 +62,7 @@ async function changePack(
     await refreshLanguagesCatalog();
     return true;
   } catch (error) {
+    void recordFlowFailure("languages", error);
     useLanguagesStore.setState({ error });
     return false;
   } finally {

@@ -165,10 +165,17 @@ export function describeAutomationCue(
         ];
         return t("transport.automation.cueVoiceGuide", { changes: joinChanges(changes) });
       }
+      case "startVamp":
+        return action.bars == null
+          ? t("transport.automation.cueVampSection")
+          : t("transport.automation.cueVampBars", { bars: action.bars });
       case "wait":
         return t("transport.automation.cueWait", {
           seconds: action.durationSeconds,
         });
+      // An action from a newer version, kept but not run by this one.
+      default:
+        return t("transport.automation.actionUnknown");
     }
   });
 

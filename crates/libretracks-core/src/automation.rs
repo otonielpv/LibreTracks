@@ -100,6 +100,19 @@ where
     }
 }
 
+/// What an [`AutomationAction::Unknown`] accepts: an object with a `type`.
+fn deserialize_unknown_action<'de, D>(deserializer: D) -> Result<serde_json::Value, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    if raw.get("type").is_some_and(serde_json::Value::is_string) {
+        Ok(raw)
+    } else {
+        Err(serde::de::Error::custom("an automation action needs a type"))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum AutomationAction {
@@ -280,10 +293,23 @@ pub enum AutomationAction {
         )]
         count_style: Option<crate::VoiceGuideCountStyle>,
     },
+    /// Start the vamp by itself: the section the cue sits in, or `bars` bars
+    /// from the cue's bar. It only ever turns the vamp ON (the playhead crosses
+    /// the cue again on every pass); leaving it is up to the person playing.
+    StartVamp {
+        /// `None` = the whole section.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bars: Option<u32>,
+    },
     Wait {
         #[serde(rename = "durationSeconds")]
         duration_seconds: f64,
     },
+    /// An action this version cannot read, usually from a newer one: the
+    /// session still opens, the action does nothing, and it is written back
+    /// exactly as it came so that saving does not lose it.
+    #[serde(untagged, deserialize_with = "deserialize_unknown_action")]
+    Unknown(serde_json::Value),
 }
 
 impl AutomationAction {
@@ -315,6 +341,19 @@ impl AutomationAction {
 }
 
 impl AutomationCue {
+    /// Whether one of the actions starts the vamp.
+    pub fn starts_vamp(&self) -> bool {
+        self.actions
+            .iter()
+            .any(|action| matches!(action, AutomationAction::StartVamp { .. }))
+    }
+
+    /// The lead the cue really runs with. A cue that starts the vamp has none:
+    /// ahead of its section it would loop the previous one.
+    pub fn effective_lead(&self) -> Option<&crate::lead_time::LeadTime> {
+        self.lead.as_ref().filter(|_| !self.starts_vamp())
+    }
+
     /// The job's terminal jump action, if any. By invariant (validated) a jump
     /// is the last action and there is at most one.
     pub fn jump_action(&self) -> Option<&AutomationAction> {
@@ -443,5 +482,34 @@ mod track_eq_action_tests {
         }
         let mut wait = AutomationAction::Wait { duration_seconds: 1.0 };
         assert!(wait.track_id_mut().is_none());
+    }
+}
+
+#[cfg(test)]
+mod unknown_action_tests {
+    use super::*;
+
+    const CUE: &str = r#"{"id":"c","name":"c","atSeconds":1.0,"enabled":true,"actions":[
+        {"type":"fromTheFuture","trackId":"t","deep":{"n":[1,2]}},
+        {"type":"applyScene","sceneId":"s","mode":"newMode"},
+        {"type":"wait","durationSeconds":1.0}]}"#;
+
+    #[test]
+    fn a_newer_action_loads_does_nothing_and_is_saved_untouched() {
+        let cue: AutomationCue = serde_json::from_str(CUE).expect("opens");
+        assert!(matches!(cue.actions[0], AutomationAction::Unknown(_)));
+        assert!(matches!(cue.actions[1], AutomationAction::Unknown(_)));
+        assert_eq!(cue.actions[2], AutomationAction::Wait { duration_seconds: 1.0 });
+        let saved: serde_json::Value = serde_json::to_value(&cue).unwrap();
+        let original: serde_json::Value = serde_json::from_str(CUE).unwrap();
+        assert_eq!(saved["actions"], original["actions"]);
+    }
+
+    #[test]
+    fn something_that_is_not_an_action_is_still_an_error() {
+        for actions in [r#"[{"durationSeconds":1.0}]"#, "3"] {
+            let json = format!(r#"{{"id":"c","name":"c","atSeconds":1.0,"actions":{actions}}}"#);
+            assert!(serde_json::from_str::<AutomationCue>(&json).is_err(), "{actions}");
+        }
     }
 }

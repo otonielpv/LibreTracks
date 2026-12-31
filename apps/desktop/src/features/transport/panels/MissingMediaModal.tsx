@@ -11,6 +11,7 @@ import { DismissibleError } from "../../../shared/DismissibleError";
 import { confirmDialog } from "../../../shared/dialog/dialogService";
 import { formatUserFacingError } from "../errors/formatTransportError";
 import { useDismissOnBack } from "../mobile/backNavigation";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type Props = {
   onClose: () => void;
@@ -74,6 +75,7 @@ export function MissingMediaModal({
     try {
       setEntries(await getMissingMedia());
     } catch (err) {
+      void recordFlowFailure("missing_media", err);
       setError(formatUserFacingError(err, t));
       setEntries([]);
     }
@@ -210,6 +212,7 @@ export function MissingMediaModal({
         await action();
         await refresh();
       } catch (err) {
+        void recordFlowFailure("missing_media", err);
         setError(formatUserFacingError(err, t));
       } finally {
         setBusyPath(null);

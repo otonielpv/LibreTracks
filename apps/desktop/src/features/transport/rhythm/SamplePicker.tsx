@@ -11,6 +11,7 @@ import { importUserSample, isMobileApp, listRhythmSamples, pickFilesForImport } 
 import { PackCatalog } from "./PackCatalog";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import { formatRhythmError } from "./rhythmErrors";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 const AUDIO_EXTENSIONS = ["wav", "flac", "mp3", "ogg", "m4a", "aac"];
 
@@ -78,6 +79,7 @@ export function SamplePicker({ kind, value, onPick, pickPath }: SamplePickerProp
       await refresh();
       onPick(sample, sample.file.replace(/\.[^.]+$/, ""));
     } catch (e) {
+      void recordFlowFailure("rhythm", e);
       setError(formatRhythmError(e, t));
     } finally {
       setBusy(false);

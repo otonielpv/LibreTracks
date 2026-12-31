@@ -11,6 +11,7 @@ use crate::audio::engine::AudioController;
 use crate::infra::error::DesktopError;
 use crate::models::TransportSnapshot;
 
+use super::make_room::make_room_for_audio;
 use super::song_templates::{
     organise_stem_drop, StemPlacement, TemplateDropSummary, TrackIdAllocator,
 };
@@ -593,12 +594,17 @@ impl DesktopSession {
             })
             .collect();
         let locale = ui_locale(audio);
+        let drops: Vec<(&str, f64)> = mapped_requests
+            .iter()
+            .map(|request| (request.file_path.as_str(), request.timeline_start_seconds))
+            .collect();
+        make_room_for_audio(&mut song, &song_dir, &drops)?;
         for request in &mapped_requests {
             append_clip_to_song(&mut song, &song_dir, request, locale.as_deref())?;
         }
         refresh_song_duration(&mut song);
 
-        self.persist_song_update(song, audio, AudioChangeImpact::StructureRebuild, true)?;
+        self.persist_added_audio(song, audio)?;
 
         Ok(self.snapshot())
     }
@@ -635,6 +641,7 @@ impl DesktopSession {
                 )
             })
             .collect();
+        make_room_for_audio(&mut song, &song_dir, &drops)?;
         if let Some(placements) = organise_stem_drop(&mut song, &song_dir, &drops, true, audio)? {
             let names: Vec<String> = requests
                 .iter()
@@ -695,7 +702,7 @@ impl DesktopSession {
         // El lote entra ordenado por grupo: guía con click, guitarras juntas…
         sort_track_run_by_group(&mut song.tracks[first_new_track..]);
         refresh_song_duration(&mut song);
-        self.persist_song_update(song, audio, AudioChangeImpact::StructureRebuild, true)?;
+        self.persist_added_audio(song, audio)?;
 
         Ok(self.snapshot())
     }
@@ -739,6 +746,7 @@ impl DesktopSession {
                 )
             })
             .collect();
+        make_room_for_audio(&mut song, &song_dir, &drops)?;
         if let Some(placements) = organise_stem_drop(&mut song, &song_dir, &drops, false, audio)? {
             let names: Vec<String> = requests
                 .iter()
@@ -800,9 +808,24 @@ impl DesktopSession {
         // El lote entra ordenado por grupo: guía con click, guitarras juntas…
         sort_track_run_by_group(&mut song.tracks[first_new_track..]);
         refresh_song_duration(&mut song);
-        self.persist_song_update(song, audio, AudioChangeImpact::StructureRebuild, true)?;
+        self.persist_added_audio(song, audio)?;
 
         Ok(self.snapshot())
+    }
+
+    /// Las canciones empujadas para hacer sitio (`make_room`) se llevan sus cues.
+    fn persist_added_audio(
+        &mut self,
+        song: Song,
+        audio: &AudioController,
+    ) -> Result<(), DesktopError> {
+        self.persist_song_update_carrying_cues(
+            song,
+            audio,
+            AudioChangeImpact::StructureRebuild,
+            true,
+            UpdatePhase::Commit,
+        )
     }
 
     /// Coloca los clips de un drop que la plantilla ya organizó (ver
@@ -891,7 +914,7 @@ impl DesktopSession {
             .iter()
             .any(|track| !track.match_aliases.is_empty())
             .then(|| TemplateDropSummary::of(&placements));
-        self.persist_song_update(song, audio, AudioChangeImpact::StructureRebuild, true)?;
+        self.persist_added_audio(song, audio)?;
         Ok(self.snapshot())
     }
 

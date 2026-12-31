@@ -1,9 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import {
   getEffectiveBpmAt,
   markerCategory,
   regionEffectiveKeyAt,
+  regionTransposeAt,
   type SectionMarkerSummary,
   type SongRegionSummary,
   type SongView,
@@ -15,7 +16,10 @@ import {
   type ChartLine,
   type SpelledChart,
 } from "@libretracks/shared/charts/chordChart";
-import { keyPrefersFlats, parseNoteRun } from "@libretracks/shared/charts/chordNotation";
+import { parseNoteRun } from "@libretracks/shared/charts/chordNotation";
+import { chartStyleVars } from "@libretracks/shared/charts/chartStyle";
+import { personalChordShift, personalPrefersFlats, type AccidentalPreference } from "@libretracks/shared/charts/personalChords";
+import { parseRhythmLine } from "@libretracks/shared/charts/rhythmLine";
 import {
   advancePlayHistory,
   buildPerformanceBlocks,
@@ -39,6 +43,8 @@ import {
 import type { FollowFocus } from "@libretracks/shared/models";
 
 import { getRemoteStrings } from "./i18n";
+import { ChordsSheet, LyricsStyleSheet, chordsButtonText } from "./lyricsSheets";
+import { useLyricsStyle, usePersonalChords } from "./lyricsPreferences";
 
 const STRINGS = getRemoteStrings();
 const POLL_MS = 100;
@@ -55,6 +61,13 @@ function readStored<T>(key: string, fallback: T, parse: (raw: string) => T | nul
   } catch {
     return fallback;
   }
+}
+
+/** The lyrics' size as a multiple of the page's. */
+function shownFontScale(scroller: HTMLElement | null): number {
+  if (!scroller) return 1;
+  const page = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return parseFloat(getComputedStyle(scroller).fontSize) / page || 1;
 }
 
 function store(key: string, value: string) {
@@ -136,6 +149,26 @@ function LyricLine({
     }
     return <pre className={`lyrics-tab is-${state}`} data-line-key={lineKey}>{line.text}</pre>;
   }
+  const rhythm = showChords ? parseRhythmLine(line.segments) : null;
+  if (rhythm) {
+    return (
+      <p className={`lyrics-line lyrics-rhythm is-${state}`} data-line-key={lineKey}>
+        {rhythm.map((cell, index) =>
+          cell.kind === "bar" ? (
+            <span key={index} className="lyrics-rhythm-bar" aria-hidden="true">{cell.mark}</span>
+          ) : (
+            <span key={index} className="lyrics-rhythm-beat">
+              {cell.chord ? (
+                <span className="lyrics-chord">{cell.chord}</span>
+              ) : (
+                <span className="lyrics-rhythm-slash">{cell.mark}</span>
+              )}
+            </span>
+          ),
+        )}
+      </p>
+    );
+  }
   const hasChords = showChords && line.segments.some((segment) => segment.chord);
   const hasText = line.segments.some((segment) => segment.text.trim());
   return (
@@ -171,8 +204,9 @@ export const LyricsWidget = memo(function LyricsWidget({
 }: LyricsWidgetProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const manualScrollAtRef = useRef(Number.NEGATIVE_INFINITY);
+  /** Null until someone picks a size: the styles size it to the panel. */
   const [fontScale, setFontScale] = useState(() =>
-    readStored(FONT_SCALE_KEY, 1, (raw) => (FONT_SCALES.includes(Number(raw)) ? Number(raw) : null)),
+    readStored<number | null>(FONT_SCALE_KEY, null, (raw) => (FONT_SCALES.includes(Number(raw)) ? Number(raw) : null)),
   );
   const [showChords, setShowChords] = useState(() =>
     readStored(SHOW_CHORDS_KEY, true, (raw) => raw === "true"),
@@ -181,23 +215,33 @@ export const LyricsWidget = memo(function LyricsWidget({
 
   const sources = useRef({ songView, getPositionSeconds });
   sources.current = { songView, getPositionSeconds };
-  const docs = useRef(new Map<string, { text: string; transpose: number; spelled: SpelledChart }>());
+  const docs = useRef(new Map<string, { text: string; parsed: ChartDoc; bySemitones: Map<number, SpelledChart> }>());
 
   /** The song's chart spelled for the key sounding at `seconds` (by default
-   * where it starts): with key changes each part reads in its own key. */
-  const docFor = (region: SongRegionSummary | null, seconds?: number): ChartDoc | null => {
+   * where it starts): with key or pitch changes each part reads in its own.
+   * `shift` and `accidentals` are this musician's own. */
+  const docFor = (
+    region: SongRegionSummary | null,
+    at?: number,
+    shift = 0,
+    accidentals: AccidentalPreference = "auto",
+  ): ChartDoc | null => {
     if (!region?.chart) return null;
     let cached = docs.current.get(region.id);
-    if (!cached || cached.text !== region.chart.text || cached.transpose !== region.transposeSemitones) {
-      cached = {
-        text: region.chart.text,
-        transpose: region.transposeSemitones,
-        spelled: spellChart(parseChordPro(region.chart.text), region.transposeSemitones),
-      };
+    if (!cached || cached.text !== region.chart.text) {
+      cached = { text: region.chart.text, parsed: parseChordPro(region.chart.text), bySemitones: new Map() };
       docs.current.set(region.id, cached);
     }
-    const key = regionEffectiveKeyAt(region, seconds ?? region.startSeconds);
-    return keyPrefersFlats(key) ? cached.spelled.flats : cached.spelled.sharps;
+    const seconds = at ?? region.startSeconds;
+    const semitones = regionTransposeAt(region, seconds) + shift;
+    let spelled = cached.bySemitones.get(semitones);
+    if (!spelled) {
+      spelled = spellChart(cached.parsed, semitones);
+      cached.bySemitones.set(semitones, spelled);
+    }
+    return personalPrefersFlats(regionEffectiveKeyAt(region, seconds), shift, accidentals)
+      ? spelled.flats
+      : spelled.sharps;
   };
 
   const resolve = (): LyricsState => {
@@ -234,7 +278,12 @@ export const LyricsWidget = memo(function LyricsWidget({
   }, []);
 
   const region = songView?.regions.find((candidate) => candidate.id === state.regionId) ?? null;
-  const doc = docFor(region);
+  const personal = usePersonalChords(region?.id ?? null);
+  const shift = personalChordShift(personal.prefs);
+  const { style: chartStyle, update: updateStyle, reset: resetStyle } = useLyricsStyle();
+  const [sheet, setSheet] = useState<"chords" | "style" | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
+  const doc = docFor(region, undefined, shift, personal.accidentals);
   const markers = useMemo(
     () => lyricsMarkersFor(songView?.sectionMarkers ?? [], region),
     [songView?.sectionMarkers, region],
@@ -287,7 +336,7 @@ export const LyricsWidget = memo(function LyricsWidget({
     const offsetOf = (element: HTMLElement) => element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     let target = find(anchorKey);
     let at = anchorTop ? 0 : READING_AT;
-    const runKey = `${anchorKey}|${fontScale}|${showChords}`;
+    const runKey = `${anchorKey}|${fontScale}|${showChords}|${JSON.stringify(chartStyle)}`;
     if (anchorTop && pageKey) {
       const line = find(pageKey);
       if (line && offsetOf(line) > scroller.clientHeight * PAGE_TURN_AT) {
@@ -302,7 +351,7 @@ export const LyricsWidget = memo(function LyricsWidget({
     const top = Math.max(0, scroller.scrollTop + offsetOf(target) - scroller.clientHeight * at);
     if (typeof scroller.scrollTo === "function") scroller.scrollTo({ top, behavior: "smooth" });
     else scroller.scrollTop = top;
-  }, [anchorKey, anchorTop, pageKey, fontScale, showChords]);
+  }, [anchorKey, anchorTop, pageKey, fontScale, showChords, chartStyle]);
 
   const cycleFollow = () => {
     const next = FOLLOW_FOCUSES[(FOLLOW_FOCUSES.indexOf(widgetFollow) + 1) % FOLLOW_FOCUSES.length];
@@ -318,8 +367,11 @@ export const LyricsWidget = memo(function LyricsWidget({
   };
 
   const changeFont = (step: 1 | -1) => {
-    const index = FONT_SCALES.indexOf(fontScale);
-    const next = FONT_SCALES[Math.min(FONT_SCALES.length - 1, Math.max(0, index + step))];
+    // The first press starts from the size on screen, whatever it is.
+    const shown = fontScale ?? shownFontScale(scrollerRef.current);
+    const bigger = FONT_SCALES.find((scale) => scale > shown + 0.01) ?? FONT_SCALES[FONT_SCALES.length - 1];
+    const smaller = FONT_SCALES.filter((scale) => scale < shown - 0.01).pop() ?? FONT_SCALES[0];
+    const next = step > 0 ? bigger : smaller;
     setFontScale(next);
     store(FONT_SCALE_KEY, String(next));
   };
@@ -334,7 +386,15 @@ export const LyricsWidget = memo(function LyricsWidget({
   };
 
   return (
-    <div className="lyrics-widget" style={{ "--lyrics-font-scale": fontScale } as CSSProperties}>
+    <div
+      className={`lyrics-widget ${fontScale === null ? "is-auto-size" : ""}`}
+      style={
+        {
+          ...chartStyleVars(chartStyle),
+          ...(fontScale === null ? {} : { "--lyrics-font-scale": fontScale }),
+        } as CSSProperties
+      }
+    >
       <div className="lyrics-toolbar">
         <span className="lyrics-title">{doc?.title || region?.name || STRINGS.widgetLyrics}</span>
         <button type="button" onClick={() => changeFont(-1)} aria-label={STRINGS.lyricsSmaller}>A−</button>
@@ -347,6 +407,25 @@ export const LyricsWidget = memo(function LyricsWidget({
           aria-label={STRINGS.lyricsShowChords}
         >
           ♪
+        </button>
+        <button
+          type="button"
+          className={chordsButtonText(personal.prefs) || personal.accidentals !== "auto" ? "is-active" : ""}
+          aria-haspopup="dialog"
+          disabled={!region}
+          onClick={() => setSheet("chords")}
+          title={STRINGS.lyricsMyChords}
+        >
+          {chordsButtonText(personal.prefs) || STRINGS.lyricsCapo}
+        </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setSheet("style")}
+          aria-label={STRINGS.lyricsStyle}
+          title={STRINGS.lyricsStyle}
+        >
+          Aa
         </button>
         <button
           type="button"
@@ -373,7 +452,12 @@ export const LyricsWidget = memo(function LyricsWidget({
           {blocks.map((block, blockIndex) => {
             const isCurrent = blockIndex === currentBlock;
             const blockDoc =
-              docFor(region, markers.find((marker) => marker.id === block.markerId)?.startSeconds) ?? doc;
+              docFor(
+                region,
+                markers.find((marker) => marker.id === block.markerId)?.startSeconds,
+                shift,
+                personal.accidentals,
+              ) ?? doc;
             const section = block.section === null ? null : blockDoc.sections[block.section];
             return (
               <div
@@ -400,6 +484,17 @@ export const LyricsWidget = memo(function LyricsWidget({
           })}
         </div>
       )}
+      {sheet === "chords" && region ? (
+        <ChordsSheet
+          songName={doc?.title || region.name}
+          soundingKey={regionEffectiveKeyAt(region, region.startSeconds)}
+          personal={personal}
+          onClose={closeSheet}
+        />
+      ) : null}
+      {sheet === "style" ? (
+        <LyricsStyleSheet style={chartStyle} onChange={updateStyle} onReset={resetStyle} onClose={closeSheet} />
+      ) : null}
     </div>
   );
 });

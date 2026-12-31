@@ -103,7 +103,7 @@
     {
       "name": "place_automation_cue",
       "title": "Place automation cue",
-      "description": "Create an automation cue with actions by NAME (jump to a section or song, mute, solo, mix volumeDb/pan, songVolume, eqEnabled, scene) and place it at the given places. One undo step. A missing track, section or scene is reported and nothing is placed.",
+      "description": "Create an automation cue with actions by NAME (jump to a section or song, mute, solo, mix volumeDb/pan, songVolume, eqEnabled, scene, vamp) and place it at the given places. One undo step. A missing track, section or scene is reported and nothing is placed.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -118,7 +118,7 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 64,
-            "description": "{type:jump,marker|song,fadeOutSeconds?} | {type:mute,track,muted?} | {type:solo,track,solo?} | {type:mix,track,volumeDb?,pan?,rampSeconds?} | {type:songVolume,volumeDb,rampSeconds?} (the whole song, where the cue sits) | {type:eqEnabled,track,enabled?} | {type:scene,scene,rampSeconds?}",
+            "description": "{type:jump,marker|song,fadeOutSeconds?} | {type:mute,track,muted?} | {type:solo,track,solo?} | {type:mix,track,volumeDb?,pan?,rampSeconds?} | {type:songVolume,volumeDb,rampSeconds?} (the whole song, where the cue sits) | {type:eqEnabled,track,enabled?} | {type:scene,scene,rampSeconds?} | {type:vamp,bars?} (starts looping the section the cue sits in, or that many bars, until someone turns the vamp off; cannot go with a jump)",
             "items": {
               "type": "object"
             }

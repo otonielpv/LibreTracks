@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { appendFrontendError } from "@libretracks/shared/desktopApi";
+import { recordJsException } from "../features/telemetry/operationTelemetry";
 import i18n from "../shared/i18n";
 
 interface Props {
@@ -24,6 +25,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
+    recordJsException(error);
     void appendFrontendError(
       `react render crash: ${error.message}\n${error.stack ?? ""}\n` +
         `componentStack:${info.componentStack ?? ""}`,

@@ -162,7 +162,9 @@ export function hasAnyFilter(filters: Filters): boolean {
 const placeholders = (values: readonly unknown[]) => values.map(() => "?").join(", ");
 
 /**
- * Builds the `AND ...` tail for one table.
+ * Builds the `AND ...` tail for one table. `operations` is
+ * `telemetry_operation_events`, which has the four shared columns and gets
+ * everything else through a cohort.
  *
  * `exclude` leaves one dimension out. Every ranking on the dashboard doubles as
  * the picker for its own dimension, so it is filtered by the other dimensions
@@ -171,7 +173,7 @@ const placeholders = (values: readonly unknown[]) => values.map(() => "?").join(
  * requiring the filter to be cleared first.
  */
 export function filterClause(
-  target: "starts" | "product",
+  target: "starts" | "product" | "operations",
   alias: string,
   filters: Filters,
   window: Window,

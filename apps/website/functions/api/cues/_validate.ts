@@ -27,7 +27,7 @@ const PORTABLE_ACTIONS = new Set([
   "plain",
 ]);
 /** `plain` carries an action with no session references. */
-const PLAIN_ACTIONS = new Set(["setMetronome", "setVoiceGuide", "setSongVolume"]);
+const PLAIN_ACTIONS = new Set(["setMetronome", "setVoiceGuide", "setSongVolume", "startVamp"]);
 /** Keys that would carry a path or a session id: never in a portable pack. */
 const FORBIDDEN_KEYS = new Set([
   "path",

@@ -23,7 +23,7 @@ import {
 import { useChartEditorStore } from "./chartEditorStore";
 import { ChartFullscreenDock, type ChartSongsControls } from "./ChartFullscreenDock";
 import { usePerformanceHistory } from "./usePerformanceHistory";
-import { parseRhythmLine } from "./rhythmLine";
+import { parseRhythmLine } from "@libretracks/shared/charts/rhythmLine";
 import { parseChordPro, spellChart, type ChartLine } from "@libretracks/shared/charts/chordChart";
 import { keyPrefersFlats, parseNoteRun } from "@libretracks/shared/charts/chordNotation";
 import {
@@ -56,10 +56,11 @@ import { useLyricsFollow } from "./useLyricsFollow";
 import { LyricsFollowMenu, useGeneralFollowStore } from "./LyricsFollowMenu";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { ChartStyleMenu, useChartStyleStore } from "./ChartStyleMenu";
-import { chartStyleVars } from "./chartStyle";
+import { chartStyleVars } from "@libretracks/shared/charts/chartStyle";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import "./LiveChartPanel.css";
 import { barSecondsAtFor } from "../setlist/songMapModel";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 const FONT_SCALE_KEY = "lt.liveChart.fontScale";
 const SHOW_CHORDS_KEY = "lt.liveChart.showChords";
@@ -536,6 +537,7 @@ export const LiveChartPanel = memo(function LiveChartPanel({
         initialImport: { imported: { title: region.name, text } },
       });
     } catch (cause) {
+      void recordFlowFailure("charts", cause);
       setError(errorMessage(cause, file.name));
     } finally {
       setBusy(false);

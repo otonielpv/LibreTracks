@@ -21,6 +21,7 @@ import {
 } from "../desktopApi";
 import { defaultTrackEq } from "@libretracks/shared/eq/trackEqModel";
 import { SongVolumeActionEditor } from "./SongVolumeActionEditor";
+import { VampActionEditor, isValidVampAction } from "./VampActionEditor";
 import { TrackEqActionEditor } from "./TrackEqActionEditor";
 import { formatClock, formatCompactTime } from "../helpers";
 import { duplicateMarkerNames, groupMarkersBySong } from "./jumpTargetGroups";
@@ -84,6 +85,7 @@ const ACTION_LABEL_KEYS: Record<AutomationActionSummary["type"], string> = {
   setPad: "transport.automation.actionPad",
   setMetronome: "transport.automation.actionMetronome",
   setVoiceGuide: "transport.automation.actionVoiceGuide",
+  startVamp: "transport.automation.actionVamp",
   wait: "transport.automation.actionWait",
 };
 
@@ -181,6 +183,8 @@ function makeAction(
       return { type: "setMetronome", enabled: !appSettings.metronomeEnabled };
     case "setVoiceGuide":
       return { type: "setVoiceGuide", enabled: !appSettings.voiceGuideEnabled };
+    case "startVamp":
+      return { type: "startVamp" };
     case "wait":
       return { type: "wait", durationSeconds: 1 };
   }
@@ -279,6 +283,7 @@ export function AutomationCueModal({
     setActions((prev) => normalize([...prev, makeAction(type, song, appSettings, draft.atSeconds)]));
 
   const hasJump = actions.some((a) => a.type === "jump");
+  const hasVamp = actions.some((a) => a.type === "startVamp");
   // Highest index a non-jump row may move down to: the slot just above the
   // pinned jump (or the last row when there's no jump).
   const lastMovableIndex = hasJump ? actions.length - 2 : actions.length - 1;
@@ -341,7 +346,7 @@ export function AutomationCueModal({
                       {collapsed.has(index) ? "▸" : "▾"}
                     </span>
                     <span className="lt-automation-action-kind">
-                      {t(ACTION_LABEL_KEYS[action.type])}
+                      {t(ACTION_LABEL_KEYS[action.type] ?? "transport.automation.actionUnknown")}
                     </span>
                   </button>
                   <div className="lt-automation-action-tools">
@@ -410,6 +415,7 @@ export function AutomationCueModal({
                   "setTrackEq",
                   "setTrackEqEnabled",
                   "setSongVolume",
+                  "startVamp",
                   "applyScene",
                   "setPad",
                   "setMetronome",
@@ -421,8 +427,11 @@ export function AutomationCueModal({
                   key={type}
                   type="button"
                   className="lt-secondary-button"
-                  // Only one jump per cue.
-                  disabled={type === "jump" && hasJump}
+                  // Only one jump per cue, and looping a section and
+                  // jumping away from it cannot go together.
+                  disabled={
+                    (type === "jump" || type === "startVamp") && (hasJump || hasVamp)
+                  }
                   onClick={() => addAction(type)}
                 >
                   {t(ACTION_LABEL_KEYS[type])}
@@ -464,11 +473,10 @@ export function AutomationCueModal({
             )}
           </div>
 
-          <LeadTimeField
-            value={lead}
-            onChange={setLead}
-            hasJump={actions.some((action) => action.type === "jump")}
-          />
+          {/* A vamp starts on its section, never ahead of it. */}
+          {hasVamp ? null : (
+            <LeadTimeField value={lead} onChange={setLead} hasJump={hasJump} />
+          )}
         </div>
 
         <div className="lt-inline-actions lt-automation-modal-actions">
@@ -487,7 +495,7 @@ export function AutomationCueModal({
               onConfirm({
                 actions: normalize(actions),
                 maxRuns,
-                lead: normalizeLead(lead),
+                lead: hasVamp ? null : normalizeLead(lead),
               })
             }
           >
@@ -535,9 +543,14 @@ function validateActions(actions: AutomationActionSummary[]): boolean {
         return isValidMetronomeAction(action);
       case "setVoiceGuide":
         return isValidVoiceGuideAction(action);
+      case "startVamp":
+        return isValidVampAction(action);
       case "wait":
         return Number.isFinite(action.durationSeconds) &&
           action.durationSeconds >= 0;
+      // An action from a newer version goes back as it came.
+      default:
+        return true;
     }
   });
 }
@@ -789,6 +802,10 @@ function ActionEditor({
     return <SongVolumeActionEditor action={action} t={t} onChange={onChange} />;
   }
 
+  if (action.type === "startVamp") {
+    return <VampActionEditor action={action} t={t} onChange={onChange} />;
+  }
+
   if (action.type === "applyScene") {
     return (
       <div className="lt-automation-action-fields">
@@ -964,7 +981,14 @@ function ActionEditor({
     );
   }
 
-  // wait
+  if (action.type !== "wait") {
+    return (
+      <small className="lt-settings-field-hint">
+        {t("transport.automation.actionUnknownHint")}
+      </small>
+    );
+  }
+
   return (
     <div className="lt-automation-action-fields">
       <label className="lt-settings-field">

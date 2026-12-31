@@ -414,4 +414,24 @@ mod tests {
 
         assert_eq!(loaded, AutomationDocument::default());
     }
+
+    /// Before this, one action of a newer version made the whole session
+    /// refuse to open.
+    #[test]
+    fn a_file_with_a_newer_action_loads_and_keeps_it_when_saved() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let cue: AutomationCue = serde_json::from_str(
+            r#"{"id":"c","name":"c","atSeconds":1.0,"enabled":true,
+                "actions":[{"type":"fromTheFuture","bars":4}]}"#,
+        )
+        .expect("parses");
+        let mut document = AutomationDocument::default();
+        document.cues.push(cue);
+        save_automation(dir.path(), &document).expect("save");
+        let loaded = load_automation(dir.path()).expect("load");
+        assert_eq!(loaded, document);
+        save_automation(dir.path(), &loaded).expect("save again");
+        let json = std::fs::read_to_string(automation_file_path(dir.path())).expect("read");
+        assert!(json.contains("fromTheFuture") && json.contains("\"bars\": 4"), "{json}");
+    }
 }

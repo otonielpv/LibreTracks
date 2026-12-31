@@ -25,6 +25,7 @@
 // channel-layout cache, no device ids.
 // ---------------------------------------------------------------------------
 
+#include <lt_engine/core/problems.h>
 #include <lt_engine/devices/audio_device_manager.h>
 
 #if !LT_ENGINE_USE_JUCE && defined(LT_ENGINE_IOS_AUDIO_SESSION)
@@ -415,6 +416,8 @@ void AudioDeviceManager::Impl::monitor_main() {
             lt_debug_log(
                 "[LT_IOS_AUDIO] interruption end — reopening \"%s\" background=%d\n",
                 device_name.c_str(), background ? 1 : 0);
+            report_problem("audio device lost, the transport runs in silence: "
+                           "interruption could not be resumed");
             tear_down("iOS audio interruption could not be resumed");
             continue;
         }
@@ -487,6 +490,7 @@ void AudioDeviceManager::Impl::monitor_main() {
         lt_debug_log("[LT_IOS_AUDIO] \"%s\" declared dead (callbacks frozen "
                      "%.0f ms) background=%d — fallback clock\n",
                      device_name.c_str(), stalled_ms, background ? 1 : 0);
+        report_problem("audio device lost, the transport runs in silence: " + reason);
         tear_down(reason);
     }
 }

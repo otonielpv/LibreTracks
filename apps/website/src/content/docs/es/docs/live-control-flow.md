@@ -36,6 +36,14 @@ habla o hace falta más tiempo. Elige qué se repite:
 
 Vuelve a pulsar **Vamp** para salir; la canción sigue desde ahí.
 
+### Una sección que siempre se repite
+
+Si una sección se repite siempre (una intro, el momento en que el cantante da
+las gracias), clic derecho en su marca › **Vamp automático en esta sección**.
+Al llegar ahí el Vamp entra solo y únicamente pulsas **Vamp** cuando toque
+seguir. Crea un [automatismo](/es/docs/automation/) sobre la marca, así que
+puedes editarlo como cualquier otro; el mismo menú lo quita.
+
 ## Pasar a otra canción
 
 Los botones **Anterior** y **Siguiente**, <kbd>Mayús</kbd>+número, la Vista Live

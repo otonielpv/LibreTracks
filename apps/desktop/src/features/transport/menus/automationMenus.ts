@@ -2,6 +2,7 @@ import type {
   AutomationActionSummary,
   AutomationCueSummary,
   AutomationJumpTargetSummary,
+  SectionMarkerSummary,
   SongView,
 } from "@libretracks/shared/models";
 import { confirmDialog, promptDialog } from "../../../shared/dialog/dialogService";
@@ -16,7 +17,7 @@ import {
 } from "../desktopApi";
 import { markerCategory } from "../markerKinds";
 import type { ContextMenuAction } from "../types";
-import type { TimelineMenuDeps } from "./timelineMenus";
+import { createAutomationCueId, type TimelineMenuDeps } from "./timelineMenus";
 import { timelineItemHandlersFrom } from "../timelineItems/fromMenuDeps";
 import { itemsForMenu } from "../timelineItems/timelineItemSelection";
 
@@ -25,6 +26,9 @@ import { itemsForMenu } from "../timelineItems/timelineItemSelection";
  * the lane's menu and the mix scenes. Split out of timelineMenus.ts (under a
  * size budget) so the DAW and the Setlist lanes share one implementation.
  */
+
+/** Closer than this, a cue counts as sitting on the marker. */
+const SAME_SPOT_SECONDS = 0.01;
 
 export function defaultAutomationTarget(
   currentSong: SongView,
@@ -292,6 +296,68 @@ export function createAutomationMenus(getDeps: () => TimelineMenuDeps) {
     });
   }
 
+  /** A section marker's "vamp by itself" switch: puts a vamp cue on the
+   * marker, or takes it away. */
+  function autoVampActions(section: SectionMarkerSummary): ContextMenuAction[] {
+    const d = getDeps();
+    const { t } = d;
+    if (markerCategory(section) !== "section") return [];
+    // Two cues on the same spot would not both fire, so the vamp joins the
+    // actions of the one already there.
+    const onMarker = (d.songRef.current?.automationCues ?? []).filter(
+      (cue) => Math.abs(cue.atSeconds - section.startSeconds) < SAME_SPOT_SECONDS,
+    );
+    const vampCue = onMarker.find((cue) => cue.actions.some((a) => a.type === "startVamp"));
+    const host = vampCue ?? onMarker[0];
+    const save = (change: () => ReturnType<typeof upsertAutomationCue>, status: string) =>
+      d.runAction(async () => {
+        d.applyPlaybackSnapshot(await change());
+        await d.refreshSongView({ sync: true });
+        d.setStatus(t(status, { name: section.name }));
+      });
+    if (vampCue) {
+      return [
+        {
+          label: t("transport.automation.autoVampRemove"),
+          onSelect: () => {
+            const rest = vampCue.actions.filter((a) => a.type !== "startVamp");
+            return save(
+              () =>
+                rest.length > 0
+                  ? upsertAutomationCue({ ...vampCue, actions: rest })
+                  : deleteAutomationCue(vampCue.id),
+              "transport.automation.statusAutoVampRemoved",
+            );
+          },
+        },
+      ];
+    }
+    return [
+      {
+        label: t("transport.automation.autoVampAdd"),
+        // A cue that jumps away from the marker cannot loop it.
+        disabled: host?.actions.some((a) => a.type === "jump") ?? false,
+        onSelect: () =>
+          save(
+            () =>
+              upsertAutomationCue(
+                host
+                  ? { ...host, enabled: true, lead: null, actions: [{ type: "startVamp" }, ...host.actions] }
+                  : {
+                      id: createAutomationCueId(),
+                      name: t("transport.automation.autoVampCueName", { name: section.name }),
+                      atSeconds: section.startSeconds,
+                      enabled: true,
+                      maxRuns: null,
+                      actions: [{ type: "startVamp" }],
+                    },
+              ),
+            "transport.automation.statusAutoVampAdded",
+          ),
+      },
+    ];
+  }
+
   /** The mix scenes manager (MixSceneModal). */
   function openMixScenes() {
     getDeps().setIsMixSceneModalOpen(true);
@@ -306,5 +372,6 @@ export function createAutomationMenus(getDeps: () => TimelineMenuDeps) {
     moveAutomationCue,
     setAutomationTrackOn,
     openMixScenes,
+    autoVampActions,
   };
 }

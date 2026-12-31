@@ -71,6 +71,7 @@ import {
 } from "./songAnalysisReview";
 import { useSongAnalysisStore } from "./songAnalysisStore";
 import { recordProductEvent } from "../../telemetry/telemetry";
+import { recordFlowFailure } from "../../telemetry/operationTelemetry";
 
 type Phase =
   | { kind: "setup"; notice: string | null }
@@ -179,6 +180,7 @@ export function SongAnalysisDialog({
       setSpeechModel(await downloadSpeechModel());
       setModelDownload({ kind: "idle" });
     } catch (error) {
+      void recordFlowFailure("song_analysis", error);
       setModelDownload({
         kind: "failed",
         message: error instanceof Error ? error.message : String(error),
@@ -276,6 +278,7 @@ export function SongAnalysisDialog({
       setReview(initialReview(song, regionId, setup, result));
       setPhase({ kind: "review", result });
     } catch (error) {
+      void recordFlowFailure("song_analysis", error);
       const raw = error instanceof Error ? error.message : String(error);
       setPhase({
         kind: "error",
@@ -318,6 +321,7 @@ export function SongAnalysisDialog({
       }
       setPhase({ kind: "applied" });
     } catch (error) {
+      void recordFlowFailure("song_analysis", error);
       const raw = error instanceof Error ? error.message : String(error);
       setPhase({
         kind: "error",

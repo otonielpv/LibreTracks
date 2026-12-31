@@ -171,8 +171,9 @@ import {
   getElementScaleX,
   getElementScaleY,
   getFollowPlayheadCameraX,
-  getMaxCameraX,
+  getTimelineLimitSeconds,
   getTimelineWorkspaceEndSeconds,
+  growTimelineWorkspaceEndSeconds,
   zoomCameraAtViewportX,
 } from "./timeline/timelineMath";
 import { useTransportStore, type OptimisticMixState } from "./store";
@@ -433,6 +434,7 @@ import {
   parseBpmDraft,
   parseTimeSignatureDraft,
 } from "./tempo/tempoFieldInput";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 // Zustand actions are stable: read once so handlers need no extra deps.
 const {
@@ -1381,6 +1383,9 @@ export function TransportPanelContent() {
   const transportReadoutBarRef = useRef<HTMLElement | null>(null);
   const songDurationSecondsRef = useRef(0);
   const timelineDurationSecondsRef = useRef(0);
+  // How far the workspace has grown because the user scrolled there; it only
+  // grows until another session is opened.
+  const [grownWorkspaceEndSeconds, setGrownWorkspaceEndSeconds] = useState(0);
   const transportAnchorMetaRef = useRef<TransportAnchorMeta | null>(null);
   const viewportFitStateRef = useRef<{
     projectIdentity: string | null;
@@ -1565,6 +1570,8 @@ export function TransportPanelContent() {
         }
         await work();
       } catch (error) {
+        // Whatever no command reported: the UI's own logic went wrong.
+        void recordFlowFailure("ui", error);
         setStatus(formatErrorStatus(error));
       } finally {
         if (options?.busy) {
@@ -4400,6 +4407,22 @@ export function TransportPanelContent() {
       followCameraTargetRef.current = null;
     }
     cameraXRef.current = clampedCameraX;
+    const baseWorkspaceEnd = getTimelineWorkspaceEndSeconds(
+      durationSeconds,
+      contentEndSeconds,
+    );
+    const grownWorkspaceEnd = growTimelineWorkspaceEndSeconds(
+      baseWorkspaceEnd,
+      (clampedCameraX + viewportWidth) / effectivePixelsPerSecond,
+      getTimelineLimitSeconds(durationSeconds, contentEndSeconds),
+    );
+    if (
+      grownWorkspaceEnd > baseWorkspaceEnd &&
+      grownWorkspaceEnd > timelineDurationSecondsRef.current
+    ) {
+      timelineDurationSecondsRef.current = grownWorkspaceEnd;
+      setGrownWorkspaceEndSeconds(grownWorkspaceEnd);
+    }
     if (options?.commitToStore === false) {
       if (options.debounceStoreCommit === false) {
         if (scrollDebounceTimerRef.current !== null) {
@@ -4681,7 +4704,14 @@ export function TransportPanelContent() {
     timelineContentEndSeconds,
     viewMode,
   ]);
-  const workspaceDurationSeconds = getTimelineWorkspaceEndSeconds(
+  const workspaceDurationSeconds = Math.max(
+    grownWorkspaceEndSeconds,
+    getTimelineWorkspaceEndSeconds(
+      song?.durationSeconds ?? 0,
+      timelineContentEndSeconds,
+    ),
+  );
+  const timelineLimitSeconds = getTimelineLimitSeconds(
     song?.durationSeconds ?? 0,
     timelineContentEndSeconds,
   );
@@ -4697,11 +4727,11 @@ export function TransportPanelContent() {
   const pixelsPerSecond = zoomLevel * BASE_PIXELS_PER_SECOND;
   const liveZoomLevelRef = useRef(zoomLevel);
   const livePixelsPerSecondRef = useRef(pixelsPerSecond);
-  const maxTimelineCameraX = getMaxCameraX(
-    song?.durationSeconds ?? 0,
-    pixelsPerSecond,
-    laneViewportWidth,
-    timelineContentEndSeconds,
+  // The scrollbar covers the workspace shown so far, not the scroll limit: its
+  // thumb would be useless over a whole day of timeline.
+  const maxTimelineCameraX = Math.max(
+    0,
+    workspaceDurationSeconds * pixelsPerSecond - laneViewportWidth,
   );
   const pendingMarkerJump = pendingMarkerJumpSignature
     ? (snapshotRef.current?.pendingMarkerJump ?? null)
@@ -5297,6 +5327,9 @@ export function TransportPanelContent() {
       (viewportFitStateRef.current.projectIdentity !== projectIdentity ||
         (!hadClips && hasClips));
 
+    if (viewportFitStateRef.current.projectIdentity !== projectIdentity) {
+      setGrownWorkspaceEndSeconds(0);
+    }
     viewportFitStateRef.current = {
       projectIdentity,
       hadClips: hasClips,
@@ -6423,7 +6456,7 @@ export function TransportPanelContent() {
     runAction, setStatus,
     onSelectedRegionTransposeChange: pendingPitchGate.onTransposeChange,
     onSelectedRegionTempoChange: pendingPitchGate.onTempoChange,
-    workspaceEndSeconds: workspaceDurationSeconds,
+    workspaceEndSeconds: timelineLimitSeconds,
     onRenameSong: handleCompactRenameSong,
     onSetSongBpm: handleCompactSetSongBpm,
     onDeleteSong: handleCompactDeleteSong,
@@ -7022,7 +7055,7 @@ export function TransportPanelContent() {
                   <MobileDawOverlays
                     song={song}
                     selectedRegionId={selectedRegionId}
-                    workspaceEndSeconds={workspaceDurationSeconds}
+                    workspaceEndSeconds={timelineLimitSeconds}
                     menus={mobileSelectionMenus}
                     creation={mobileSelectionCreation}
                     onCommitMarkerPosition={handleMarkerMoveCommit}

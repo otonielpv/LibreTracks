@@ -362,18 +362,11 @@ export function drawGridLines(
   }
   const beatPath = grid.showBeatGridLines ? new Path2D() : null;
   const barPath = new Path2D();
-  // Una rejilla construida a mano (o de antes del menú «Rejilla») puede no
-  // traer divisiones finas.
-  const subdivisions = grid.subdivisions ?? [];
+  const subdivisions =
+    grid.subdivisionsBetween?.(visibleStartSeconds, visibleEndSeconds, pixelsPerSecond) ?? [];
   const subdivisionPath = subdivisions.length > 0 ? new Path2D() : null;
   if (subdivisionPath) {
-    for (
-      let index = firstIndexAtOrAfter(subdivisions, visibleStartSeconds);
-      index < subdivisions.length;
-      index += 1
-    ) {
-      const seconds = subdivisions[index];
-      if (seconds > visibleEndSeconds) break;
+    for (const seconds of subdivisions) {
       const x = Math.round(secondsToScreenX(seconds, cameraX, pixelsPerSecond)) + 0.5;
       if (x < 0 || x > width) continue;
       subdivisionPath.moveTo(x, 0);

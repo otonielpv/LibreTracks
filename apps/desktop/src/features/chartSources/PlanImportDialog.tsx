@@ -10,6 +10,7 @@ import { chartSourceHandlers, type PlanEntry, type PlanSong } from "./chartSourc
 import { ReviewView, SheetChangesList } from "./ReviewView";
 import { pcoErrorMessage, toPcoError } from "./pcoErrors";
 import "./chartSources.css";
+import { recordFlowFailure } from "../telemetry/operationTelemetry";
 
 type Props = {
   song: SongView;
@@ -60,6 +61,7 @@ export function PlanImportDialog({ song, save, onClose }: Props) {
     try {
       await work();
     } catch (cause) {
+      void recordFlowFailure("planning_center", cause);
       setError(pcoErrorMessage(t, toPcoError(cause)));
     } finally {
       setBusy(false);
