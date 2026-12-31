@@ -30,6 +30,10 @@ use tower_http::{
     services::{ServeDir, ServeFile},
 };
 
+pub mod layouts;
+
+use layouts::LibraryLayout;
+
 const DEFAULT_BIND_IP: IpAddr = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
 const METER_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 
@@ -166,6 +170,13 @@ pub enum RemoteCommand {
     UpdatePadSettings {
         settings: Value,
     },
+    /// Save a layout in LibreTracks' library, new or replacing the one with
+    /// that id. The new library reaches every browser as a `layouts` event.
+    SaveLayout {
+        id: String,
+        name: String,
+        layout: Value,
+    },
     /// Ask Desktop to publish the ambient-pad catalog to connected remotes.
     RequestPadsCatalog,
     /// Video live control (paso 13): `black`, `fadeBlack`, `idle`, `output`.
@@ -185,6 +196,8 @@ enum ServerEvent {
     /// Redundancy (step 17): where the backup's remote is, and whether it
     /// took over.
     Redundancy(Value),
+    /// The layout library (see [`layouts`]).
+    Layouts(Value),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -194,6 +207,8 @@ struct RemoteStateCache {
     latest_settings: Option<Value>,
     latest_pads_catalog: Option<Value>,
     latest_redundancy: Option<Value>,
+    /// The layout library, also served at `/api/layouts`.
+    layouts: Option<Value>,
     /// Downloaded languages, served at `/api/languages`.
     languages: Option<Value>,
 }
@@ -349,6 +364,16 @@ impl RemoteServerHandle {
         }
     }
 
+    /// The layout library: to the browsers connected now, and to those that
+    /// open later.
+    pub fn publish_layouts(&self, layouts: &[LibraryLayout]) {
+        let value = json!({ "layouts": layouts });
+        if let Ok(mut cache) = self.cache.write() {
+            cache.layouts = Some(value.clone());
+        }
+        let _ = self.events_tx.send(ServerEvent::Layouts(value));
+    }
+
     /// Redundancy (step 17): `{ backupRemoteUrl, handover }`. Cached, so a
     /// browser that connects later learns where the backup is too.
     pub fn publish_redundancy<T: Serialize>(&self, info: &T) {
@@ -417,6 +442,13 @@ fn build_router(state: AppState, static_dir: Option<PathBuf>) -> Router {
                 Json(languages.unwrap_or_else(|| json!({ "languages": [], "voices": [] })))
             }),
         )
+        .route(
+            "/api/layouts",
+            get(|State(state): State<AppState>| async move {
+                let layouts = state.cache.read().ok().and_then(|cache| cache.layouts.clone());
+                Json(layouts.unwrap_or_else(|| json!({ "layouts": [] })))
+            }),
+        )
         .route("/ws", get(handle_ws_upgrade))
         .with_state(state)
         .layer(CorsLayer::permissive());
@@ -455,7 +487,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     let (mut sender, mut receiver) = socket.split();
     let mut events_rx = state.events_tx.subscribe();
 
-    let (latest_snapshot, latest_song_view, latest_settings, latest_pads_catalog, latest_redundancy) =
+    let (latest_snapshot, latest_song_view, latest_settings, latest_pads_catalog, latest_redundancy, latest_layouts) =
         if let Ok(cache) = state.cache.read() {
             (
                 cache.latest_snapshot.clone(),
@@ -463,9 +495,10 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                 cache.latest_settings.clone(),
                 cache.latest_pads_catalog.clone(),
                 cache.latest_redundancy.clone(),
+                cache.layouts.clone(),
             )
         } else {
-            (None, None, None, None, None)
+            (None, None, None, None, None, None)
         };
 
     if let Some(redundancy) = latest_redundancy {
@@ -474,6 +507,18 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                 serde_json::to_string(&OutboundEnvelope {
                     event: "redundancy",
                     payload: redundancy,
+                })
+                .unwrap_or_default(),
+            ))
+            .await;
+    }
+
+    if let Some(layouts) = latest_layouts {
+        let _ = sender
+            .send(Message::Text(
+                serde_json::to_string(&OutboundEnvelope {
+                    event: "layouts",
+                    payload: layouts,
                 })
                 .unwrap_or_default(),
             ))
@@ -566,6 +611,17 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                         .send(Message::Text(
                             serde_json::to_string(&OutboundEnvelope {
                                 event: "redundancy",
+                                payload,
+                            })
+                            .unwrap_or_default(),
+                        ))
+                        .await;
+                }
+                Ok(ServerEvent::Layouts(payload)) => {
+                    let _ = sender
+                        .send(Message::Text(
+                            serde_json::to_string(&OutboundEnvelope {
+                                event: "layouts",
                                 payload,
                             })
                             .unwrap_or_default(),
@@ -700,6 +756,38 @@ mod tests {
         .expect("redundancy event");
         assert_eq!(message["payload"]["backupRemoteUrl"], "http://10.0.0.2:3030");
         assert_eq!(message["payload"]["handover"], false);
+    }
+
+    #[tokio::test]
+    async fn the_layout_library_reaches_late_and_connected_clients() {
+        use futures_util::StreamExt;
+        let entry = |id: &str| LibraryLayout {
+            id: id.into(),
+            name: "Voz".into(),
+            updated_at: 1,
+            layout: json!({ "tabs": [{}] }),
+        };
+        let runtime = spawn_remote_server(0, None).await.expect("server");
+        runtime.handle.publish_layouts(&[entry("singer")]);
+        let url = format!("ws://127.0.0.1:{}/ws", runtime.handle.info().port);
+        let (mut socket, _) = tokio_tungstenite::connect_async(url).await.expect("connect");
+        let mut next = async || {
+            let message = tokio::time::timeout(Duration::from_secs(5), socket.next()).await;
+            let message = message.expect("in time").expect("open").expect("message");
+            serde_json::from_str::<Value>(message.to_text().unwrap()).unwrap()
+        };
+        let first = next().await;
+        assert_eq!(first["event"], "layouts");
+        assert_eq!(first["payload"]["layouts"][0]["id"], "singer");
+        assert_eq!(first["payload"]["layouts"][0]["updatedAt"], 1);
+        runtime.handle.publish_layouts(&[entry("singer"), entry("drums")]);
+        assert_eq!(next().await["payload"]["layouts"][1]["id"], "drums");
+    }
+
+    #[test]
+    fn parses_a_layout_save() {
+        let command = parse(r#"{"cmd":"saveLayout","id":"a1","name":"Voz","layout":{"tabs":[]}}"#);
+        assert!(matches!(command, RemoteCommand::SaveLayout { id, name, .. } if id == "a1" && name == "Voz"));
     }
 
     // The RemoteCommand enum is the wire contract between the web remote and
