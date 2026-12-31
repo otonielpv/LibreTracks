@@ -1,4 +1,5 @@
 #include <lt_engine/render/pad_renderer.h>
+#include <lt_engine/core/fs_path.h>
 #include <lt_engine/devices/device_channel_layout.h>
 
 #include <lt_engine/sources/audio_decoder.h>
@@ -64,7 +65,7 @@ const char* key_stem(int key) noexcept {
 }
 
 bool file_exists(const std::string& path) noexcept {
-    if (FILE* f = std::fopen(path.c_str(), "rb")) {
+    if (FILE* f = open_file(path, "rb")) {
         std::fclose(f);
         return true;
     }
@@ -155,9 +156,8 @@ std::string pad_clip_source_signature(const std::string& pads_dir,
                                       int key) {
     const std::string path = resolve_pad_key_path(pads_dir, pad_id, key);
     if (path.empty()) return {};
-    // Same narrow-string path as the fopen above, so both see the same file.
     std::error_code ec;
-    const std::filesystem::path fs_path(path);
+    const std::filesystem::path fs_path(native_path(path));
     const auto size = std::filesystem::file_size(fs_path, ec);
     if (ec) return {};
     const auto mtime = std::filesystem::last_write_time(fs_path, ec);

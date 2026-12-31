@@ -256,13 +256,13 @@ std::string parent_path_compat(const std::string& path) {
 
 std::string temp_directory_compat() {
 #if defined(_WIN32)
-    const char* candidates[] = {std::getenv("TEMP"), std::getenv("TMP")};
+    const char* names[] = {"TEMP", "TMP"};
 #else
-    const char* candidates[] = {std::getenv("TMPDIR"), std::getenv("TEMP"), std::getenv("TMP")};
+    const char* names[] = {"TMPDIR", "TEMP", "TMP"};
 #endif
-    for (const char* candidate : candidates) {
-        if (candidate && candidate[0] != '\0') {
-            std::string dir(candidate);
+    for (const char* name : names) {
+        // read_env, not getenv: on Windows that one answers in the ANSI codepage.
+        if (std::string dir = read_env(name); !dir.empty()) {
             while (dir.size() > 1 && is_path_separator(dir.back()))
                 dir.pop_back();
             return dir;
@@ -658,7 +658,7 @@ bool query_device_rotational(unsigned major_id, unsigned minor_id) {
                              std::to_string(minor_id);
     // A partition has no queue/ of its own; its parent disk does.
     for (const char* suffix : {"/queue/rotational", "/../queue/rotational"}) {
-        std::ifstream in(base + suffix);
+        std::ifstream in(native_path(base + suffix));
         int value = 0;
         if (in >> value)
             return value == 1;
@@ -1155,7 +1155,7 @@ Result<void> SourceManager::store_decoded_source(const Id& source_id,
         if (written != static_cast<sf_count_t>(duration_frames))
             return Result<void>::err("Could not write complete PCM cache: " + cache_file);
 #else
-        std::ofstream out(cache_file, std::ios::binary | std::ios::trunc);
+        std::ofstream out(native_path(cache_file), std::ios::binary | std::ios::trunc);
         if (!out)
             return Result<void>::err("Could not create PCM cache: " + cache_file);
         if (!samples.empty()) {
@@ -1933,7 +1933,7 @@ SourcePeakOverview SourceManager::source_peaks(const Id& source_id,
         if (frames_read <= 0)
             break;
 #else
-    std::ifstream in(entry.cache_file_path, std::ios::binary);
+    std::ifstream in(native_path(entry.cache_file_path), std::ios::binary);
     if (!in)
         return overview;
     while (cursor < entry.duration_frames) {
@@ -2101,7 +2101,7 @@ SourcePeakWindow SourceManager::source_peaks_window(const Id& source_id,
             return window;
         }
 #else
-        std::ifstream in(entry.cache_file_path, std::ios::binary);
+        std::ifstream in(native_path(entry.cache_file_path), std::ios::binary);
         if (!in) {
             window.min_peaks.clear();
             window.max_peaks.clear();
@@ -2345,7 +2345,7 @@ bool SourceManager::FillReader::open_for(const Id& id,
     handle = sf;
     pcm16 = (info.format & SF_FORMAT_SUBMASK) == SF_FORMAT_PCM_16;
 #else
-    auto in = std::make_unique<std::ifstream>(file_path, std::ios::binary);
+    auto in = std::make_unique<std::ifstream>(native_path(file_path), std::ios::binary);
     if (!in || !*in)
         return finish_open(false, std::strerror(errno));
     handle = in.release();

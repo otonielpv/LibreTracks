@@ -76,6 +76,7 @@ add_executable(lt_engine_tests
     test_spectrum_analyzer.cpp
     test_warp_map.cpp
     test_custom_cues.cpp
+    test_fs_path.cpp
     test_pitch_changes.cpp
 )
 
@@ -97,6 +98,7 @@ target_include_directories(lt_engine_tests PRIVATE
 target_compile_definitions(lt_engine_tests PRIVATE
     LT_ENGINE_RT_GUARD=1
     LT_ENGINE_TEST_HOOKS=1
+    LT_ENGINE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
     LT_VOICES_DIR="${CMAKE_SOURCE_DIR}/../../apps/desktop/src-tauri/resources/voices"
     # Tabla dorada de la respuesta del EQ por pista: la escribe/comprueba
     # test_track_eq.cpp y la lee el test de la curva en la UI (plan track-eq, D11).

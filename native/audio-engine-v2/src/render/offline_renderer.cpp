@@ -985,14 +985,6 @@ inline Frame no_changes(Frame) noexcept {
 
 // ── WAV writing ────────────────────────────────────────────────────────────
 
-std::FILE* open_for_write(const std::string& path) {
-#if defined(_WIN32)
-    return _wfopen(to_wide(path).c_str(), L"wb");
-#else
-    return std::fopen(path.c_str(), "wb");
-#endif
-}
-
 void remove_file(const std::string& path) {
 #if defined(_WIN32)
     _wremove(to_wide(path).c_str());
@@ -1062,7 +1054,7 @@ Result<void> write_wav(const std::string& path, const std::vector<float>& l,
     put_tag(header, "data");
     put_u32(header, static_cast<std::uint32_t>(data_bytes));
 
-    std::FILE* file = open_for_write(path);
+    std::FILE* file = open_file(path, "wb");
     if (!file)
         return Result<void>::err("cannot create " + path);
     bool ok = std::fwrite(header.data(), 1, header.size(), file) == header.size();
