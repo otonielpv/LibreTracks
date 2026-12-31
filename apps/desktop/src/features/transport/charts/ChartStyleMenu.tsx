@@ -19,7 +19,7 @@ import {
   type ChartFont,
   type ChartStyle,
   type ChordColor,
-} from "./chartStyle";
+} from "@libretracks/shared/charts/chartStyle";
 import { listSystemFonts } from "../desktopApi";
 
 /** Installed families, asked for once per run (the scan is cached in Rust). */

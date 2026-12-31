@@ -56,7 +56,7 @@ import { useLyricsFollow } from "./useLyricsFollow";
 import { LyricsFollowMenu, useGeneralFollowStore } from "./LyricsFollowMenu";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { ChartStyleMenu, useChartStyleStore } from "./ChartStyleMenu";
-import { chartStyleVars } from "./chartStyle";
+import { chartStyleVars } from "@libretracks/shared/charts/chartStyle";
 import { DismissibleError } from "../../../shared/DismissibleError";
 import "./LiveChartPanel.css";
 import { barSecondsAtFor } from "../setlist/songMapModel";

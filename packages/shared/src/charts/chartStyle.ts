@@ -39,7 +39,7 @@ export function chartFontFamily(font: ChartFont): string {
 }
 
 /** `default` = the theme's orange, `accent` = the theme's accent, or a hex. */
-export type ChordColor ="default" | "accent" | `#${string}`;
+export type ChordColor = "default" | "accent" | `#${string}`;
 
 export const CHORD_COLOR_SWATCHES: readonly `#${string}`[] = [
   "#ff5c5c",
@@ -108,7 +108,7 @@ export function isDefaultChartStyle(style: ChartStyle): boolean {
   );
 }
 
-/** The CSS custom properties LiveChartPanel.css reads. The default style sets
+/** The CSS custom properties the lyrics read (desktop and remote). The default style sets
  * none, so the stylesheet's own values (themed) apply. */
 export function chartStyleVars(style: ChartStyle): CSSProperties {
   const vars: Record<string, string> = {};
