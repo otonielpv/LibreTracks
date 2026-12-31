@@ -280,6 +280,14 @@ pub enum AutomationAction {
         )]
         count_style: Option<crate::VoiceGuideCountStyle>,
     },
+    /// Start the vamp by itself: the section the cue sits in, or `bars` bars
+    /// from the cue's bar. It only ever turns the vamp ON (the playhead crosses
+    /// the cue again on every pass); leaving it is up to the person playing.
+    StartVamp {
+        /// `None` = the whole section.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bars: Option<u32>,
+    },
     Wait {
         #[serde(rename = "durationSeconds")]
         duration_seconds: f64,
@@ -315,6 +323,19 @@ impl AutomationAction {
 }
 
 impl AutomationCue {
+    /// Whether one of the actions starts the vamp.
+    pub fn starts_vamp(&self) -> bool {
+        self.actions
+            .iter()
+            .any(|action| matches!(action, AutomationAction::StartVamp { .. }))
+    }
+
+    /// The lead the cue really runs with. A cue that starts the vamp has none:
+    /// ahead of its section it would loop the previous one.
+    pub fn effective_lead(&self) -> Option<&crate::lead_time::LeadTime> {
+        self.lead.as_ref().filter(|_| !self.starts_vamp())
+    }
+
     /// The job's terminal jump action, if any. By invariant (validated) a jump
     /// is the last action and there is at most one.
     pub fn jump_action(&self) -> Option<&AutomationAction> {

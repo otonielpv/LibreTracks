@@ -321,6 +321,8 @@ This lets you react in real time if the band extends a chorus, skips a bridge, o
 
 Use `Vamp` to keep playback in a musical loop when the band or stage action needs more time. `Vamp Mode` can repeat the current `Section` (sections are delimited by markers) or a fixed number of `Bars`. Press `Vamp` again to leave the loop.
 
+To make a section vamp by itself, right-click its marker and choose `Vamp this section automatically` (or add the `Vamp` action to an automation cue). The loop starts when the song gets there; press `Vamp` when it is time to move on.
+
 Leaving Vamp does not change transposition or warp settings. With warp enabled, keep `T` enabled on instruments that should follow the song's key changes and disabled on click/guide tracks that should keep their original pitch. Disabling `T` does not disable warp: those tracks still follow the shared tempo.
 
 ![Vamp settings](../screenshots/Vamp-Config.png)

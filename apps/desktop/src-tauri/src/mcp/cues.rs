@@ -220,6 +220,11 @@ fn action(song: &Song, region: &SongRegion, raw: &Value, index: usize) -> Result
                 },
             }
         }
+        Some("vamp") => PortableAction::Plain {
+            action: AutomationAction::StartVamp {
+                bars: in_range(raw, "bars", 1.0, 64.0)?.map(|bars| bars.round() as u32),
+            },
+        },
         Some("eqEnabled") => PortableAction::SetTrackEqEnabled {
             track: track_ref(song, region, raw)?,
             enabled: flag("enabled").unwrap_or(true),
@@ -231,7 +236,7 @@ fn action(song: &Song, region: &SongRegion, raw: &Value, index: usize) -> Result
         },
         _ => {
             return fail(format!(
-                "actions[{index}].type must be jump, mute, solo, mix, songVolume, eqEnabled or scene"
+                "actions[{index}].type must be jump, mute, solo, mix, songVolume, eqEnabled, scene or vamp"
             ))
         }
     })

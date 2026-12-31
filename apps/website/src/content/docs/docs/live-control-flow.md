@@ -36,6 +36,14 @@ more time is needed. Choose what repeats:
 
 Press **Vamp** again to leave; the song carries on from there.
 
+### A section that always vamps
+
+If a section always repeats (an intro, the part where the singer thanks the
+crowd), right-click its marker › **Vamp this section automatically**. When the
+song gets there the vamp starts by itself, and you only press **Vamp** when it's
+time to move on. It creates an [automation](/docs/automation/) on the marker, so
+you can edit it like any other; the same menu removes it.
+
 ## Moving to another song
 
 The **Previous** and **Next** buttons, <kbd>Shift</kbd>+number, Live View or the

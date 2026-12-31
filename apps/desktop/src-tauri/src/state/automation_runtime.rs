@@ -509,6 +509,7 @@ impl DesktopSession {
         self.active_mix_ramps.clear();
         self.pending_automation_jump = None;
         self.active_automation_job = None;
+        self.settle_vamp_after_landing(landing_seconds, audio)?;
         self.arm_automation_from_landing(audio, landing_seconds, None)
     }
 
@@ -524,6 +525,7 @@ impl DesktopSession {
         landing_seconds: f64,
         skip_cue_id: Option<&str>,
     ) -> Result<(), DesktopError> {
+        self.released_vamp = None;
         self.land_automation_leads(landing_seconds);
         self.arm_next_automation_cue(audio, Some((landing_seconds, skip_cue_id)))
     }
@@ -607,7 +609,7 @@ impl DesktopSession {
                     // (`advance_automation_lead_cues`); the slot only keeps the
                     // jump of the ones that have one, and only when that jump
                     // is not going to be stripped anyway.
-                    && !(has_lead(cue.lead.as_ref())
+                    && !(has_lead(cue.effective_lead())
                         && (cue.jump_action().is_none() || horizon_seconds.is_some()))
             })
             .min_by(|left, right| {
@@ -624,7 +626,7 @@ impl DesktopSession {
 
         // A cue with a lead keeps only its jump here: its actions go out from
         // the lead walk, `lead` ahead of the section.
-        let timed_actions = if has_lead(cue.lead.as_ref()) {
+        let timed_actions = if has_lead(cue.effective_lead()) {
             Vec::new()
         } else {
             cue.timed_pre_jump_actions()
@@ -960,6 +962,10 @@ impl DesktopSession {
                     }
                 })?;
             }
+            AutomationAction::StartVamp { bars } => {
+                let at = anchor_seconds.unwrap_or_else(|| self.engine.position_seconds());
+                self.start_vamp_from_automation(*bars, at, audio)?;
+            }
             // Jump and Wait are handled by the scheduler/executor, not here.
             AutomationAction::Jump { .. } | AutomationAction::Wait { .. } => {}
         }
@@ -1032,13 +1038,14 @@ impl DesktopSession {
         let position_seconds = self.engine.position_seconds();
 
         // Collect the actions that became due, then apply them (split borrow).
-        let mut due: Vec<(String, AutomationAction)> = Vec::new();
+        let mut due: Vec<(String, f64, AutomationAction)> = Vec::new();
         if let Some(pending) = self.pending_automation_jump.as_mut() {
             while pending.fired_count < pending.timed_actions.len()
                 && pending.timed_actions[pending.fired_count].0 <= position_seconds + 0.001
             {
                 due.push((
                     pending.cue_id.clone(),
+                    pending.timed_actions[pending.fired_count].0,
                     pending.timed_actions[pending.fired_count].1.clone(),
                 ));
                 pending.fired_count += 1;
@@ -1052,6 +1059,7 @@ impl DesktopSession {
             {
                 due.push((
                     job.cue_id.clone(),
+                    job.timed_actions[job.fired_count].0,
                     job.timed_actions[job.fired_count].1.clone(),
                 ));
                 job.fired_count += 1;
@@ -1062,7 +1070,16 @@ impl DesktopSession {
             }
         }
 
-        for (cue_id, action) in due {
+        for (cue_id, at_seconds, action) in due {
+            if let AutomationAction::StartVamp { bars } = &action {
+                // Its own time, not the tick's (up to a poll late) nor the
+                // cue's (a wait may go before it). The run counts only when a
+                // vamp starts, not on every pass of the loop.
+                if self.start_vamp_from_automation(*bars, at_seconds, audio)? {
+                    self.record_automation_cue_run(&cue_id);
+                }
+                continue;
+            }
             let anchor = self.automation_cue_anchor(&cue_id);
             self.apply_automation_action_at(&action, anchor, audio)?;
         }
@@ -1072,7 +1089,14 @@ impl DesktopSession {
         if pure_job_done {
             self.active_automation_job = None;
             if let Some(cue_id) = pure_job_cue_id {
-                self.record_automation_cue_run(&cue_id);
+                let starts_vamp = self
+                    .automation
+                    .cues
+                    .iter()
+                    .any(|cue| cue.id == cue_id && cue.starts_vamp());
+                if !starts_vamp {
+                    self.record_automation_cue_run(&cue_id);
+                }
             }
             self.schedule_next_automation_jump(audio)?;
         }

@@ -3,6 +3,7 @@ import type { AutomationCueSummary } from "@libretracks/shared/models";
 
 const api = vi.hoisted(() => ({
   upsertAutomationCue: vi.fn(async () => ({ projectRevision: 2 })),
+  deleteAutomationCue: vi.fn(async () => ({ projectRevision: 4 })),
   setAutomationTrackEnabled: vi.fn(async () => ({ projectRevision: 3 })),
 }));
 vi.mock("../desktopApi", async (importOriginal) => ({
@@ -38,6 +39,7 @@ function deps() {
 
 beforeEach(() => {
   api.upsertAutomationCue.mockClear();
+  api.deleteAutomationCue.mockClear();
   api.setAutomationTrackEnabled.mockClear();
 });
 
@@ -68,5 +70,43 @@ describe("automation menus", () => {
     expect(d.setStatus).toHaveBeenCalledWith("transport.automation.statusTrackDisabled");
     menus.openMixScenes();
     expect(d.setIsMixSceneModalOpen).toHaveBeenCalledWith(true);
+  });
+
+  describe("automatic vamp on a marker", () => {
+    const section = { id: "m1", name: "Coro", startSeconds: 20, kind: "chorus" } as never;
+    const actionsFor = (cues: AutomationCueSummary[], marker = section) => {
+      const d = { ...deps(), songRef: { current: { automationCues: cues } } };
+      return createAutomationMenus(() => d as unknown as TimelineMenuDeps).autoVampActions(marker);
+    };
+    const at20 = (actions: unknown[]) =>
+      ({ ...cue, atSeconds: 20, enabled: true, actions }) as AutomationCueSummary;
+
+    it("creates a cue on the marker, and removes it", async () => {
+      await actionsFor([cue])[0].onSelect?.();
+      expect(api.upsertAutomationCue).toHaveBeenCalledWith(
+        expect.objectContaining({ atSeconds: 20, enabled: true, actions: [{ type: "startVamp" }] }),
+      );
+      const [remove] = actionsFor([at20([{ type: "startVamp" }])]);
+      expect(remove.label).toBe("transport.automation.autoVampRemove");
+      await remove.onSelect?.();
+      expect(api.deleteAutomationCue).toHaveBeenCalledWith("c1");
+    });
+
+    it("joins the cue already there and leaves its other actions", async () => {
+      const wait = { type: "wait", durationSeconds: 1 };
+      await actionsFor([at20([wait])])[0].onSelect?.();
+      expect(api.upsertAutomationCue).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: "c1", actions: [{ type: "startVamp" }, wait] }),
+      );
+      await actionsFor([at20([wait, { type: "startVamp" }])])[0].onSelect?.();
+      expect(api.upsertAutomationCue).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: "c1", actions: [wait] }),
+      );
+      expect(api.deleteAutomationCue).not.toHaveBeenCalled();
+    });
+
+    it("is off when a cue jumps from the marker", () => {
+      expect(actionsFor([at20([{ type: "jump" }])])[0].disabled).toBe(true);
+    });
   });
 });

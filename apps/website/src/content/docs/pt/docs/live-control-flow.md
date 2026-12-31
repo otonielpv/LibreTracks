@@ -36,6 +36,14 @@ fala ou é preciso mais tempo. Escolha o que se repete:
 
 Aperte **Vamp** de novo para sair; a música segue dali.
 
+### Uma seção que sempre se repete
+
+Se uma seção sempre se repete (uma intro, a hora em que o cantor agradece),
+clique com o botão direito no marcador › **Vamp automático nesta seção**.
+Quando a música chega ali o Vamp começa sozinho, e você só aperta **Vamp**
+quando for a hora de seguir. Isso cria uma [automação](/pt/docs/automation/) no
+marcador, que você edita como qualquer outra; o mesmo menu a remove.
+
 ## Passar para outra música
 
 Os botões **Previous** e **Next**, <kbd>Shift</kbd>+número, a Live View ou o

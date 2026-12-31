@@ -119,7 +119,7 @@ impl Default for IntentBus {
 impl IntentBus {
     /// Never blocks, never fails the change: no subscriber or a full channel
     /// just drops it.
-    fn emit(&self, intent: TransportIntent) {
+    pub(super) fn emit(&self, intent: TransportIntent) {
         let _ = self.tx.send(OriginatedIntent {
             intent,
             origin: IntentOrigin::from_u8(self.origin.load(Ordering::Relaxed)),

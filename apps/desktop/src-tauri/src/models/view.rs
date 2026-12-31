@@ -338,6 +338,10 @@ pub enum AutomationActionSummary {
         #[serde(rename = "countStyle", skip_serializing_if = "Option::is_none")]
         count_style: Option<libretracks_core::VoiceGuideCountStyle>,
     },
+    StartVamp {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        bars: Option<u32>,
+    },
     Wait {
         #[serde(rename = "durationSeconds")]
         duration_seconds: f64,
@@ -1056,7 +1060,7 @@ pub(crate) fn automation_cue_to_summary(
             .map(|action| automation_action_to_summary(song, action))
             .collect(),
         lead: cue.lead,
-        lead_start_seconds: lead_start_view_seconds(song, cue.at_seconds, cue.lead.as_ref()),
+        lead_start_seconds: lead_start_view_seconds(song, cue.at_seconds, cue.effective_lead()),
     }
 }
 
@@ -1183,6 +1187,7 @@ pub(crate) fn automation_action_to_summary(
             count_in_enabled: *count_in_enabled,
             count_style: *count_style,
         },
+        AutomationAction::StartVamp { bars } => AutomationActionSummary::StartVamp { bars: *bars },
         AutomationAction::Wait { duration_seconds } => AutomationActionSummary::Wait {
             duration_seconds: *duration_seconds,
         },

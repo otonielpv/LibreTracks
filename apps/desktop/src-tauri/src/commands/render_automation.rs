@@ -129,8 +129,8 @@ pub(crate) fn plan_render_automation(inputs: &AutomationPlanInputs<'_>) -> Optio
                 }
                 *sim.runs.entry(cue.id.as_str()).or_insert(0) += 1;
                 // Landing inside a lead window starts the actions now.
-                let start = if has_lead(cue.lead.as_ref()) {
-                    grid.fire_seconds(cue.at_seconds, cue.lead.as_ref()).max(position)
+                let start = if has_lead(cue.effective_lead()) {
+                    grid.fire_seconds(cue.at_seconds, cue.effective_lead()).max(position)
                 } else {
                     cue.at_seconds
                 };
@@ -563,7 +563,10 @@ impl<'a> Simulation<'a> {
                     voices_dir: String::new(),
                 });
             }
-            AutomationAction::Jump { .. } | AutomationAction::Wait { .. } => {}
+            // The vamp has no end of its own: a render plays its section once.
+            AutomationAction::StartVamp { .. }
+            | AutomationAction::Jump { .. }
+            | AutomationAction::Wait { .. } => {}
         }
     }
 

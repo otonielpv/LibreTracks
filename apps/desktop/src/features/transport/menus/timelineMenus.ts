@@ -865,9 +865,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
   );
   const { channelModeEntry } = createChannelModeMenu(getDeps, openSubMenu);
 
-  function sectionContextMenu(
-    section: SectionMarkerSummary,
-  ): ContextMenuAction[] {
+  function sectionContextMenu(section: SectionMarkerSummary): ContextMenuAction[] {
     const d = getDeps();
     const { t } = d;
     const canEditMarker = Boolean(section);
@@ -888,6 +886,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
             });
           },
         },
+        ...autoVampActions(section),
       ]),
       ...menuSection(t("transport.menu.groups.edit"), [
         {
@@ -980,6 +979,7 @@ export function createTimelineMenus(getDeps: () => TimelineMenuDeps) {
     moveAutomationCue,
     setAutomationTrackOn,
     openMixScenes,
+    autoVampActions,
   } = createAutomationMenus(getDeps);
   const tempoLaneMenus = createTempoLaneMenus(getDeps, createTimeSignatureMarkerAt);
   const {

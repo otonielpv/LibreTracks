@@ -655,6 +655,9 @@ export type AutomationActionSummary =
   /** El volumen de la canción donde está el cue (ganancia lineal, el mismo
    * valor que su fader). No lleva id de canción a propósito. */
   | { type: "setSongVolume"; volume: number; rampSeconds?: number | null }
+  /** Starts the vamp by itself: the section the cue sits in, or that many
+   * bars. It never turns it off; leaving the loop is up to the person. */
+  | { type: "startVamp"; bars?: number | null }
   | {
       type: "applyScene";
       sceneId: string;
