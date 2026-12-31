@@ -2785,7 +2785,9 @@ button {
 
 .live-widget-name {
   width: 100%;
-  font-size: clamp(0.72rem, min(14cqi, 34cqh), 3.5rem);
+  /* As big as the tile allows, and small enough for the whole name: a
+     letter is about 0.6 of the font size wide (see `textFit`). */
+  font-size: clamp(0.72rem, min(26cqi, 45cqh, 155cqi / var(--chars, 11)), 7rem);
   font-weight: 700;
   line-height: 1.15;
   color: var(--text);
@@ -3076,6 +3078,20 @@ button {
   font-size: clamp(0.8rem, min(20cqi, 48cqh), 6rem);
   line-height: 1;
   text-align: center;
+}
+
+/* A song or session name: the whole of it, on two lines if one would be too
+   small to read. */
+.remote-shell .readout-solo.is-name .readout-card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: none;
+  overflow: hidden;
+  font-size: clamp(0.95rem, min(20cqi, 46cqh, 140cqi / var(--chars, 7)), 6rem);
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @container (max-height: 42px) {
@@ -5477,6 +5493,7 @@ button {
 /* Lyrics & chords widget: the desktop live view's lyrics panel, read-only. */
 .lyrics-widget {
   --lyrics-font-scale: 1;
+  container-type: inline-size;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -5542,6 +5559,12 @@ button {
   -webkit-overflow-scrolling: touch;
   padding: 0.3rem 0.6rem 45vh;
   font-size: calc(1rem * var(--lyrics-font-scale));
+}
+
+/* Until someone picks a size: the phone's on a narrow panel, larger as the
+   panel gets wider, since a tablet stands further away. */
+.lyrics-widget.is-auto-size .lyrics-scroller {
+  font-size: clamp(1rem, 0.47rem + 1.76cqi, 2rem);
 }
 
 .lyrics-block {

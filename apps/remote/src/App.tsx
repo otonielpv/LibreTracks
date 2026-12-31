@@ -98,6 +98,7 @@ import {
   ProgressToMarkerWidget,
   ProgressToSongWidget,
   SongTimeWidget,
+  textFit,
   useLiveMusicalContext,
 } from "./liveWidgets";
 import { LyricsWidget } from "./lyricsWidget";
@@ -4058,12 +4059,20 @@ function ReadoutsWidget() {
 }
 
 /** A single readout tile — the atomic building block for the split readouts. */
-function ReadoutTile({ label, value, title }: { label: string; value: string; title?: string }) {
+function ReadoutTile({ label, value, isName = false }: {
+  label: string;
+  value: string;
+  /** A name of any length, not digits: sized so the whole of it fits. */
+  isName?: boolean;
+}) {
   return (
-    <div className="transport-readouts transport-readouts-inline readout-solo">
+    <div
+      className={`transport-readouts transport-readouts-inline readout-solo ${isName ? "is-name" : ""}`}
+      style={isName ? textFit(value) : undefined}
+    >
       <div className="readout-card readout-card-song">
         <span>{label}</span>
-        <strong title={title ?? value}>{value}</strong>
+        <strong title={value}>{value}</strong>
       </div>
     </div>
   );
@@ -4087,14 +4096,14 @@ function ReadoutSignatureWidget() {
 }
 function ReadoutSongWidget() {
   const readout = useTransportReadout();
-  return <ReadoutTile label={STRINGS.region} value={readout.regionName} />;
+  return <ReadoutTile label={STRINGS.region} value={readout.regionName} isName />;
 }
 /** Name of the loaded project — the session folder, not the song under the
  * playhead (that is ReadoutSongWidget). Older desktops don't send it. */
 function ReadoutSessionWidget() {
   const sessionName = useRemoteSyncStore((state) => state.songView?.sessionName);
   const trimmed = sessionName?.trim();
-  return <ReadoutTile label={STRINGS.session} value={trimmed || "--"} />;
+  return <ReadoutTile label={STRINGS.session} value={trimmed || "--"} isName />;
 }
 
 /** The whole control deck as a widget (registry needs a zero-arg component). */

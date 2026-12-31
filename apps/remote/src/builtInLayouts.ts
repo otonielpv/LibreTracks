@@ -121,7 +121,7 @@ function stage({ narrow, rows }: LayoutScreen): LayoutTab[] {
 /** Runs the show: transport, sections and songs, with the words at hand. */
 function director({ narrow, rows }: LayoutScreen): LayoutTab[] {
   const texts = getRemoteStrings();
-  const lyrics = tab("director-lyrics", texts.layoutTabLyrics, [["lyrics", 0, 0, FULL, Math.max(14, rows)]]);
+  const lyrics = tab("director-lyrics", texts.layoutTabLyrics, [["lyrics", 0, 0, FULL, Math.min(LAYOUT_MAX_ROWS, Math.max(14, rows))]]);
   if (narrow) {
     const r = Math.max(24, rows);
     return [
@@ -141,47 +141,61 @@ function director({ narrow, rows }: LayoutScreen): LayoutTab[] {
   }
   const r = Math.max(20, rows);
   const left = 14;
+  // A tall screen has room for the song's line of time above the sections.
+  const timeline = r >= 34 ? 6 : 0;
+  const top = 8 + timeline;
   return [
     tab("director", texts.layoutTabLive, [
       ...stack(0, 0, [
         [4, [["transportButtons", FULL]]],
         [4, [["readoutSong", 8], ["songTime", 6], ["nextMarker", 6], ["countdownMarkerBars", 4]]],
+        ...(timeline ? ([[timeline, [["timeline", FULL]]]] as [number, [WidgetType, number][]][]) : []),
       ]),
-      ...stack(0, 8, [
-        [r - 14, [["markerGrid", left]]],
+      ...stack(0, top, [
+        [r - top - 6, [["markerGrid", left]]],
         [6, [["deckVamp", 7], ["jumpToSongButton", left - 7]]],
       ]),
-      ["lyrics", left, 8, FULL - left, r - 8],
+      ["lyrics", left, top, FULL - left, r - top],
     ]),
     tab("director-mixer", texts.defaultTabMixer, [["mixer", 0, 0, FULL, 28]]),
   ];
 }
 
+const DRUMMER_BUTTONS = ["playButton", "stopButton", "clickButton", "guideButton"] as const;
+/** The whole metronome panel in one column of a tablet, measured at 1024 px. */
+const METRONOME_BESIDE_ROWS = 31;
+
 /** Where we are, what comes next and the click. */
 function drummer({ narrow, rows }: LayoutScreen): LayoutTab[] {
   const texts = getRemoteStrings();
-  // The settings go beside the readouts when the whole panel fits there.
-  const beside = !narrow && rows >= DEFAULT_METRONOME_WIDGET_HEIGHT;
-  const width = beside ? 15 : FULL;
-  const half = Math.ceil(width / 2);
   const r = Math.max(16, rows);
-  const [bar, now, next, song, keys] = shareRows(r, [6, 5, 5, 4, 5]);
-  const button = Math.floor(width / 4);
-  const main = stack(0, 0, [
-    [bar, [["readoutBar", width - half + 2], ["readoutBpm", half - 2]]],
-    [now, [["currentMarker", width]]],
-    [next, [["nextMarker", half], ["countdownMarkerBars", width - half]]],
-    [song, [["readoutSong", half], ["songTime", width - half]]],
-    [
-      keys,
-      [
-        ["playButton", button],
-        ["stopButton", button],
-        ["clickButton", button],
-        ["guideButton", width - button * 3],
-      ],
-    ],
-  ]);
+  const buttons = (width: number) =>
+    DRUMMER_BUTTONS.map((type): [WidgetType, number] => [type, width / DRUMMER_BUTTONS.length]);
+  // The settings go beside the readouts when the whole panel fits there.
+  const beside = !narrow && rows >= METRONOME_BESIDE_ROWS;
+  const width = beside ? 16 : FULL;
+  let main: Cell[];
+  if (narrow) {
+    const [bar, now, next, song, time, tap] = shareRows(r, [5, 4, 4, 3, 3, 4]);
+    main = stack(0, 0, [
+      [bar, [["readoutBar", 14], ["readoutBpm", 10]]],
+      [now, [["currentMarker", FULL]]],
+      [next, [["nextMarker", 13], ["countdownMarkerBars", 11]]],
+      [song, [["readoutSong", FULL]]],
+      [time, [["songTime", FULL]]],
+      [tap, buttons(FULL)],
+    ]);
+  } else {
+    const half = width / 2;
+    const [bar, now, next, song, tap] = shareRows(r, [6, 5, 5, 4, 5]);
+    main = stack(0, 0, [
+      [bar, [["readoutBar", half + 2], ["readoutBpm", half - 2]]],
+      [now, [["currentMarker", width]]],
+      [next, [["nextMarker", half], ["countdownMarkerBars", half]]],
+      [song, [["readoutSong", half], ["songTime", half]]],
+      [tap, buttons(width)],
+    ]);
+  }
   if (beside) {
     return [tab("drummer", texts.click, [...main, ["metronomeSettings", width, 0, FULL - width, r]])];
   }
@@ -205,8 +219,9 @@ export function builtInLayout(id: BuiltInLayoutId, screen: LayoutScreen): Remote
     );
     return { ...full, tabs, activeTabId: tabs[0].id };
   }
-  // Taller screens than the grid can describe keep a margin at the bottom.
-  const fitting = { ...screen, rows: Math.min(LAYOUT_MAX_ROWS, Math.floor(screen.rows)) };
+  // No widget may be taller than the grid allows, and the ones that fill the
+  // screen leave at least four rows for the others.
+  const fitting = { ...screen, rows: Math.min(LAYOUT_MAX_ROWS + 4, Math.floor(screen.rows)) };
   const tabs = { "builtin-singer": singer, "builtin-stage": stage, "builtin-director": director, "builtin-drummer": drummer, "builtin-mixer": mixer }[id](fitting);
   return {
     version: LAYOUT_VERSION,

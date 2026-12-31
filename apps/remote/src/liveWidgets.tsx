@@ -286,6 +286,11 @@ export function useLiveMusicalContext(
   return context;
 }
 
+/** A name's length, for the styles to size it so it fits its tile. */
+export function textFit(text: string): CSSProperties {
+  return { "--chars": Math.max(1, Array.from(text).length) } as CSSProperties;
+}
+
 function roundedSecond(value: number | null) {
   return value === null ? null : Math.round(value);
 }
@@ -325,7 +330,11 @@ export const NextMarkerWidget = memo(function NextMarkerWidget({
           : undefined
       }
     >
-      <strong className="live-widget-name" title={context.nextMarkerName ?? undefined}>
+      <strong
+        className="live-widget-name"
+        title={context.nextMarkerName ?? undefined}
+        style={textFit(context.nextMarkerName ?? STRINGS.widgetNone)}
+      >
         {context.nextMarkerName ?? STRINGS.widgetNone}
       </strong>
     </WidgetTile>
@@ -348,7 +357,11 @@ export const CurrentMarkerWidget = memo(function CurrentMarkerWidget({
           : undefined
       }
     >
-      <strong className="live-widget-name" title={context.currentMarkerName ?? undefined}>
+      <strong
+        className="live-widget-name"
+        title={context.currentMarkerName ?? undefined}
+        style={textFit(context.currentMarkerName ?? STRINGS.widgetNone)}
+      >
         {context.currentMarkerName ?? STRINGS.widgetNone}
       </strong>
     </WidgetTile>
@@ -381,7 +394,11 @@ export const NextSongWidget = memo(function NextSongWidget({
 }) {
   return (
     <WidgetTile label={STRINGS.widgetNextSong} tone="song">
-      <strong className="live-widget-name" title={context.nextRegion?.name ?? undefined}>
+      <strong
+        className="live-widget-name"
+        title={context.nextRegion?.name ?? undefined}
+        style={textFit(context.nextRegion?.name ?? STRINGS.widgetNone)}
+      >
         {context.nextRegion?.name ?? STRINGS.widgetNone}
       </strong>
     </WidgetTile>

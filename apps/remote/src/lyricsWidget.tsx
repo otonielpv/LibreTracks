@@ -57,6 +57,13 @@ function readStored<T>(key: string, fallback: T, parse: (raw: string) => T | nul
   }
 }
 
+/** The lyrics' size as a multiple of the page's. */
+function shownFontScale(scroller: HTMLElement | null): number {
+  if (!scroller) return 1;
+  const page = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return parseFloat(getComputedStyle(scroller).fontSize) / page || 1;
+}
+
 function store(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
@@ -171,8 +178,9 @@ export const LyricsWidget = memo(function LyricsWidget({
 }: LyricsWidgetProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const manualScrollAtRef = useRef(Number.NEGATIVE_INFINITY);
+  /** Null until someone picks a size: the styles size it to the panel. */
   const [fontScale, setFontScale] = useState(() =>
-    readStored(FONT_SCALE_KEY, 1, (raw) => (FONT_SCALES.includes(Number(raw)) ? Number(raw) : null)),
+    readStored<number | null>(FONT_SCALE_KEY, null, (raw) => (FONT_SCALES.includes(Number(raw)) ? Number(raw) : null)),
   );
   const [showChords, setShowChords] = useState(() =>
     readStored(SHOW_CHORDS_KEY, true, (raw) => raw === "true"),
@@ -318,8 +326,11 @@ export const LyricsWidget = memo(function LyricsWidget({
   };
 
   const changeFont = (step: 1 | -1) => {
-    const index = FONT_SCALES.indexOf(fontScale);
-    const next = FONT_SCALES[Math.min(FONT_SCALES.length - 1, Math.max(0, index + step))];
+    // The first press starts from the size on screen, whatever it is.
+    const shown = fontScale ?? shownFontScale(scrollerRef.current);
+    const bigger = FONT_SCALES.find((scale) => scale > shown + 0.01) ?? FONT_SCALES[FONT_SCALES.length - 1];
+    const smaller = FONT_SCALES.filter((scale) => scale < shown - 0.01).pop() ?? FONT_SCALES[0];
+    const next = step > 0 ? bigger : smaller;
     setFontScale(next);
     store(FONT_SCALE_KEY, String(next));
   };
@@ -334,7 +345,10 @@ export const LyricsWidget = memo(function LyricsWidget({
   };
 
   return (
-    <div className="lyrics-widget" style={{ "--lyrics-font-scale": fontScale } as CSSProperties}>
+    <div
+      className={`lyrics-widget ${fontScale === null ? "is-auto-size" : ""}`}
+      style={fontScale === null ? undefined : ({ "--lyrics-font-scale": fontScale } as CSSProperties)}
+    >
       <div className="lyrics-toolbar">
         <span className="lyrics-title">{doc?.title || region?.name || STRINGS.widgetLyrics}</span>
         <button type="button" onClick={() => changeFont(-1)} aria-label={STRINGS.lyricsSmaller}>A−</button>
