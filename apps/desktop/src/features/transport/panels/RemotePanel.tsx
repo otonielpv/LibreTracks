@@ -17,6 +17,10 @@ type RemotePanelProps = {
   onClose: () => void;
 };
 
+function sameAddress(a: RemoteServerInfo | null | undefined, b: RemoteServerInfo | null) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
   // The server can be switched off, so the panel reads its own state each time
   // it opens. `undefined` = not read yet.
@@ -34,11 +38,16 @@ export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    void getRemoteServerInfo()
-      .then((next) => {
-        if (!cancelled) setLiveInfo(next);
-      })
-      .catch(() => {});
+    const readInfo = () =>
+      void getRemoteServerInfo()
+        .then((next) => {
+          if (!cancelled) setLiveInfo((current) => (sameAddress(current, next) ? current : next));
+        })
+        .catch(() => {});
+    readInfo();
+    // The address follows the network: joining the Wi-Fi with the panel open
+    // must change the code.
+    const poll = window.setInterval(readInfo, 3_000);
     void getRemoteStartOnLaunch()
       .then((value) => {
         if (!cancelled) setStartOnLaunch(value);
@@ -46,6 +55,7 @@ export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
       .catch(() => {});
     return () => {
       cancelled = true;
+      window.clearInterval(poll);
     };
   }, [isOpen]);
 

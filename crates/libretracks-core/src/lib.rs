@@ -7,6 +7,7 @@ pub mod drum_loops;
 pub mod guide_languages;
 pub mod guide_track;
 pub mod key_changes;
+pub mod lan;
 pub mod lead_plan;
 pub mod lead_time;
 pub mod lyrics_config;

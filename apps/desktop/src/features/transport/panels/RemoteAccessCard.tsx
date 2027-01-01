@@ -18,7 +18,14 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
   /** The layout the code and the links open on; null: the device asks the
    * first time, and then opens on what it had. */
   const [layoutId, setLayoutId] = useState<string | null>(null);
-  const ipUrl = remoteServerInfo ? remoteLayoutUrl(remoteServerInfo.origin, layoutId) : null;
+  // Without a network the server only has the loopback address, which on the
+  // phone means the phone itself: no code is better than that one.
+  const addresses = remoteServerInfo?.addresses ?? [];
+  const noNetwork = Boolean(remoteServerInfo) && addresses.length === 0;
+  /** With several networks only the user knows which one the phone is on. */
+  const [chosenOrigin, setChosenOrigin] = useState<string | null>(null);
+  const address = addresses.find(({ origin }) => origin === chosenOrigin) ?? addresses[0];
+  const ipUrl = address ? remoteLayoutUrl(address.origin, layoutId) : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +57,9 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
     };
   }, [ipUrl]);
 
+  if (noNetwork) {
+    return <p role="status">{t("remoteAccess.noNetwork")}</p>;
+  }
   if (!remoteServerInfo || !ipUrl) {
     return null;
   }
@@ -69,6 +79,23 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
           <li>{t("remoteAccess.description")}</li>
           <li>{t(layoutId ? "remoteAccess.stepDirect" : "remoteAccess.stepChoose")}</li>
         </ol>
+
+        {addresses.length > 1 ? (
+          <fieldset className="lt-remote-networks">
+            <legend>{t("remoteAccess.networks")}</legend>
+            {addresses.map(({ network, origin }) => (
+              <label key={origin}>
+                <input
+                  type="radio"
+                  name="lt-remote-network"
+                  checked={origin === address?.origin}
+                  onChange={() => setChosenOrigin(origin)}
+                />
+                <span>{network ? `${network} · ${new URL(origin).hostname}` : new URL(origin).hostname}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
 
         <div className="lt-remote-link-row">
           <span>{t("remoteAccess.ipUrl")}</span>
@@ -110,6 +137,7 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
               >
                 {hostnameUrl}
               </a>
+              <small>{t("remoteAccess.hostnameHint")}</small>
             </div>
           ) : null}
         </div>

@@ -651,7 +651,9 @@ LibreTracks desktop can publish a web remote surface for transport and mixer con
 2. In `Connect mobile remote`, scan the QR code or open one of the displayed URLs:
    - `URL by IP`
    - `URL by hostname (.local)`, under `More options`
-3. Confirm the desktop and mobile device are on the same local network.
+3. Confirm the desktop and mobile device are on the same local network. Internet is not needed: a router without a connection or the mixer's Wi-Fi works.
+   If the `.local` URL does not open (some Android devices do not understand it), use the IP URL.
+   If the computer is on several networks (cable and Wi-Fi, for example), the panel lists them all: choose the one the phone is on and the QR code changes.
 4. The first time, tap on the phone what you want to see (singer, drummer, everything...). It remembers it for next time.
 
 ![Remote connection panel](../screenshots/Remote.png)

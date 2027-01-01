@@ -2689,7 +2689,10 @@ export type RemoteServerInfo = {
   hostname: string;
   localHostnameOrigin?: string | null;
   port: number;
+  /** On the most likely network: the first of `addresses`. */
   origin: string;
+  /** Every network it can be reached through; empty without a network. */
+  addresses: { network: string; origin: string }[];
   wsUrl: string;
 };
 

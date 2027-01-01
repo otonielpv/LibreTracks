@@ -156,6 +156,38 @@ pub fn stop_advertising() {
     }
 }
 
+/// Answer for `<label>.local` on the network while the browser remote runs.
+/// False when this device cannot. Desktop only: the phones' panel shows no
+/// `.local` address (Android would have to hold the multicast lock for it).
+pub fn announce_web_host(label: &str, port: u16) -> bool {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = (label, port);
+        false
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let Ok(mut state) = state().lock() else {
+            return false;
+        };
+        match mdns(&mut state).map(|daemon| daemon.announce_web_host(label, port)) {
+            Some(Ok(())) => true,
+            Some(Err(error)) => {
+                eprintln!("[libretracks-link] could not announce {label}.local: {error}");
+                false
+            }
+            None => false,
+        }
+    }
+}
+
+pub fn stop_web_host() {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if let Some(daemon) = state().lock().ok().as_ref().and_then(|state| state.mdns.as_ref()) {
+        daemon.stop_web_host();
+    }
+}
+
 pub fn start_browsing() -> Vec<DiscoveredHost> {
     let Ok(mut state) = state().lock() else {
         return Vec::new();

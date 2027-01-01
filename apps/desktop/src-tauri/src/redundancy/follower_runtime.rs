@@ -377,7 +377,7 @@ pub fn handover_message(app: &AppHandle) -> RedundancyMessage {
 pub fn local_remote_url(app: &AppHandle) -> Option<String> {
     use tauri::Manager;
     let state = app.try_state::<crate::remote::RemoteServiceState>()?;
-    let origin = state.handle()?.info().origin.clone();
+    let origin = state.handle()?.info().origin;
     (!origin.is_empty()).then_some(origin)
 }
 
@@ -385,9 +385,7 @@ pub fn local_remote_url(app: &AppHandle) -> Option<String> {
 fn local_address_hint(app: &AppHandle) -> Option<String> {
     let port = crate::link::host::with_handle(app, |handle| handle.port())
         .unwrap_or(libretracks_link::server::DEFAULT_LINK_PORT);
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("8.8.8.8:80").ok()?;
-    Some(format!("{}:{port}", socket.local_addr().ok()?.ip()))
+    Some(format!("{}:{port}", libretracks_link::net::local_ip()?))
 }
 
 fn local_inputs(app: &AppHandle, origin: Instant, feed: &FeedCache) -> LocalInputs {

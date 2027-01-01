@@ -1,18 +1,8 @@
 //! Small network helpers shared by host and guest.
 
-use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+use std::net::IpAddr;
 
-/// The address other devices on the LAN most likely reach this one at: the
-/// source address the OS would use to leave the machine. Nothing is sent
-/// (UDP `connect` only picks a route). None when there is no network.
-pub fn local_ip() -> Option<IpAddr> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-    socket
-        .connect((Ipv4Addr::new(192, 168, 255, 255), 9))
-        .ok()?;
-    let ip = socket.local_addr().ok()?.ip();
-    (!ip.is_unspecified() && !ip.is_loopback()).then_some(ip)
-}
+pub use libretracks_core::lan::local_ip;
 
 /// Turn what the user typed or scanned into the `ws://` URL to join and the
 /// `host:port` it names: `192.168.1.5`, `192.168.1.5:3041`, `[fe80::1]:3040`,

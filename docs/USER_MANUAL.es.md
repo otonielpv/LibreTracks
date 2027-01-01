@@ -653,7 +653,9 @@ LibreTracks desktop puede publicar una superficie web remota para controlar tran
 2. En `Conectar remote movil`, escanea el codigo QR o abre una de las URLs mostradas:
 	- `URL por IP`
 	- `URL por hostname (.local)`, en `Más opciones`
-3. Verifica que desktop y movil esten en la misma red local.
+3. Verifica que desktop y movil esten en la misma red local. No hace falta internet: vale un router sin conexion o la Wi-Fi de la mesa de mezclas.
+   Si la URL `.local` no abre (algunos Android no la entienden), usa la URL por IP.
+   Si el ordenador esta en varias redes (por ejemplo cable y Wi-Fi), el panel las muestra todas: elige la del movil y el QR cambia.
 4. La primera vez, toca en el movil lo que quieras ver (cantante, bateria, completo...). Lo recuerda para la proxima.
 
 ![Panel de conexion remote](../screenshots/Remote.png)

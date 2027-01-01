@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Already in the tree through mdns-sd.
+if-addrs = "0.15"
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
