@@ -1,9 +1,10 @@
 import { BUILT_IN_LAYOUT_IDS } from "@libretracks/shared/remoteLayouts";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getRemoteStrings } from "./i18n";
-import type { LayoutSource } from "./layoutLibrary";
+import { DEVICE_LAYOUT, type LayoutSource } from "./layoutLibrary";
 import { BUILT_IN_OPTIONS, LayoutIcon, RememberLayout, SAVED_LAYOUT_ICON } from "./layoutOptions";
+import { hasOwnLayout } from "./remoteLayout";
 import type { RemoteLayoutControl } from "./useRemoteLayout";
 
 const STRINGS = getRemoteStrings();
@@ -13,6 +14,8 @@ const STRINGS = getRemoteStrings();
 export function LayoutWelcome({ control }: { control: RemoteLayoutControl }) {
   const ref = useRef<HTMLElement | null>(null);
   const saved = control.library ?? [];
+  // Arranged here before there was anything to pick: it has to be on offer.
+  const [own] = useState(hasOwnLayout);
 
   useEffect(() => ref.current?.focus(), []);
 
@@ -41,6 +44,11 @@ export function LayoutWelcome({ control }: { control: RemoteLayoutControl }) {
           <p>{STRINGS.welcomeHint}</p>
         </header>
         <RememberLayout control={control} />
+        {own ? (
+          <div className="layout-welcome-list">
+            {option(DEVICE_LAYOUT, STRINGS.layoutDevice, STRINGS.layoutDeviceHint, SAVED_LAYOUT_ICON)}
+          </div>
+        ) : null}
         {saved.length > 0 ? (
           <>
             <h2>{STRINGS.layoutsSaved}</h2>
