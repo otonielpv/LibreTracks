@@ -193,3 +193,162 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* The first screen of a new device: the same choice, with nothing else. */
+.layout-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+}
+
+.layout-welcome-content {
+  display: flex;
+  flex-direction: column;
+  /* `safe`: centred only while it fits, or its top could not be reached. */
+  justify-content: safe center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: min(52rem, 100%);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(1.5rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right))
+    calc(1.5rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+
+.layout-welcome header {
+  margin-bottom: 0.5rem;
+}
+
+.layout-welcome h1 {
+  margin: 0 0 0.4rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.layout-welcome header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.layout-welcome h2 {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.layout-welcome-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+
+.layout-welcome-option {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  min-height: 4.6rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--outline);
+  border-radius: 0.8rem;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: left;
+}
+
+.layout-welcome-option:active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.layout-welcome-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.layout-option-icon {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  color: var(--accent);
+}
+
+.layout-welcome-option > span {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.layout-welcome-option strong {
+  overflow-wrap: anywhere;
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+
+.layout-welcome-option small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.remote-shell .layout-picker-button {
+  gap: 0.35rem;
+  padding: 0 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+/* The tabs share this row, and need it more. */
+@media (max-width: 900px) {
+  .remote-shell .layout-picker-button {
+    padding: 0;
+  }
+
+  .layout-picker-button-label {
+    display: none;
+  }
+}
+
+.layout-remember {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+}
+
+.layout-picker > .layout-remember {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--outline);
+}
+
+.layout-remember input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.layout-remember > span {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.layout-remember strong {
+  font-size: 0.95rem;
+}
+
+.layout-remember small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}

@@ -75,9 +75,9 @@ import {
 } from "./transportIcons";
 import { currentScreenSize, isPhoneShapedScreen } from "./deviceShape";
 import { getRemoteStrings, remoteLanguage, remoteVoiceLanguageOptions } from "./i18n";
-import { DEVICE_LAYOUT } from "./layoutLibrary";
 import { useLayoutLibraryStore } from "./layoutLibraryStore";
 import { LayoutPicker } from "./layoutPicker";
+import { LayoutWelcome } from "./layoutWelcome";
 import { useRemoteLayout } from "./useRemoteLayout";
 import { useLayoutScreen } from "./useLayoutScreen";
 import { RemoteEqButton, RemoteTrackEqHost, remoteSpectrumFeed } from "./remoteEq";
@@ -5648,11 +5648,13 @@ function ImmersivePill({
   tabs,
   activeTabId,
   onSelect,
+  onLayouts,
   onExit,
 }: {
   tabs: LayoutTab[];
   activeTabId: string;
   onSelect: (tabId: string) => void;
+  onLayouts: () => void;
   onExit: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -5690,6 +5692,17 @@ function ImmersivePill({
                 {tab.name}
               </button>
             ))}
+            <button
+              type="button"
+              role="menuitem"
+              className="immersive-pill-exit"
+              onClick={() => {
+                setOpen(false);
+                onLayouts();
+              }}
+            >
+              {STRINGS.layouts}
+            </button>
             <button
               type="button"
               role="menuitem"
@@ -5805,10 +5818,7 @@ export function App() {
 
   return (
     <>
-    <RedundancyNoticeBanner
-      strings={REDUNDANCY_NOTICE_STRINGS}
-      layoutId={layoutControl.source === DEVICE_LAYOUT ? null : layoutControl.source}
-    />
+    <RedundancyNoticeBanner strings={REDUNDANCY_NOTICE_STRINGS} layoutId={layoutControl.source} />
     {layoutControl.missing && !missingDismissed ? (
       <div className="remote-redundancy-notice" role="status">
         <span>{STRINGS.layoutMissing}</span>
@@ -5819,6 +5829,7 @@ export function App() {
     ) : null}
     <RemoteEqEditorMount />
     <main
+      inert={layoutControl.asking}
       className={`remote-shell remote-profile-${presetProfile} remote-size-${sizeLevel} ${sizeLevel > 0 ? "is-large-controls" : ""} ${editing ? "is-editing-layout" : ""} ${showRotateGuard ? "is-rotate-locked" : ""} ${chromeHidden ? "is-immersive" : ""}`}
     >
       {chromeHidden ? (
@@ -5826,6 +5837,7 @@ export function App() {
           tabs={layout.tabs}
           activeTabId={layout.activeTabId}
           onSelect={(tabId) => updateLayout({ ...layout, activeTabId: tabId })}
+          onLayouts={() => setPickerOpen(true)}
           onExit={exitImmersive}
         />
       ) : null}
@@ -5961,6 +5973,7 @@ export function App() {
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
               <path fill="currentColor" d="M4 4h7v9H4zm9 0h7v5h-7zm0 7h7v9h-7zm-9 4h7v5H4z" />
             </svg>
+            <span className="layout-picker-button-label">{STRINGS.layouts}</span>
           </button>
         )}
         {editing ? null : (
@@ -6004,6 +6017,7 @@ export function App() {
         <LayoutCanvas layout={layout} editing={editing} onChange={updateLayout} tabSlot={tabSlot} />
       </div>
     </main>
+    {layoutControl.asking ? <LayoutWelcome control={layoutControl} /> : null}
     {pickerOpen ? <LayoutPicker control={layoutControl} onClose={closePicker} /> : null}
     </>
   );

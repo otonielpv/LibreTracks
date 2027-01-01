@@ -792,6 +792,15 @@ function clampSpan(value: unknown, max: number): number {
   return Math.max(1, Math.min(max, n));
 }
 
+/** This browser has a layout of its own: someone has used the remote here. */
+export function hasStoredLayout(): boolean {
+  try {
+    return window.localStorage.getItem(LAYOUT_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function readStoredLayout(): RemoteLayout {
   if (typeof window === "undefined") {
     return defaultLayout();

@@ -16,7 +16,7 @@ import {
 } from "@libretracks/shared/remoteLayouts";
 
 import { builtInLayout, type LayoutScreen } from "./builtInLayouts";
-import { normalizeLayout, type RemoteLayout } from "./remoteLayout";
+import { hasStoredLayout, normalizeLayout, type RemoteLayout } from "./remoteLayout";
 
 /** Not an id anything else can have. */
 export const DEVICE_LAYOUT = "device";
@@ -24,6 +24,7 @@ export const DEVICE_LAYOUT = "device";
 export type LayoutSource = string;
 
 const SOURCE_STORAGE_KEY = "libretracks.remote.layoutSource";
+const REMEMBER_STORAGE_KEY = "libretracks.remote.rememberLayout";
 const COPY_STORAGE_PREFIX = "libretracks.remote.layout:";
 
 /** This device's copy of a shared layout. Of a library one it is kept even
@@ -36,27 +37,56 @@ export type LayoutCopy = {
   layout: RemoteLayout;
 };
 
-/** The address wins (a QR says which layout), then the last one picked. */
-export function readLayoutSource(): LayoutSource {
-  const asked = layoutIdFromSearch(window.location.search);
-  if (asked) return asked;
+function read(storage: "localStorage" | "sessionStorage", key: string): string | null {
   try {
-    return window.localStorage.getItem(SOURCE_STORAGE_KEY) || DEVICE_LAYOUT;
+    return window[storage].getItem(key);
   } catch {
-    return DEVICE_LAYOUT;
+    return null;
   }
 }
 
-/** Remembered, and in the address: a bookmark or an icon on the home screen
- * keeps opening what was on screen when it was made. */
-export function writeLayoutSource(source: LayoutSource): void {
+function write(storage: "localStorage" | "sessionStorage", key: string, value: string | null): void {
   try {
-    window.localStorage.setItem(SOURCE_STORAGE_KEY, source);
+    if (value === null) window[storage].removeItem(key);
+    else window[storage].setItem(key, value);
   } catch {
-    // Storage blocked: the address still carries it.
+    // Storage blocked: the address still carries a remembered one.
   }
+}
+
+/** Whether the choice outlives this connection. Yes unless someone said no. */
+export function readRememberLayout(): boolean {
+  return read("localStorage", REMEMBER_STORAGE_KEY) !== "0";
+}
+
+/** The address wins (a QR says which layout), then the one of this connection,
+ * then the one remembered. */
+export function readLayoutSource(): LayoutSource {
+  return (
+    layoutIdFromSearch(window.location.search) ??
+    (read("sessionStorage", SOURCE_STORAGE_KEY) ||
+      (readRememberLayout() && read("localStorage", SOURCE_STORAGE_KEY)) ||
+      DEVICE_LAYOUT)
+  );
+}
+
+/** Ask what this device is for: no layout in the address, none picked in this
+ * connection, and none remembered (nor one of its own from before they could
+ * be picked). */
+export function shouldAskLayout(): boolean {
+  if (layoutIdFromSearch(window.location.search) || read("sessionStorage", SOURCE_STORAGE_KEY)) return false;
+  return !readRememberLayout() || !(read("localStorage", SOURCE_STORAGE_KEY) || hasStoredLayout());
+}
+
+/** Remembered, it also goes in the address: a bookmark or an icon on the home
+ * screen keeps opening what was on screen when it was made. Otherwise it lasts
+ * as long as the tab, so that a reload in the middle of a show does not ask. */
+export function writeLayoutSource(source: LayoutSource, remember: boolean): void {
+  write("localStorage", REMEMBER_STORAGE_KEY, remember ? null : "0");
+  write("localStorage", SOURCE_STORAGE_KEY, remember ? source : null);
+  write("sessionStorage", SOURCE_STORAGE_KEY, remember ? null : source);
   const url = new URL(window.location.href);
-  if (source === DEVICE_LAYOUT) url.searchParams.delete(LAYOUT_QUERY_PARAM);
+  if (source === DEVICE_LAYOUT || !remember) url.searchParams.delete(LAYOUT_QUERY_PARAM);
   else url.searchParams.set(LAYOUT_QUERY_PARAM, source);
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
 }
