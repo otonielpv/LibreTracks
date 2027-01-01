@@ -99,16 +99,15 @@ impl LyricsClient for ProPresenterClient {
             LyricsCommand::Prepare { presentation_id } => {
                 format!("/v1/presentation/{}/focus", encode_segment(presentation_id))
             }
+            // By index, not `group/{name}/trigger`: ProPresenter 7.15 answers
+            // 404 to any group that is not in its own list of groups, in its
+            // language ("Verse 1" in a Spanish ProPresenter, "Coro"…).
             LyricsCommand::Section {
                 presentation_id,
-                group_label,
+                index,
                 ..
-            } => format!(
-                "/v1/presentation/{}/group/{}/trigger",
-                encode_segment(presentation_id),
-                encode_segment(group_label)
-            ),
-            LyricsCommand::Slide {
+            }
+            | LyricsCommand::Slide {
                 presentation_id,
                 index,
             }

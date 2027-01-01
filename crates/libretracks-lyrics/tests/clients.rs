@@ -86,7 +86,7 @@ async fn propresenter_requests() {
         LyricsCommand::Section {
             presentation_id: id.clone(),
             group_label: "Pre-Coro 2".into(),
-            index: 0,
+            index: 7,
         },
         LyricsCommand::Step {
             presentation_id: id.clone(),
@@ -114,7 +114,7 @@ async fn propresenter_requests() {
         .map(|seen| seen.target.clone())
         .collect();
     for expected in [
-        "/v1/presentation/PRES-WAYMAKER/group/Pre-Coro%202/trigger",
+        "/v1/presentation/PRES-WAYMAKER/7/trigger",
         "/v1/presentation/PRES-WAYMAKER/next/trigger",
         "/v1/presentation/PRES-WAYMAKER/4/trigger",
         "/v1/presentation/PRES-WAYMAKER/focus",
@@ -125,15 +125,8 @@ async fn propresenter_requests() {
 }
 
 #[tokio::test]
-async fn propresenter_encodes_accents_and_reports_404() {
-    let (connection, log) = server(|request| {
-        if request.target.contains("/group/") {
-            Response::json(404, "")
-        } else {
-            Response::json(204, "")
-        }
-    })
-    .await;
+async fn propresenter_reports_404() {
+    let (connection, _log) = server(|_| Response::json(404, "")).await;
     let pp = client(LyricsSoftware::ProPresenter, connection);
     let error = pp
         .send(&LyricsCommand::Section {
@@ -144,10 +137,6 @@ async fn propresenter_encodes_accents_and_reports_404() {
         .await
         .unwrap_err();
     assert!(matches!(error, LyricsError::NotFound { .. }), "{error:?}");
-    assert_eq!(
-        log.lock().unwrap()[0].target,
-        "/v1/presentation/P/group/Pr%C3%A9-Coro%202/trigger"
-    );
 }
 
 #[tokio::test]
