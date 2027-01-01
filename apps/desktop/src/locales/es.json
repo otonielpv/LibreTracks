@@ -4864,6 +4864,7 @@
       "saveAll": "Guardar las que faltan ({{count}})",
       "savedAll": "Archivos guardados: {{count}}. Impórtalos en {{program}} y pulsa Refrescar.",
       "savedCopy": "Guardado como «{{name}}». Impórtalo en {{program}}, pulsa Refrescar y vincula esa canción.",
+      "saveText": "Guardar solo el texto",
       "addToService": "Añade también la canción al servicio de OpenLP: LibreTracks solo ve las del servicio."
     },
     "linker": {

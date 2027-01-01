@@ -195,7 +195,10 @@ export function createPresentation(name: string, text: string) {
 }
 
 /** Mirror of Rust `LyricsFile`. */
-export type LyricsFile = { name: string; extension: "xml" | "txt"; text: string };
+export type LyricsFile =
+  | { name: string; extension: "xml" | "txt"; text: string }
+  /** ProPresenter's own file is not text. */
+  | { name: string; extension: "pro"; bytes: number[] };
 
 /** Saves the file where the user says; `false` when they cancel. */
 export function saveLyricsFile(file: LyricsFile) {

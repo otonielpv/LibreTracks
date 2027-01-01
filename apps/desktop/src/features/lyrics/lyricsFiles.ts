@@ -1,3 +1,4 @@
+import { proPresenterFile } from "@libretracks/shared/charts/proPresenterFile";
 import { openLyricsXml, plainSlides } from "@libretracks/shared/charts/projectionFile";
 import type { ProjectionSong } from "@libretracks/shared/charts/projection";
 import type { LyricsSoftware } from "@libretracks/shared/models";
@@ -22,6 +23,12 @@ export function fileSongName(report: RegionReport): string {
 /** A song's lyrics as the file that program imports. */
 export function lyricsFile(software: LyricsSoftware, name: string, song: ProjectionSong): LyricsFile {
   if (software === "openLp") return { name, extension: "xml", text: openLyricsXml(name, song) };
+  if (software === "proPresenter") return { name, extension: "pro", bytes: [...proPresenterFile(name, song)] };
+  return plainLyricsFile(name, song);
+}
+
+/** Only the slides: what every program can import. */
+export function plainLyricsFile(name: string, song: ProjectionSong): LyricsFile {
   return { name, extension: "txt", text: plainSlides(song) };
 }
 

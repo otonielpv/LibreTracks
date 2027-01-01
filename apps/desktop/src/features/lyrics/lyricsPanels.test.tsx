@@ -433,6 +433,23 @@ describe("lyrics written in LibreTracks", () => {
     expect(api.setRegionLyrics).not.toHaveBeenCalled();
   });
 
+  it("saves ProPresenter's own file, or the text alone", async () => {
+    setLyrics(null);
+    useLyricsStore.getState().setConfigView({
+      config: { ...DEFAULT_LYRICS_CONFIG, enabled: true, software: "proPresenter", port: 50001 },
+      hasToken: false,
+    });
+    const api = makeApi({ getRegionReport: vi.fn(async () => notFound()) });
+    render(<LyricsSongPanel regionId="r1" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar archivo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar solo el texto" }));
+    await waitFor(() => expect(api.saveLyricsFile).toHaveBeenCalledTimes(2));
+    const [[song], [text]] = api.saveLyricsFile.mock.calls;
+    expect(song).toMatchObject({ name: "Way Maker", extension: "pro" });
+    expect("bytes" in song && song.bytes.length).toBeGreaterThan(1000);
+    expect(text).toMatchObject({ extension: "txt", text: expect.stringContaining("Gloria en las alturas") });
+  });
+
   it("gives the file another name when the program already has the song", async () => {
     setLyrics(LINKED);
     const api = makeApi({

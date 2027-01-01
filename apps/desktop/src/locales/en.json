@@ -4786,6 +4786,7 @@
       "saveAll": "Save the missing ones ({{count}})",
       "savedAll": "Files saved: {{count}}. Import them in {{program}} and press Refresh.",
       "savedCopy": "Saved as “{{name}}”. Import it in {{program}}, press Refresh and link that song.",
+      "saveText": "Save the text only",
       "addToService": "Also add the song to the OpenLP service: LibreTracks only sees the songs in it."
     },
     "linker": {

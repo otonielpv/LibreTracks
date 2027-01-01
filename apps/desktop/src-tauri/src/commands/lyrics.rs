@@ -206,9 +206,13 @@ pub async fn lyrics_create_presentation(
 #[serde(rename_all = "camelCase")]
 pub struct LyricsFile {
     pub name: String,
-    /// "xml" (OpenLyrics) or "txt".
+    /// "xml" (OpenLyrics), "txt" or "pro" (ProPresenter).
     pub extension: String,
+    #[serde(default)]
     pub text: String,
+    /// Instead of `text`, for a file that is not text ("pro").
+    #[serde(default)]
+    pub bytes: Option<Vec<u8>>,
 }
 
 impl LyricsFile {
@@ -218,6 +222,10 @@ impl LyricsFile {
             crate::commands::render::sanitize_file_name(&self.name),
             self.extension
         )
+    }
+
+    fn contents(&self) -> &[u8] {
+        self.bytes.as_deref().unwrap_or(self.text.as_bytes())
     }
 }
 
@@ -236,7 +244,7 @@ pub async fn lyrics_save_file(app: AppHandle, file: LyricsFile) -> Result<bool, 
         return Ok(false);
     };
     tauri::async_runtime::spawn_blocking(move || {
-        std::fs::write(target.write_path(), &file.text).map_err(|error| error.to_string())?;
+        std::fs::write(target.write_path(), file.contents()).map_err(|error| error.to_string())?;
         target.finish(&app)
     })
     .await
@@ -275,7 +283,7 @@ fn write_lyrics_files(folder: &std::path::Path, files: &[LyricsFile]) -> std::io
                 opened => break opened?,
             }
         };
-        output.write_all(file.text.as_bytes())?;
+        output.write_all(file.contents())?;
     }
     Ok(())
 }
@@ -514,6 +522,7 @@ mod tests {
             name: name.into(),
             extension: "xml".into(),
             text: text.into(),
+            bytes: None,
         };
         std::fs::write(folder.path().join("Señor.xml"), "mine").unwrap();
         write_lyrics_files(folder.path(), &[file("Señor", "a"), file("Señor", "b"), file("¿Quién? 1/2", "c")]).unwrap();
@@ -522,5 +531,10 @@ mod tests {
         assert_eq!(read("Señor (2).xml"), "a");
         assert_eq!(read("Señor (3).xml"), "b");
         assert_eq!(read("¿Quién- 1-2.xml"), "c");
+
+        let pro: LyricsFile =
+            serde_json::from_str(r#"{"name":"Señor","extension":"pro","bytes":[10,0,255]}"#).unwrap();
+        write_lyrics_files(folder.path(), &[pro]).unwrap();
+        assert_eq!(std::fs::read(folder.path().join("Señor.pro")).unwrap(), [10, 0, 255]);
     }
 }

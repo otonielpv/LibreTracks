@@ -9,7 +9,7 @@ import { formatStorageError } from "../transport/errors/formatTransportError";
 import { useSongStore } from "../transport/songStore";
 import { compareByText, songLyrics } from "./lyricsByText";
 import { canCreatePresentations, type RegionReport } from "./lyricsApi";
-import { afterImportKey, fileSongName, importsFiles, lyricsFile } from "./lyricsFiles";
+import { afterImportKey, fileSongName, importsFiles, lyricsFile, plainLyricsFile } from "./lyricsFiles";
 import type { LyricsFile } from "./lyricsApi";
 import type { LyricsHandlers } from "./lyricsHandlers";
 
@@ -150,6 +150,11 @@ export function LyricsFromSong({
                 onClick={() => save(lyricsFile(software, fileName, parts))}
               >
                 {t("lyrics.fromSong.saveFile")}
+              </button>
+            ) : null}
+            {parts && software === "proPresenter" ? (
+              <button type="button" className="lt-lyrics-btn" onClick={() => save(plainLyricsFile(fileName, parts))}>
+                {t("lyrics.fromSong.saveText")}
               </button>
             ) : null}
             <button type="button" className="lt-lyrics-btn" onClick={copy}>

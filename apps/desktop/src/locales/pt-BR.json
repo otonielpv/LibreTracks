@@ -4775,6 +4775,7 @@
       "saveAll": "Salvar as que faltam ({{count}})",
       "savedAll": "Arquivos salvos: {{count}}. Importe no {{program}} e toque em Atualizar.",
       "savedCopy": "Salvo como “{{name}}”. Importe no {{program}}, toque em Atualizar e vincule essa música.",
+      "saveText": "Salvar só o texto",
       "addToService": "Adicione também a música ao serviço do OpenLP: o LibreTracks só vê as que estão nele."
     },
     "linker": {
