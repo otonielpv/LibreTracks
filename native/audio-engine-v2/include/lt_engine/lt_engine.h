@@ -168,6 +168,12 @@ LT_API void lt_audio_set_channel_probe_callback(LtChannelProbeCallback cb, void*
 LT_API const char* lt_audio_probe_device_channels(const char* backend,
                                                   const char* device_name);
 
+/** Show an ASIO driver's own settings window and return once it is closed (see
+ *  devices/driver_control_panel.h). Only for a child process: it blocks and
+ *  runs a message loop. {"ok":true} or {"ok":false,"error":"..."}.
+ *  The pointer stays valid until the next call on the same thread. */
+LT_API const char* lt_audio_show_driver_control_panel(const char* device_name);
+
 /** JSON object with downsampled peaks for a loaded source.
  *  Returns { "ok": false, "error": "..." } when the source is not ready. */
 LT_API const char* lt_audio_engine_get_source_peaks(LtEngine* engine,

@@ -8,7 +8,10 @@
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::{Mutex, OnceLock};
 
-use crate::ffi::{lt_audio_probe_device_channels, lt_audio_set_channel_probe_callback};
+use crate::ffi::{
+    lt_audio_probe_device_channels, lt_audio_set_channel_probe_callback,
+    lt_audio_show_driver_control_panel,
+};
 
 /// What the host answers when the engine asks it to probe a device.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +100,20 @@ pub fn probe_device_channels(backend: &str, device_name: &str) -> String {
     let ptr = unsafe { lt_audio_probe_device_channels(backend.as_ptr(), device_name.as_ptr()) };
     if ptr.is_null() {
         return r#"{"ok":false,"error":"probe returned null"}"#.to_string();
+    }
+    unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
+}
+
+/// Show an ASIO driver's settings window; returns when it is closed. Blocks
+/// and runs a message loop: only the panel child process calls it. Answers
+/// `{"ok":true}` or `{"ok":false,"error":"..."}`.
+pub fn show_driver_control_panel(device_name: &str) -> String {
+    let Ok(device_name) = CString::new(device_name) else {
+        return r#"{"ok":false,"error":"name contains a NUL byte"}"#.to_string();
+    };
+    let ptr = unsafe { lt_audio_show_driver_control_panel(device_name.as_ptr()) };
+    if ptr.is_null() {
+        return r#"{"ok":false,"error":"control panel returned null"}"#.to_string();
     }
     unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
 }

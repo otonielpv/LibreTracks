@@ -613,6 +613,12 @@ fn reopen_output_device_speaks_the_engines_json() {
 }
 
 #[test]
+fn release_output_device_speaks_the_engines_json() {
+    let json = serde_json::to_value(EngineCommand::ReleaseOutputDevice).expect("serialize");
+    assert_eq!(json["type"], "ReleaseOutputDevice");
+}
+
+#[test]
 fn set_pause_at_song_end_speaks_the_engines_json() {
     // The C++ parser reads {"type":"SetPauseAtSongEnd","enabled":<bool>}.
     let json = serde_json::to_value(EngineCommand::SetPauseAtSongEnd { enabled: true })

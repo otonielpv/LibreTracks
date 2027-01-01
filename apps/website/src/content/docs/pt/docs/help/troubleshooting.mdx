@@ -70,6 +70,23 @@ Windows, use **ASIO** se a sua interface tiver, ou **WASAPI**; com
 **DirectSound** um buffer pequeno dá exatamente esses sintomas. Veja
 [Configurações](/pt/docs/interface/settings/).
 
+### No Windows, a saída P2 do notebook não aparece junto com a minha interface
+
+O LibreTracks usa um só dispositivo de áudio por vez. Para mandar a música para
+a interface e o click para o P2 do notebook, você precisa de um driver que junte
+as duas placas, como o **ASIO4ALL**:
+
+1. Em **Configurações → Áudio**, escolha **ASIO** e o dispositivo **ASIO4ALL**.
+2. Clique em **Abrir painel do driver** e ligue sua interface e a saída do
+   notebook (costuma se chamar Realtek). Faça isso mesmo que já esteja assim em
+   outro programa: o ASIO4ALL guarda os ajustes de cada um separadamente.
+3. Feche essa janela, marque os canais novos em **Saídas de hardware** e clique
+   em **Aplicar**.
+
+Se uma saída não ligar, feche os programas que a estiverem usando. Cada placa
+tem seu próprio relógio, então ao vivo é mais seguro usar uma interface com
+quatro saídas.
+
 ### Quando aperto Play, algumas faixas ficam mudas no começo e depois entram
 
 O áudio delas ainda está sendo **preparado** (você vê "Preparing audio...").

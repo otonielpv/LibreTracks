@@ -23,6 +23,11 @@ TEST_CASE("parse SetOutputSuspended in both directions") {
     CHECK_FALSE(std::get<CmdSetOutputSuspended>(off).suspended);
 }
 
+TEST_CASE("parse ReleaseOutputDevice") {
+    auto cmd = command_from_json(R"({"type":"ReleaseOutputDevice"})");
+    CHECK(std::holds_alternative<CmdReleaseOutputDevice>(cmd));
+}
+
 TEST_CASE("parse ReopenOutputDevice") {
     auto cmd = command_from_json(R"({"type":"ReopenOutputDevice"})");
     CHECK(std::holds_alternative<CmdReopenOutputDevice>(cmd));

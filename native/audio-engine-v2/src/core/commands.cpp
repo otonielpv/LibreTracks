@@ -840,6 +840,8 @@ EngineCommand command_from_json(const std::string& raw) {
 
     if (type == "ReopenOutputDevice")
         return CmdReopenOutputDevice{};
+    if (type == "ReleaseOutputDevice")
+        return CmdReleaseOutputDevice{};
 
     throw std::invalid_argument("Unknown command type: " + type);
 }

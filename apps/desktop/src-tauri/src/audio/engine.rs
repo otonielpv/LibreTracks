@@ -3321,6 +3321,29 @@ impl AudioController {
         })
     }
 
+    /// Show the ASIO driver's settings window, then list the devices again:
+    /// what the user switches on there decides which outputs exist. The device
+    /// is closed meanwhile, because a driver in use can refuse the second
+    /// load or show its own hardware as busy. Blocks until the window closes,
+    /// without holding the state lock.
+    pub fn open_driver_panel(
+        &self,
+        device_name: &str,
+    ) -> Result<AudioOutputDevicesResponse, DesktopError> {
+        self.with_engine_state("release_output_device", None, |engine, _state| {
+            engine.send_command(&EngineCommand::ReleaseOutputDevice)?;
+            Ok(())
+        })?;
+        let shown = crate::infra::audio_driver_probe::show_control_panel(device_name);
+        // Before reopening, so the channel probe also finds the driver free.
+        let devices = self.list_devices(true);
+        // Always, whatever failed above: otherwise the app stays silent.
+        let reopened = self.reopen_output_device();
+        shown.map_err(DesktopError::AudioCommand)?;
+        reopened?;
+        devices
+    }
+
     pub fn current_output_meter_level(
         &self,
     ) -> Result<AudioOutputMeterLevel, DesktopError> {
@@ -3712,6 +3735,19 @@ pub fn get_blocked_audio_drivers() -> Vec<crate::infra::audio_driver_probe::Bloc
 pub fn unblock_audio_driver(backend: String, device_name: String) -> Result<bool, String> {
     crate::infra::audio_driver_probe::unblock_driver(&backend, &device_name)
         .map_err(|error| crate::infra::error_log::log_command_err("unblock_audio_driver", error))
+}
+
+/// Settings > Audio > "Open driver panel" (ASIO). Returns the device list read
+/// after the user closed the driver's window.
+#[tauri::command(async)]
+pub fn open_audio_driver_panel(
+    state: State<'_, crate::state::DesktopState>,
+    device_name: String,
+) -> Result<AudioOutputDevicesResponse, String> {
+    state
+        .audio
+        .open_driver_panel(&device_name)
+        .map_err(|error| crate::infra::error_log::log_command_err("open_audio_driver_panel", error))
 }
 
 pub fn audio_debug_logging_enabled() -> bool {

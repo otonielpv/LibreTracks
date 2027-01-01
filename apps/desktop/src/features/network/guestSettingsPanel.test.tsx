@@ -32,7 +32,7 @@ function settingsProps(activeTab: Props["activeTab"] = "general"): Props {
     outputSampleRateOptions: [], autoOutputSampleRateLabel: "Auto",
     outputBufferSizes: [], audioRoutingOptions: [],
     onAudioBackendChange: noop, onAudioOutputDeviceChange: noop,
-    onRefreshAudioDevices: noop, isAudioRefreshing: false,
+    onRefreshAudioDevices: noop, onOpenAudioDriverPanel: noop, isAudioRefreshing: false,
     onOutputSampleRateChange: noop, onOutputBufferSizeChange: noop,
     onEnabledOutputChannelChange: noop, enabledOutputChannelsDraft: [],
     enabledOutputChannelsDirty: false, onCommitEnabledOutputChannels: noop,

@@ -14,6 +14,7 @@ import { MulticoreAudioField } from "./MulticoreAudioField";
 import { TrackMeterModeField } from "./TrackMeterModeField";
 import { BusOutputsField, type BusOutputsPatch } from "./BusOutputsField";
 import { normalizeEnabledOutputChannelsForOutputCount } from "../helpers";
+import { AudioDriverPanelField } from "./AudioDriverPanelField";
 import { BlockedAudioDriversField } from "./BlockedAudioDriversField";
 import { PlaybackSettingsFields } from "./PlaybackSettingsFields";
 import { SettingsTabSection } from "./SettingsTabSection";
@@ -71,6 +72,7 @@ type SettingsPanelProps = {
   onAudioBackendChange: (value: string) => void;
   onAudioOutputDeviceChange: (value: string) => void;
   onRefreshAudioDevices: () => void;
+  onOpenAudioDriverPanel: (deviceName: string) => Promise<void>;
   isAudioRefreshing: boolean;
   onOutputSampleRateChange: (value: string) => void;
   onOutputBufferSizeChange: (value: string) => void;
@@ -165,6 +167,7 @@ export function SettingsPanel({
   onAudioBackendChange,
   onAudioOutputDeviceChange,
   onRefreshAudioDevices,
+  onOpenAudioDriverPanel,
   isAudioRefreshing,
   onOutputSampleRateChange,
   onOutputBufferSizeChange,
@@ -441,6 +444,13 @@ export function SettingsPanel({
                         )}
                       </button>
                     </div>
+
+                    <AudioDriverPanelField
+                      devices={audioDevicesForSelectedBackend}
+                      selectedId={selectedAudioOutputDevice}
+                      disabled={isLoading || isSaving || isAudioRefreshing}
+                      onOpen={onOpenAudioDriverPanel}
+                    />
 
                     <BlockedAudioDriversField
                       refreshKey={audioDevicesForSelectedBackend}
