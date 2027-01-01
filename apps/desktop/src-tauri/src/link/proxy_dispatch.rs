@@ -388,6 +388,8 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "lyrics_refresh",
     "lyrics_region_report",
     "lyrics_save_config",
+    "lyrics_save_file",
+    "lyrics_save_files",
     "lyrics_scan",
     "lyrics_section_steps_from_taps",
     "lyrics_set_paused",

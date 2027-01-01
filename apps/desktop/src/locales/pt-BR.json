@@ -4767,8 +4767,15 @@
       "copied": "Copiada. Cole em uma música nova do {{program}} e toque em Atualizar.",
       "copyFailed": "Não foi possível copiar. Abra o texto e copie à mão.",
       "safe": "Cria uma música nova. As que você já tem não são alteradas.",
-      "cannotCreate": "O {{program}} não permite criar músicas pelo LibreTracks: copie a letra e cole lá.",
-      "createAll": "Criar no {{program}} as que faltam ({{count}})"
+      "cannotCreate": "O {{program}} não permite criar músicas pelo LibreTracks: salve o arquivo e importe lá, ou copie a letra e cole.",
+      "createAll": "Criar no {{program}} as que faltam ({{count}})",
+      "saveFile": "Salvar arquivo",
+      "saved": "Salvo. Importe no {{program}} e toque em Atualizar.",
+      "saveFailed": "Não foi possível salvar.",
+      "saveAll": "Salvar as que faltam ({{count}})",
+      "savedAll": "Arquivos salvos: {{count}}. Importe no {{program}} e toque em Atualizar.",
+      "savedCopy": "Salvo como “{{name}}”. Importe no {{program}}, toque em Atualizar e vincule essa música.",
+      "addToService": "Adicione também a música ao serviço do OpenLP: o LibreTracks só vê as que estão nele."
     },
     "linker": {
       "title": "Vincular músicas",
@@ -4906,7 +4913,9 @@
     "filterReaper": "Projeto do Reaper",
     "filterAbleton": "Projeto do Ableton Live",
     "filterAudioAndVideo": "Áudio e vídeo",
-    "filterVideo": "Vídeo"
+    "filterVideo": "Vídeo",
+    "saveLyrics": "Salvar a letra",
+    "saveLyricsFolder": "Escolha a pasta para salvar as letras"
   },
   "mcp": {
     "settings": {

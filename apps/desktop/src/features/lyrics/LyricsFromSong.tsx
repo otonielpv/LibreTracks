@@ -1,12 +1,16 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DEFAULT_SLIDE_LINES, projectionText } from "@libretracks/shared/charts/projection";
+import { DEFAULT_SLIDE_LINES, projectionSong, projectionText } from "@libretracks/shared/charts/projection";
+import { plainSlides } from "@libretracks/shared/charts/projectionFile";
 import type { LyricsSoftware } from "@libretracks/shared/models";
 
+import { formatStorageError } from "../transport/errors/formatTransportError";
 import { useSongStore } from "../transport/songStore";
 import { compareByText, songLyrics } from "./lyricsByText";
 import { canCreatePresentations, type RegionReport } from "./lyricsApi";
+import { afterImportKey, fileSongName, importsFiles, lyricsFile } from "./lyricsFiles";
+import type { LyricsFile } from "./lyricsApi";
 import type { LyricsHandlers } from "./lyricsHandlers";
 
 const LINE_CHOICES = [1, 2, 3, 4];
@@ -31,10 +35,18 @@ export function LyricsFromSong({
   const song = useSongStore((state) => state.song);
   const [lines, setLines] = useState(DEFAULT_SLIDE_LINES);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
+  /** What the last button did, instead of the usual hint. */
+  const [notice, setNotice] = useState<string | null>(null);
   const { chart, markers } = useMemo(() => songLyrics(song, report.regionId), [song, report.regionId]);
   const { changes, missing } = useMemo(() => compareByText(report, chart), [report, chart]);
   const made = useMemo(() => projectionText(chart, markers, lines), [chart, markers, lines]);
+  // Only FreeShow reads `[Coro]` as a group: the others would project it.
+  const parts = useMemo(
+    () => (importsFiles(software) ? projectionSong(chart, markers, lines) : null),
+    [software, chart, markers, lines],
+  );
+  const fileName = fileSongName(report);
+  const text = parts ? plainSlides(parts) : (made?.text ?? "");
 
   const linked = report.linkState.state === "linked";
   const program = t(`lyrics.programs.${software}`);
@@ -48,11 +60,28 @@ export function LyricsFromSong({
   };
 
   const copy = () => {
-    if (!made) return;
     Promise.resolve()
-      .then(() => navigator.clipboard.writeText(made.text))
-      .then(() => setCopied("yes"))
-      .catch(() => setCopied("failed"));
+      .then(() => navigator.clipboard.writeText(text))
+      .then(() => setNotice(t("lyrics.fromSong.copied", { program })))
+      .catch(() => setNotice(t("lyrics.fromSong.copyFailed")));
+  };
+
+  const save = (file: LyricsFile) => {
+    handlers
+      .saveFile(file)
+      .then((saved) => {
+        if (!saved) return;
+        const more = afterImportKey(software);
+        setNotice(
+          [
+            file.name === report.regionName
+              ? t("lyrics.fromSong.saved", { program })
+              : t("lyrics.fromSong.savedCopy", { program, name: file.name }),
+            ...(more ? [t(more)] : []),
+          ].join(" "),
+        );
+      })
+      .catch((error) => setNotice(formatStorageError(String(error), t) ?? t("lyrics.fromSong.saveFailed")));
   };
 
   return (
@@ -92,7 +121,7 @@ export function LyricsFromSong({
               value={lines}
               onChange={(event) => {
                 setLines(Number(event.target.value));
-                setCopied("no");
+                setNotice(null);
               }}
             >
               {LINE_CHOICES.map((count) => (
@@ -104,7 +133,7 @@ export function LyricsFromSong({
           </label>
           <details>
             <summary>{t("lyrics.fromSong.preview", { sections: made.sections, slides: made.slides })}</summary>
-            <pre>{made.text}</pre>
+            <pre>{text}</pre>
           </details>
           <div className="lt-lyrics-row">
             {canCreatePresentations(software) ? (
@@ -114,18 +143,24 @@ export function LyricsFromSong({
                   : t(linked ? "lyrics.fromSong.createCopy" : "lyrics.fromSong.create", { program })}
               </button>
             ) : null}
+            {parts ? (
+              <button
+                type="button"
+                className="lt-lyrics-btn is-primary"
+                onClick={() => save(lyricsFile(software, fileName, parts))}
+              >
+                {t("lyrics.fromSong.saveFile")}
+              </button>
+            ) : null}
             <button type="button" className="lt-lyrics-btn" onClick={copy}>
               {t("lyrics.fromSong.copy")}
             </button>
           </div>
           <small role="status">
-            {copied === "yes"
-              ? t("lyrics.fromSong.copied", { program })
-              : copied === "failed"
-                ? t("lyrics.fromSong.copyFailed")
-                : canCreatePresentations(software)
-                  ? t("lyrics.fromSong.safe")
-                  : t("lyrics.fromSong.cannotCreate", { program })}
+            {notice ??
+              (canCreatePresentations(software)
+                ? t("lyrics.fromSong.safe")
+                : t("lyrics.fromSong.cannotCreate", { program }))}
           </small>
         </div>
       ) : null}

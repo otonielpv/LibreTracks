@@ -4856,8 +4856,15 @@
       "copied": "Copiada. Pégala en una canción nueva de {{program}} y pulsa Refrescar.",
       "copyFailed": "No se ha podido copiar. Abre el texto y cópialo a mano.",
       "safe": "Se crea una canción nueva. Las que ya tienes no se tocan.",
-      "cannotCreate": "{{program}} no permite crear canciones desde LibreTracks: copia la letra y pégala allí.",
-      "createAll": "Crear en {{program}} las que faltan ({{count}})"
+      "cannotCreate": "{{program}} no permite crear canciones desde LibreTracks: guarda el archivo e impórtalo allí, o copia la letra y pégala.",
+      "createAll": "Crear en {{program}} las que faltan ({{count}})",
+      "saveFile": "Guardar archivo",
+      "saved": "Guardado. Impórtalo en {{program}} y pulsa Refrescar.",
+      "saveFailed": "No se ha podido guardar.",
+      "saveAll": "Guardar las que faltan ({{count}})",
+      "savedAll": "Archivos guardados: {{count}}. Impórtalos en {{program}} y pulsa Refrescar.",
+      "savedCopy": "Guardado como «{{name}}». Impórtalo en {{program}}, pulsa Refrescar y vincula esa canción.",
+      "addToService": "Añade también la canción al servicio de OpenLP: LibreTracks solo ve las del servicio."
     },
     "linker": {
       "title": "Vincular canciones",
@@ -4993,7 +5000,9 @@
     "filterAbleton": "Proyecto Ableton Live",
     "filterAudioAndVideo": "Audio y vídeo",
     "filterVideo": "Vídeo",
-    "exportCues": "Exportar pack de cues"
+    "exportCues": "Exportar pack de cues",
+    "saveLyrics": "Guardar la letra",
+    "saveLyricsFolder": "Elige la carpeta para guardar las letras"
   },
   "cues": {
     "importError": "No se pudieron importar estos cues: {{files}}. El archivo está dañado, no tiene mensajes MIDI o no es un .ltcues, .mid, .alc o .als.",

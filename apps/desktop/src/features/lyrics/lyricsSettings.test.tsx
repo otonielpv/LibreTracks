@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LyricsConfig } from "@libretracks/shared/models";
 
 import i18n from "../../shared/i18n";
-import type { FoundProgram, LyricsConfigView, LyricsStatus } from "./lyricsApi";
+import type { FoundProgram, LyricsConfigView, LyricsFile, LyricsStatus } from "./lyricsApi";
 import { DEFAULT_LYRICS_CONFIG, withSoftware } from "./lyricsEdits";
 import type { LyricsApi } from "./lyricsHandlers";
 import { LyricsNetworkScan } from "./LyricsNetworkScan";
@@ -48,6 +48,8 @@ function makeApi(initial: Partial<LyricsConfig> = {}) {
     seekTransport: vi.fn(async () => ({ playbackState: "paused" }) as never),
     listPresentations: vi.fn(async () => []),
     createPresentation: vi.fn(async (name: string) => ({ id: "new", name })),
+    saveLyricsFile: vi.fn(async (_file: LyricsFile) => true),
+    saveLyricsFiles: vi.fn(async (files: LyricsFile[]): Promise<number | null> => files.length),
     scanLyrics: vi.fn(async (): Promise<FoundProgram[]> => []),
   } satisfies LyricsApi;
   return api;

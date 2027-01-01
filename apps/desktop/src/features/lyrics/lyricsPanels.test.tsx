@@ -5,7 +5,7 @@ import type { LyricsConfig, RegionLyrics, SongView } from "@libretracks/shared/m
 
 import i18n from "../../shared/i18n";
 import { useSongStore } from "../transport/songStore";
-import type { FoundProgram, LyricsConfigView, RegionReport } from "./lyricsApi";
+import type { FoundProgram, LyricsConfigView, LyricsFile, RegionReport } from "./lyricsApi";
 import { DEFAULT_LYRICS_CONFIG } from "./lyricsEdits";
 import type { LyricsApi } from "./lyricsHandlers";
 import { LyricsSetlistLinker } from "./LyricsSetlistLinker";
@@ -85,6 +85,8 @@ function makeApi(overrides: Partial<LyricsApi> = {}) {
     listPresentations: vi.fn(async () => [{ id: "812", name: "Way Maker" }]),
     scanLyrics: vi.fn(async () => [] as FoundProgram[]),
     createPresentation: vi.fn(async (name: string, _text: string) => ({ id: "new", name })),
+    saveLyricsFile: vi.fn(async (_file: LyricsFile) => true),
+    saveLyricsFiles: vi.fn(async (files: LyricsFile[]): Promise<number | null> => files.length),
   } satisfies LyricsApi;
   return { ...base, ...overrides } as typeof base;
 }
@@ -409,9 +411,78 @@ describe("lyrics written in LibreTracks", () => {
     render(<LyricsSongPanel regionId="r1" api={makeApi({ getRegionReport: vi.fn(async () => notFound()) })} />);
     fireEvent.click(await screen.findByRole("button", { name: "Copiar la letra" }));
     expect(await screen.findByText(/^Copiada/)).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("[Coro]"));
+    // Holyrics would project the "[Coro]".
+    expect(writeText).toHaveBeenCalledWith(
+      "Santo es el Señor\nllena está la tierra\n\nGloria en las alturas\ngloria a nuestro Rey\n",
+    );
     expect(screen.queryByRole("button", { name: /^Crear/ })).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it("saves the song as the file its program imports, without touching the session", async () => {
+    setLyrics(null);
+    const api = makeApi({ getRegionReport: vi.fn(async () => notFound()) });
+    render(<LyricsSongPanel regionId="r1" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar archivo" }));
+    expect(await screen.findByText("Guardado. Impórtalo en Holyrics y pulsa Refrescar.")).toBeTruthy();
+    expect(api.saveLyricsFile).toHaveBeenCalledWith({
+      name: "Way Maker",
+      extension: "txt",
+      text: "Santo es el Señor\nllena está la tierra\n\nGloria en las alturas\ngloria a nuestro Rey\n",
+    });
+    expect(api.setRegionLyrics).not.toHaveBeenCalled();
+  });
+
+  it("gives the file another name when the program already has the song", async () => {
+    setLyrics(LINKED);
+    const api = makeApi({
+      getRegionReport: vi.fn(async () =>
+        report({
+          markers: [{ ...report({}).markers[1], slides: [1] }],
+          slides: [{ index: 1, groupLabel: "Coro", text: "Otra letra que no es" }],
+        }),
+      ),
+    });
+    render(<LyricsSongPanel regionId="r1" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar archivo" }));
+    expect(await screen.findByText(/^Guardado como «Way Maker \(LibreTracks\)»/)).toBeTruthy();
+    expect(api.saveLyricsFile.mock.calls[0][0].name).toBe("Way Maker (LibreTracks)");
+  });
+
+  it("says when the file could not be saved, and nothing when it is cancelled", async () => {
+    setLyrics(null);
+    const saveLyricsFile = vi.fn(async (_file: LyricsFile) => false);
+    render(
+      <LyricsSongPanel regionId="r1" api={makeApi({ saveLyricsFile, getRegionReport: vi.fn(async () => notFound()) })} />,
+    );
+    const button = await screen.findByRole("button", { name: "Guardar archivo" });
+    fireEvent.click(button);
+    await waitFor(() => expect(saveLyricsFile).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/^Guardado/)).toBeNull();
+    saveLyricsFile.mockRejectedValueOnce("disk");
+    fireEvent.click(button);
+    expect(await screen.findByText("No se ha podido guardar.")).toBeTruthy();
+  });
+
+  it("the linker saves all the missing ones for OpenLP as OpenLyrics", async () => {
+    setLyrics(null);
+    useLyricsStore.getState().setConfigView({
+      config: { ...DEFAULT_LYRICS_CONFIG, enabled: true, software: "openLp", port: 4316 },
+      hasToken: true,
+    });
+    const api = makeApi({
+      getSetlistReport: vi.fn(async () => [notFound(), { ...notFound(), regionId: "r2", regionName: "Sin letra" }]),
+    });
+    render(<LyricsSetlistLinker api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar las que faltan (1)" }));
+    expect(await screen.findByText(/^Archivos guardados: 1/)).toBeTruthy();
+    const [files] = api.saveLyricsFiles.mock.calls[0];
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ name: "Way Maker", extension: "xml" });
+    expect(files[0]).toMatchObject({ text: expect.stringContaining("http://openlyrics.info/namespace/2009/song") });
+    // OpenLP only tells what is in its service.
+    expect(screen.getByText(/servicio de OpenLP/)).toBeTruthy();
+    expect(api.createPresentation).not.toHaveBeenCalled();
   });
 
   it("the linker creates all the missing ones, FreeShow only", async () => {

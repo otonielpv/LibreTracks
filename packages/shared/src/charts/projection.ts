@@ -132,6 +132,15 @@ export function matchSlidesByLyrics(
 /** Lines of a slide, unless the user says otherwise. */
 export const DEFAULT_SLIDE_LINES = 2;
 
+export type ProjectionPart = { name: string; slides: string[][] };
+
+export type ProjectionSong = {
+  /** Each different part once, in the order it is first sung. */
+  parts: ProjectionPart[];
+  /** Indexes of `parts` as the song sings them, repeats included. */
+  order: number[];
+};
+
 export type ProjectionText = {
   /** `[Verso 1]` over each group, a blank line between slides. */
   text: string;
@@ -171,38 +180,53 @@ function toSlides(lines: readonly string[], max: number): string[][] {
  * their groups. Without markers, the sheet's sections as they are. `null`
  * when there is nothing to sing.
  */
+export function projectionSong(
+  chart: SongChart | null | undefined,
+  markers: readonly SectionMarkerSummary[],
+  linesPerSlide = DEFAULT_SLIDE_LINES,
+): ProjectionSong | null {
+  if (!chart) return null;
+  const sections = parseChordPro(chart.text).sections;
+  let sung = markers
+    .filter((marker) => markerCategory(marker) === "section")
+    .sort((a, b) => a.startSeconds - b.startSeconds)
+    .flatMap((marker) => {
+      // Repeats of an arrangement (`id~n`) sing what their original does.
+      const link = chart.links.find((entry) => entry.markerId === marker.id.split("~")[0]);
+      const section = link ? sections[link.section] : undefined;
+      return section ? [{ name: groupName(marker.name), lines: sectionLyrics(section) }] : [];
+    })
+    .filter((part) => part.lines.length > 0);
+  if (sung.length === 0) {
+    sung = sections
+      .map((section) => ({ name: groupName(section.label), lines: sectionLyrics(section) }))
+      .filter((part) => part.lines.length > 0);
+  }
+  const seen = new Map<string, number>();
+  const parts: ProjectionPart[] = [];
+  const order = sung.map(({ name, lines }) => {
+    const same = `${name.toLowerCase()}\n${words(lines.join("\n")).join(" ")}`;
+    let index = seen.get(same);
+    if (index === undefined) {
+      index = parts.length;
+      seen.set(same, index);
+      parts.push({ name, slides: toSlides(lines, Math.max(1, linesPerSlide)) });
+    }
+    return index;
+  });
+  return parts.length > 0 ? { parts, order } : null;
+}
+
+/** `projectionSong` as the text FreeShow turns into a show. */
 export function projectionText(
   chart: SongChart | null | undefined,
   markers: readonly SectionMarkerSummary[],
   linesPerSlide = DEFAULT_SLIDE_LINES,
 ): ProjectionText | null {
-  if (!chart) return null;
-  const sections = parseChordPro(chart.text).sections;
-  let parts = markers
-    .filter((marker) => !marker.id.includes("~") && markerCategory(marker) === "section")
-    .sort((a, b) => a.startSeconds - b.startSeconds)
-    .flatMap((marker) => {
-      const link = chart.links.find((entry) => entry.markerId === marker.id);
-      const section = link ? sections[link.section] : undefined;
-      return section ? [{ name: groupName(marker.name), lines: sectionLyrics(section) }] : [];
-    })
-    .filter((part) => part.lines.length > 0);
-  if (parts.length === 0) {
-    parts = sections
-      .map((section) => ({ name: groupName(section.label), lines: sectionLyrics(section) }))
-      .filter((part) => part.lines.length > 0);
-  }
-  const seen = new Set<string>();
-  const blocks: string[] = [];
-  let count = 0;
-  for (const { name, lines } of parts) {
-    const same = `${name.toLowerCase()}\n${words(lines.join("\n")).join(" ")}`;
-    if (seen.has(same)) continue;
-    seen.add(same);
-    count += 1;
-    toSlides(lines, Math.max(1, linesPerSlide)).forEach((slide, index) => {
-      blocks.push([...(index === 0 && name ? [`[${name}]`] : []), ...slide].join("\n"));
-    });
-  }
-  return count > 0 ? { text: `${blocks.join("\n\n")}\n`, sections: count, slides: blocks.length } : null;
+  const song = projectionSong(chart, markers, linesPerSlide);
+  if (!song) return null;
+  const blocks = song.parts.flatMap(({ name, slides }) =>
+    slides.map((slide, index) => [...(index === 0 && name ? [`[${name}]`] : []), ...slide].join("\n")),
+  );
+  return { text: `${blocks.join("\n\n")}\n`, sections: song.parts.length, slides: blocks.length };
 }

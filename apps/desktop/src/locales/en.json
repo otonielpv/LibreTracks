@@ -4778,8 +4778,15 @@
       "copied": "Copied. Paste it into a new song in {{program}} and press Refresh.",
       "copyFailed": "Could not copy. Open the text and copy it by hand.",
       "safe": "It makes a new song. The ones you have are not touched.",
-      "cannotCreate": "{{program}} cannot take songs from LibreTracks: copy the lyrics and paste them there.",
-      "createAll": "Create the missing ones in {{program}} ({{count}})"
+      "cannotCreate": "{{program}} cannot take songs from LibreTracks: save the file and import it there, or copy the lyrics and paste them.",
+      "createAll": "Create the missing ones in {{program}} ({{count}})",
+      "saveFile": "Save file",
+      "saved": "Saved. Import it in {{program}} and press Refresh.",
+      "saveFailed": "Could not save.",
+      "saveAll": "Save the missing ones ({{count}})",
+      "savedAll": "Files saved: {{count}}. Import them in {{program}} and press Refresh.",
+      "savedCopy": "Saved as “{{name}}”. Import it in {{program}}, press Refresh and link that song.",
+      "addToService": "Also add the song to the OpenLP service: LibreTracks only sees the songs in it."
     },
     "linker": {
       "title": "Link songs",
@@ -4914,7 +4921,9 @@
     "filterAbleton": "Ableton Live project",
     "filterAudioAndVideo": "Audio and video",
     "filterVideo": "Video",
-    "exportCues": "Export cue pack"
+    "exportCues": "Export cue pack",
+    "saveLyrics": "Save the lyrics",
+    "saveLyricsFolder": "Choose a folder for the lyrics"
   },
   "cues": {
     "importError": "These cues could not be imported: {{files}}. The file is damaged, has no MIDI messages or is not a .ltcues, .mid, .alc or .als.",

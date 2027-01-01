@@ -775,6 +775,8 @@ pub fn run() {
             commands::lyrics::lyrics_create_presentation,
             commands::lyrics::lyrics_get_config,
             commands::lyrics::lyrics_save_config,
+            commands::lyrics::lyrics_save_file,
+            commands::lyrics::lyrics_save_files,
             commands::lyrics::lyrics_probe,
             commands::lyrics::lyrics_scan,
             commands::lyrics::lyrics_list_presentations,

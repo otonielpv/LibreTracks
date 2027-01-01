@@ -194,6 +194,20 @@ export function createPresentation(name: string, text: string) {
   return invokeCommand<Presentation>("lyrics_create_presentation", { name, text });
 }
 
+/** Mirror of Rust `LyricsFile`. */
+export type LyricsFile = { name: string; extension: "xml" | "txt"; text: string };
+
+/** Saves the file where the user says; `false` when they cancel. */
+export function saveLyricsFile(file: LyricsFile) {
+  return invokeCommand<boolean>("lyrics_save_file", { file });
+}
+
+/** Saves them all in a folder the user picks (desktop): how many, or `null`
+ * when they cancel. */
+export function saveLyricsFiles(files: LyricsFile[]) {
+  return invokeCommand<number | null>("lyrics_save_files", { files });
+}
+
 export function getRegionReport(regionId: string) {
   return invokeCommand<RegionReport>("lyrics_region_report", { regionId });
 }

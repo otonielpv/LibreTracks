@@ -408,6 +408,42 @@ fn a_group_repeated_in_a_row_is_one_section_with_several_slides() {
     }
 }
 
+/// FreeShow drops the number of the groups it makes from text: "[Verso 1]" and
+/// "[Verso 2]" are both "Verso".
+#[test]
+fn a_numbered_section_takes_its_own_group_when_the_program_drops_the_numbers() {
+    let groups = [("a", "Verso", "verse"), ("b", "Coro", "chorus"), ("c", "Verso", "verse")];
+    let slides: serde_json::Map<String, Value> = groups
+        .iter()
+        .map(|(id, group, global)| {
+            (id.to_string(), serde_json::json!({ "group": group, "globalGroup": global }))
+        })
+        .collect();
+    let layout: Vec<Value> = groups
+        .iter()
+        .enumerate()
+        .map(|(index, (id, ..))| serde_json::json!({ "type": "parent", "id": id, "index": index }))
+        .collect();
+    let structure = parse_freeshow(
+        "s1",
+        &serde_json::json!({ "data": { "name": "Nueva", "slides": slides } }),
+        &serde_json::json!({ "data": layout }),
+    )
+    .unwrap();
+    let markers = [
+        marker("v1", MarkerKind::Verse, Some(1), 0.0),
+        marker("c", MarkerKind::Chorus, None, 10.0),
+        marker("v2", MarkerKind::Verse, Some(2), 20.0),
+        marker("v1b", MarkerKind::Verse, Some(1), 30.0),
+        marker("v3", MarkerKind::Verse, Some(3), 40.0),
+    ];
+    let refs: Vec<&Marker> = markers.iter().collect();
+    let plan = build_plan(LyricsSoftware::FreeShow, &refs, &structure, &link(LyricsSoftware::FreeShow, vec![]));
+    let shown: Vec<u32> = markers.iter().map(|marker| index_of(&plan, &marker.id)).collect();
+    // There is no third one: the first, as before.
+    assert_eq!(shown, vec![1, 2, 3, 1, 1]);
+}
+
 #[test]
 fn part_numbers_come_off_labels_but_single_numbers_stay() {
     use libretracks_lyrics::structure::base_label;

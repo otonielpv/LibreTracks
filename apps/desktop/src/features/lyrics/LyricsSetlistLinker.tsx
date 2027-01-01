@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { usePortraitWhileOpen } from "../transport/mobile/usePortraitWhileOpen";
-import { projectionText } from "@libretracks/shared/charts/projection";
+import { projectionSong, projectionText } from "@libretracks/shared/charts/projection";
+import { isMobileApp } from "@libretracks/shared/desktopApi";
 
+import { formatStorageError } from "../transport/errors/formatTransportError";
 import { useSongStore } from "../transport/songStore";
 import { songLyrics } from "./lyricsByText";
 import { asLyricsError, canCreatePresentations, type LyricsError, type Presentation, type RegionReport } from "./lyricsApi";
+import { afterImportKey, fileSongName, importsFiles, lyricsFile } from "./lyricsFiles";
 import type { LyricsApi } from "./lyricsHandlers";
 import { LyricsModal } from "./LyricsModal";
 import { lyricsErrorText } from "./LyricsSettingsTab";
@@ -36,6 +39,7 @@ export function LyricsSetlistLinker({
   const [searching, setSearching] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const song = useSongStore((state) => state.song);
   const software = useLyricsStore((state) => state.configView?.config.software ?? null);
 
@@ -64,14 +68,40 @@ export function LyricsSetlistLinker({
   );
 
   // Songs the program does not have and whose lyrics are written here.
+  const absent = (reports ?? [])
+    .filter((report) => report.linkState.state === "notFound" && !report.link)
+    .map((report) => ({ report, ...songLyrics(song, report.regionId) }));
   const creatable = canCreatePresentations(software)
-    ? (reports ?? []).flatMap((report) => {
-        if (report.linkState.state !== "notFound" || report.link) return [];
-        const { chart, markers } = songLyrics(song, report.regionId);
+    ? absent.flatMap(({ report, chart, markers }) => {
         const made = projectionText(chart, markers);
         return made ? [{ report, text: made.text }] : [];
       })
     : [];
+  // A phone has no folder to pick: there, song by song from its panel.
+  const files =
+    importsFiles(software) && !isMobileApp
+      ? absent.flatMap(({ report, chart, markers }) => {
+          const parts = projectionSong(chart, markers);
+          return parts ? [lyricsFile(software, fileSongName(report), parts)] : [];
+        })
+      : [];
+
+  const saveAll = () => {
+    handlers
+      .saveFiles(files)
+      .then((count) => {
+        if (count !== null) {
+          const more = afterImportKey(software);
+          setSaved(
+            [
+              t("lyrics.fromSong.savedAll", { count, program: t(`lyrics.programs.${software}`) }),
+              ...(more ? [t(more)] : []),
+            ].join(" "),
+          );
+        }
+      })
+      .catch((reason) => setSaved(formatStorageError(String(reason), t) ?? t("lyrics.fromSong.saveFailed")));
+  };
 
   const createAll = async () => {
     setCreating(true);
@@ -107,6 +137,12 @@ export function LyricsSetlistLinker({
               })}
         </button>
       ) : null}
+      {files.length > 0 ? (
+        <button className="lt-lyrics-btn" type="button" onClick={saveAll}>
+          {t("lyrics.fromSong.saveAll", { count: files.length })}
+        </button>
+      ) : null}
+      {saved ? <p role="status">{saved}</p> : null}
       {reports ? (
         <table className="lt-lyrics-table">
           <thead>

@@ -2,12 +2,12 @@
 //!
 //! ```text
 //! cargo run -p libretracks-lyrics --example lyrics_probe -- \
-//!   <propresenter|freeshow|holyrics> <host:port> [--token T] <order> [args]
+//!   <propresenter|freeshow|holyrics|openlp> <host:port> [--token T] <order> [args]
 //! ```
 //!
 //! Orders: probe, list, structure <id>, section <id> <group|index>,
 //! index <id> <n>, next <id>, clear, current, latency <id> <group> <N>,
-//! dump <id> <dir>.
+//! dump <id> <dir>, create <name> <text file> (FreeShow).
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -18,9 +18,10 @@ use libretracks_lyrics::plan::LyricsCommand;
 
 fn usage() -> ExitCode {
     eprintln!(
-        "uso: lyrics_probe <propresenter|freeshow|holyrics> <host:puerto> [--token T] <orden> [args]\n\
+        "uso: lyrics_probe <propresenter|freeshow|holyrics|openlp> <host:puerto> [--token T] <orden> [args]\n\
          órdenes: probe | list | structure <id> | section <id> <grupo|índice> | index <id> <n> |\n\
-         next <id> | clear | current | latency <id> <grupo> <N> | dump <id> <dir>"
+         next <id> | clear | current | latency <id> <grupo> <N> | dump <id> <dir> |\n\
+         create <nombre> <fichero de texto>"
     );
     ExitCode::from(2)
 }
@@ -43,6 +44,7 @@ async fn main() -> ExitCode {
         "propresenter" => LyricsSoftware::ProPresenter,
         "freeshow" => LyricsSoftware::FreeShow,
         "holyrics" => LyricsSoftware::Holyrics,
+        "openlp" => LyricsSoftware::OpenLp,
         _ => return usage(),
     };
     let Some((host, port)) = args[1].rsplit_once(':') else {
@@ -84,6 +86,11 @@ async fn run(client: &dyn LyricsClient, order: &str, rest: &[String]) -> Result<
             for presentation in client.list_presentations().await.map_err(|e| e.to_string())? {
                 println!("{}\t{}", presentation.id, presentation.name);
             }
+        }
+        "create" => {
+            let text = std::fs::read_to_string(arg(1)?).map_err(|e| e.to_string())?;
+            let made = client.create_presentation(&arg(0)?, &text).await;
+            println!("{}", pretty(&made.map_err(|e| e.to_string())?));
         }
         "structure" => println!(
             "{}",

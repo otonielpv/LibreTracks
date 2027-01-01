@@ -197,6 +197,9 @@ pub fn build_plan(
             continue;
         }
         order.push(marker.id.clone());
+        // "Verso 2" on a group the program leaves without its number
+        // (FreeShow): the number says which of the "Verso" it is.
+        let mut numbered: Option<u32> = None;
         let chosen: Result<(String, bool), MarkerStatus> = match link.override_for(&marker.id) {
             Some(OverrideTarget::Clear) => Err(MarkerStatus::Clear),
             Some(OverrideTarget::ClearText) => Err(MarkerStatus::ClearText { automatic: false }),
@@ -209,8 +212,17 @@ pub fn build_plan(
                 }
             }
             None => marker_section_id(marker)
-                .and_then(|section| match_group(section, &candidates))
-                .map(|found| (candidates[found.index].label.clone(), true))
+                .and_then(|section| {
+                    let found = match_group(section, &candidates)?;
+                    let label = candidates[found.index].label.clone();
+                    if found.score == 2 {
+                        numbered = section
+                            .variant
+                            .map(|number| u32::from(number).saturating_sub(1))
+                            .filter(|at| structure.appearances(&label) > *at);
+                    }
+                    Some((label, true))
+                })
                 .ok_or(MarkerStatus::Unmatched),
         };
         // Slides chosen by hand win over the group (but not over "blank" or
@@ -270,7 +282,9 @@ pub fn build_plan(
                 let count = label_counts.entry(label.clone()).or_insert(0);
                 // Matched by section: the k-th time this section comes round
                 // (D7). Chosen by hand: the k-th time this label was chosen.
-                let occurrence = if automatic {
+                let occurrence = if let Some(at) = numbered {
+                    at
+                } else if automatic {
                     occurrences.get(&marker.id).copied().unwrap_or(*count)
                 } else {
                     *count

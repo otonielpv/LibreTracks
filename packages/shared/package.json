@@ -35,6 +35,7 @@
     "./charts/plainChart": "./src/charts/plainChart.ts",
     "./charts/chartParts": "./src/charts/chartParts.ts",
     "./charts/projection": "./src/charts/projection.ts",
+    "./charts/projectionFile": "./src/charts/projectionFile.ts",
     "./charts/pasteSong": "./src/charts/pasteSong.ts",
     "./charts/lyricsFollow": "./src/charts/lyricsFollow.ts",
     "./eq/TrackEqEditor": "./src/eq/TrackEqEditor.tsx",
