@@ -68,6 +68,12 @@ pub trait LyricsClient: Send + Sync {
     /// Send one order; returns how long the program took.
     async fn send(&self, command: &LyricsCommand) -> Result<Duration, LyricsError>;
     async fn current(&self) -> Result<Option<CurrentSlide>, LyricsError>;
+    /// Make a NEW presentation from `text` (`[Group]` headers, a blank line
+    /// between slides). Never touches one that exists: with the name taken,
+    /// the new one gets another. Only where the program's API can (FreeShow).
+    async fn create_presentation(&self, _name: &str, _text: &str) -> Result<Presentation, LyricsError> {
+        Err(LyricsError::unexpected("este programa no permite crear canciones desde fuera"))
+    }
     /// The song is starting now, so reading a presentation may take the
     /// program's screen (OpenLP, which only shows the live item's slides).
     /// Off again once the song's plan is resolved.

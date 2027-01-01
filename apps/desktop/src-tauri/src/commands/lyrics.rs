@@ -188,6 +188,19 @@ pub async fn lyrics_list_presentations(
     client.list_presentations().await
 }
 
+/// Crea en el programa una presentación NUEVA con la letra de la canción
+/// (solo FreeShow). Nunca modifica una que ya exista.
+#[tauri::command(async)]
+pub async fn lyrics_create_presentation(
+    app: AppHandle,
+    service: State<'_, LyricsService>,
+    name: String,
+    text: String,
+) -> Result<Presentation, LyricsError> {
+    let (_, client) = configured_client(&app, &service)?;
+    client.create_presentation(&name, &text).await
+}
+
 fn session_song(state: &DesktopState) -> Result<libretracks_core::Song, LyricsError> {
     let session = state.session.lock().map_err(|_| LyricsError::Unexpected {
         detail: "estado bloqueado".into(),

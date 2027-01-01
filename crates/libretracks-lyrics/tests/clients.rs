@@ -512,3 +512,70 @@ async fn holyrics_clear_text_is_f9_lifted_before_the_next_lyrics_and_f8_without_
     assert_eq!(actions[2], ("SetF8".to_string(), json(r#"{"enable":false}"#)));
     assert_eq!(actions[3].0, "ActionGoToIndex");
 }
+
+/// A FreeShow that lists a show only some requests after it was made.
+async fn freeshow_with(existing: &'static [&'static str], lists: bool) -> (Connection, Log) {
+    let made: Arc<Mutex<Option<(String, u32)>>> = Arc::default();
+    server(move |request| {
+        let body = json(&String::from_utf8_lossy(&request.body));
+        let mut made = made.lock().unwrap();
+        match body["action"].as_str().unwrap() {
+            "create_show" => {
+                *made = Some((body["name"].as_str().unwrap().to_string(), 0));
+                Response::json(204, "")
+            }
+            "get_shows" => {
+                let mut shows = serde_json::Map::new();
+                for name in existing {
+                    shows.insert(format!("old-{name}"), serde_json::json!({ "name": name }));
+                }
+                if let Some((name, asked)) = made.as_mut() {
+                    *asked += 1;
+                    if lists && *asked > 2 {
+                        shows.insert("new".into(), serde_json::json!({ "name": name }));
+                    }
+                }
+                Response::json(200, serde_json::json!({ "data": shows }).to_string())
+            }
+            _ => Response::json(404, ""),
+        }
+    })
+    .await
+}
+
+#[tokio::test]
+async fn freeshow_makes_a_show_and_finds_it_without_touching_the_others() {
+    let (connection, log) = freeshow_with(&["Way Maker", "way maker (libretracks)"], true).await;
+    let fs = client(LyricsSoftware::FreeShow, connection);
+    let made = fs.create_presentation("Way Maker", "[Verso]\nuno\n").await.unwrap();
+    assert_eq!((made.id.as_str(), made.name.as_str()), ("new", "Way Maker (LibreTracks 2)"));
+    let orders: Vec<serde_json::Value> = log
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| json(&request.body))
+        .filter(|body| body["action"] != "get_shows")
+        .collect();
+    assert_eq!(
+        orders,
+        [serde_json::json!({
+            "action": "create_show",
+            "name": "Way Maker (LibreTracks 2)",
+            "text": "[Verso]\nuno\n",
+            "overwrite": false,
+        })]
+    );
+}
+
+#[tokio::test]
+async fn a_show_that_never_appears_is_a_timeout_and_the_others_cannot_be_made() {
+    let (connection, _) = freeshow_with(&[], false).await;
+    let error = client(LyricsSoftware::FreeShow, connection.clone())
+        .create_presentation("Oceans", "uno")
+        .await
+        .unwrap_err();
+    assert_eq!(error, LyricsError::Timeout);
+    for software in [LyricsSoftware::Holyrics, LyricsSoftware::OpenLp, LyricsSoftware::ProPresenter] {
+        assert!(client(software, connection.clone()).create_presentation("a", "b").await.is_err());
+    }
+}

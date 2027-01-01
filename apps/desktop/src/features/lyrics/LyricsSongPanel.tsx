@@ -16,6 +16,7 @@ import {
 } from "./lyricsApi";
 import { isRepeat, linkFor } from "./lyricsEdits";
 import type { LyricsApi } from "./lyricsHandlers";
+import { LyricsFromSong } from "./LyricsFromSong";
 import { LyricsModal } from "./LyricsModal";
 import { LyricsSectionEditor, slideLabel } from "./LyricsSectionEditor";
 import { lyricsErrorText } from "./LyricsSettingsTab";
@@ -285,6 +286,10 @@ export function LyricsSongPanel({
             ))}
           </ul>
         </div>
+      ) : null}
+
+      {report && software && !error ? (
+        <LyricsFromSong report={report} software={software} handlers={handlers} onSave={after} />
       ) : null}
 
       <label className="lt-settings-toggle">

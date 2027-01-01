@@ -47,6 +47,7 @@ function makeApi(initial: Partial<LyricsConfig> = {}) {
     setLyricsRecording: vi.fn(async () => undefined),
     seekTransport: vi.fn(async () => ({ playbackState: "paused" }) as never),
     listPresentations: vi.fn(async () => []),
+    createPresentation: vi.fn(async (name: string) => ({ id: "new", name })),
     scanLyrics: vi.fn(async (): Promise<FoundProgram[]> => []),
   } satisfies LyricsApi;
   return api;

@@ -4840,6 +4840,25 @@
       "cleared": "pantalla limpia",
       "done": "Listo"
     },
+    "fromSong": {
+      "byTextTitle": "La letra está, pero en otras diapositivas",
+      "byText": "Estas partes se han encontrado por su texto: {{names}}. La presentación no se modifica.",
+      "useText": "Usar esas diapositivas ({{count}})",
+      "makeTitle": "Usar la letra de LibreTracks",
+      "missing": "La presentación no tiene la letra de: {{names}}.",
+      "notThere": "Esta canción no está vinculada en {{program}}, pero su letra está escrita aquí.",
+      "lines": "Líneas por diapositiva",
+      "preview": "Ver el texto ({{sections}} partes, {{slides}} diapositivas)",
+      "create": "Crear en {{program}}",
+      "createCopy": "Crear una copia en {{program}}",
+      "creating": "Creando…",
+      "copy": "Copiar la letra",
+      "copied": "Copiada. Pégala en una canción nueva de {{program}} y pulsa Refrescar.",
+      "copyFailed": "No se ha podido copiar. Abre el texto y cópialo a mano.",
+      "safe": "Se crea una canción nueva. Las que ya tienes no se tocan.",
+      "cannotCreate": "{{program}} no permite crear canciones desde LibreTracks: copia la letra y pégala allí.",
+      "createAll": "Crear en {{program}} las que faltan ({{count}})"
+    },
     "linker": {
       "title": "Vincular canciones",
       "loading": "Leyendo el programa de proyección…",

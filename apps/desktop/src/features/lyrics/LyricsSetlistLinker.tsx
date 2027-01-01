@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { usePortraitWhileOpen } from "../transport/mobile/usePortraitWhileOpen";
-import { asLyricsError, type LyricsError, type Presentation, type RegionReport } from "./lyricsApi";
+import { projectionText } from "@libretracks/shared/charts/projection";
+
+import { useSongStore } from "../transport/songStore";
+import { songLyrics } from "./lyricsByText";
+import { asLyricsError, canCreatePresentations, type LyricsError, type Presentation, type RegionReport } from "./lyricsApi";
 import type { LyricsApi } from "./lyricsHandlers";
 import { LyricsModal } from "./LyricsModal";
 import { lyricsErrorText } from "./LyricsSettingsTab";
@@ -31,6 +35,9 @@ export function LyricsSetlistLinker({
   const [catalog, setCatalog] = useState<Presentation[]>([]);
   const [searching, setSearching] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
+  const song = useSongStore((state) => state.song);
+  const software = useLyricsStore((state) => state.configView?.config.software ?? null);
 
   const load = useCallback(() => {
     handlers
@@ -56,6 +63,27 @@ export function LyricsSetlistLinker({
       (report.linkState.state === "linked" && !report.stored),
   );
 
+  // Songs the program does not have and whose lyrics are written here.
+  const creatable = canCreatePresentations(software)
+    ? (reports ?? []).flatMap((report) => {
+        if (report.linkState.state !== "notFound" || report.link) return [];
+        const { chart, markers } = songLyrics(song, report.regionId);
+        const made = projectionText(chart, markers);
+        return made ? [{ report, text: made.text }] : [];
+      })
+    : [];
+
+  const createAll = async () => {
+    setCreating(true);
+    try {
+      for (const { report, text } of creatable) {
+        await handlers.createPresentation(report.regionId, report.regionName, text);
+      }
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <LyricsModal title={t("lyrics.linker.title")} onClose={close}>
       {error ? (
@@ -67,6 +95,16 @@ export function LyricsSetlistLinker({
       {pending.length > 0 ? (
         <button className="lt-lyrics-btn" type="button" onClick={() => after(handlers.acceptAllSuggestions(pending))}>
           {t("lyrics.linker.acceptAll", { count: pending.length })}
+        </button>
+      ) : null}
+      {creatable.length > 0 ? (
+        <button className="lt-lyrics-btn" type="button" disabled={creating} onClick={() => after(createAll())}>
+          {creating
+            ? t("lyrics.fromSong.creating")
+            : t("lyrics.fromSong.createAll", {
+                count: creatable.length,
+                program: t(`lyrics.programs.${software}`),
+              })}
         </button>
       ) : null}
       {reports ? (

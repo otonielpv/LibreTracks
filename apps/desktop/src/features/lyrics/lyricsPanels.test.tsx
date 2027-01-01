@@ -84,6 +84,7 @@ function makeApi(overrides: Partial<LyricsApi> = {}) {
     seekTransport: vi.fn(async () => ({ playbackState: "paused" }) as never),
     listPresentations: vi.fn(async () => [{ id: "812", name: "Way Maker" }]),
     scanLyrics: vi.fn(async () => [] as FoundProgram[]),
+    createPresentation: vi.fn(async (name: string, _text: string) => ({ id: "new", name })),
   } satisfies LyricsApi;
   return { ...base, ...overrides } as typeof base;
 }
@@ -302,5 +303,126 @@ describe("song menu entry", () => {
     expect(useLyricsStore.getState().songPanelRegionId).toBe("r1");
     useLyricsStore.getState().setConfigView({ config: DEFAULT_LYRICS_CONFIG, hasToken: false });
     expect(lyricsSongMenuItems(region, t)).toEqual([]);
+  });
+});
+
+describe("lyrics written in LibreTracks", () => {
+  const CHART = {
+    text: "{section: Verso}\n[G]Santo es el Señor\nllena está la tierra\n{section: Coro}\nGloria en las alturas\ngloria a nuestro Rey\n",
+    links: [
+      { markerId: "v1", section: 0 },
+      { markerId: "c", section: 1 },
+    ],
+  };
+  const setLyrics = (lyrics: RegionLyrics | null) => {
+    setSong({ r1: lyrics });
+    useSongStore.getState().setSong((song) => {
+      const regions = song!.regions.map((region) => ({ ...region, chart: CHART }));
+      const sectionMarkers = [
+        { id: "v1", name: "Verso 1", startSeconds: 4, kind: "verse", variant: 1 },
+        { id: "c", name: "Coro", startSeconds: 20, kind: "chorus" },
+      ];
+      return { ...song!, regions, sectionMarkers } as SongView;
+    });
+  };
+  const useFreeShow = () =>
+    useLyricsStore.getState().setConfigView({
+      config: { ...DEFAULT_LYRICS_CONFIG, enabled: true, software: "freeShow", port: 5506 },
+      hasToken: false,
+    });
+  const notFound = () => report({ linkState: { state: "notFound" }, link: null, stored: false, markers: [], groups: [] });
+  const unmatched = (markerId: string, markerName: string, extra = {}) => ({
+    ...report({}).markers[0],
+    markerId,
+    markerName,
+    slides: [],
+    slideCount: 0,
+    ...extra,
+    status: "unmatched" as const,
+  });
+
+  it("a presentation without groups is matched by its text, leaving what was chosen by hand", async () => {
+    setLyrics(null);
+    const api = makeApi({
+      getRegionReport: vi.fn(async () =>
+        report({
+          // Found by its name only: using its slides also stores the link.
+          stored: false,
+          groups: [],
+          slides: [
+            { index: 1, groupLabel: "", text: "SANTO ES EL SEÑOR\nLLENA ESTÁ LA TIERRA" },
+            { index: 2, groupLabel: "", text: "Gloria en las alturas" },
+            { index: 3, groupLabel: "", text: "Gloria a nuestro Rey" },
+          ],
+          markers: [unmatched("v1", "Verso 1"), unmatched("c", "Coro"), unmatched("c~1", "Coro", { customSlides: true })],
+        }),
+      ),
+    });
+    render(<LyricsSongPanel regionId="r1" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Usar esas diapositivas (2)" }));
+    await waitFor(() => expect(api.setRegionLyrics).toHaveBeenCalledTimes(1));
+    const [link] = (api.setRegionLyrics.mock.calls[0][1] as RegionLyrics).links;
+    expect(link.presentationId).toBe("812");
+    expect(link.slides).toEqual([
+      { markerId: "v1", indexes: [1] },
+      { markerId: "c", indexes: [2, 3] },
+    ]);
+    expect(screen.queryByText("Usar la letra de LibreTracks")).toBeNull();
+  });
+
+  it("says nothing when the groups already show the right lyrics", async () => {
+    setLyrics(LINKED);
+    const api = makeApi({
+      getRegionReport: vi.fn(async () =>
+        report({
+          markers: [{ ...report({}).markers[1], slides: [1] }],
+          slides: [{ index: 1, groupLabel: "Coro", text: "Gloria en las alturas\ngloria a nuestro Rey" }],
+        }),
+      ),
+    });
+    render(<LyricsSongPanel regionId="r1" api={api} />);
+    await screen.findByLabelText("Grupo para Coro (vez 1)");
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("creates the missing song in FreeShow and links it", async () => {
+    setLyrics(null);
+    useFreeShow();
+    const api = makeApi({ getRegionReport: vi.fn(async () => notFound()) });
+    render(<LyricsSongPanel regionId="r1" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Crear en FreeShow" }));
+    await waitFor(() => expect(api.setRegionLyrics).toHaveBeenCalledTimes(1));
+    expect(api.createPresentation).toHaveBeenCalledWith(
+      "Way Maker",
+      "[Verso 1]\nSanto es el Señor\nllena está la tierra\n\n[Coro]\nGloria en las alturas\ngloria a nuestro Rey\n",
+    );
+    expect((api.setRegionLyrics.mock.calls[0][1] as RegionLyrics).links[0]).toMatchObject({
+      software: "freeShow",
+      presentationId: "new",
+    });
+  });
+
+  it("offers the text to copy where songs cannot be made", async () => {
+    setLyrics(null);
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    render(<LyricsSongPanel regionId="r1" api={makeApi({ getRegionReport: vi.fn(async () => notFound()) })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copiar la letra" }));
+    expect(await screen.findByText(/^Copiada/)).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("[Coro]"));
+    expect(screen.queryByRole("button", { name: /^Crear/ })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("the linker creates all the missing ones, FreeShow only", async () => {
+    setLyrics(null);
+    useFreeShow();
+    const api = makeApi({
+      getSetlistReport: vi.fn(async () => [notFound(), { ...notFound(), regionId: "r2", regionName: "Sin letra" }]),
+    });
+    render(<LyricsSetlistLinker api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Crear en FreeShow las que faltan (1)" }));
+    await waitFor(() => expect(api.createPresentation).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.setRegionLyrics).toHaveBeenCalledTimes(1));
   });
 });

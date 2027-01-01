@@ -381,6 +381,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "loop_set_row",
     "loop_toggle",
     "loop_toggle_row",
+    "lyrics_create_presentation",
     "lyrics_get_config",
     "lyrics_list_presentations",
     "lyrics_probe",

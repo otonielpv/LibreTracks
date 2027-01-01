@@ -4762,6 +4762,25 @@
       "cleared": "blank screen",
       "done": "Done"
     },
+    "fromSong": {
+      "byTextTitle": "The lyrics are there, but on other slides",
+      "byText": "These parts were found by their text: {{names}}. The presentation is not changed.",
+      "useText": "Use those slides ({{count}})",
+      "makeTitle": "Use the lyrics from LibreTracks",
+      "missing": "The presentation does not have the lyrics of: {{names}}.",
+      "notThere": "This song is not linked in {{program}}, but its lyrics are written here.",
+      "lines": "Lines per slide",
+      "preview": "See the text ({{sections}} parts, {{slides}} slides)",
+      "create": "Create in {{program}}",
+      "createCopy": "Create a copy in {{program}}",
+      "creating": "Creating…",
+      "copy": "Copy the lyrics",
+      "copied": "Copied. Paste it into a new song in {{program}} and press Refresh.",
+      "copyFailed": "Could not copy. Open the text and copy it by hand.",
+      "safe": "It makes a new song. The ones you have are not touched.",
+      "cannotCreate": "{{program}} cannot take songs from LibreTracks: copy the lyrics and paste them there.",
+      "createAll": "Create the missing ones in {{program}} ({{count}})"
+    },
     "linker": {
       "title": "Link songs",
       "loading": "Reading the presentation program…",

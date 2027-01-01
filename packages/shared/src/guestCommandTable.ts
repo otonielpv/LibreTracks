@@ -575,6 +575,7 @@ export const REFERENCE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "loop_set_row",
   "loop_toggle",
   "loop_toggle_row",
+  "lyrics_create_presentation",
   "lyrics_get_config",
   "lyrics_list_presentations",
   "lyrics_probe",

@@ -4751,6 +4751,25 @@
       "cleared": "tela em branco",
       "done": "Pronto"
     },
+    "fromSong": {
+      "byTextTitle": "A letra está lá, mas em outros slides",
+      "byText": "Estas partes foram encontradas pelo texto: {{names}}. A apresentação não é modificada.",
+      "useText": "Usar esses slides ({{count}})",
+      "makeTitle": "Usar a letra do LibreTracks",
+      "missing": "A apresentação não tem a letra de: {{names}}.",
+      "notThere": "Esta música não está vinculada no {{program}}, mas a letra está escrita aqui.",
+      "lines": "Linhas por slide",
+      "preview": "Ver o texto ({{sections}} partes, {{slides}} slides)",
+      "create": "Criar no {{program}}",
+      "createCopy": "Criar uma cópia no {{program}}",
+      "creating": "Criando…",
+      "copy": "Copiar a letra",
+      "copied": "Copiada. Cole em uma música nova do {{program}} e toque em Atualizar.",
+      "copyFailed": "Não foi possível copiar. Abra o texto e copie à mão.",
+      "safe": "Cria uma música nova. As que você já tem não são alteradas.",
+      "cannotCreate": "O {{program}} não permite criar músicas pelo LibreTracks: copie a letra e cole lá.",
+      "createAll": "Criar no {{program}} as que faltam ({{count}})"
+    },
     "linker": {
       "title": "Vincular músicas",
       "loading": "Lendo o programa de apresentação…",
