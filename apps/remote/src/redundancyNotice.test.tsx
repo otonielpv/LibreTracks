@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { DEVICE_LAYOUT } from "./layoutLibrary";
 import {
   LOST_NOTICE_AFTER_MS,
   RedundancyNoticeBanner,
@@ -53,6 +54,12 @@ describe("redundancy notice banner", () => {
     expect(window.localStorage.getItem("lt-remote-backup-url")).toBe("http://10.0.0.2:3030");
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("tells the backup what was on screen, also the device's own layout", () => {
+    act(() => useRedundancyNoticeStore.getState().setInfo({ backupRemoteUrl: "http://10.0.0.2:3030", handover: true }));
+    render(<RedundancyNoticeBanner strings={strings} layoutId={DEVICE_LAYOUT} />);
+    expect(screen.getByRole("link").getAttribute("href")).toBe("http://10.0.0.2:3030/?layout=device");
   });
 
   it("disappears when the main comes back", () => {

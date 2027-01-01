@@ -188,6 +188,106 @@ pub async fn lyrics_list_presentations(
     client.list_presentations().await
 }
 
+/// Crea en el programa una presentación NUEVA con la letra de la canción
+/// (solo FreeShow). Nunca modifica una que ya exista.
+#[tauri::command(async)]
+pub async fn lyrics_create_presentation(
+    app: AppHandle,
+    service: State<'_, LyricsService>,
+    name: String,
+    text: String,
+) -> Result<Presentation, LyricsError> {
+    let (_, client) = configured_client(&app, &service)?;
+    client.create_presentation(&name, &text).await
+}
+
+/// A song's lyrics as a file for the program to import.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsFile {
+    pub name: String,
+    /// "xml" (OpenLyrics), "txt" or "pro" (ProPresenter).
+    pub extension: String,
+    #[serde(default)]
+    pub text: String,
+    /// Instead of `text`, for a file that is not text ("pro").
+    #[serde(default)]
+    pub bytes: Option<Vec<u8>>,
+}
+
+impl LyricsFile {
+    fn file_name(&self) -> String {
+        format!(
+            "{}.{}",
+            crate::commands::render::sanitize_file_name(&self.name),
+            self.extension
+        )
+    }
+
+    fn contents(&self) -> &[u8] {
+        self.bytes.as_deref().unwrap_or(self.text.as_bytes())
+    }
+}
+
+/// Guarda la letra de una canción donde elija el usuario. `false` si cancela.
+#[tauri::command]
+pub async fn lyrics_save_file(app: AppHandle, file: LyricsFile) -> Result<bool, String> {
+    let Some(target) = crate::commands::project::pick_export_target_async(
+        &app,
+        &crate::infra::ui_text::ui_text("nativeDialogs.saveLyrics"),
+        &file.extension.to_uppercase(),
+        &[&file.extension],
+        &file.file_name(),
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::write(target.write_path(), file.contents()).map_err(|error| error.to_string())?;
+        target.finish(&app)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    Ok(true)
+}
+
+/// Guarda varias canciones en la carpeta que elija el usuario (escritorio).
+/// Devuelve cuántas; `None` si cancela. No pisa ningún archivo que ya esté.
+#[tauri::command(async)]
+pub fn lyrics_save_files(files: Vec<LyricsFile>) -> Result<Option<usize>, String> {
+    let Some(folder) = crate::platform::file_dialog::FileDialog::new()
+        .set_title(crate::infra::ui_text::ui_text("nativeDialogs.saveLyricsFolder"))
+        .pick_folder()
+    else {
+        return Ok(None);
+    };
+    write_lyrics_files(&folder, &files).map_err(|error| error.to_string())?;
+    Ok(Some(files.len()))
+}
+
+/// One file per song; a name already there gets " (2)", " (3)"…
+fn write_lyrics_files(folder: &std::path::Path, files: &[LyricsFile]) -> std::io::Result<()> {
+    use std::io::Write;
+    for file in files {
+        let name = file.file_name();
+        let stem = name.strip_suffix(&format!(".{}", file.extension)).unwrap_or(&name);
+        let mut copy = 1;
+        let mut output = loop {
+            let candidate = match copy {
+                1 => name.clone(),
+                _ => format!("{stem} ({copy}).{}", file.extension),
+            };
+            match std::fs::File::create_new(folder.join(candidate)) {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => copy += 1,
+                opened => break opened?,
+            }
+        };
+        output.write_all(file.contents())?;
+    }
+    Ok(())
+}
+
 fn session_song(state: &DesktopState) -> Result<libretracks_core::Song, LyricsError> {
     let session = state.session.lock().map_err(|_| LyricsError::Unexpected {
         detail: "estado bloqueado".into(),
@@ -409,4 +509,32 @@ pub fn lyrics_tutorial_done(
         }
     }
     Ok(config_view(&app, &service))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_lyrics_never_replace_a_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = |name: &str, text: &str| LyricsFile {
+            name: name.into(),
+            extension: "xml".into(),
+            text: text.into(),
+            bytes: None,
+        };
+        std::fs::write(folder.path().join("Señor.xml"), "mine").unwrap();
+        write_lyrics_files(folder.path(), &[file("Señor", "a"), file("Señor", "b"), file("¿Quién? 1/2", "c")]).unwrap();
+        let read = |name: &str| std::fs::read_to_string(folder.path().join(name)).unwrap();
+        assert_eq!(read("Señor.xml"), "mine");
+        assert_eq!(read("Señor (2).xml"), "a");
+        assert_eq!(read("Señor (3).xml"), "b");
+        assert_eq!(read("¿Quién- 1-2.xml"), "c");
+
+        let pro: LyricsFile =
+            serde_json::from_str(r#"{"name":"Señor","extension":"pro","bytes":[10,0,255]}"#).unwrap();
+        write_lyrics_files(folder.path(), &[pro]).unwrap();
+        assert_eq!(std::fs::read(folder.path().join("Señor.pro")).unwrap(), [10, 0, 255]);
+    }
 }

@@ -87,7 +87,9 @@ export function RedundancyNoticeBanner({
   strings,
   layoutId = null,
 }: {
-  /** The shared layout on screen, to open the backup's remote on it too. */
+  /** The layout on screen, to open the backup's remote on it too. Also when it
+   * is the device's own: the backup is another address, with nothing remembered,
+   * and would stop to ask what to show in the middle of a show. */
   layoutId?: string | null;
   strings: { handover: string; lost: string; goToBackup: string; dismiss: string };
 }) {

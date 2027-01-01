@@ -21,6 +21,30 @@ fn content_hash(text: &str) -> u64 {
     })
 }
 
+/// How long to wait for a show just made to be listed.
+const CREATE_ATTEMPTS: usize = 20;
+const CREATE_WAIT: Duration = Duration::from_millis(150);
+
+/// `name`, or `name (LibreTracks)`, `name (LibreTracks 2)`… when taken.
+fn free_name(name: &str, shows: &[Presentation]) -> String {
+    let taken = |candidate: &str| {
+        shows
+            .iter()
+            .any(|show| show.name.trim().to_lowercase() == candidate.to_lowercase())
+    };
+    let name = name.trim();
+    if !taken(name) {
+        return name.to_string();
+    }
+    (1..)
+        .map(|n| match n {
+            1 => format!("{name} (LibreTracks)"),
+            _ => format!("{name} (LibreTracks {n})"),
+        })
+        .find(|candidate| !taken(candidate))
+        .expect("some number is free")
+}
+
 pub struct FreeShowClient {
     http: Http,
 }
@@ -129,6 +153,33 @@ impl LyricsClient for FreeShowClient {
             .data(json!({ "action": "get_show_layout", "id": presentation_id }))
             .await?;
         parse_freeshow(presentation_id, &show, &layout)
+    }
+
+    async fn create_presentation(&self, name: &str, text: &str) -> Result<Presentation, LyricsError> {
+        let before = self.list_presentations().await?;
+        let name = free_name(name, &before);
+        // `overwrite` stays off: it would replace the whole show, looks included.
+        self.action(json!({
+            "action": "create_show",
+            "name": name,
+            "text": text,
+            "overwrite": false,
+        }))
+        .await?;
+        // It answers nothing, not even the id: the show that was not there.
+        for _ in 0..CREATE_ATTEMPTS {
+            tokio::time::sleep(CREATE_WAIT).await;
+            let mut new: Vec<Presentation> = self
+                .list_presentations()
+                .await?
+                .into_iter()
+                .filter(|show| before.iter().all(|old| old.id != show.id))
+                .collect();
+            if let Some(index) = new.iter().position(|show| show.name == name) {
+                return Ok(new.swap_remove(index));
+            }
+        }
+        Err(LyricsError::Timeout)
     }
 
     async fn send(&self, command: &LyricsCommand) -> Result<Duration, LyricsError> {

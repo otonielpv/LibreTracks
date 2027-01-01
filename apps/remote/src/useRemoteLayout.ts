@@ -7,8 +7,10 @@ import {
   newLibraryLayoutId,
   readLayoutCopy,
   readLayoutSource,
+  readRememberLayout,
   sameDesign,
   sharedLayout,
+  shouldAskLayout,
   writeLayoutCopy,
   writeLayoutSource,
   type LayoutSource,
@@ -36,6 +38,8 @@ const readDeviceLayout = (profile: LayoutPresetProfile) => resolveStartupLayout(
 export function useRemoteLayout(screen: LayoutScreen, send: (command: Record<string, unknown>) => boolean) {
   const library = useLayoutLibraryStore((state) => state.layouts);
   const [source, setSource] = useState<LayoutSource>(readLayoutSource);
+  const [asking, setAsking] = useState(shouldAskLayout);
+  const [remember, setRemember] = useState(readRememberLayout);
   const [deviceLayout, setDeviceLayout] = useState(() => readDeviceLayout(screen.profile));
   /** This device's edits of the shared layout on screen, if any. */
   const [edited, setEdited] = useState<RemoteLayout | null>(() => {
@@ -83,8 +87,11 @@ export function useRemoteLayout(screen: LayoutScreen, send: (command: Record<str
   }, [libraryEntry, latest, edited, editing, target]);
 
   // Keep the address and the remembered choice in step from the first render:
-  // a QR picks the layout for good, not only for this visit.
-  useEffect(() => writeLayoutSource(source), [source]);
+  // a QR picks the layout for good, not only for this visit. Not while asking,
+  // though: reloading without choosing has to ask again.
+  useEffect(() => {
+    if (!asking) writeLayoutSource(source, remember);
+  }, [source, asking, remember]);
 
   const keep = useCallback(
     (next: RemoteLayout | null) => {
@@ -167,6 +174,7 @@ export function useRemoteLayout(screen: LayoutScreen, send: (command: Record<str
       setOpenTab(null);
       if (next === DEVICE_LAYOUT) setDeviceLayout(readDeviceLayout(profile));
       setSource(next);
+      setAsking(false);
     },
     [profile],
   );
@@ -222,6 +230,11 @@ export function useRemoteLayout(screen: LayoutScreen, send: (command: Record<str
     cancelEditing: useCallback(() => stopEditing(true), [stopEditing]),
     reset,
     library,
+    /** Nothing picked yet: ask (`LayoutWelcome`). */
+    asking,
+    /** Open on this one next time, instead of asking. */
+    remember,
+    setRemember,
     /** What is on screen: `DEVICE_LAYOUT` or a layout id. */
     source: target,
     /** The one asked for, when nobody knows it. */

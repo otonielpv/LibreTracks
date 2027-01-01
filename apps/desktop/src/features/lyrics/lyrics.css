@@ -894,3 +894,21 @@ button.lt-lyrics-btn.lt-lyrics-record .material-symbols-outlined {
     padding-bottom: 0;
   }
 }
+
+/* La letra de LibreTracks para la proyección: emparejar por texto, crear o
+   copiar. */
+.lt-lyrics-from-song {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.lt-lyrics-from-song summary {
+  cursor: pointer;
+}
+.lt-lyrics-from-song pre {
+  max-height: 14rem;
+  margin: 0.4rem 0 0;
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+}

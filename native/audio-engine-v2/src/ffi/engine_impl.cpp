@@ -4387,6 +4387,9 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             force_device_reopen_ = false;
             return r;
         }
+        else if constexpr (std::is_same_v<T, CmdReleaseOutputDevice>) {
+            return device_manager_->close_device();
+        }
         else {
             // Track gain/mute/solo, pitch, scheduler jumps — handled in later phases.
             return Result<void>::ok();

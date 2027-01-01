@@ -37,3 +37,29 @@ Para probarlo a mano con un driver concreto:
 ```powershell
 & "C:\Program Files\LibreTracks\LibreTracks.exe" --probe-audio-driver ASIO "ASIO4ALL v2" | Out-String
 ```
+
+# Panel del driver ASIO (Windows)
+
+ASIO4ALL y otros drivers sólo ofrecen las salidas que se encienden en su propia
+ventana, y ASIO4ALL guarda esa elección por programa. El botón «Abrir panel del
+driver» (Configuración › Audio) la abre:
+
+- `open_audio_driver_panel` cierra el dispositivo (`ReleaseOutputDevice`), lanza
+  `LibreTracks.exe --audio-driver-panel <dispositivo>`, espera a que se cierre
+  la ventana, vuelve a listar los dispositivos y reabre el audio
+  (`ReopenOutputDevice`), también si algo falla.
+- Va en un proceso hijo porque la ventana necesita un bucle de mensajes en el
+  hilo que cargó el driver, y porque así un driver que falla no cierra la app.
+  Es el mismo exe, así que ASIO4ALL aplica los ajustes a LibreTracks.
+- El hijo habla con el driver sin JUCE (`driver_control_panel.cpp`): JUCE
+  descarta un driver sin canales, que es justo cuando hace falta el panel.
+- Máximo 15 minutos abierto; después se cierra y vuelve el sonido.
+- Drivers que abren un programa aparte: el hijo termina enseguida. Tras cambiar
+  algo ahí hay que pulsar «Refrescar dispositivos de audio».
+
+«Refrescar dispositivos de audio» también cierra el driver ASIO en uso antes de
+contar sus salidas: si no, JUCE no lo reabría y no se veían los canales nuevos.
+
+```powershell
+& "C:\Program Files\LibreTracks\LibreTracks.exe" --audio-driver-panel "ASIO4ALL v2" | Out-String
+```

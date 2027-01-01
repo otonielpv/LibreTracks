@@ -55,6 +55,7 @@ import {
   exportRegionAsPackageAt,
   listenToSessionExportProgress,
   getAudioOutputDevices,
+  openAudioDriverPanel,
   getLibraryFolders,
   getMidiInputs,
   getMidiOutputs,
@@ -1853,6 +1854,9 @@ export function TransportPanelContent() {
         formatErrorStatus,
         t,
         getAudioOutputDevices,
+        openAudioDriverPanel,
+        isPlaying: () =>
+          useTransportStore.getState().playback?.playbackState === "playing",
         getMidiInputs,
         getMidiOutputs,
         sendMidiTestNote,
@@ -1870,6 +1874,7 @@ export function TransportPanelContent() {
   );
   const {
     handleRefreshAudioDevices,
+    handleOpenAudioDriverPanel,
     handleMetronomeSoundChange,
     handleVoiceGuideChange,
     handleVoiceGuideVolumeDraftChange,
@@ -7649,6 +7654,7 @@ export function TransportPanelContent() {
               onAudioBackendChange={handleAudioBackendChange}
               onAudioOutputDeviceChange={handleAudioOutputDeviceChange}
               onRefreshAudioDevices={handleRefreshAudioDevices}
+              onOpenAudioDriverPanel={handleOpenAudioDriverPanel}
               isAudioRefreshing={isAudioRefreshing}
               onOutputSampleRateChange={handleOutputSampleRateChange}
               onOutputBufferSizeChange={handleOutputBufferSizeChange}

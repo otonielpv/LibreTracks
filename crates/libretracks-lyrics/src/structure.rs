@@ -104,6 +104,11 @@ impl LyricsStructure {
         let first = appearances.clone().next()?;
         Some(appearances.nth(occurrence as usize).unwrap_or(first))
     }
+
+    /// How many times a group appears.
+    pub fn appearances(&self, label: &str) -> u32 {
+        self.entries.iter().filter(|entry| entry.group_label == label).count() as u32
+    }
 }
 
 fn text(value: &Value) -> Option<String> {

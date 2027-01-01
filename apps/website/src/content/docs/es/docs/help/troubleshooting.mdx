@@ -72,6 +72,23 @@ En Windows, usa **ASIO** si tu interfaz lo tiene, o **WASAPI**; con
 **DirectSound** un buffer pequeño da justo esos síntomas. Ver
 [Configuración](/es/docs/interface/settings/).
 
+### En Windows no me aparece el jack del portátil junto a mi interfaz
+
+LibreTracks usa un solo dispositivo de audio a la vez. Para sacar la música por
+la interfaz y el click por el jack del portátil necesitas un driver que una las
+dos tarjetas, como **ASIO4ALL**:
+
+1. En **Configuración → Audio** elige **ASIO** y el dispositivo **ASIO4ALL**.
+2. Pulsa **Abrir panel del driver** y enciende tu interfaz y la salida del
+   portátil (suele llamarse Realtek). Hazlo aunque ya lo tengas así en otro
+   programa: ASIO4ALL guarda los ajustes de cada uno por separado.
+3. Cierra esa ventana, marca los canales nuevos en **Salidas de hardware** y
+   pulsa **Aplicar**.
+
+Si una salida no se deja encender, cierra los programas que la estén usando.
+Cada tarjeta lleva su propio reloj, así que en directo es más seguro una
+interfaz con cuatro salidas.
+
 ### Al dar Play, algunas pistas no suenan al principio y luego entran
 
 Su audio todavía se está **preparando** (verás el aviso «Preparando audio»).

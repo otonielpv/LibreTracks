@@ -15,7 +15,7 @@ import type {
 } from "@libretracks/shared/models";
 
 import * as api from "./lyricsApi";
-import type { LyricsConfigView, ProbeInfo, RegionReport } from "./lyricsApi";
+import type { LyricsConfigView, LyricsFile, ProbeInfo, RegionReport } from "./lyricsApi";
 import {
   withEnabled,
   withLead,
@@ -43,6 +43,9 @@ export type LyricsApi = Pick<
   | "getRegionReport"
   | "getSetlistReport"
   | "listPresentations"
+  | "createPresentation"
+  | "saveLyricsFile"
+  | "saveLyricsFiles"
   | "sectionStepsFromTaps"
   | "getSlideThumbnails"
   | "getTapPosition"
@@ -141,6 +144,32 @@ export function createLyricsHandlers({
       const software = currentSoftware();
       if (!software) return;
       await saveRegion(regionId, withPresentation(getRegionLyrics(regionId), software, presentation));
+    },
+
+    /** Make the song in the program and link it. The link is one undo step;
+     * the new presentation stays in the program. */
+    createPresentation: async (regionId: string, name: string, text: string) => {
+      const software = currentSoftware();
+      if (!software) return;
+      const made = await calls.createPresentation(name, text);
+      await saveRegion(regionId, withPresentation(getRegionLyrics(regionId), software, made));
+    },
+
+    /** The lyrics as files for the program to import. Nothing in the session
+     * changes: the song links once it is in the program. */
+    saveFile: (file: LyricsFile) => calls.saveLyricsFile(file),
+    saveFiles: (files: LyricsFile[]) => calls.saveLyricsFiles(files),
+
+    /** Slides found by what they say. Also stores the presentation when it was
+     * only found by its name: slide indexes belong to it. One undo step. */
+    setSlidesByLyrics: async (report: RegionReport, chosen: Array<{ markerId: string; indexes: number[] }>) => {
+      const software = currentSoftware();
+      if (!software || !report.link?.presentationId) return;
+      const linked = withPresentation(getRegionLyrics(report.regionId), software, {
+        id: report.link.presentationId,
+        name: report.link.presentationName,
+      });
+      await saveRegion(report.regionId, withSlides(linked, software, chosen));
     },
 
     /** "Accept all suggestions": the best one of each song, one save each. */

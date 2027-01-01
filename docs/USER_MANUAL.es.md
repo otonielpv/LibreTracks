@@ -652,8 +652,9 @@ LibreTracks desktop puede publicar una superficie web remota para controlar tran
 1. Abre `Remote` desde la navegacion lateral en la app desktop.
 2. En `Conectar remote movil`, escanea el codigo QR o abre una de las URLs mostradas:
 	- `URL por IP`
-	- `URL por hostname (.local)`
+	- `URL por hostname (.local)`, en `Más opciones`
 3. Verifica que desktop y movil esten en la misma red local.
+4. La primera vez, toca en el movil lo que quieras ver (cantante, bateria, completo...). Lo recuerda para la proxima.
 
 ![Panel de conexion remote](../screenshots/Remote.png)
 

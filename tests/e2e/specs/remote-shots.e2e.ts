@@ -96,7 +96,8 @@ describe("remote guide shots", function () {
     if (!port) throw new Error(`no remote address in ${JSON.stringify(links)}`);
     await browser.keys(["Escape"]);
     await browser.pause(500);
-    remoteUrl = `http://127.0.0.1:${port}/`;
+    // `layout=device`: past the screen that asks a new device what to show.
+    remoteUrl = `http://127.0.0.1:${port}/?layout=device`;
     console.log(`[remoteshots] ${remoteUrl}`);
   });
 

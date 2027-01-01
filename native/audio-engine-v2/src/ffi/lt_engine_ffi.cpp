@@ -12,6 +12,7 @@
 #include <lt_engine/core/thread_policy.h>
 #include <lt_engine/render/offline_renderer.h>
 #include <lt_engine/debug/logging.h>
+#include <lt_engine/devices/driver_control_panel.h>
 #include <lt_engine/devices/external_channel_probe.h>
 #include <nlohmann/json.hpp>
 #include <cstring>
@@ -203,6 +204,16 @@ LT_API const char* lt_audio_probe_device_channels(const char* backend,
         buf = lt::probe_device_channels_json(backend, device_name);
     } catch (...) {
         buf = R"({"ok":false,"error":"probe threw"})";
+    }
+    return buf.c_str();
+}
+
+LT_API const char* lt_audio_show_driver_control_panel(const char* device_name) {
+    thread_local std::string buf;
+    try {
+        buf = lt::show_driver_control_panel_json(device_name ? device_name : "");
+    } catch (...) {
+        buf = R"({"ok":false,"error":"control panel threw"})";
     }
     return buf.c_str();
 }

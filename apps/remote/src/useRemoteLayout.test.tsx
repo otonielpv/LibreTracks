@@ -5,7 +5,8 @@ import { builtInLayout, type LayoutScreen } from "./builtInLayouts";
 import { DEVICE_LAYOUT, sameDesign } from "./layoutLibrary";
 import { useLayoutLibraryStore } from "./layoutLibraryStore";
 import { LayoutPicker } from "./layoutPicker";
-import type { RemoteLayout } from "./remoteLayout";
+import { LayoutWelcome } from "./layoutWelcome";
+import { writeStoredLayout, type RemoteLayout } from "./remoteLayout";
 import { useRemoteLayout } from "./useRemoteLayout";
 
 const SCREEN: LayoutScreen = { profile: "phone", narrow: true, rows: 38 };
@@ -27,6 +28,7 @@ const stage = builtInLayout("builtin-stage", SCREEN);
 describe("the layout on screen", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
     useLayoutLibraryStore.setState({ layouts: null });
     send.mockClear();
@@ -145,6 +147,7 @@ describe("the layout on screen", () => {
 describe("layout picker", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/");
     useLayoutLibraryStore.setState({ layouts: null });
   });
@@ -170,5 +173,86 @@ describe("layout picker", () => {
     onClose.mockClear();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("first visit", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
+    useLayoutLibraryStore.setState({ layouts: null });
+  });
+
+  it("asks until something is picked, and never again", () => {
+    expect(mount().result.current.asking).toBe(true);
+    // Reloaded without choosing.
+    const { result } = mount();
+    expect(result.current.asking).toBe(true);
+    act(() => result.current.pick(DEVICE_LAYOUT));
+    expect(result.current.asking).toBe(false);
+    expect(mount().result.current.asking).toBe(false);
+  });
+
+  it("does not ask when the address already says it, also the device's own", () => {
+    for (const id of ["builtin-singer", DEVICE_LAYOUT]) {
+      window.localStorage.clear();
+    window.sessionStorage.clear();
+      window.history.replaceState(null, "", `/?layout=${id}`);
+      const { result } = mount();
+      expect(result.current.asking).toBe(false);
+      expect(result.current.source).toBe(id);
+      expect(result.current.missing).toBe(false);
+    }
+  });
+
+  it("does not ask who already had a layout of their own here", () => {
+    writeStoredLayout(stage);
+    expect(mount().result.current.asking).toBe(false);
+  });
+
+  it("sets the device up with one tap, saved layouts included", () => {
+    receive([{ id: "l1", name: "Bajista", updatedAt: 1, layout: stage }]);
+    function Harness() {
+      const control = useRemoteLayout(SCREEN, send);
+      return control.asking ? <LayoutWelcome control={control} /> : <p>{control.source}</p>;
+    }
+    render(<Harness />);
+    expect(screen.getAllByRole("button")).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button", { name: "Bajista" }));
+    expect(screen.getByText("l1")).toBeTruthy();
+    expect(window.location.search).toBe("?layout=l1");
+  });
+
+  it("not remembered, it lasts the connection and asks in the next one", () => {
+    writeStoredLayout(stage);
+    const { result } = mount();
+    act(() => result.current.setRemember(false));
+    act(() => result.current.pick("builtin-singer"));
+    expect(window.location.search).toBe("");
+    // A reload in the middle of a show.
+    expect(mount().result.current.source).toBe("builtin-singer");
+    expect(mount().result.current.asking).toBe(false);
+
+    window.sessionStorage.clear();
+    const next = mount().result;
+    expect(next.current.asking).toBe(true);
+    expect(next.current.remember).toBe(false);
+    act(() => next.current.setRemember(true));
+    act(() => next.current.pick("builtin-mixer"));
+    window.sessionStorage.clear();
+    expect(mount().result.current.asking).toBe(false);
+  });
+
+  it("can go back to asking from the picker", () => {
+    window.history.replaceState(null, "", "/?layout=builtin-singer");
+    function Harness() {
+      return <LayoutPicker control={useRemoteLayout(SCREEN, send)} onClose={() => {}} />;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(window.location.search).toBe("");
+    window.sessionStorage.clear();
+    expect(mount().result.current.asking).toBe(true);
   });
 });

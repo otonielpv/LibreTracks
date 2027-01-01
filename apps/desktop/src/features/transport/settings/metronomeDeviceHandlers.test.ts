@@ -46,6 +46,8 @@ function setup(overrides: Partial<MetronomeDeviceHandlerDeps> = {}) {
       channelCounts: {},
       defaultDevice: null,
     })),
+    openAudioDriverPanel: vi.fn(async () => ({})),
+    isPlaying: () => false,
     getMidiInputs: vi.fn(async () => []),
     getMidiOutputs: vi.fn(async () => []),
     sendMidiTestNote: vi.fn(async () => {}),
@@ -316,6 +318,41 @@ describe("createMetronomeDeviceHandlers", () => {
     // backend + reopens the device (the whole point of this fix).
     expect(getAudioOutputDevices).toHaveBeenCalledWith({ force: true });
     expect(deps.setIsAudioRefreshing).toHaveBeenNthCalledWith(1, true);
+    expect(deps.setIsAudioRefreshing).toHaveBeenLastCalledWith(false);
+  });
+
+  it("handleOpenAudioDriverPanel applies the devices read after the window closed", async () => {
+    const openAudioDriverPanel = vi.fn(async () => ({
+      deviceDescriptors: [],
+      channelCounts: { "ASIO::ASIO4ALL v2": 4 },
+      defaultDevice: null,
+    }));
+    const { handlers, deps } = setup({ openAudioDriverPanel });
+    await handlers.handleOpenAudioDriverPanel("ASIO4ALL v2");
+    expect(openAudioDriverPanel).toHaveBeenCalledWith("ASIO4ALL v2");
+    expect(deps.setAudioOutputChannelCounts).toHaveBeenCalledWith({
+      "ASIO::ASIO4ALL v2": 4,
+    });
+    expect(deps.setIsAudioRefreshing).toHaveBeenLastCalledWith(false);
+  });
+
+  it("handleOpenAudioDriverPanel never cuts the sound while playing", async () => {
+    const { handlers, deps } = setup({ isPlaying: () => true });
+    await handlers.handleOpenAudioDriverPanel("ASIO4ALL v2");
+    expect(deps.openAudioDriverPanel).not.toHaveBeenCalled();
+    expect(deps.setStatus).toHaveBeenCalledWith(
+      "transport.status.audioDriverPanelWhilePlaying",
+    );
+  });
+
+  it("handleOpenAudioDriverPanel reports a driver error and frees the button", async () => {
+    const { handlers, deps } = setup({
+      openAudioDriverPanel: vi.fn(async () => {
+        throw new Error("no panel");
+      }),
+    });
+    await handlers.handleOpenAudioDriverPanel("ASIO4ALL v2");
+    expect(deps.setStatus).toHaveBeenCalledWith("error:Error: no panel");
     expect(deps.setIsAudioRefreshing).toHaveBeenLastCalledWith(false);
   });
 

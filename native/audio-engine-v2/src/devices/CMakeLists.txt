@@ -2,6 +2,7 @@ target_sources(lt_audio_engine_v2 PRIVATE
     audio_device_manager.cpp
     audio_device_manager_oboe.cpp
     driver_call_guard.cpp
+    driver_control_panel.cpp
     external_channel_probe.cpp
 )
 

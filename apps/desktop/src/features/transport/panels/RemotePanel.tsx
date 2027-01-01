@@ -76,7 +76,6 @@ export function RemotePanel({ isOpen, onClose }: RemotePanelProps) {
               {t("remoteAccess.eyebrow")}
             </span>
             <h2 id="lt-remote-modal-title">{t("remoteAccess.title")}</h2>
-            <p>{t("remoteAccess.description")}</p>
           </div>
           <button
             type="button"

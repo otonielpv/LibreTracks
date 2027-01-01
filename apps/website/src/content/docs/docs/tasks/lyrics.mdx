@@ -90,6 +90,40 @@ check, press the **Lyrics** pill in the top bar › **Link songs…**:
 The link is stored **by name**: a song exported as `.ltpkg` keeps working at
 another church on another computer.
 
+### When the song is not there
+
+If the song's lyrics are written in LibreTracks, its **Projection…** panel
+shows **Use the lyrics from LibreTracks**. Choose the lines per slide and:
+
+- **FreeShow**: press **Create in FreeShow**. The song is created with its
+  sections and linked. To do them all at once: **Link songs…** › **Create the
+  missing ones in FreeShow**. FreeShow also adds them to the project you have
+  open.
+- **OpenLP**: press **Save file** and, in OpenLP, **File › Import › Song** with
+  the **OpenLyrics** format. Then add the song to the **service**: LibreTracks
+  only sees the songs in it. OpenLP puts two slides of a verse together when they
+  fit on the screen.
+- **Holyrics**: press **Save file** and, in Holyrics, **Song › Import › Others
+  › TXT**. The file has no section names, because Holyrics would project them.
+- **ProPresenter** (7 or later): press **Save file** and import the `.pro` file.
+  It brings the sections as groups and the order of the song. If your version
+  does not open it, press **Save the text only** and import it with the slides
+  delimited by **paragraph**, one per slide.
+
+After importing, press **Refresh** and the song links by its name. On a
+computer, **Link songs…** › **Save the missing ones** saves all the files in a
+folder.
+
+If the song is there but lacks a part, the same panel names the missing part
+and offers a whole new song. If the lyrics are there but the groups have other
+names (or none), press **Use those slides**: LibreTracks finds them by their
+text.
+
+**The songs you already have are never changed.** If the name is taken,
+the new song (or the file) has "(LibreTracks)" at the end: link that one. If
+Holyrics warns of a **conflict** when importing, choose **Duplicate**, not
+Replace.
+
 ## 3. How sections are matched
 
 In the song's menu, **Projection…** shows each marker and the group it

@@ -15,7 +15,8 @@ type RemoteAccessCardProps = {
 export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
   const { t } = useTranslation();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  /** The layout the code and the links open on; null: whatever the device had. */
+  /** The layout the code and the links open on; null: the device asks the
+   * first time, and then opens on what it had. */
   const [layoutId, setLayoutId] = useState<string | null>(null);
   const ipUrl = remoteServerInfo ? remoteLayoutUrl(remoteServerInfo.origin, layoutId) : null;
 
@@ -29,7 +30,7 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
 
     void QRCode.toDataURL(ipUrl, {
       margin: 1,
-      width: 132,
+      width: 320,
       color: {
         dark: "#0f1917",
         light: "#ffffff",
@@ -63,24 +64,39 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
       <div className="lt-remote-card-copy">
         <span className="lt-remote-card-eyebrow">{t("remoteAccess.eyebrow")}</span>
         <strong>{t("remoteAccess.title")}</strong>
-        <p>{t("remoteAccess.sameNetwork")}</p>
+        <ol className="lt-remote-steps">
+          <li>{t("remoteAccess.sameNetwork")}</li>
+          <li>{t("remoteAccess.description")}</li>
+          <li>{t(layoutId ? "remoteAccess.stepDirect" : "remoteAccess.stepChoose")}</li>
+        </ol>
 
-        <RemoteLayoutPicker value={layoutId} onChange={setLayoutId} />
+        <div className="lt-remote-link-row">
+          <span>{t("remoteAccess.ipUrl")}</span>
+          <a
+            className="lt-remote-link"
+            href={ipUrl}
+            onClick={(event) => {
+              event.preventDefault();
+              void openUrl(ipUrl);
+            }}
+          >
+            {ipUrl}
+          </a>
+        </div>
+      </div>
 
-        <div className="lt-remote-link-list">
-          <div className="lt-remote-link-row">
-            <span>{t("remoteAccess.ipUrl")}</span>
-            <a
-              className="lt-remote-link"
-              href={ipUrl}
-              onClick={(event) => {
-                event.preventDefault();
-                void openUrl(ipUrl);
-              }}
-            >
-              {ipUrl}
-            </a>
-          </div>
+      <div className="lt-remote-qr-shell">
+        {qrDataUrl ? (
+          <img className="lt-remote-qr" src={qrDataUrl} alt={t("remoteAccess.qrAlt")} />
+        ) : (
+          <div className="lt-remote-qr lt-remote-qr-placeholder" aria-hidden="true" />
+        )}
+      </div>
+
+      <details className="lt-remote-more">
+        <summary>{t("remoteAccess.moreOptions")}</summary>
+        <div className="lt-remote-card-copy">
+          <RemoteLayoutPicker value={layoutId} onChange={setLayoutId} />
           {!isMobileApp ? (
             <div className="lt-remote-link-row">
               <span>{t("remoteAccess.hostnameUrl")}</span>
@@ -97,15 +113,7 @@ export function RemoteAccessCard({ remoteServerInfo }: RemoteAccessCardProps) {
             </div>
           ) : null}
         </div>
-      </div>
-
-      <div className="lt-remote-qr-shell">
-        {qrDataUrl ? (
-          <img className="lt-remote-qr" src={qrDataUrl} alt={t("remoteAccess.qrAlt")} />
-        ) : (
-          <div className="lt-remote-qr lt-remote-qr-placeholder" aria-hidden="true" />
-        )}
-      </div>
+      </details>
     </aside>
   );
 }

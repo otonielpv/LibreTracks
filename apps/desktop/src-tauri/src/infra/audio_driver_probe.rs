@@ -33,6 +33,13 @@ use serde::{Deserialize, Serialize};
 
 /// Argument that turns this executable into the probe child.
 pub const PROBE_ARG: &str = "--probe-audio-driver";
+/// Argument that turns this executable into the child that shows an ASIO
+/// driver's settings window (see the engine's driver_control_panel.h).
+pub const PANEL_ARG: &str = "--audio-driver-panel";
+/// The sound is off while the window is open, so a child that never notices it
+/// was closed must not keep it off for good.
+#[cfg_attr(not(windows), allow(dead_code))]
+const PANEL_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 const BLOCKLIST_FILE: &str = "audio-driver-blocklist.json";
 /// Some ASIO drivers take several seconds to load (they touch the hardware).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -69,12 +76,18 @@ static BLOCKLIST_LOCK: Mutex<()> = Mutex::new(());
 /// prints the JSON answer on stdout and exits without starting the app.
 pub fn run_probe_child_if_requested() {
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).map(String::as_str) != Some(PROBE_ARG) {
-        return;
-    }
-    let answer = match (args.get(2), args.get(3)) {
-        (Some(backend), Some(device)) => lt_audio_engine_v2::probe_device_channels(backend, device),
-        _ => r#"{"ok":false,"error":"usage: --probe-audio-driver <backend> <device>"}"#.to_string(),
+    let answer = match (args.get(1).map(String::as_str), args.get(2), args.get(3)) {
+        (Some(PROBE_ARG), Some(backend), Some(device)) => {
+            lt_audio_engine_v2::probe_device_channels(backend, device)
+        }
+        (Some(PROBE_ARG), ..) => {
+            r#"{"ok":false,"error":"usage: --probe-audio-driver <backend> <device>"}"#.to_string()
+        }
+        (Some(PANEL_ARG), Some(device), _) => lt_audio_engine_v2::show_driver_control_panel(device),
+        (Some(PANEL_ARG), ..) => {
+            r#"{"ok":false,"error":"usage: --audio-driver-panel <device>"}"#.to_string()
+        }
+        _ => return,
     };
     use std::io::Write;
     let mut stdout = std::io::stdout().lock();
@@ -252,6 +265,37 @@ fn wait_probe_child(
     Ok(classify_child(status.code(), text.trim()))
 }
 
+/// Show the driver's settings window and wait until the user closes it.
+#[cfg(windows)]
+pub fn show_control_panel(device_name: &str) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut command = std::process::Command::new(exe);
+    command.arg(PANEL_ARG).arg(device_name);
+    panel_result(wait_probe_child(command, PANEL_TIMEOUT)?)
+}
+
+#[cfg(not(windows))]
+pub fn show_control_panel(_device_name: &str) -> Result<(), String> {
+    Err("los drivers ASIO solo existen en Windows".into())
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn panel_result(outcome: ChildOutcome) -> Result<(), String> {
+    match outcome {
+        ChildOutcome::Answered(json) => {
+            let answer: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+            if answer["ok"] == true {
+                Ok(())
+            } else {
+                Err(answer["error"].as_str().unwrap_or("sin detalle").to_string())
+            }
+        }
+        // Not blocklisted: the driver loads fine to play, only its window fails.
+        ChildOutcome::Crashed(reason) => Err(reason),
+        ChildOutcome::TimedOut => Ok(()),
+    }
+}
+
 #[cfg(windows)]
 fn probe(blocklist: &Path, backend: &str, device_name: &str) -> lt_audio_engine_v2::ChannelProbeAnswer {
     use crate::infra::error_log::write_error;
@@ -374,6 +418,21 @@ mod tests {
         );
         assert!(matches!(classify_child(Some(0), "{\"names\":[]}"), ChildOutcome::Crashed(_)));
         assert!(matches!(classify_child(None, ""), ChildOutcome::Crashed(_)));
+    }
+
+    #[test]
+    fn panel_outcome_carries_the_drivers_error() {
+        assert_eq!(panel_result(ChildOutcome::Answered(r#"{"ok":true}"#.into())), Ok(()));
+        assert_eq!(
+            panel_result(ChildOutcome::Answered(r#"{"ok":false,"error":"no panel"}"#.into())),
+            Err("no panel".into())
+        );
+        assert_eq!(
+            panel_result(ChildOutcome::Crashed("cayó".into())),
+            Err("cayó".into())
+        );
+        // Left open too long: the child was closed, the changes still count.
+        assert_eq!(panel_result(ChildOutcome::TimedOut), Ok(()));
     }
 
     #[test]

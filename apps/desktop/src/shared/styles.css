@@ -1048,10 +1048,36 @@ html.lt-ios body {
   color: rgb(var(--lt-c-f0a096, 240 160 150));
 }
 
-.lt-remote-link-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+.lt-remote-steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1.3rem;
+  list-style: decimal;
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225) / 0.9);
+  font: 500 0.88rem/1.4 "Space Grotesk", sans-serif;
+}
+
+.lt-remote-steps li::marker {
+  color: var(--lt-accent);
+  font-weight: 700;
+}
+
+.lt-remote-more {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.lt-remote-more summary {
+  width: fit-content;
+  padding: 0.3rem 0;
+  color: rgb(var(--lt-c-e5e2e1, 229 226 225) / 0.76);
+  font: 600 0.82rem/1.3 "Space Grotesk", sans-serif;
+  cursor: pointer;
+}
+
+.lt-remote-more[open] summary {
+  margin-bottom: 0.45rem;
 }
 
 .lt-remote-link-row {
@@ -1097,8 +1123,8 @@ html.lt-ios body {
 }
 
 .lt-remote-qr-shell {
-  width: 6.4rem;
-  height: 6.4rem;
+  width: 10.6rem;
+  height: 10.6rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1110,8 +1136,8 @@ html.lt-ios body {
 }
 
 .lt-remote-qr {
-  width: 5.8rem;
-  height: 5.8rem;
+  width: 10rem;
+  height: 10rem;
   display: block;
 }
 

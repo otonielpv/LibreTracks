@@ -1,21 +1,13 @@
-import { BUILT_IN_LAYOUT_IDS, isBuiltInLayoutId, type BuiltInLayoutId } from "@libretracks/shared/remoteLayouts";
+import { BUILT_IN_LAYOUT_IDS, isBuiltInLayoutId } from "@libretracks/shared/remoteLayouts";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { getRemoteStrings } from "./i18n";
 import { DEVICE_LAYOUT, type LayoutSource } from "./layoutLibrary";
+import { BUILT_IN_OPTIONS, RememberLayout } from "./layoutOptions";
 import { Sheet } from "./sheet";
 import type { RemoteLayoutControl } from "./useRemoteLayout";
 
 const STRINGS = getRemoteStrings();
-
-const BUILT_IN_TEXTS: Record<BuiltInLayoutId, { name: string; hint: string }> = {
-  "builtin-full": { name: STRINGS.layoutFull, hint: STRINGS.layoutFullHint },
-  "builtin-singer": { name: STRINGS.layoutSinger, hint: STRINGS.layoutSingerHint },
-  "builtin-stage": { name: STRINGS.layoutStage, hint: STRINGS.layoutStageHint },
-  "builtin-director": { name: STRINGS.layoutDirector, hint: STRINGS.layoutDirectorHint },
-  "builtin-drummer": { name: STRINGS.layoutDrummer, hint: STRINGS.layoutDrummerHint },
-  "builtin-mixer": { name: STRINGS.layoutMixer, hint: STRINGS.layoutMixerHint },
-};
 
 /** Which layout this device shows, and saving the one on screen to
  * LibreTracks for the others. */
@@ -68,8 +60,10 @@ export function LayoutPicker({ control, onClose }: { control: RemoteLayoutContro
           {removed ? option(source, name || STRINGS.untitledTab, STRINGS.layoutRemovedHint) : null}
 
           <h2>{STRINGS.layoutsBuiltIn}</h2>
-          {BUILT_IN_LAYOUT_IDS.map((id) => option(id, BUILT_IN_TEXTS[id].name, BUILT_IN_TEXTS[id].hint))}
+          {BUILT_IN_LAYOUT_IDS.map((id) => option(id, BUILT_IN_OPTIONS[id].name, BUILT_IN_OPTIONS[id].hint))}
         </div>
+
+        <RememberLayout control={control} />
 
         {/* An app from before the library has nowhere to save. */}
         {library ? (
