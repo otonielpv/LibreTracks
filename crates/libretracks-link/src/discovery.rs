@@ -231,6 +231,8 @@ mod mdns_backend {
     pub struct MdnsDiscovery {
         daemon: Option<ServiceDaemon>,
         advertised: Mutex<Option<String>>,
+        /// The browser remote's record (`announce_web_host`).
+        web_host: Mutex<Option<String>>,
         beacon_sender: Mutex<Option<BeaconSender>>,
         beacon_listener: Mutex<Option<BeaconListener>>,
     }
@@ -247,6 +249,7 @@ mod mdns_backend {
             Ok(Self {
                 daemon,
                 advertised: Mutex::new(None),
+                web_host: Mutex::new(None),
                 beacon_sender: Mutex::new(None),
                 beacon_listener: Mutex::new(None),
             })
@@ -326,6 +329,38 @@ mod mdns_backend {
                 .lock()
                 .ok()
                 .and_then(|mut advertised| advertised.take());
+            if let (Some(fullname), Some(daemon)) = (previous, &self.daemon) {
+                let _ = daemon.unregister(&fullname);
+            }
+        }
+
+        /// Answer for `<label>.local` with this machine's addresses, so a
+        /// browser can open `http://<label>.local:<port>`. The name has to be
+        /// ours: the system's own one may be answered by the system already,
+        /// and two responders for a name take it from each other.
+        pub fn announce_web_host(&self, label: &str, port: u16) -> Result<(), String> {
+            self.stop_web_host();
+            let daemon = self.daemon.as_ref().ok_or("mDNS unavailable")?;
+            let info = ServiceInfo::new(
+                "_http._tcp.local.",
+                label,
+                &format!("{label}.local."),
+                "",
+                port,
+                HashMap::<String, String>::new(),
+            )
+            .map_err(|error| error.to_string())?
+            .enable_addr_auto();
+            let fullname = info.get_fullname().to_string();
+            daemon.register(info).map_err(|error| error.to_string())?;
+            if let Ok(mut slot) = self.web_host.lock() {
+                *slot = Some(fullname);
+            }
+            Ok(())
+        }
+
+        pub fn stop_web_host(&self) {
+            let previous = self.web_host.lock().ok().and_then(|mut slot| slot.take());
             if let (Some(fullname), Some(daemon)) = (previous, &self.daemon) {
                 let _ = daemon.unregister(&fullname);
             }
@@ -633,6 +668,36 @@ mod real_network {
     use super::*;
     use std::sync::mpsc;
     use std::time::Duration;
+
+    /// What an Android browser does: one plain DNS question for the name to
+    /// the multicast group, from a port that is not 5353.
+    #[test]
+    #[ignore]
+    fn the_web_host_name_resolves() {
+        let Some(std::net::IpAddr::V4(own)) = crate::net::local_ip() else {
+            panic!("no LAN address");
+        };
+        let discovery = MdnsDiscovery::new().unwrap();
+        discovery.announce_web_host("libretracks-selftest", 3999).unwrap();
+        let mut question = vec![0, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        for part in ["libretracks-selftest", "local", ""] {
+            question.push(part.len() as u8);
+            question.extend(part.as_bytes());
+        }
+        question.extend([0, 1, 0, 1]); // A, IN
+        let socket = std::net::UdpSocket::bind((own, 0)).unwrap();
+        socket.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+        let mut buffer = [0u8; 1500];
+        for _ in 0..10 {
+            socket.send_to(&question, ("224.0.0.251", 5353)).unwrap();
+            if let Ok((size, _)) = socket.recv_from(&mut buffer) {
+                let answer = &buffer[..size];
+                assert!(answer.windows(4).any(|bytes| bytes == own.octets()), "{answer:?}");
+                return;
+            }
+        }
+        panic!("nobody answered for the name");
+    }
 
     #[test]
     #[ignore]

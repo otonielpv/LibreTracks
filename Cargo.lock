@@ -2684,6 +2684,7 @@ dependencies = [
 name = "libretracks-core"
 version = "0.0.1"
 dependencies = [
+ "if-addrs",
  "serde",
  "serde_json",
  "sha2",

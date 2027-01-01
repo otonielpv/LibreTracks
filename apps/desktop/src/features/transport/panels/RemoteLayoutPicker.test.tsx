@@ -26,6 +26,7 @@ vi.mock("../../../shared/dialog/dialogService", () => dialogs);
 const layout = (id: string, name: string): LibraryLayout => ({ id, name, updatedAt: 1, layout: {} });
 const info = {
   origin: "http://10.0.0.2:3030",
+  addresses: [{ network: "Wi-Fi", origin: "http://10.0.0.2:3030" }],
   localHostnameOrigin: "http://pc.local:3030",
   hostname: "pc",
   port: 3030,

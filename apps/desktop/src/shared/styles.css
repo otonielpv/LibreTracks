@@ -1080,6 +1080,27 @@ html.lt-ios body {
   margin-bottom: 0.45rem;
 }
 
+.lt-remote-networks {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.82rem;
+}
+
+.lt-remote-networks legend {
+  padding: 0 0 0.3rem;
+}
+
+.lt-remote-networks label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
 .lt-remote-link-row {
   display: flex;
   flex-direction: column;

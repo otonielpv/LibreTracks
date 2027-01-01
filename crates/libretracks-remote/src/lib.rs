@@ -1,6 +1,6 @@
 use std::{
     io,
-    net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -37,6 +37,15 @@ use layouts::LibraryLayout;
 const DEFAULT_BIND_IP: IpAddr = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
 const METER_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 
+/// The server as seen from one of the networks this device is on.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteNetworkAddress {
+    /// The system's name for it («Wi-Fi», «Ethernet»).
+    pub network: String,
+    pub origin: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteServerInfo {
@@ -45,13 +54,56 @@ pub struct RemoteServerInfo {
     pub hostname: String,
     pub local_hostname_origin: Option<String>,
     pub port: u16,
+    /// On the most likely network: the first of `addresses`.
     pub origin: String,
+    /// Every network it can be reached through; empty without a network.
+    pub addresses: Vec<RemoteNetworkAddress>,
     pub ws_url: String,
+}
+
+/// What the public addresses are built from, each time they are asked for.
+#[derive(Debug, Clone)]
+struct ServerAddress {
+    bound: SocketAddr,
+    hostname: Arc<RwLock<String>>,
+}
+
+impl ServerAddress {
+    fn info(&self) -> RemoteServerInfo {
+        let lan = libretracks_core::lan::local_addresses();
+        let local_ip = lan
+            .first()
+            .map_or(Ipv4Addr::LOCALHOST, |address| address.ip)
+            .to_string();
+        let hostname = self
+            .hostname
+            .read()
+            .map(|hostname| hostname.clone())
+            .unwrap_or_default();
+        let port = self.bound.port();
+        RemoteServerInfo {
+            bind_ip: self.bound.ip().to_string(),
+            local_hostname_origin: (!hostname.is_empty())
+                .then(|| format!("http://{hostname}.local:{port}")),
+            hostname,
+            port,
+            origin: format!("http://{local_ip}:{port}"),
+            addresses: lan
+                .into_iter()
+                .map(|address| RemoteNetworkAddress {
+                    network: address.interface,
+                    origin: format!("http://{}:{port}", address.ip),
+                })
+                .collect(),
+            ws_url: format!("ws://{local_ip}:{port}/ws"),
+            local_ip,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct RemoteServerHandle {
-    info: RemoteServerInfo,
+    address: ServerAddress,
     events_tx: broadcast::Sender<ServerEvent>,
     command_tx: mpsc::Sender<RemoteCommand>,
     cache: Arc<RwLock<RemoteStateCache>>,
@@ -219,7 +271,7 @@ struct AppState {
     command_tx: mpsc::Sender<RemoteCommand>,
     cache: Arc<RwLock<RemoteStateCache>>,
     connection_count: Arc<AtomicU64>,
-    info: RemoteServerInfo,
+    address: ServerAddress,
     shutdown_rx: watch::Receiver<bool>,
 }
 
@@ -242,24 +294,13 @@ pub async fn spawn_remote_server(
     port: u16,
     static_dir: Option<PathBuf>,
 ) -> Result<RemoteServerRuntime, io::Error> {
-    let local_ip = resolve_local_ip().unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
     let hostname = resolve_hostname().unwrap_or_else(|| "libretracks".to_string());
     let bind_addr = SocketAddr::new(DEFAULT_BIND_IP, port);
     let listener = TcpListener::bind(bind_addr).await?;
     let bound_addr = listener.local_addr()?;
-    let local_hostname_origin = if hostname.is_empty() {
-        None
-    } else {
-        Some(format!("http://{}.local:{}", hostname, bound_addr.port()))
-    };
-    let info = RemoteServerInfo {
-        bind_ip: bound_addr.ip().to_string(),
-        local_ip: local_ip.to_string(),
-        hostname,
-        local_hostname_origin,
-        port: bound_addr.port(),
-        origin: format!("http://{}:{}", local_ip, bound_addr.port()),
-        ws_url: format!("ws://{}:{}/ws", local_ip, bound_addr.port()),
+    let address = ServerAddress {
+        bound: bound_addr,
+        hostname: Arc::new(RwLock::new(hostname)),
     };
 
     let (events_tx, _) = broadcast::channel(256);
@@ -270,7 +311,7 @@ pub async fn spawn_remote_server(
     let last_meter_emit_at = Arc::new(RwLock::new(None));
 
     let handle = RemoteServerHandle {
-        info: info.clone(),
+        address: address.clone(),
         events_tx: events_tx.clone(),
         command_tx: command_tx.clone(),
         cache: cache.clone(),
@@ -283,7 +324,7 @@ pub async fn spawn_remote_server(
         command_tx,
         cache,
         connection_count,
-        info,
+        address,
         shutdown_rx: shutdown_rx.clone(),
     };
     let app = build_router(state, static_dir);
@@ -312,8 +353,22 @@ impl RemoteServerHandle {
         let _ = self.shutdown_tx.send(true);
     }
 
-    pub fn info(&self) -> &RemoteServerInfo {
-        &self.info
+    pub fn port(&self) -> u16 {
+        self.address.bound.port()
+    }
+
+    /// Where to find the server right now: the network may have come up or
+    /// changed since it started.
+    pub fn info(&self) -> RemoteServerInfo {
+        self.address.info()
+    }
+
+    /// The `<hostname>.local` the app is answering for on the network,
+    /// instead of the system's own name.
+    pub fn set_hostname(&self, hostname: &str) {
+        if let Ok(mut current) = self.address.hostname.write() {
+            *current = hostname.to_string();
+        }
     }
 
     pub fn command_sender(&self) -> &mpsc::Sender<RemoteCommand> {
@@ -430,7 +485,7 @@ fn build_router(state: AppState, static_dir: Option<PathBuf>) -> Router {
                     Json(HealthResponse {
                         ok: true,
                         clients: state.connection_count.load(Ordering::Relaxed),
-                        ws_url: state.info.ws_url.clone(),
+                        ws_url: state.address.info().ws_url,
                     })
                 }
             }),
@@ -692,12 +747,6 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     state.connection_count.fetch_sub(1, Ordering::Relaxed);
 }
 
-fn resolve_local_ip() -> Option<IpAddr> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-    socket.connect((Ipv4Addr::new(8, 8, 8, 8), 80)).ok()?;
-    socket.local_addr().ok().map(|addr| addr.ip())
-}
-
 fn resolve_hostname() -> Option<String> {
     let raw_value = std::env::var("COMPUTERNAME")
         .ok()
@@ -715,10 +764,23 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn the_hostname_url_follows_the_announced_name() {
+        let runtime = spawn_remote_server(0, None).await.expect("server");
+        runtime.handle.set_hostname("libretracks-pc");
+        let info = runtime.handle.info();
+        assert_eq!(info.port, runtime.handle.port());
+        assert_eq!(
+            info.local_hostname_origin,
+            Some(format!("http://libretracks-pc.local:{}", info.port))
+        );
+        assert_eq!(info.origin, format!("http://{}:{}", info.local_ip, info.port));
+    }
+
+    #[tokio::test]
     async fn downloaded_languages_are_served_over_http() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let runtime = spawn_remote_server(0, None).await.expect("server");
-        let port = runtime.handle.info().port;
+        let port = runtime.handle.port();
         let get = || async move {
             let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
             let request = "GET /api/languages HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
@@ -740,7 +802,7 @@ mod tests {
         std::fs::write(dir.join("index.html"), "<html>").unwrap();
         std::fs::write(dir.join("fonts/inter.woff2"), "a font").unwrap();
         let runtime = spawn_remote_server(0, Some(dir)).await.expect("server");
-        let address = ("127.0.0.1", runtime.handle.info().port);
+        let address = ("127.0.0.1", runtime.handle.port());
         let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
         let request = "GET /fonts/inter.woff2 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
         stream.write_all(request.as_bytes()).await.unwrap();
@@ -759,7 +821,7 @@ mod tests {
             "backupRemoteUrl": "http://10.0.0.2:3030",
             "handover": false
         }));
-        let url = format!("ws://127.0.0.1:{}/ws", runtime.handle.info().port);
+        let url = format!("ws://127.0.0.1:{}/ws", runtime.handle.port());
         let (mut socket, _) = tokio_tungstenite::connect_async(url).await.expect("connect");
         let message = tokio::time::timeout(std::time::Duration::from_secs(5), async {
             loop {
@@ -789,7 +851,7 @@ mod tests {
         };
         let runtime = spawn_remote_server(0, None).await.expect("server");
         runtime.handle.publish_layouts(&[entry("singer")]);
-        let url = format!("ws://127.0.0.1:{}/ws", runtime.handle.info().port);
+        let url = format!("ws://127.0.0.1:{}/ws", runtime.handle.port());
         let (mut socket, _) = tokio_tungstenite::connect_async(url).await.expect("connect");
         let mut next = async || {
             let message = tokio::time::timeout(Duration::from_secs(5), socket.next()).await;

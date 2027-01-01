@@ -130,7 +130,7 @@ pub fn visibility_changed(app: &AppHandle, hidden: bool) {
         let mut running = service.running.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(stopped) = running.take() {
             *service.resume_port.lock().unwrap_or_else(|e| e.into_inner()) =
-                Some(stopped.handle.info().port);
+                Some(stopped.handle.port());
             stop_remote(app, stopped);
         }
     } else {
@@ -149,6 +149,7 @@ pub fn visibility_changed(app: &AppHandle, hidden: bool) {
 
 fn stop_remote(app: &AppHandle, stopped: RunningRemote) {
     crate::link::keep_awake("remote", false);
+    crate::link::discovery::stop_web_host();
     stopped.handle.shutdown();
     for task in stopped.tasks {
         task.abort();
@@ -182,7 +183,7 @@ async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<Running
             .map(|error| error.to_string())
             .unwrap_or_else(|| "no port available for the remote".into()));
     };
-    let bound_port = runtime.handle.info().port;
+    let bound_port = runtime.handle.port();
     if bound_port != DEFAULT_REMOTE_PORT {
         crate::infra::error_log::write_error(&format!(
             "remote: port {DEFAULT_REMOTE_PORT} unavailable ({}); serving on {bound_port}",
@@ -190,6 +191,10 @@ async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<Running
         ));
     }
     let handle = runtime.handle.clone();
+    let label = web_host_label(&handle.info().hostname, &device_id(app));
+    if crate::link::discovery::announce_web_host(&label, bound_port) {
+        handle.set_hostname(&label);
+    }
 
     let desktop_state = app.state::<DesktopState>();
     desktop_state.audio.attach_remote_handle(handle.clone());
@@ -209,6 +214,38 @@ async fn start_remote(app: &AppHandle, preferred: Option<u16>) -> Result<Running
     Ok(RunningRemote { handle, tasks })
 }
 
+fn device_id(app: &AppHandle) -> String {
+    app.try_state::<crate::link::LinkState>()
+        .and_then(|link| link.config.lock().ok().map(|config| config.device_id.clone()))
+        .unwrap_or_default()
+}
+
+/// The name this computer answers to as `<label>.local`. It carries the
+/// computer's name, or else (macOS and Linux do not give it to a windowed
+/// app) a piece of the device id, because two LibreTracks can share a network.
+fn web_host_label(hostname: &str, device_id: &str) -> String {
+    let clean = |text: &str, max: usize| -> String {
+        let kept: String = text
+            .to_ascii_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .take(max)
+            .collect();
+        kept.trim_matches('-').to_string()
+    };
+    // `mac-de-ana.local` → `mac-de-ana`.
+    let host = clean(hostname.split('.').next().unwrap_or_default(), 40);
+    let suffix = match host.as_str() {
+        "" | "localhost" | "libretracks" => clean(device_id, 4),
+        _ => host,
+    };
+    if suffix.is_empty() {
+        "libretracks".into()
+    } else {
+        format!("libretracks-{suffix}")
+    }
+}
+
 /// The live server's handle, or `None` while the remote is off.
 pub fn remote_handle(app: &AppHandle) -> Option<RemoteServerHandle> {
     app.try_state::<RemoteServiceState>()?.handle()
@@ -218,7 +255,7 @@ pub fn remote_handle(app: &AppHandle) -> Option<RemoteServerHandle> {
 pub fn remote_server_info(app: &AppHandle) -> Option<RemoteServerInfo> {
     app.try_state::<RemoteServiceState>()?
         .handle()
-        .map(|handle| handle.info().clone())
+        .map(|handle| handle.info())
 }
 
 pub fn set_remote_enabled(app: &AppHandle, enabled: bool) -> Result<Option<RemoteServerInfo>, String> {
@@ -669,6 +706,14 @@ async fn run_remote_command_bridge(
 #[cfg(test)]
 mod port_fallback_tests {
     use super::*;
+
+    #[test]
+    fn the_web_host_label_is_a_valid_name_of_its_own() {
+        assert_eq!(web_host_label("desktop-0g16jjs", "ab12"), "libretracks-desktop-0g16jjs");
+        assert_eq!(web_host_label("Mac de Ana.local", "ab12"), "libretracks-mac-de-ana");
+        assert_eq!(web_host_label("libretracks", "AB12cd"), "libretracks-ab12");
+        assert_eq!(web_host_label("", ""), "libretracks");
+    }
 
     #[test]
     fn tries_the_usual_port_first_then_neighbours_then_any() {
