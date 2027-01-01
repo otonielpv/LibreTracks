@@ -55,6 +55,10 @@ export type MetronomeDeviceHandlerDeps = {
   getAudioOutputDevices: (options?: {
     force?: boolean;
   }) => Promise<AudioDeviceListLike>;
+  /** Shows the ASIO driver's window; resolves once the user closes it. */
+  openAudioDriverPanel: (deviceName: string) => Promise<AudioDeviceListLike>;
+  /** True while the transport runs: the driver panel silences the output. */
+  isPlaying: () => boolean;
   getMidiInputs: () => Promise<string[]>;
   getMidiOutputs: () => Promise<string[]>;
   sendMidiTestNote: () => Promise<void>;
@@ -106,6 +110,8 @@ export function createMetronomeDeviceHandlers(
     formatErrorStatus,
     t,
     getAudioOutputDevices,
+    openAudioDriverPanel,
+    isPlaying,
     getMidiInputs,
     getMidiOutputs,
     sendMidiTestNote,
@@ -221,7 +227,32 @@ export function createMetronomeDeviceHandlers(
     return nextSettings;
   };
 
+  const applyAudioDevices = (devices: AudioDeviceListLike) => {
+    setAudioDeviceDescriptors(devices.deviceDescriptors ?? []);
+    setAudioOutputChannelCounts(devices.channelCounts ?? {});
+    setDefaultAudioOutputDevice(devices.defaultDevice ?? null);
+  };
+
   return {
+    async handleOpenAudioDriverPanel(deviceName: string) {
+      if (isAudioRefreshing()) {
+        return;
+      }
+      if (isPlaying()) {
+        setStatus(t("transport.status.audioDriverPanelWhilePlaying"));
+        return;
+      }
+      setIsAudioRefreshing(true);
+      try {
+        applyAudioDevices(await openAudioDriverPanel(deviceName));
+        setStatus(t("transport.status.audioDevicesRefreshed"));
+      } catch (error) {
+        setStatus(formatErrorStatus(error));
+      } finally {
+        setIsAudioRefreshing(false);
+      }
+    },
+
     handleRefreshAudioDevices() {
       // Re-entrancy guard: force:true re-scans the active backend and reopens
       // the device, so a second overlapping refresh could tear down the stream
@@ -233,10 +264,7 @@ export function createMetronomeDeviceHandlers(
       setIsSettingsLoading(true);
       void runAction(async () => {
         try {
-          const nextAudioDevices = await getAudioOutputDevices({ force: true });
-          setAudioDeviceDescriptors(nextAudioDevices.deviceDescriptors ?? []);
-          setAudioOutputChannelCounts(nextAudioDevices.channelCounts ?? {});
-          setDefaultAudioOutputDevice(nextAudioDevices.defaultDevice ?? null);
+          applyAudioDevices(await getAudioOutputDevices({ force: true }));
           setStatus(
             t("transport.status.audioDevicesRefreshed", {
               defaultValue: "Audio device list refreshed.",

@@ -453,6 +453,10 @@ pub enum EngineCommand {
     /// stream paused for hours can come back silent without reporting an
     /// error, and only a fresh one is known to sound.
     ReopenOutputDevice,
+    /// Close the output device and leave it closed so the driver's settings
+    /// window, which runs in another process, can use the hardware. Only while
+    /// stopped, and always followed by `ReopenOutputDevice`.
+    ReleaseOutputDevice,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -898,6 +898,18 @@ export async function unblockAudioDriver(
   return invokeCommand<boolean>("unblock_audio_driver", { backend, deviceName });
 }
 
+/** Show an ASIO driver's own settings window. Resolves when the user closes
+ * it, with the devices listed again. The sound is off meanwhile. */
+export async function openAudioDriverPanel(
+  deviceName: string,
+): Promise<AudioOutputDevices> {
+  const value = await invokeCommand<AudioOutputDevices>("open_audio_driver_panel", {
+    deviceName,
+  });
+  audioOutputDevicesCache = { value, at: Date.now() };
+  return value;
+}
+
 export async function getMidiInputs(): Promise<string[]> {
   return invokeCommand<string[]>("get_midi_inputs");
 }

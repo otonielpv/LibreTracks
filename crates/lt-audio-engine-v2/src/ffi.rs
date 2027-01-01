@@ -123,6 +123,7 @@ extern "C" {
         backend: *const c_char,
         device_name: *const c_char,
     ) -> *const c_char;
+    pub fn lt_audio_show_driver_control_panel(device_name: *const c_char) -> *const c_char;
     pub fn lt_audio_engine_get_source_peaks(
         engine: *mut LtEngine,
         source_id: *const c_char,
@@ -358,6 +359,13 @@ pub unsafe fn lt_audio_set_channel_probe_callback(
     all(target_os = "android", not(lt_engine_android_link))
 ))]
 pub unsafe fn lt_audio_probe_device_channels(_: *const c_char, _: *const c_char) -> *const c_char {
+    c"{\"ok\":false,\"error\":\"engine not linked\"}".as_ptr()
+}
+#[cfg(any(
+    feature = "no-link",
+    all(target_os = "android", not(lt_engine_android_link))
+))]
+pub unsafe fn lt_audio_show_driver_control_panel(_: *const c_char) -> *const c_char {
     c"{\"ok\":false,\"error\":\"engine not linked\"}".as_ptr()
 }
 #[cfg(any(

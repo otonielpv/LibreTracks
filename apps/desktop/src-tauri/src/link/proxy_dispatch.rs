@@ -535,6 +535,7 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "take_backend_diagnostics",
     "take_pending_open_with_file",
     "toggle_vamp",
+    "open_audio_driver_panel",
     "unblock_audio_driver",
     "undo_action",
     "update_audio_settings",

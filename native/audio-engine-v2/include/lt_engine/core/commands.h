@@ -524,6 +524,11 @@ struct CmdSetOutputSuspended { bool suspended; };
 // (a disconnect is not guaranteed to reach a paused AAudio stream), and only a fresh
 // stream is known to sound. Same side effects as CmdSetOutputDevice.
 struct CmdReopenOutputDevice {};
+// Close the output device and leave it closed, so another process can use the
+// driver (its settings window, see devices/driver_control_panel.h). The
+// transport clock stands still meanwhile: only sent while stopped, and always
+// followed by CmdReopenOutputDevice.
+struct CmdReleaseOutputDevice {};
 
 // ---------------------------------------------------------------------------
 // Union type
@@ -554,7 +559,8 @@ using EngineCommand = std::variant<
     CmdSetSongClips, CmdSetSongMarkers, CmdSetSongTiming, CmdSetSongTimelineWindow,
     CmdUpsertSongTracks, CmdPrepareSources,
     CmdSetOutputDevice, CmdSetSampleRate, CmdSetBufferSize, CmdSetLowLatency,
-    CmdRecoverOutputDevice, CmdSetOutputSuspended, CmdReopenOutputDevice
+    CmdRecoverOutputDevice, CmdSetOutputSuspended, CmdReopenOutputDevice,
+    CmdReleaseOutputDevice
 >;
 
 // ---------------------------------------------------------------------------

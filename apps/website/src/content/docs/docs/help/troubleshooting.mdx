@@ -70,6 +70,22 @@ in **Settings → Audio** (512 is a good starting point). On Windows, use
 **ASIO** if your interface has it, or **WASAPI**; with **DirectSound** a small
 buffer gives exactly those symptoms. See [Settings](/docs/interface/settings/).
 
+### On Windows, my laptop's jack doesn't show up next to my interface
+
+LibreTracks uses one audio device at a time. To send the music to the interface
+and the click to the laptop's jack you need a driver that joins both cards, such
+as **ASIO4ALL**:
+
+1. In **Settings → Audio** choose **ASIO** and the **ASIO4ALL** device.
+2. Press **Open driver panel** and switch on your interface and the laptop's
+   output (usually called Realtek). Do it even if another program already has it
+   that way: ASIO4ALL keeps separate settings for each one.
+3. Close that window, tick the new channels in **Hardware outputs** and press
+   **Apply**.
+
+If an output can't be switched on, close the programs using it. Each card runs
+on its own clock, so an interface with four outputs is safer for live use.
+
 ### When I press Play, some tracks are silent at first and then come in
 
 Their audio is still being **prepared** (you will see "Preparing audio...").

@@ -543,6 +543,7 @@ pub fn run() {
             audio::engine::get_audio_output_devices,
             audio::engine::get_blocked_audio_drivers,
             audio::engine::unblock_audio_driver,
+            audio::engine::open_audio_driver_panel,
             commands::system::get_audio_debug_snapshot,
             commands::system::get_audio_output_meter,
             commands::system::take_audio_idle_wake,

@@ -609,6 +609,16 @@ std::vector<DeviceDescriptor> AudioDeviceManager::list_devices(bool force_rescan
                 "[LT_AUDIO_DEBUG] list_devices(force): will reopen active device "
                 "\"%s\" after rescan\n",
                 saved_setup.outputDeviceName.toRawUTF8());
+            // An ASIO scan only reads the registry: it neither closes the
+            // driver nor makes the reopen below do anything (JUCE skips a
+            // setup equal to the live one). So a changed layout was never
+            // picked up, and the channel probe ran while we still held the
+            // hardware, which a driver like ASIO4ALL can report as missing
+            // outputs. Close it first; the restore below reopens it.
+            const auto type_name = lower_copy(
+                mgr.getCurrentAudioDevice()->getTypeName().toStdString());
+            if (type_name == "asio")
+                mgr.closeAudioDevice();
         }
     }
     // getAvailableDeviceTypes() returns a const OwnedArray& — must be
@@ -783,6 +793,16 @@ std::vector<DeviceDescriptor> AudioDeviceManager::list_devices(bool force_rescan
             report_problem("audio device could not be opened: after a rescan: "
                            + reopen_err.toStdString());
         } else {
+            // The driver may have come back with another layout.
+            if (auto* dev = mgr.getCurrentAudioDevice()) {
+                const auto channel_names = dev->getOutputChannelNames();
+                if (!channel_names.isEmpty()) {
+                    impl_->output_channel_names.clear();
+                    for (const auto& name : channel_names)
+                        impl_->output_channel_names.push_back(name.toStdString());
+                    impl_->output_channel_count = channel_names.size();
+                }
+            }
             device_debug_log(
                 "[LT_AUDIO_DEBUG] list_devices(force): reopened active device "
                 "\"%s\" reopen_ms=%.1f\n",
