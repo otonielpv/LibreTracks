@@ -16,14 +16,16 @@ import {
 } from "@libretracks/shared/remoteLayouts";
 
 import { builtInLayout, type LayoutScreen } from "./builtInLayouts";
-import { hasStoredLayout, normalizeLayout, type RemoteLayout } from "./remoteLayout";
+import { normalizeLayout, type RemoteLayout } from "./remoteLayout";
 
 /** Not an id anything else can have. */
 export const DEVICE_LAYOUT = "device";
 /** A layout id, or `DEVICE_LAYOUT`. */
 export type LayoutSource = string;
 
-const SOURCE_STORAGE_KEY = "libretracks.remote.layoutSource";
+/** Only ever holds a choice someone made. Not `layoutSource`, which earlier
+ * builds filled in by themselves: those devices have to be asked too. */
+const SOURCE_STORAGE_KEY = "libretracks.remote.pickedLayout";
 const REMEMBER_STORAGE_KEY = "libretracks.remote.rememberLayout";
 const COPY_STORAGE_PREFIX = "libretracks.remote.layout:";
 
@@ -71,11 +73,11 @@ export function readLayoutSource(): LayoutSource {
 }
 
 /** Ask what this device is for: no layout in the address, none picked in this
- * connection, and none remembered (nor one of its own from before they could
- * be picked). */
+ * connection, and none remembered. Having used the remote before does not count:
+ * every device is asked once. */
 export function shouldAskLayout(): boolean {
   if (layoutIdFromSearch(window.location.search) || read("sessionStorage", SOURCE_STORAGE_KEY)) return false;
-  return !readRememberLayout() || !(read("localStorage", SOURCE_STORAGE_KEY) || hasStoredLayout());
+  return !readRememberLayout() || !read("localStorage", SOURCE_STORAGE_KEY);
 }
 
 /** Remembered, it also goes in the address: a bookmark or an icon on the home

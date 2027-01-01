@@ -6,7 +6,7 @@ import { DEVICE_LAYOUT, sameDesign } from "./layoutLibrary";
 import { useLayoutLibraryStore } from "./layoutLibraryStore";
 import { LayoutPicker } from "./layoutPicker";
 import { LayoutWelcome } from "./layoutWelcome";
-import { writeStoredLayout, type RemoteLayout } from "./remoteLayout";
+import { defaultLayout, writeStoredLayout, type RemoteLayout } from "./remoteLayout";
 import { useRemoteLayout } from "./useRemoteLayout";
 
 const SCREEN: LayoutScreen = { profile: "phone", narrow: true, rows: 38 };
@@ -206,9 +206,28 @@ describe("first visit", () => {
     }
   });
 
-  it("does not ask who already had a layout of their own here", () => {
-    writeStoredLayout(stage);
-    expect(mount().result.current.asking).toBe(false);
+  it("asks once who already used the remote here, offering the layout they made", () => {
+    writeStoredLayout({ ...stage, customized: true });
+    // Filled in by an earlier build, without anyone choosing.
+    window.localStorage.setItem("libretracks.remote.layoutSource", DEVICE_LAYOUT);
+    function Harness() {
+      const control = useRemoteLayout(SCREEN, send);
+      return control.asking ? <LayoutWelcome control={control} /> : <p>{control.source}</p>;
+    }
+    render(<Harness />);
+    const options = screen.getAllByRole("button");
+    expect(options).toHaveLength(7);
+    fireEvent.click(options[0]);
+    expect(screen.getByText(DEVICE_LAYOUT)).toBeTruthy();
+    const { result } = mount();
+    expect(result.current.asking).toBe(false);
+    expect(sameDesign(result.current.layout, stage)).toBe(true);
+  });
+
+  it("does not offer a layout of their own to who never made one", () => {
+    writeStoredLayout(defaultLayout("phone"));
+    render(<LayoutWelcome control={mount().result.current} />);
+    expect(screen.getAllByRole("button")).toHaveLength(6);
   });
 
   it("sets the device up with one tap, saved layouts included", () => {

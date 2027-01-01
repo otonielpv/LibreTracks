@@ -792,10 +792,11 @@ function clampSpan(value: unknown, max: number): number {
   return Math.max(1, Math.min(max, n));
 }
 
-/** This browser has a layout of its own: someone has used the remote here. */
-export function hasStoredLayout(): boolean {
+/** This browser has a layout someone arranged here, not just a preset that was
+ * stored by using the remote. */
+export function hasOwnLayout(): boolean {
   try {
-    return window.localStorage.getItem(LAYOUT_STORAGE_KEY) !== null;
+    return window.localStorage.getItem(LAYOUT_STORAGE_KEY) !== null && !isUntouchedPreset(readStoredLayout());
   } catch {
     return false;
   }
