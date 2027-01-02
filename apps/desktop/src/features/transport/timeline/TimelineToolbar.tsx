@@ -25,7 +25,6 @@ import { SongMasterEqButton } from "../eq/SongMasterEqButton";
 import { isMobileApp } from "../desktopApi";
 import { ReturnToSetlistChip } from "../setlist/ReturnToSetlistChip";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
-import { SongGapVampToggle } from "../live/SongGapVampToggle";
 import { RegionTempoControl } from "./RegionTempoControl";
 import { PendingPitchApplyBar } from "../tempo/PendingPitchApplyBar";
 import { usePendingRegionPitch } from "../tempo/pendingPitchStore";
@@ -155,8 +154,6 @@ type TimelineToolbarProps = {
   onVampModeChange: (mode: VampMode) => void;
   onVampBarsChange: (bars: number) => void;
   /** Optional: the vamp between songs toggle in the vamp popover. */
-  vampBetweenSongs?: boolean;
-  onVampBetweenSongsChange?: (enabled: boolean) => void;
   onToggleVamp: () => void;
   onCancelPendingJump: () => void;
   onSelectedRegionTransposeChange: (nextTransposeSemitones: number) => void;
@@ -303,8 +300,6 @@ export function TimelineToolbar({
   onSongTransitionModeChange,
   onVampModeChange,
   onVampBarsChange,
-  vampBetweenSongs = false,
-  onVampBetweenSongsChange,
   onToggleVamp,
   onCancelPendingJump,
   onSelectedRegionTransposeChange,
@@ -650,13 +645,6 @@ export function TimelineToolbar({
                       </MidiMappable>
                     </div>
                   </label>
-                ) : null}
-                {onVampBetweenSongsChange ? (
-                  <SongGapVampToggle
-                    enabled={vampBetweenSongs}
-                    onChange={onVampBetweenSongsChange}
-                    disabled={controlsDisabled}
-                  />
                 ) : null}
               </>
             }

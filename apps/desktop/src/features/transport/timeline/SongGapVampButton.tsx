@@ -10,9 +10,9 @@ type SongGapVampButtonProps = {
 
 /**
  * «Vamp entre canciones» in the transport bar, the one place every view
- * shares. Its other toggle sits inside the vamp settings, often folded away,
- * and the stop at the end of a song read as an unwanted pause. Outlined while
- * on, filled and pulsing while the vamp holds waiting for Play.
+ * shares: tucked inside the vamp settings, the stop at the end of a song read
+ * as an unwanted pause. Outlined while on, filled and pulsing while the vamp
+ * holds waiting for Play.
  */
 export function SongGapVampButton({ enabled, onChange }: SongGapVampButtonProps) {
   const { t } = useTranslation();

@@ -34,3 +34,24 @@
 .lt-mobile .lt-transport-buttons > button + button {
   margin-left: -0.2rem;
 }
+
+/* The boxes touch now: paint each lit background narrower than its button, so
+   two lit neighbours stay apart and the touch target keeps its size. */
+.lt-mobile .lt-transport-buttons > button {
+  border-inline: 0.15rem solid transparent;
+  /* The lit states set the background shorthand, which resets the clip. */
+  background-clip: padding-box !important;
+}
+
+/* No glow around Play either: it spilled over its neighbours. */
+.lt-mobile .lt-transport-buttons > button.is-play.is-active:not(:disabled) {
+  box-shadow: none;
+}
+
+/* Touch screens keep :hover on the last button tapped: Play looked lit, as if
+   it were playing, while the vamp was waiting. */
+@media (hover: none) {
+  .lt-mobile .lt-transport-buttons > button:not(.is-active):not(.is-holding):hover {
+    background-color: transparent;
+  }
+}

@@ -10590,6 +10590,12 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   padding-right: var(--lt-device-status-reserve, 0px);
 }
 
+/* The panels open in <body> here, so the triggers need no layer of their own:
+   with it they painted over the toolbar's scroll arrow (ScrollHint). */
+.lt-android .lt-timeline-meta .lt-control-popover {
+  z-index: auto;
+}
+
 .lt-android .lt-timeline-meta::-webkit-scrollbar {
   display: none;
 }

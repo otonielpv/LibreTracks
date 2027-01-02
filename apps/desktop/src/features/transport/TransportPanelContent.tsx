@@ -6503,7 +6503,6 @@ export function TransportPanelContent() {
     onVampModeChange: handleVampModeChange,
     onVampBarsChange: handleVampBarsChange,
     vampBetweenSongs: appSettings.vampBetweenSongs,
-    onVampBetweenSongsChange: handleVampBetweenSongsChange,
   } : null;
 
   return (
@@ -7116,8 +7115,6 @@ export function TransportPanelContent() {
                     onSongTransitionModeChange={handleSongTransitionModeChange}
                     onVampModeChange={handleVampModeChange}
                     onVampBarsChange={handleVampBarsChange}
-                    vampBetweenSongs={appSettings.vampBetweenSongs}
-                    onVampBetweenSongsChange={handleVampBetweenSongsChange}
                     onToggleVamp={() =>
                       void runAction(async () => {
                         await toggleTimelineVamp();

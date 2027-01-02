@@ -3473,8 +3473,6 @@
     }
   },
   "songGapVamp": {
-    "label": "Entre músicas",
-    "shortLabel": "Músicas",
     "title": "Vamp entre músicas: quando cada música termina, o click continua no andamento dela e o pad continua soando até você tocar em Tocar para a próxima.",
     "holding": "O vamp entre músicas está soando: toque em Tocar para começar a próxima música, ou em Parar para encerrar o click."
   },

@@ -211,5 +211,4 @@ export type PerformanceBindings = {
   /** The vamp between songs setting; the toggle shows only with a handler
    * (not on a network-session guest, which has no settings of its own). */
   vampBetweenSongs?: boolean;
-  onVampBetweenSongsChange?: (enabled: boolean) => void;
 };

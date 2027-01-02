@@ -16,7 +16,6 @@ import type { AppSettings } from "@libretracks/shared/models";
 
 import { createEmptySong, isMobileApp } from "../desktopApi";
 import { openLevelSongs } from "../levelSongs/levelSongsStore";
-import { SongGapVampToggle } from "../live/SongGapVampToggle";
 import { useLiveProgressBars } from "../live/useLiveProgressBars";
 import type { SongViewBindings } from "../songs/songViewBindings";
 import { useSongReorder } from "../songs/useSongReorder";
@@ -59,7 +58,6 @@ type SetlistSongRowProps = Pick<
   transitionMode: AppSettings["songTransitionMode"];
   onTransitionModeChange: (mode: AppSettings["songTransitionMode"]) => void;
   vampBetweenSongs?: boolean;
-  onVampBetweenSongsChange?: (enabled: boolean) => void;
   /** Crossfade global (Ajustes): lo que propone el menú de una unión. */
   defaultCrossfadeSeconds?: number;
   /** Edit mode: menus always visible, «+» highlighted, «Level songs». */
@@ -108,7 +106,6 @@ function SetlistSongRowComponent({
   transitionMode,
   onTransitionModeChange,
   vampBetweenSongs,
-  onVampBetweenSongsChange,
   defaultCrossfadeSeconds = 0,
   editing = false,
 }: SetlistSongRowProps) {
@@ -353,12 +350,6 @@ function SetlistSongRowComponent({
                   {mode === "fade_out" ? t("liveView.fadeOut") : t("liveView.cleanCut")}
                 </button>
               ))}
-              {onVampBetweenSongsChange ? (
-                <SongGapVampToggle
-                  enabled={vampBetweenSongs ?? false}
-                  onChange={onVampBetweenSongsChange}
-                />
-              ) : null}
             </>
           }
         />
