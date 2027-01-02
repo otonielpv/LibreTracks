@@ -41,6 +41,8 @@ pub struct Inner {
 impl Drop for Inner {
   fn drop(&mut self) {
     unsafe {
+      // LIBRETRACKS PATCH: see `app_state::remember_window`
+      app_state::forget_window(self.window);
       let () = msg_send![self.view, release];
       let () = msg_send![self.view_controller, release];
       let () = msg_send![self.window, release];
@@ -550,6 +552,7 @@ impl Window {
           gl_or_metal_backed,
         },
       };
+      app_state::remember_window(window);
       app_state::set_key_window(window);
 
       // Like the Windows and macOS backends, we send a `ScaleFactorChanged` and `Resized`

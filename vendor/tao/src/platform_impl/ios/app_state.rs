@@ -28,6 +28,7 @@ use crate::{
       CFRunLoopTimerRef, CFRunLoopTimerSetNextFireDate, CGRect, CGSize, NSInteger,
       NSOperatingSystemVersion, NSUInteger,
     },
+    scene,
   },
   window::WindowId as RootWindowId,
 };
@@ -105,6 +106,9 @@ struct AppState {
   app_state: Option<AppStateImpl>,
   control_flow: ControlFlow,
   waker: EventLoopWaker,
+  // LIBRETRACKS PATCH: every live tao window (retained), so a scene that
+  // connects later can show them. `forget_window` releases them.
+  windows: Vec<id>,
 }
 
 impl Drop for AppState {
@@ -156,6 +160,7 @@ impl AppState {
           }),
           control_flow: ControlFlow::default(),
           waker,
+          windows: Vec::new(),
         });
       }
       init_guard(&mut guard)
@@ -547,8 +552,48 @@ pub unsafe fn will_launch(queued_event_handler: Box<dyn EventHandler>) {
   AppState::get_mut().will_launch_transition(queued_event_handler)
 }
 
+// LIBRETRACKS PATCH: requires main thread, retains window
+pub unsafe fn remember_window(window: id) {
+  AppState::get_mut()
+    .windows
+    .push(msg_send![window, retain]);
+}
+
+// LIBRETRACKS PATCH: requires main thread, undoes `remember_window`
+pub unsafe fn forget_window(window: id) {
+  let found = {
+    let mut this = AppState::get_mut();
+    let position = this.windows.iter().position(|&w| w == window);
+    position.map(|index| this.windows.remove(index))
+  };
+  if let Some(window) = found {
+    let () = msg_send![window, release];
+  }
+}
+
+// LIBRETRACKS PATCH: requires main thread
+pub unsafe fn attach_windows_to_scene() {
+  // UIKit calls back into tao while a window moves, so no borrow is held
+  let windows = AppState::get_mut().windows.clone();
+  for window in windows {
+    let hidden: bool = msg_send![window, isHidden];
+    scene::attach_window(window, false);
+    if !hidden {
+      let () = msg_send![window, makeKeyAndVisible];
+    }
+  }
+}
+
 // requires main thread
 pub unsafe fn did_finish_launching() {
+  // LIBRETRACKS PATCH: with scenes, the app is set up when its scene connects.
+  if !scene::scene_lifecycle_enabled() {
+    on_app_ready();
+  }
+}
+
+// requires main thread
+pub unsafe fn on_app_ready() {
   let mut this = AppState::get_mut();
   let windows = match this.state_mut() {
     AppStateImpl::Launching { queued_windows, .. } => mem::take(queued_windows),

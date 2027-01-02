@@ -12,11 +12,14 @@ name: iOS Simulator Shots
 #   * The IPA declares iPad support, which means a reviewer WILL open it
 #     there. This is the cheapest way to see what they will see.
 #
-# Split into two jobs because the two halves need DIFFERENT Xcodes: the app
-# only builds with the runner's default 16.4 (26 fails in the Swift
-# compatibility libraries), while idb-companion refuses to install against
-# anything below a full Xcode 26. One job each, with the .app handed over as
-# an artifact, beats swapping toolchains mid-job.
+# Split into two jobs because the two halves need DIFFERENT Xcodes: the app is
+# built with the same Xcode 27 as the App Store build, while the tour drives
+# the UI with idb-companion on a full Xcode 26. One job each, with the .app
+# handed over as an artifact, beats swapping toolchains mid-job.
+#
+# The first job also launches the app on iOS 27 (scripts/ios-launch-check.sh):
+# that SDK traps at launch on apps that get the scene lifecycle wrong, and the
+# tour, on iOS 26, would not notice.
 
 env:
   BUNGEE_VERSION: v2.4.24
@@ -39,9 +42,9 @@ on:
         options: ["en", "es"]
         default: "en"
       tour:
-        description: "store = the six App Store screens on the demo song; setlist = the Setlist waveform of a real set"
+        description: "store = the six App Store screens on the demo song; setlist = the Setlist waveform of a real set; launch-check-only = no shots, just prove the app starts on iOS 27"
         type: choice
-        options: ["store", "setlist"]
+        options: ["store", "setlist", "launch-check-only"]
         default: "store"
 
 permissions:
@@ -56,12 +59,15 @@ concurrency:
 jobs:
   build-app:
     name: Build the app for the simulator
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Select the Xcode App Store Connect requires
+        uses: ./.github/actions/ios-select-xcode
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -73,11 +79,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios-sim
+          components: llvm-tools # swift-rs, see ios-release.yml
 
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target-ios-sim
+          key: ${{ env.XCODE_APP }}
+          cache-on-failure: true
 
       - name: Install JavaScript dependencies
         run: npm ci
@@ -93,12 +102,16 @@ jobs:
         id: appkey
         shell: bash
         run: |
-          echo "key=ios-sim-app-v1-${{ hashFiles(
+          echo "key=ios-sim-app-v2-${{ env.XCODE_APP }}-${{ hashFiles(
               'apps/desktop/src/**',
               'apps/desktop/src-tauri/src/**',
               'apps/desktop/src-tauri/*.json',
               'apps/desktop/src-tauri/*.plist',
               'apps/desktop/src-tauri/Cargo.toml',
+              'apps/desktop/src-tauri/plugins/**',
+              'vendor/tao/**',
+              'vendor/wry/**',
+              'vendor/tauri-runtime-wry/**',
               'apps/desktop/src-tauri/resources/**',
               'apps/remote/src/**',
               'packages/*/src/**',
@@ -211,6 +224,19 @@ jobs:
           path: simulator-app
           key: ${{ steps.appkey.outputs.key }}
 
+      - name: Launch it on iOS 27
+        shell: bash
+        run: bash scripts/ios-launch-check.sh simulator-app launch-check
+
+      - name: Upload the launch check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-check-${{ github.run_number }}
+          path: launch-check
+          if-no-files-found: ignore
+          retention-days: 7
+
       # tar, because upload-artifact does not preserve symlinks or the
       # executable bit, and an .app that lost either installs and then fails
       # to launch.
@@ -229,6 +255,7 @@ jobs:
   tour:
     name: Walk the app and take the shots
     needs: build-app
+    if: inputs.tour != 'launch-check-only'
     runs-on: macos-15
     timeout-minutes: 45
 

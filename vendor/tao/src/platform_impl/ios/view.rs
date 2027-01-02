@@ -4,7 +4,7 @@
 
 use std::{
   collections::HashMap,
-  ffi::{c_char, CStr, CString},
+  ffi::{CStr, CString},
 };
 
 use objc2::runtime::{AnyClass as Class, AnyObject as Object, ClassBuilder as ClassDecl, Sel};
@@ -20,6 +20,7 @@ use crate::{
       id, nil, CGFloat, CGPoint, CGRect, UIForceTouchCapability, UIInterfaceOrientationMask,
       UIRectEdge, UITouchPhase, UITouchType, BOOL, NO, YES,
     },
+    scene,
     window::PlatformSpecificWindowBuilderAttributes,
     DeviceId,
   },
@@ -526,6 +527,8 @@ pub unsafe fn create_window(
     !window.is_null(),
     "Failed to initialize `UIWindow` instance"
   );
+  // LIBRETRACKS PATCH: a window outside a scene is not displayed
+  scene::attach_window(window, window_attributes.inner_size.is_none());
   let () = msg_send![window, setRootViewController: view_controller];
   match window_attributes.fullscreen {
     Some(Fullscreen::Exclusive(ref video_mode)) => {
@@ -542,7 +545,12 @@ pub unsafe fn create_window(
         }
       };
 
-      msg_send![window, setScreen: uiscreen]
+      // LIBRETRACKS PATCH: setting the screen it already has leaves the
+      // window black on iOS 27 (tauri-apps/tao#1366)
+      let current: id = msg_send![window, screen];
+      if uiscreen != current {
+        let () = msg_send![window, setScreen: uiscreen];
+      }
     }
     None => (),
   }
@@ -551,28 +559,40 @@ pub unsafe fn create_window(
 }
 
 pub fn create_delegate_class() {
-  extern "C" fn did_finish_launching(_: &Object, _: Sel, _: id, _: id) -> BOOL {
+  extern "C" fn did_finish_launching(this: &Object, _: Sel, _: id, _: id) -> BOOL {
     unsafe {
+      // LIBRETRACKS PATCH: scenes connect after this returns
+      if scene::scene_lifecycle_enabled() {
+        let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let () = msg_send![
+          center,
+          addObserver: this,
+          selector: sel!(taoSceneWillConnect:),
+          name: scene::UISceneWillConnectNotification,
+          object: nil
+        ];
+      }
       app_state::did_finish_launching();
     }
     YES
   }
 
+  // LIBRETRACKS PATCH: posted right after the scene delegate heard the same,
+  // or with no delegate of ours at all
+  extern "C" fn scene_will_connect(_: &Object, _: Sel, notification: id) {
+    unsafe {
+      let scene: id = msg_send![notification, object];
+      scene::adopt_restored_scene(scene);
+    }
+  }
+
   fn handle_deep_link(url: id) {
     unsafe {
-      let absolute_url: id = msg_send![url, absoluteString];
-      let bytes = {
-        let bytes: *const c_char = msg_send![absolute_url, UTF8String];
-        bytes as *const u8
-      };
-
-      // 4 represents utf8 encoding
-      let len = msg_send![absolute_url, lengthOfBytesUsingEncoding: 4];
-      let bytes = std::slice::from_raw_parts(bytes, len);
-
-      let url = url::Url::parse(std::str::from_utf8(bytes).unwrap()).unwrap();
-
-      app_state::handle_nonuser_event(EventWrapper::StaticEvent(Event::Opened { urls: vec![url] }));
+      if let Some(url) = scene::parse_url(url) {
+        app_state::handle_nonuser_event(EventWrapper::StaticEvent(Event::Opened {
+          urls: vec![url],
+        }));
+      }
     }
   }
 
@@ -611,11 +631,18 @@ pub fn create_delegate_class() {
     }
   }
 
+  // LIBRETRACKS PATCH: with scenes, TaoSceneDelegate sends these two
   extern "C" fn did_become_active(_: &Object, _: Sel, _: id) {
+    if unsafe { scene::did_connect() } {
+      return;
+    }
     unsafe { app_state::handle_nonuser_event(EventWrapper::StaticEvent(Event::Resumed)) }
   }
 
   extern "C" fn will_resign_active(_: &Object, _: Sel, _: id) {
+    if unsafe { scene::did_connect() } {
+      return;
+    }
     unsafe { app_state::handle_nonuser_event(EventWrapper::StaticEvent(Event::Suspended)) }
   }
 
@@ -654,6 +681,13 @@ pub fn create_delegate_class() {
   .expect("Failed to declare class `AppDelegate`");
 
   unsafe {
+    // LIBRETRACKS PATCH: UIKit looks it up by the name in Info.plist
+    let _ = scene::delegate_class();
+    decl.add_method(
+      sel!(taoSceneWillConnect:),
+      scene_will_connect as extern "C" fn(_, _, _),
+    );
+
     decl.add_method(
       sel!(application:didFinishLaunchingWithOptions:),
       did_finish_launching as extern "C" fn(_, _, _, _) -> _,

@@ -13,12 +13,11 @@ import UIKit
 // pattern) and a black layer whose opacity is the brightness. Black is the
 // background, always: nothing of the phone's UI ever reaches the projector.
 //
-// Why `UIScreen` + a `UIWindow` and not the scene API (iOS 16+): the app is
-// tao's, which starts without `UIApplicationSceneManifest`. Adopting scenes
-// for one external window would risk the main window, the notch handling and
-// the Drive deep link (paso 01 §2). The old API still works in apps without
-// scenes; if a future iOS stops drawing it, the switch is to a scene with
-// `UIWindowSceneSessionRoleExternalDisplayNonInteractive`.
+// The window lives in a scene of its own: the iOS 27 SDK makes the scene
+// lifecycle mandatory, and in an app with scenes a `UIWindow` that is only
+// given a `UIScreen` is never drawn. Info.ios.plist names
+// `LTExternalDisplaySceneDelegate` (below) for the external display roles; the
+// phone's own scene is tao's (vendor/tao/LIBRETRACKS_PATCH.md).
 //
 // Threading: every entry point copies its arguments and `async`s onto the
 // main queue, which is where UIKit and AVPlayer want to be touched. None of
@@ -120,12 +119,34 @@ private final class DisplayTicker: NSObject {
   }
 }
 
+/// UIKit connects one scene per external display and hands it over here. A
+/// display exists for the app from that moment, not from
+/// `UIScreen.didConnectNotification`, which comes before the scene.
+@objc(LTExternalDisplaySceneDelegate)
+public final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
+  fileprivate static var scenes: [UIWindowScene] = []
+
+  public func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    guard let scene = scene as? UIWindowScene else { return }
+    Self.scenes.append(scene)
+    VideoOutputController.shared.externalScenesChanged()
+  }
+
+  public func sceneDidDisconnect(_ scene: UIScene) {
+    Self.scenes.removeAll { $0 === scene }
+    VideoOutputController.shared.externalScenesChanged()
+  }
+}
+
 /// The output: window, layers, players. Main thread only.
 final class VideoOutputController {
   static let shared = VideoOutputController()
 
   private var window: UIWindow?
-  private var screen: UIScreen?
+  private var scene: UIWindowScene?
   private let slots = [VideoSlot(index: 0), VideoSlot(index: 1)]
   private let blackLayer = CALayer()
   private var visibleSlot = 0
@@ -146,24 +167,37 @@ final class VideoOutputController {
 
   /// External screens, by the name Rust pins them with. The phone's own
   /// screen is never listed (paso 06 §1).
-  private func externalScreens() -> [(String, UIScreen)] {
-    let screens = UIScreen.screens.filter { $0 !== UIScreen.main }
+  private func externalScreens() -> [(String, UIWindowScene)] {
+    let scenes = ExternalDisplaySceneDelegate.scenes
     let airPlay = AVAudioSession.sharedInstance().currentRoute.outputs
       .first { $0.portType == .airPlay }?.portName
     var seen = [String: Int]()
-    return screens.map { screen in
+    return scenes.map { scene in
       var name = airPlay.map { "AirPlay: \($0)" } ?? "Pantalla externa"
       let count = (seen[name] ?? 0) + 1
       seen[name] = count
       if count > 1 {
         name += " \(count)"
       }
-      return (name, screen)
+      return (name, scene)
+    }
+  }
+
+  /// A display came or went. If it was ours the cable is out: drop the window
+  /// now; Rust reads "display lost" from the list and reopens when it is back
+  /// (paso 06 §3).
+  fileprivate func externalScenesChanged() {
+    if let current = scene, !ExternalDisplaySceneDelegate.scenes.contains(where: { $0 === current }) {
+      tearDownWindow()
+    }
+    if started {
+      reportDisplays()
     }
   }
 
   private func reportDisplays() {
-    let lines = externalScreens().map { name, screen -> String in
+    let lines = externalScreens().map { name, scene -> String in
+      let screen = scene.screen
       let mode = screen.currentMode?.size ?? screen.nativeBounds.size
       let clean = name.replacingOccurrences(of: "\t", with: " ")
         .replacingOccurrences(of: "\n", with: " ")
@@ -179,20 +213,6 @@ final class VideoOutputController {
     }
     started = true
     let center = NotificationCenter.default
-    center.addObserver(
-      forName: UIScreen.didConnectNotification, object: nil, queue: .main
-    ) { [weak self] _ in self?.reportDisplays() }
-    center.addObserver(
-      forName: UIScreen.didDisconnectNotification, object: nil, queue: .main
-    ) { [weak self] notification in
-      guard let self = self else { return }
-      if let gone = notification.object as? UIScreen, gone === self.screen {
-        // The cable is out: drop the window now; Rust reads "display lost"
-        // from the list below and reopens when it is back (paso 06 §3).
-        self.tearDownWindow()
-      }
-      self.reportDisplays()
-    }
     center.addObserver(
       forName: UIScreen.modeDidChangeNotification, object: nil, queue: .main
     ) { [weak self] _ in
@@ -238,13 +258,13 @@ final class VideoOutputController {
       emit(.surfaceFailed, text: "la pantalla \(display) ya no está conectada")
       return
     }
-    if window != nil, screen === target {
+    if window != nil, scene === target {
       return
     }
     tearDownWindow()
-    target.overscanCompensation = UIScreen.OverscanCompensation.none
-    let newWindow = UIWindow(frame: target.bounds)
-    newWindow.screen = target
+    target.screen.overscanCompensation = UIScreen.OverscanCompensation.none
+    let newWindow = UIWindow(windowScene: target)
+    newWindow.frame = target.coordinateSpace.bounds
     newWindow.backgroundColor = .black
     let root = UIViewController()
     root.view.backgroundColor = .black
@@ -259,7 +279,7 @@ final class VideoOutputController {
     host.addSublayer(blackLayer)
     newWindow.isHidden = false
     window = newWindow
-    screen = target
+    scene = target
     layoutLayers()
     showSlot(visibleSlot)
     setGravity(gravity)
@@ -281,7 +301,7 @@ final class VideoOutputController {
     window?.isHidden = true
     window?.rootViewController = nil
     window = nil
-    screen = nil
+    scene = nil
   }
 
   func close() {

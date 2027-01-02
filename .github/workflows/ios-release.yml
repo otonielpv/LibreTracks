@@ -142,35 +142,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # App Store Connect exige un SDK minimo de iOS que Apple sube cada ano
-      # (ITMS-90725): desde abril de 2027, el de iOS 27 (Xcode 27). Se elige la
-      # Xcode estable mas nueva de la imagen, nunca una beta/RC, aqui, antes
-      # del motor, para que toda la compilacion use el mismo toolchain.
-      # Se mira el destino de cada ruta y no su nombre: la imagen enlaza
-      # Xcode_27.3.app a Xcode_27.3_Release_Candidate.app, y por el nombre
-      # del enlace una RC pasa por estable.
-      # Por debajo de MIN_XCODE se falla en seco, porque la alternativa es
-      # enterarse cuarenta minutos despues y por boca de Apple. Cuando Apple
-      # anuncie el siguiente minimo, subir el numero (y la imagen).
+      # Antes del motor, para que toda la compilacion use el mismo toolchain.
       - name: Select the Xcode App Store Connect requires
-        env:
-          MIN_XCODE: "27"
-        run: |
-          set -euo pipefail
-          newest="$(for app in /Applications/Xcode_[0-9]*.app; do
-              if [ -d "$app" ]; then (cd "$app" && pwd -P); fi
-            done | grep -viE 'beta|_rc|release.candidate' \
-            | sort -uV | tail -1 || true)"
-          major="$(basename "${newest:-Xcode_0.app}" .app | sed -E 's/^Xcode_([0-9]+).*/\1/')"
-          if [ -z "$newest" ] || [ "$major" -lt "$MIN_XCODE" ]; then
-            echo "::error::This runner image has no stable Xcode $MIN_XCODE or later, and App Store Connect refuses IPAs built with an older SDK."
-            ls -ld /Applications/Xcode*.app || true
-            exit 1
-          fi
-          sudo xcode-select -s "$newest"
-          xcodebuild -version
-          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
-          echo "XCODE_APP=$(basename "$newest" .app)" >> "$GITHUB_ENV"
+        uses: ./.github/actions/ios-select-xcode
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -182,6 +156,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+          # swift-rs usa su llvm-objcopy: la Xcode 27 deja internas las
+          # funciones @_cdecl del Swift y sin el no enlazan.
+          components: llvm-tools
 
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@v2

@@ -53,6 +53,48 @@
     <string>_libretracks-link._tcp</string>
     <string>_pro7proremote._tcp</string>
   </array>
+  <!-- Ciclo de vida por escenas: con el SDK de iOS 27 es obligatorio y una app
+       sin esta clave se cierra al arrancar. TaoSceneDelegate es de
+       vendor/tao (scene.rs) y lleva la ventana de la app;
+       LTExternalDisplaySceneDelegate es de VideoOutputBridge.swift y lleva el
+       proyector (dos roles: el de iOS 16+ y el de iOS 15). Los nombres son
+       los de las clases en tiempo de ejecucion: si cambian alli, cambian
+       aqui. -->
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>LibreTracks</string>
+          <key>UISceneDelegateClassName</key>
+          <string>TaoSceneDelegate</string>
+        </dict>
+      </array>
+      <key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>Projector</string>
+          <key>UISceneDelegateClassName</key>
+          <string>LTExternalDisplaySceneDelegate</string>
+        </dict>
+      </array>
+      <key>UIWindowSceneSessionRoleExternalDisplay</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>Projector iOS 15</string>
+          <key>UISceneDelegateClassName</key>
+          <string>LTExternalDisplaySceneDelegate</string>
+        </dict>
+      </array>
+    </dict>
+  </dict>
   <!-- Vertical solo para los menús de escribir texto en iPhone (plan
        portrait-text-modals). La app arranca bloqueada en horizontal desde
        Rust (platform/ios_orientation.rs) y solo gira cuando uno de esos

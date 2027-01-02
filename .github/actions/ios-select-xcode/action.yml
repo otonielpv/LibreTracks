@@ -1,0 +1,39 @@
+name: Select the Xcode App Store Connect requires
+description: >-
+  Picks the newest stable Xcode of the runner image, and fails when it is older
+  than the iOS SDK App Store Connect accepts. Shared by every iOS build so the
+  app that gets tested is compiled like the one that ships.
+
+runs:
+  using: composite
+  steps:
+    # App Store Connect exige un SDK minimo de iOS que Apple sube cada ano
+    # (ITMS-90725): desde abril de 2027, el de iOS 27 (Xcode 27). Se elige la
+    # Xcode estable mas nueva de la imagen, nunca una beta/RC, y antes del
+    # motor, para que toda la compilacion use el mismo toolchain.
+    # Se mira el destino de cada ruta y no su nombre: la imagen enlaza
+    # Xcode_27.3.app a Xcode_27.3_Release_Candidate.app, y por el nombre del
+    # enlace una RC pasa por estable.
+    # Por debajo de MIN_XCODE se falla en seco, porque la alternativa es
+    # enterarse cuarenta minutos despues y por boca de Apple. Cuando Apple
+    # anuncie el siguiente minimo, subir el numero (y la imagen).
+    - name: Select Xcode
+      shell: bash
+      env:
+        MIN_XCODE: "27"
+      run: |
+        set -euo pipefail
+        newest="$(for app in /Applications/Xcode_[0-9]*.app; do
+            if [ -d "$app" ]; then (cd "$app" && pwd -P); fi
+          done | grep -viE 'beta|_rc|release.candidate' \
+          | sort -uV | tail -1 || true)"
+        major="$(basename "${newest:-Xcode_0.app}" .app | sed -E 's/^Xcode_([0-9]+).*/\1/')"
+        if [ -z "$newest" ] || [ "$major" -lt "$MIN_XCODE" ]; then
+          echo "::error::This runner image has no stable Xcode $MIN_XCODE or later, and App Store Connect refuses IPAs built with an older SDK."
+          ls -ld /Applications/Xcode*.app || true
+          exit 1
+        fi
+        sudo xcode-select -s "$newest"
+        xcodebuild -version
+        echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+        echo "XCODE_APP=$(basename "$newest" .app)" >> "$GITHUB_ENV"

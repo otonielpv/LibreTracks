@@ -28,6 +28,27 @@ bionic aborts (`HandleUsingDestroyedMutex`), or `eglTerminate` segfaults.
 Google Play listed it as several crash clusters on close (Nov 2026). `_exit`
 skips those destructors; tao/Tauri exit handlers have already run.
 
-Apart from these two, other platforms compile the same tao. Drop this copy
-once upstream processes iOS events in the tracking mode and stops calling
-`exit` on Android.
+## iOS: the scene lifecycle
+
+`src/platform_impl/ios/scene.rs` (new), plus the blocks marked in `app_state.rs`,
+`view.rs` and `window.rs`. Built with the iOS 27 SDK (App Store Connect requires
+it from April 2027), UIKit traps at launch on an app without scenes
+(tauri-apps/tauri#15719), and this tao has none. It is a single-scene backport
+of what tao 0.35+ does, kept here so the Tauri bump, which also moves Windows,
+macOS, Linux and Android, can happen on its own.
+
+- `Info.ios.plist` declares `UIApplicationSceneManifest` with `TaoSceneDelegate`.
+  With it, the app is set up when its scene connects, not in `didFinishLaunching`.
+- Windows join the scene; if the system discards it in the background, the next
+  one adopts them.
+- Links arrive through the scene, including the one that launches the app.
+- A scene iOS restored from a version without `TaoSceneDelegate` is taken over
+  (tauri-apps/tao#1491).
+- `setScreen:` is skipped when it would not change anything: on iOS 27 it leaves
+  the window black (tauri-apps/tao#1366).
+
+`scripts/ios-launch-check.sh` starts the app on iOS 27 in CI.
+
+Apart from these, other platforms compile the same tao. Drop this copy
+once upstream processes iOS events in the tracking mode, stops calling
+`exit` on Android, and Tauri is on tao 0.37 or later.

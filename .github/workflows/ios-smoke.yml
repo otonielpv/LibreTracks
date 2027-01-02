@@ -29,6 +29,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Select the Xcode App Store Connect requires
+        uses: ./.github/actions/ios-select-xcode
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -39,12 +42,15 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+          # swift-rs usa su llvm-objcopy: la Xcode 27 deja internas las
+          # funciones @_cdecl del Swift y sin el no enlazan.
+          components: llvm-tools
 
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target-ios-ci
-          key: xcode-27
+          key: ${{ env.XCODE_APP }}
 
       - name: Install JavaScript dependencies
         run: npm ci
