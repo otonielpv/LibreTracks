@@ -298,6 +298,10 @@ jobs:
               --export-method app-store-connect \
               --config "$config_override"
           )
+          # Not an error: the IPA is just as good, it only took longer.
+          if [ ! -f apps/desktop/src-tauri/gen/apple/.rust-lib-reused ]; then
+            echo "::warning::The archive compiled the Rust code again; scripts/ios-reuse-rust-lib.rb had no effect."
+          fi
 
       - name: Locate the IPA
         id: ipa

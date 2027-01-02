@@ -407,9 +407,10 @@ picture; the exit code is non-zero if any tier failed.
 
 ### 6.3 The exact commands the CI `test` job runs
 
-The orchestrator above is close to CI but not identical (CI adds `--locked` and
-`lt-audio-engine-v2`). Run the real thing — running the crates piecemeal is not
-the same check and has missed real breakage:
+CI runs `npm test`, then `lt-audio-engine-v2` on its own (the one Rust crate
+`npm test` leaves out) and the native ctest suite. Before tagging, also run the
+crates together with `--locked`: running them piecemeal is not the same check and
+has missed real breakage:
 
 ```bash
 cargo test --locked -p libretracks-core -p libretracks-project \
@@ -601,7 +602,7 @@ Jobs and what each one gates (as of v1.10.0):
 |-----|---------------------|
 | `test` | Yes — unit suites (JS + Rust + native ctest) on all three OSes. |
 | `e2e-windows` | **Disabled** (`if: false`) — see below. |
-| `build-release-assets` | Yes. Windows, universal macOS and Linux; all three publish. FFmpeg (macOS/Linux), libmpv (macOS) and the vcpkg packages (Windows) come from caches that `warm-release-caches.yml` keeps on `main` — a tag can't reuse another tag's caches. A "Cache not found" on those steps means the warm run is missing or its keys drifted from release.yml. |
+| `build-release-assets` | Yes. Runs in parallel with `test`, so bundles can exist while tests are red; `publish-release` waits for both. Windows, universal macOS and Linux; all three publish. FFmpeg (macOS/Linux), libmpv (macOS) and the vcpkg packages (Windows) come from caches that `warm-release-caches.yml` keeps on `main` — a tag can't reuse another tag's caches. A "Cache not found" on those steps means the warm run is missing or its keys drifted from release.yml. |
 | `publish-release` | Needs `test` and the publishable `build-release-assets` legs green. Creates a **draft**; the user publishes it. |
 
 `e2e-windows` is a **separate job on purpose**. It used to be two steps at the
@@ -610,8 +611,7 @@ vcpkg: `build:desktop:native` configures the engine with FFmpeg ON, CMake then
 fails looking for PkgConfig, and the E2E never actually gated anything. The
 standalone job replicates the release setup (vcpkg + ASIO SDK + Bungee
 runtime), so the binary under test is the one users get. It only needs `test`,
-so it runs in parallel with `build-release-assets` and does not lengthen the
-path to the bundles. It uploads `e2e-windows-logs` (the app's `lt_*.log`) with
+and `build-release-assets` does not wait for it. It uploads `e2e-windows-logs` (the app's `lt_*.log`) with
 `if: always()` — grab that artifact before theorising. (`always()`, not
 `failure()`: a job killed by `timeout-minutes` counts as cancelled, and the
 first hang lost its logs to exactly that.)

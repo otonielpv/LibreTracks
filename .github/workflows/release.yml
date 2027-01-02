@@ -106,21 +106,10 @@ jobs:
       - name: Run frontend tests
         run: npm test
 
-      - name: Run Rust tests without native engine link
-        run: cargo test --locked -p libretracks-core -p libretracks-project -p libretracks-audio -p libretracks-speech -p lt-audio-engine-v2 --features lt-audio-engine-v2/no-link
-
-      # Los ~250 tests de apps/desktop/src-tauri, que hasta ahora no corrian en
-      # ningun sitio. `--lib` a proposito: el arnes del binario enlaza el
-      # recurso de manifest de tauri_build y chocaria con el que build.rs pone
-      # al de la lib (ver embed_common_controls_manifest_in_tests).
-      #
-      # Linux queda fuera: este job solo instala build-essential/cmake/ninja, y
-      # el crate de escritorio arrastra tauri + rfd, que ahi necesitan
-      # webkit2gtk y GTK. Con macOS en cada push y Windows en cada tag hay
-      # cobertura suficiente sin engordar el job.
-      - name: Run desktop crate tests
-        if: runner.os != 'Linux'
-        run: cargo test --locked --lib -p libretracks-desktop --features libretracks-desktop/no-link
+      # `npm test` ya ejecuta los demas crates de Rust y el de escritorio (con
+      # `no-link`), en los tres sistemas; aqui solo queda el que no incluye.
+      - name: Run engine bindings tests without native engine link
+        run: cargo test --locked -p lt-audio-engine-v2 --features lt-audio-engine-v2/no-link
 
       - name: Configure native engine tests
         run: >
@@ -152,8 +141,8 @@ jobs:
   # made CMake fail looking for PkgConfig, so the whole thing was pinned behind
   # continue-on-error and never actually gated anything.
   #
-  # It runs in parallel with build-release-assets (both only need `test`), so it
-  # does not lengthen the critical path to the bundles. No continue-on-error:
+  # It only needs `test`, and build-release-assets does not wait for it.
+  # No continue-on-error:
   # from here on an E2E failure blocks the release.
   e2e-windows:
     name: E2E tests (Windows)
@@ -297,8 +286,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # In parallel with `test`, which takes up to 25 minutes: publish-release waits
+  # for both, so a red test still means no release.
   build-release-assets:
-    needs: test
     strategy:
       fail-fast: false
       # Tags build exactly what gets published. Every non-tag invocation is
@@ -1332,7 +1322,7 @@ jobs:
     # test. Until that is understood it must not gate publishing; it is being
     # diagnosed on the `ci/e2e-runner-debug` branch via workflow_dispatch, and
     # goes back in this list once it is green on CI hardware.
-    needs: build-release-assets
+    needs: [test, build-release-assets]
     runs-on: ubuntu-latest
     permissions:
       contents: write

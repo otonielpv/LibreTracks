@@ -97,3 +97,12 @@ runs:
         set -euo pipefail
         ruby scripts/ios-link-swift-compat.rb \
           "apps/desktop/src-tauri/gen/apple/libretracks-desktop.xcodeproj"
+
+    # `tauri ios build` lanza xcodebuild dos veces (build y archive) y las dos
+    # compilaban el Rust entero. El archive reutiliza la libapp.a del build.
+    - name: Compile the Rust code once per run
+      shell: bash
+      run: |
+        set -euo pipefail
+        ruby scripts/ios-reuse-rust-lib.rb \
+          "apps/desktop/src-tauri/gen/apple/libretracks-desktop.xcodeproj"
