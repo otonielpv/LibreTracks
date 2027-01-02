@@ -656,16 +656,19 @@ async fn run_remote_command_bridge(
                         }
                     }
                 }
-                if state.audio.set_pad_config_realtime(&next_settings).is_err()
-                    || state.audio.replace_settings(next_settings.clone()).is_err()
-                    || settings_store.set(next_settings.clone()).is_err()
-                    || save_app_settings(&app, &next_settings).is_err()
-                {
+                if state.audio.set_pad_config_realtime(&next_settings).is_err() {
                     continue;
                 }
-
-                let _ = app.emit("settings:updated", next_settings.clone());
-                handle.publish_settings(&next_settings);
+                let Ok(saved_settings) = crate::commands::settings::store_panel_settings(
+                    &app,
+                    &settings_store,
+                    &state.audio,
+                    &next_settings,
+                    AppSettings::copy_pad_from,
+                ) else {
+                    continue;
+                };
+                handle.publish_settings(&saved_settings);
                 session.snapshot_with_sync(&state.audio)
             }
             RemoteCommand::RequestPadsCatalog

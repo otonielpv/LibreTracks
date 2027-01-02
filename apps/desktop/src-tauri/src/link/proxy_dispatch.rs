@@ -428,6 +428,8 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "one_shot_up",
     "one_shots_stop_all",
     "open_custom_cues_folder",
+    "import_custom_voice_cues",
+    "delete_custom_voice_cue",
     "open_demo_session",
     "open_project_from_dialog",
     "pair_bluetooth_midi",

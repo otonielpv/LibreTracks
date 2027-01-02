@@ -16137,6 +16137,39 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   gap: 6px;
 }
 
+.lt-voice-guide-custom-cues-list {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-voice-guide-custom-cues-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.lt-voice-guide-custom-cues-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lt-voice-guide-custom-cues-list button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
 /* «Datos de la canción» (songInfo/SongInfoPrompt). */
 .lt-song-info-fields {
   display: grid;

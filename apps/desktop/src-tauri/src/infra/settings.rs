@@ -931,6 +931,56 @@ impl AppSettings {
     }
 }
 
+/// The commands that apply one panel live get the UI's whole copy of the
+/// settings, taken when the user touched the control. By the time a slow one
+/// ends (loading a pad key takes seconds on a phone) another setting may have
+/// changed, so each keeps only the fields that are its own.
+impl AppSettings {
+    /// The click.
+    pub fn copy_metronome_from(&mut self, from: &AppSettings) {
+        self.metronome_enabled = from.metronome_enabled;
+        self.metronome_volume = from.metronome_volume;
+        self.metronome_output = from.metronome_output.clone();
+        self.metronome_accent_enabled = from.metronome_accent_enabled;
+        self.metronome_compound_accents = from.metronome_compound_accents;
+        self.metronome_accent_preset = from.metronome_accent_preset;
+        self.metronome_beat_preset = from.metronome_beat_preset;
+        self.metronome_accent_pitch = from.metronome_accent_pitch;
+        self.metronome_beat_pitch = from.metronome_beat_pitch;
+        self.metronome_subdivision = from.metronome_subdivision;
+        self.metronome_subdivision_preset = from.metronome_subdivision_preset;
+        self.metronome_subdivision_pitch = from.metronome_subdivision_pitch;
+        self.metronome_subdivision_gain = from.metronome_subdivision_gain;
+    }
+
+    /// The voice guide.
+    pub fn copy_voice_guide_from(&mut self, from: &AppSettings) {
+        self.voice_guide_enabled = from.voice_guide_enabled;
+        self.voice_guide_output = from.voice_guide_output.clone();
+        self.voice_guide_volume = from.voice_guide_volume;
+        self.voice_guide_lead_bars = from.voice_guide_lead_bars;
+        self.voice_guide_count_in_enabled = from.voice_guide_count_in_enabled;
+        self.voice_guide_count_style = from.voice_guide_count_style;
+        self.voice_guide_jumps_only = from.voice_guide_jumps_only;
+        self.voice_guide_language = from.voice_guide_language.clone();
+        self.voice_guide_language_auto = from.voice_guide_language_auto.clone();
+    }
+
+    /// The ambient pad.
+    pub fn copy_pad_from(&mut self, from: &AppSettings) {
+        self.pad_enabled = from.pad_enabled;
+        self.pad_id = from.pad_id.clone();
+        self.pad_key = from.pad_key;
+        self.pad_volume = from.pad_volume;
+        self.pad_output = from.pad_output.clone();
+        self.pad_fade_in_seconds = from.pad_fade_in_seconds;
+        self.pad_fade_out_seconds = from.pad_fade_out_seconds;
+        self.pad_crossfade_seconds = from.pad_crossfade_seconds;
+        self.pad_follow_song_key = from.pad_follow_song_key;
+        self.pad_stop_with_transport = from.pad_stop_with_transport;
+    }
+}
+
 pub struct AppSettingsStore {
     settings: Mutex<AppSettings>,
     /// Bumped on every `set`, so a cache built from the settings (the MIDI
@@ -1412,5 +1462,52 @@ mod tests {
         next.metronome_volume = 0.1;
         store.set(next).unwrap();
         assert_eq!(store.current().unwrap().metronome_volume, 0.1);
+    }
+}
+
+#[cfg(test)]
+mod copy_panel_settings_tests {
+    use super::*;
+    use serde_json::Value;
+
+    /// Every field of the panel is copied, and nothing else: a field added to
+    /// the settings and forgotten in the copy would be lost on save.
+    fn copies_only(prefix: &str, copy: fn(&mut AppSettings, &AppSettings)) {
+        let base = AppSettings::default();
+        let mut other = serde_json::to_value(&base).unwrap();
+        for (key, value) in other.as_object_mut().unwrap() {
+            let changed = match value {
+                Value::Bool(on) => Value::Bool(!*on),
+                Value::Number(n) if n.is_f64() => (n.as_f64().unwrap() + 0.5).into(),
+                Value::Number(n) => (n.as_i64().unwrap() + 1).into(),
+                Value::String(_) if key == "voiceGuideCountStyle" => "halfTime".into(),
+                Value::Null if key == "voiceGuideLanguageAuto" => "es".into(),
+                Value::String(text) if key.starts_with(prefix) => format!("{text}x").into(),
+                _ => continue,
+            };
+            *value = changed;
+        }
+        let other: AppSettings = serde_json::from_value(other).unwrap();
+        let mut merged = base.clone();
+        copy(&mut merged, &other);
+
+        let base = serde_json::to_value(&base).unwrap();
+        let other = serde_json::to_value(&other).unwrap();
+        let merged = serde_json::to_value(&merged).unwrap();
+        for (key, value) in merged.as_object().unwrap() {
+            if key.starts_with(prefix) {
+                assert_ne!(other[key], base[key], "{key} did not change in the test");
+                assert_eq!(value, &other[key], "{key} was not copied");
+            } else {
+                assert_eq!(value, &base[key], "{key} is not part of the panel");
+            }
+        }
+    }
+
+    #[test]
+    fn a_panel_only_writes_its_own_settings() {
+        copies_only("metronome", AppSettings::copy_metronome_from);
+        copies_only("voiceGuide", AppSettings::copy_voice_guide_from);
+        copies_only("pad", AppSettings::copy_pad_from);
     }
 }

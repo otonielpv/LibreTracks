@@ -3491,6 +3491,16 @@ export async function openCustomCuesFolder(): Promise<string> {
   return invokeCommand<string>("open_custom_cues_folder");
 }
 
+/** Móvil: guarda como anuncios los audios de `pickFilesForImport`. */
+export async function importCustomVoiceCues(files: PickedImportFile[]): Promise<void> {
+  return invokeCommand<void>("import_custom_voice_cues", { files });
+}
+
+/** Móvil: borra un anuncio de la carpeta del usuario. */
+export async function deleteCustomVoiceCue(name: string): Promise<void> {
+  return invokeCommand<void>("delete_custom_voice_cue", { name });
+}
+
 export async function setSectionMarkerColor(
   sectionId: string,
   color: string | null,

@@ -247,6 +247,8 @@ vi.mock("../features/transport/desktopApi", async (importOriginal) => {
     updateSongPitchChange: vi.fn(testDesktopApiMock.updateSongPitchChange),
     listCustomVoiceCues: vi.fn(testDesktopApiMock.listCustomVoiceCues),
     openCustomCuesFolder: vi.fn(testDesktopApiMock.openCustomCuesFolder),
+    importCustomVoiceCues: vi.fn(testDesktopApiMock.importCustomVoiceCues),
+    deleteCustomVoiceCue: vi.fn(testDesktopApiMock.deleteCustomVoiceCue),
     insertSongSpeedPoint: vi.fn(testDesktopApiMock.insertSongSpeedPoint),
     setSongSpeedBpm: vi.fn(testDesktopApiMock.setSongSpeedBpm),
     setSongSpeedRamp: vi.fn(testDesktopApiMock.setSongSpeedRamp),

@@ -2494,7 +2494,12 @@
       "hint": "Mete un WAV en la carpeta y aparece como instrucción con su nombre (subir_intensidad.wav → «Subir intensidad»).",
       "openFolder": "Abrir carpeta de anuncios",
       "refresh": "Actualizar lista",
-      "empty": "No hay anuncios: mete un WAV en la carpeta"
+      "empty": "No hay anuncios: mete un WAV en la carpeta",
+      "addAudio": "Añadir audios…",
+      "hintMobile": "Añade un audio y aparece como instrucción con su nombre (subir_intensidad.wav → «Subir intensidad»).",
+      "emptyMobile": "No hay anuncios",
+      "delete": "Eliminar el anuncio «{{name}}»",
+      "deleteConfirm": "¿Eliminar el anuncio «{{name}}»? Se borra su audio de este dispositivo."
     },
     "medley": {
       "menuCreate": "Crear medley…",

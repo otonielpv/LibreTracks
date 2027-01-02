@@ -303,6 +303,8 @@ export type CustomVoiceCue = {
   name: string;
   /** «subir_intensidad_fuerte» → «Subir intensidad fuerte». */
   label: string;
+  /** Es un archivo del usuario y no del paquete de voces: se puede borrar. */
+  removable?: boolean;
 };
 
 export type SongMasterSummary = {

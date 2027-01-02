@@ -26,6 +26,8 @@ import {
   useGuideTrackPromptStore,
 } from "../voiceGuide/guideTrackPrompt";
 import { useCustomCuesStore } from "../voiceGuide/customCuesStore";
+import { addCustomCues, removeCustomCue } from "../voiceGuide/customCueFiles";
+import { isMobileApp } from "../desktopApi";
 
 type RouteOption = { value: string; label: string };
 
@@ -44,9 +46,11 @@ type Props = {
 type ControlsProps = Omit<Props, "open" | "anchorRef" | "onClose">;
 
 /** Anuncios personalizados: cuántos hay en la carpeta, abrirla para meter WAV
- * y actualizar la lista (y el banco de voces) sin reiniciar. */
+ * y actualizar la lista (y el banco de voces) sin reiniciar. En móvil no hay
+ * carpeta que abrir: se añaden con el selector y se borran de la lista. */
 function CustomCuesField() {
   const { t } = useTranslation();
+  const { isGuest } = useNetworkPermissions();
   const cues = useCustomCuesStore((state) => state.cues);
   const refresh = useCustomCuesStore((state) => state.refresh);
   const openFolder = useCustomCuesStore((state) => state.openFolder);
@@ -58,10 +62,34 @@ function CustomCuesField() {
       <span className="lt-pads-field-label">
         {t("transport.customCues.count", { count: cues.length })}
       </span>
-      <span className="lt-voice-guide-custom-cues-hint">{t("transport.customCues.hint")}</span>
+      <span className="lt-voice-guide-custom-cues-hint">
+        {t(isMobileApp ? "transport.customCues.hintMobile" : "transport.customCues.hint")}
+      </span>
+      {/* La lista de un invitado es la del anfitrión: aquí no hay qué borrar. */}
+      {isMobileApp && !isGuest && cues.some((cue) => cue.removable) ? (
+        <ul className="lt-voice-guide-custom-cues-list">
+          {cues.filter((cue) => cue.removable).map((cue) => (
+            <li key={cue.name}>
+              <span>{cue.label}</span>
+              <button
+                type="button"
+                aria-label={t("transport.customCues.delete", { name: cue.label })}
+                onClick={() => void removeCustomCue(cue)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">delete</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div className="lt-voice-guide-custom-cues-actions">
-        <button type="button" className="lt-pads-manage-btn" onClick={() => void openFolder()}>
-          {t("transport.customCues.openFolder")}
+        <button
+          type="button"
+          className="lt-pads-manage-btn"
+          disabled={isMobileApp && isGuest}
+          onClick={() => void (isMobileApp ? addCustomCues() : openFolder())}
+        >
+          {t(isMobileApp ? "transport.customCues.addAudio" : "transport.customCues.openFolder")}
         </button>
         <button type="button" className="lt-pads-manage-btn" onClick={() => void refresh()}>
           {t("transport.customCues.refresh")}

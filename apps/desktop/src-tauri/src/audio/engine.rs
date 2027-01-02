@@ -2213,6 +2213,17 @@ impl AudioController {
             .map_err(|_| DesktopError::AudioCommand("audio v2 state lock poisoned".into()))
     }
 
+    /// Same, for a path that owns only some of the fields: the rest of the copy
+    /// stays as the engine last got it. Replacing it whole with an older copy
+    /// hid a later change (pause at song end, say) from the next diff, and the
+    /// engine kept it on with the switch off.
+    pub fn patch_settings(&self, patch: impl FnOnce(&mut AppSettings)) -> Result<(), DesktopError> {
+        self.state
+            .lock()
+            .map(|mut state| patch(&mut state.settings))
+            .map_err(|_| DesktopError::AudioCommand("audio v2 state lock poisoned".into()))
+    }
+
     /// Broadcast a settings change made by a realtime path to every UI that
     /// mirrors it (main window + remote). Best-effort: a missing app handle
     /// (headless tests) or a failed emit must never break the audio path.

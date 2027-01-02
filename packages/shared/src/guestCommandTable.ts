@@ -7,6 +7,8 @@ export type GuestCommandRoute = "local" | "view" | "control" | "edit" | "custom"
 
 export const GUEST_COMMAND_ROUTES: Readonly<Record<string, GuestCommandRoute>> = {
   open_custom_cues_folder: "local",
+  import_custom_voice_cues: "local",
+  delete_custom_voice_cue: "local",
   allow_remote_through_firewall: "local",
   append_debug_log: "local",
   assign_pad_key: "local",
@@ -622,6 +624,8 @@ export const REFERENCE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "one_shot_up",
   "one_shots_stop_all",
   "open_custom_cues_folder",
+  "import_custom_voice_cues",
+  "delete_custom_voice_cue",
   "open_demo_session",
   "open_project_from_dialog",
   "pair_bluetooth_midi",
@@ -764,6 +768,8 @@ export const REFERENCE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
 /** Run on the guest's own device even in guest mode. */
 export const GUEST_LOCAL_COMMANDS: ReadonlySet<string> = new Set([
   "open_custom_cues_folder",
+  "import_custom_voice_cues",
+  "delete_custom_voice_cue",
   "allow_remote_through_firewall",
   "append_debug_log",
   "assign_pad_key",

@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "@libretracks/shared/models";
 import { VoiceGuidePopover } from "./VoiceGuidePopover";
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (original) => ({
+  ...(await original<typeof import("react-i18next")>()),
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string }) =>
       options?.defaultValue ?? key,

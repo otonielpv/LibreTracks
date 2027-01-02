@@ -13,6 +13,8 @@ import {
 import { formatClock } from "../helpers";
 import { laneFor, sectionMarkerAt } from "./sectionCollision";
 import { useCustomCuesStore } from "../voiceGuide/customCuesStore";
+import { addCustomCues } from "../voiceGuide/customCueFiles";
+import { isMobileApp } from "../desktopApi";
 import type { CustomVoiceCue } from "@libretracks/shared/models";
 import type { ContextMenuAction } from "../types";
 import type { TimelineMenuDeps } from "./timelineMenus";
@@ -155,13 +157,16 @@ export function createMarkerKindMenus(
       onSelect: () => onPick(cue),
     }));
     if (actions.length === 0) {
-      actions.push({ label: t("transport.customCues.empty"), disabled: true, onSelect: () => undefined });
+      actions.push({ label: t(isMobileApp ? "transport.customCues.emptyMobile" : "transport.customCues.empty"), disabled: true, onSelect: () => undefined });
     }
     actions.push(
       {
-        label: t("transport.customCues.openFolder"),
+        label: t(isMobileApp ? "transport.customCues.addAudio" : "transport.customCues.openFolder"),
         section: t("transport.customCues.group"),
-        onSelect: () => void store.openFolder(),
+        onSelect: () =>
+          void (isMobileApp
+            ? addCustomCues().then(() => openCustomCueList(onPick, currentName))
+            : store.openFolder()),
       },
       {
         label: t("transport.customCues.refresh"),

@@ -2424,7 +2424,12 @@
       "hint": "Coloque um WAV na pasta e ele aparece como uma instrução com o nome do arquivo (build_up.wav → “Build up”).",
       "openFolder": "Abrir pasta de anúncios",
       "refresh": "Atualizar lista",
-      "empty": "Ainda não há anúncios: coloque um WAV na pasta"
+      "empty": "Ainda não há anúncios: coloque um WAV na pasta",
+      "addAudio": "Adicionar áudios…",
+      "hintMobile": "Adicione um áudio e ele aparece como uma instrução com o nome do arquivo (build_up.wav → “Build up”).",
+      "emptyMobile": "Ainda não há anúncios",
+      "delete": "Excluir o anúncio “{{name}}”",
+      "deleteConfirm": "Excluir o anúncio “{{name}}”? O áudio é apagado deste dispositivo."
     },
     "medley": {
       "menuCreate": "Criar medley…",

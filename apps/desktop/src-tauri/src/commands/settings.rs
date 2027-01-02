@@ -129,6 +129,30 @@ pub(crate) fn store_settings_and_notify(
     Ok(())
 }
 
+/// Save what one panel changed, over the settings as they are NOW. `copy` is
+/// one of `AppSettings::copy_*_from`; the rest of `from` may be out of date.
+pub(crate) fn store_panel_settings(
+    app: &AppHandle,
+    settings_store: &AppSettingsStore,
+    audio: &crate::audio::engine::AudioController,
+    from: &AppSettings,
+    copy: fn(&mut AppSettings, &AppSettings),
+) -> Result<AppSettings, String> {
+    audio
+        .patch_settings(|settings| copy(settings, from))
+        .map_err(|error| error.to_string())?;
+    let changed = settings_store
+        .update(|settings| copy(settings, from))
+        .map_err(|error| error.to_string())?;
+    let settings = settings_store.current().map_err(|error| error.to_string())?;
+    save_app_settings(app, &settings).map_err(|error| error.to_string())?;
+    if changed {
+        app.emit("settings:updated", settings.clone())
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(settings)
+}
+
 #[tauri::command(async)]
 pub fn set_metronome_enabled_realtime(
     enabled: bool,
@@ -179,12 +203,13 @@ pub fn set_metronome_sound_realtime(
         .map_err(|error| error.to_string())?;
     // Keep the in-memory engine settings in sync so a later device change
     // rebuilds with the right metronome config.
-    state
-        .audio
-        .replace_settings(settings.clone())
-        .map_err(|error| error.to_string())?;
-    store_settings_and_notify(&app, &settings_store, &settings)?;
-    Ok(settings)
+    store_panel_settings(
+        &app,
+        &settings_store,
+        &state.audio,
+        &settings,
+        AppSettings::copy_metronome_from,
+    )
 }
 
 /// Resolve the bundled voice-guide assets directory. In release the `voices`
@@ -258,12 +283,13 @@ pub fn set_voice_guide_config_realtime(
         .audio
         .set_voice_guide_config_realtime(&settings)
         .map_err(|error| error.to_string())?;
-    state
-        .audio
-        .replace_settings(settings.clone())
-        .map_err(|error| error.to_string())?;
-    store_settings_and_notify(&app, &settings_store, &settings)?;
-    Ok(settings)
+    store_panel_settings(
+        &app,
+        &settings_store,
+        &state.audio,
+        &settings,
+        AppSettings::copy_voice_guide_from,
+    )
 }
 
 /// Un anuncio personalizado para el menú de tipos de marca.
@@ -274,6 +300,9 @@ pub struct CustomVoiceCueSummary {
     pub name: String,
     /// Cómo se enseña: «subir_intensidad_fuerte» → «Subir intensidad fuerte».
     pub label: String,
+    /// Está en la carpeta del usuario (se puede borrar) y no en el paquete de
+    /// voces del idioma.
+    pub removable: bool,
 }
 
 /// Los anuncios personalizados (carpeta del usuario y WAV desconocidos de la
@@ -289,8 +318,9 @@ pub fn list_custom_voice_cues(
     let (voices_dir, lang) = super::languages::VoiceBanks::for_app(&app)
         .resolve(&settings.voice_guide_language)
         .map_or((None, settings.voice_guide_language.clone()), |(dir, lang)| (Some(dir), lang));
+    let user_dir = custom_cues_dir(&app);
     let cues = libretracks_core::custom_cues::scan_custom_cues(
-        custom_cues_dir(&app).as_deref(),
+        user_dir.as_deref(),
         voices_dir.as_deref().map(std::path::Path::new),
         &lang,
     );
@@ -303,6 +333,7 @@ pub fn list_custom_voice_cues(
     Ok(cues
         .into_iter()
         .map(|cue| CustomVoiceCueSummary {
+            removable: user_dir.as_deref().is_some_and(|dir| cue.path.starts_with(dir)),
             name: cue.name,
             label: cue.label,
         })
@@ -319,6 +350,127 @@ pub fn open_custom_cues_folder(app: AppHandle) -> Result<String, String> {
         .open_path(path.clone(), None::<&str>)
         .map_err(|error| error.to_string())?;
     Ok(path)
+}
+
+/// El nombre de un anuncio a partir del archivo elegido: sin extensión, sin
+/// carpetas y sin los puntos iniciales que lo esconderían de la lista.
+fn custom_cue_file_stem(file_name: &str) -> Option<String> {
+    let base = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name);
+    let stem = base.rsplit_once('.').map_or(base, |(stem, _)| stem);
+    let stem: String = stem
+        .chars()
+        .filter(|c| !c.is_control() && !r#"<>:"|?*"#.contains(*c))
+        .collect();
+    let stem = stem.trim().trim_start_matches('.').trim();
+    (!stem.is_empty()).then(|| stem.to_string())
+}
+
+fn import_custom_cue_files(
+    dir: &std::path::Path,
+    files: &[super::project::PickedImportFile],
+) -> Result<(), String> {
+    for file in files {
+        let stem = custom_cue_file_stem(&file.name)
+            .ok_or_else(|| format!("invalid file name: {}", file.name))?;
+        super::pads::write_audio_as_wav(
+            std::path::Path::new(&file.path),
+            &dir.join(format!("{stem}.wav")),
+        )?;
+    }
+    Ok(())
+}
+
+/// Móvil: copia los audios elegidos con [`pick_files_for_import`] a la carpeta
+/// de anuncios. Ahí no hay explorador que abrir sobre los datos de la app. Lo
+/// que no es WAV (una nota de voz en M4A, un MP3) se convierte.
+///
+/// [`pick_files_for_import`]: super::project::pick_files_for_import
+#[tauri::command(async)]
+pub fn import_custom_voice_cues(
+    app: AppHandle,
+    files: Vec<super::project::PickedImportFile>,
+) -> Result<(), String> {
+    let dir = custom_cues_dir(&app).ok_or("no custom cues folder")?;
+    import_custom_cue_files(&dir, &files)
+        .map_err(|error| crate::infra::error_log::log_command_err("import_custom_voice_cues", error))
+}
+
+fn delete_custom_cue_file(dir: &std::path::Path, name: &str) -> Result<(), String> {
+    // El nombre sale de la lista, no se construye una ruta con él.
+    let cue = libretracks_core::custom_cues::scan_custom_cues(Some(dir), None, "")
+        .into_iter()
+        .find(|cue| cue.name == name)
+        .ok_or_else(|| format!("no custom cue named {name}"))?;
+    std::fs::remove_file(&cue.path).map_err(|error| error.to_string())
+}
+
+/// Móvil: borra un anuncio de la carpeta del usuario.
+#[tauri::command(async)]
+pub fn delete_custom_voice_cue(app: AppHandle, name: String) -> Result<(), String> {
+    let dir = custom_cues_dir(&app).ok_or("no custom cues folder")?;
+    delete_custom_cue_file(&dir, &name)
+}
+
+#[cfg(test)]
+mod custom_cue_import_tests {
+    use super::*;
+    use crate::commands::project::PickedImportFile;
+
+    fn write_wav(path: &std::path::Path) {
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(path, spec).unwrap();
+        for i in 0..4_800 {
+            writer.write_sample((i % 100) as i16).unwrap();
+        }
+        writer.finalize().unwrap();
+    }
+
+    #[test]
+    fn the_picked_file_name_becomes_a_safe_cue_name() {
+        assert_eq!(custom_cue_file_stem("subir.v2.M4A").as_deref(), Some("subir.v2"));
+        assert_eq!(custom_cue_file_stem("../../otra: cosa?.wav").as_deref(), Some("otra cosa"));
+        assert_eq!(custom_cue_file_stem("..\\x.wav").as_deref(), Some("x"));
+        assert_eq!(custom_cue_file_stem("sin_extension").as_deref(), Some("sin_extension"));
+        assert_eq!(custom_cue_file_stem("...wav"), None);
+    }
+
+    #[test]
+    fn imported_files_are_listed_and_can_be_deleted() {
+        let root = std::env::temp_dir().join(format!("lt-cue-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("custom-cues");
+        std::fs::create_dir_all(&dir).unwrap();
+        // La copia del selector no tiene por qué llamarse como el documento.
+        let picked = root.join("0.WAV");
+        write_wav(&picked);
+        let file = |name: &str, path: &std::path::Path| PickedImportFile {
+            name: name.into(),
+            path: path.to_string_lossy().into_owned(),
+        };
+        import_custom_cue_files(&dir, &[file("todos_arriba.WAV", &picked)]).unwrap();
+        assert!(hound::WavReader::open(dir.join("todos_arriba.wav")).is_ok());
+
+        let not_audio = root.join("nota.wav");
+        std::fs::write(&not_audio, b"hola").unwrap();
+        assert!(import_custom_cue_files(&dir, &[file("nota.wav", &not_audio)]).is_err());
+
+        let names = || -> Vec<String> {
+            libretracks_core::custom_cues::scan_custom_cues(Some(&dir), None, "")
+                .into_iter()
+                .map(|cue| cue.name)
+                .collect()
+        };
+        assert_eq!(names(), ["todos_arriba"]);
+        assert!(delete_custom_cue_file(&dir, "../0").is_err());
+        delete_custom_cue_file(&dir, "todos_arriba").unwrap();
+        assert!(names().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -632,6 +632,16 @@ fn write_pad_key(src: &Path, dst: &Path, is_wav: bool) -> Result<(), String> {
     written
 }
 
+/// Save a picked audio file as a WAV: a WAV is copied, the rest is decoded.
+/// The custom voice-guide announcements share it with the pads.
+pub(crate) fn write_audio_as_wav(src: &Path, dst: &Path) -> Result<(), String> {
+    let is_wav = src
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("wav"));
+    write_pad_key(src, dst, is_wav)
+}
+
 /// Open `src` as audio. The frontend turns the "probe" error into "this file is
 /// not audio" (`formatTransportError.ts`).
 fn probe_audio(src: &Path) -> Result<symphonia::core::probe::ProbeResult, String> {
@@ -1104,6 +1114,21 @@ pub fn delete_pad(
     Ok(settings)
 }
 
+fn store_pad_settings(
+    app: &AppHandle,
+    settings_store: &AppSettingsStore,
+    state: &DesktopState,
+    from: &AppSettings,
+) -> Result<AppSettings, String> {
+    crate::commands::settings::store_panel_settings(
+        app,
+        settings_store,
+        &state.audio,
+        from,
+        AppSettings::copy_pad_from,
+    )
+}
+
 /// Apply pad settings live (enabled/volume/route/key/pad_id) WITHOUT decoding.
 /// This is the hot path for the volume fader, the on/off toggle and the routing
 /// selector — it only pushes cheap atomics to the renderer and persists. It
@@ -1121,12 +1146,7 @@ pub fn set_pad_config_realtime(
         .audio
         .set_pad_config_realtime(&settings)
         .map_err(|e| e.to_string())?;
-    state
-        .audio
-        .replace_settings(settings.clone())
-        .map_err(|e| e.to_string())?;
-    crate::commands::settings::store_settings_and_notify(&app, &settings_store, &settings)?;
-    Ok(settings)
+    store_pad_settings(&app, &settings_store, &state, &settings)
 }
 
 /// Fader hot path: engine-only, with no decoder or settings-file access.
@@ -1208,11 +1228,7 @@ pub async fn load_pad_key(
         .audio
         .set_pad_config_realtime(&effective)
         .map_err(|e| e.to_string())?;
-    state
-        .audio
-        .replace_settings(settings.clone())
-        .map_err(|e| e.to_string())?;
-    crate::commands::settings::store_settings_and_notify(&app, &settings_store, &settings)?;
+    let settings = store_pad_settings(&app, &settings_store, &state, &settings)?;
     if let Some(error) = load_error {
         // Into errors.log too: the status banner hides itself, and this is what
         // a user report needs.

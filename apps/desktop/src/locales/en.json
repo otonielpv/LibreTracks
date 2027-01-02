@@ -2431,7 +2431,12 @@
       "hint": "Put a WAV in the folder and it shows up as an instruction named after the file (build_up.wav → “Build up”).",
       "openFolder": "Open announcements folder",
       "refresh": "Refresh list",
-      "empty": "No announcements yet: put a WAV in the folder"
+      "empty": "No announcements yet: put a WAV in the folder",
+      "addAudio": "Add audio…",
+      "hintMobile": "Add an audio file and it shows up as an instruction named after the file (build_up.wav → “Build up”).",
+      "emptyMobile": "No announcements yet",
+      "delete": "Delete announcement “{{name}}”",
+      "deleteConfirm": "Delete the announcement “{{name}}”? Its audio is deleted from this device."
     },
     "medley": {
       "menuCreate": "Create medley…",

@@ -2296,7 +2296,7 @@ pub async fn pick_library_audio_documents(app: AppHandle) -> Result<PickedAudioB
 }
 
 /// A file picked by [`pick_files_for_import`]: its name and a private copy.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PickedImportFile {
     pub name: String,
     pub path: String,

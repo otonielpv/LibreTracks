@@ -806,6 +806,8 @@ pub fn run() {
             commands::timeline::update_song_pitch_change,
             commands::settings::list_custom_voice_cues,
             commands::settings::open_custom_cues_folder,
+            commands::settings::import_custom_voice_cues,
+            commands::settings::delete_custom_voice_cue,
             commands::timeline::set_song_speed_bpm,
             commands::timeline::set_song_speed_ramp,
             commands::timeline::set_song_tempo_marker_speed,
