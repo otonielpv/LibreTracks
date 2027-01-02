@@ -177,6 +177,8 @@ impl LyricsService {
             if let Some(song) = session.engine.song() {
                 let _ = self.sender.send(WorkerInput::Song(Arc::new(song.clone())));
             }
+            // Turned on while playing: the thread may be parked.
+            session.wake_playback_runtimes();
         }
     }
 

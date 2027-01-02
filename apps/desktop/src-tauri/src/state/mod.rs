@@ -303,7 +303,7 @@ pub struct DesktopState {
     pub session: Arc<Mutex<DesktopSession>>,
     midi_runtime_started: AtomicBool,
     midi_runtime_stop: Arc<AtomicBool>,
-    midi_runtime_wake: Arc<(Mutex<bool>, Condvar)>,
+    runtime_waker: RuntimeWaker,
     midi_runtime_thread: Mutex<Option<thread::JoinHandle<()>>>,
     pub project_load_progress: Mutex<Option<ProjectLoadProgressEvent>>,
     /// OS resource sampler backing the top-bar CPU/RAM/disk meter. Independent
@@ -327,6 +327,14 @@ impl Default for DesktopState {
         // The session drives MIDI playback from the transport tick, so it needs
         // the port handle without it being threaded through sync_position.
         session.midi_output = Some(Arc::clone(&midi_output));
+        let video = Arc::new(crate::video::VideoSystem::default());
+        let runtime_waker = RuntimeWaker {
+            midi: Arc::new((Mutex::new(false), Condvar::new())),
+            video: Arc::clone(&video),
+        };
+        // Play wakes the parked threads from inside the session, whoever
+        // pressed it.
+        session.runtime_waker = Some(runtime_waker.clone());
         Self {
             audio,
             midi: MidiManager::default(),
@@ -335,11 +343,11 @@ impl Default for DesktopState {
             session: Arc::new(Mutex::new(session)),
             midi_runtime_started: AtomicBool::new(false),
             midi_runtime_stop: Arc::new(AtomicBool::new(false)),
-            midi_runtime_wake: Arc::new((Mutex::new(false), Condvar::new())),
+            runtime_waker,
             midi_runtime_thread: Mutex::new(None),
             project_load_progress: Mutex::new(None),
             resource_monitor: crate::platform::resource_monitor::ResourceMonitor::default(),
-            video: Arc::new(crate::video::VideoSystem::default()),
+            video,
         }
     }
 }
@@ -357,7 +365,7 @@ impl DesktopState {
         }
 
         let stop = Arc::clone(&self.midi_runtime_stop);
-        let wake = Arc::clone(&self.midi_runtime_wake);
+        let wake = Arc::clone(&self.runtime_waker.midi);
         let session = Arc::clone(&self.session);
         let handle = thread::spawn(move || {
             while !stop.load(Ordering::Relaxed) {
@@ -409,9 +417,25 @@ impl DesktopState {
     }
 
     pub(crate) fn notify_midi_runtime(&self) {
+        self.runtime_waker.wake();
+    }
+}
+
+/// Wakes the threads that follow the playhead (timeline MIDI + lyrics, and
+/// video), which park while nothing plays.
+#[derive(Clone)]
+pub(super) struct RuntimeWaker {
+    midi: Arc<(Mutex<bool>, Condvar)>,
+    video: Arc<crate::video::VideoSystem>,
+}
+
+impl RuntimeWaker {
+    /// Safe with the session lock held: neither thread locks the session
+    /// while holding its wake flag.
+    pub(super) fn wake(&self) {
         // Every transport/edit notification concerns the video sync too.
         self.video.runtime.notify();
-        let (wake_requested, condition) = &*self.midi_runtime_wake;
+        let (wake_requested, condition) = &*self.midi;
         if let Ok(mut requested) = wake_requested.lock() {
             *requested = true;
             condition.notify_one();
@@ -498,6 +522,8 @@ pub struct DesktopSession {
     /// manager is internally synchronised and cheap to clone as an `Arc`.
     /// `None` until `DesktopState` wires it at startup.
     pub(super) midi_output: Option<Arc<MidiOutputManager>>,
+    /// `None` until `DesktopState` wires it, as `midi_output`.
+    pub(super) runtime_waker: Option<RuntimeWaker>,
     /// Position the MIDI tracks have already been emitted up to. Events fire
     /// when they fall in `(midi_cursor_seconds, position]`.
     pub(super) midi_cursor_seconds: f64,
@@ -677,6 +703,7 @@ impl Default for DesktopSession {
             scene_latches: SceneLatches::default(),
             scene_song_region: None,
             midi_output: None,
+            runtime_waker: None,
             midi_cursor_seconds: 0.0,
             active_midi_notes: Vec::new(),
             active_midi_curves: Vec::new(),
@@ -2127,6 +2154,13 @@ impl DesktopSession {
         Ok(next_settings)
     }
 
+    /// Wake the threads that follow the playhead (MIDI + lyrics, video).
+    pub(crate) fn wake_playback_runtimes(&self) {
+        if let Some(waker) = &self.runtime_waker {
+            waker.wake();
+        }
+    }
+
     /// Applies the change without telling redundancy; the public wrapper in
     /// `state/redundancy.rs` calls this and emits the intent.
     pub(super) fn apply_play(&mut self, audio: &AudioController) -> Result<TransportSnapshot, DesktopError> {
@@ -2164,6 +2198,11 @@ impl DesktopSession {
         // lies ahead (what sits right on it included), not everything since
         // the top of the song.
         self.land_midi_cursor(self.engine.position_seconds());
+        // Here and not in the commands: Play also comes from the remote, a MIDI
+        // controller, a linked device or the redundancy follower. Those left
+        // the thread parked after a pause: the landing's slide went out and
+        // the lyrics (and timeline MIDI) froze on it.
+        self.wake_playback_runtimes();
         self.arm_automation_from_landing(audio, self.engine.position_seconds(), None)?;
         self.capture_transport_drift_sample(
             audio,
