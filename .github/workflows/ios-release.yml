@@ -133,9 +133,9 @@ jobs:
     name: Build signed App Store IPA
     needs: preflight
     if: needs.preflight.outputs.ready == 'true'
-    # macos-26 y no macos-15: las Xcode nuevas llegan primero a la imagen
-    # nueva (en nov. 2026 macos-15 se queda en 26.3 y macos-26 ya trae 26.6).
-    runs-on: macos-26
+    # GitHub publica Xcode 27 solo en la imagen `xcode-27`: macos-26 se queda
+    # en 26.x y no existe una etiqueta macos-27 (enero de 2027).
+    runs-on: xcode-27
     timeout-minutes: 90
 
     steps:
@@ -143,35 +143,34 @@ jobs:
         uses: actions/checkout@v4
 
       # App Store Connect exige un SDK minimo de iOS que Apple sube cada ano
-      # (ITMS-90725). Hoy acepta el de iOS 26; desde abril de 2027 exige el de
-      # iOS 27 (Xcode 27). Se elige la Xcode estable mas nueva de la imagen,
-      # nunca una beta/RC (Apple rechaza binarios compilados con ellas), aqui,
-      # antes del motor, para que toda la compilacion use el mismo toolchain.
+      # (ITMS-90725): desde abril de 2027, el de iOS 27 (Xcode 27). Se elige la
+      # Xcode estable mas nueva de la imagen, nunca una beta/RC, aqui, antes
+      # del motor, para que toda la compilacion use el mismo toolchain.
+      # Se mira el destino de cada ruta y no su nombre: la imagen enlaza
+      # Xcode_27.3.app a Xcode_27.3_Release_Candidate.app, y por el nombre
+      # del enlace una RC pasa por estable.
       # Por debajo de MIN_XCODE se falla en seco, porque la alternativa es
-      # enterarse cuarenta minutos despues y por boca de Apple; por debajo de
-      # NEXT_XCODE solo se avisa. Cuando Apple anuncie el siguiente minimo,
-      # subir los dos numeros.
+      # enterarse cuarenta minutos despues y por boca de Apple. Cuando Apple
+      # anuncie el siguiente minimo, subir el numero (y la imagen).
       - name: Select the Xcode App Store Connect requires
         env:
-          MIN_XCODE: "26"
-          NEXT_XCODE: "27"
+          MIN_XCODE: "27"
         run: |
           set -euo pipefail
-          newest="$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null \
-            | grep -viE 'beta|rc|release.candidate' \
-            | sort -V | tail -1 || true)"
+          newest="$(for app in /Applications/Xcode_[0-9]*.app; do
+              if [ -d "$app" ]; then (cd "$app" && pwd -P); fi
+            done | grep -viE 'beta|_rc|release.candidate' \
+            | sort -uV | tail -1 || true)"
           major="$(basename "${newest:-Xcode_0.app}" .app | sed -E 's/^Xcode_([0-9]+).*/\1/')"
           if [ -z "$newest" ] || [ "$major" -lt "$MIN_XCODE" ]; then
             echo "::error::This runner image has no stable Xcode $MIN_XCODE or later, and App Store Connect refuses IPAs built with an older SDK."
-            ls -d /Applications/Xcode*.app || true
+            ls -ld /Applications/Xcode*.app || true
             exit 1
-          fi
-          if [ "$major" -lt "$NEXT_XCODE" ]; then
-            echo "::warning::Building with Xcode $major. From April 2027 App Store Connect requires Xcode $NEXT_XCODE (iOS $NEXT_XCODE SDK); this image doesn't have it yet."
           fi
           sudo xcode-select -s "$newest"
           xcodebuild -version
           echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "XCODE_APP=$(basename "$newest" .app)" >> "$GITHUB_ENV"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -188,6 +187,9 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target-ios-ci
+          # El Swift de los plugins va compilado dentro de la cache: con otra
+          # Xcode hay que rehacerlo, no reutilizarlo.
+          key: ${{ env.XCODE_APP }}
           # Guardar tambien si el build falla: tras varios fallos seguidos el
           # siguiente run partia de cero y tardaba 10 min mas.
           cache-on-failure: true

@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build-unsigned-ipa:
     name: Build unsigned iPhone IPA
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
 
     steps:
@@ -44,6 +44,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target-ios-ci
+          key: xcode-27
 
       - name: Install JavaScript dependencies
         run: npm ci
