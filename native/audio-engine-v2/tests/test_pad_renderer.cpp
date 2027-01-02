@@ -291,6 +291,56 @@ TEST_CASE("a pad that comes back in another key never sounds the previous one") 
     CHECK(out[1].back() == doctest::Approx(0.8f));
 }
 
+TEST_CASE("the audio thread never frees a clip") {
+    // Freeing a whole key (up to ~230 MB) at the end of the crossfade made the
+    // phone's output crackle.
+    bool rendering = false;
+    int freed = 0;
+    int freed_while_rendering = 0;
+    auto tracked = [&](int key) {
+        auto source = make_clip(200000, 0.5f, 0.5f, key);
+        return std::shared_ptr<const PadClip>(
+            new PadClip(*source), [&](const PadClip* clip) {
+                ++freed;
+                if (rendering) ++freed_while_rendering;
+                delete clip;
+            });
+    };
+    {
+        PadRenderer pad;
+        PadConfig config;
+        config.enabled = true;
+        config.crossfade_seconds = 0.1f;
+        auto play = [&](int key, int blocks) {
+            config.key = key;
+            pad.set_config(config);
+            rendering = true;
+            for (int i = 0; i < blocks; ++i) render_block(pad, 2, 480);
+            rendering = false;
+        };
+        pad.set_clip(tracked(0));
+        play(0, 10);
+        // A whole crossfade.
+        pad.set_clip(tracked(5));
+        play(5, 20);
+        CHECK(freed == 0);
+        pad.collect_retired();
+        CHECK(freed == 1);
+        // Turned off mid-crossfade, and back on in another key from silence.
+        pad.set_clip(tracked(7));
+        play(7, 3);
+        config.enabled = false;
+        play(7, 10);
+        pad.set_clip(tracked(9));
+        config.enabled = true;
+        play(9, 20);
+        pad.collect_retired();
+        CHECK(freed == 3);
+    }
+    CHECK(freed == 4);
+    CHECK(freed_while_rendering == 0);
+}
+
 TEST_CASE("key swap preserves the playing position instead of replaying the attack") {
     PadRenderer pad;
     PadConfig cfg;

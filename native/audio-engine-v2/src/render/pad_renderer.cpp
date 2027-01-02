@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <system_error>
 #include <string>
 #include <utility>
@@ -273,6 +274,10 @@ PadConfig PadRenderer::config() const {
 }
 
 void PadRenderer::set_clip(std::shared_ptr<const PadClip> clip) noexcept {
+    if (clip) {
+        std::lock_guard<std::mutex> lock(kept_clips_mutex_);
+        kept_clips_.push_back(clip);
+    }
     clip_present_.store(clip != nullptr && !clip->empty(), std::memory_order_release);
     clip_key_.store(clip ? clip->key : -1, std::memory_order_release);
 #if !defined(_MSC_VER)
@@ -282,6 +287,20 @@ void PadRenderer::set_clip(std::shared_ptr<const PadClip> clip) noexcept {
 #endif
     // Signal the audio thread to reset its read cursor to the new clip's start.
     clip_seq_.fetch_add(1, std::memory_order_release);
+}
+
+void PadRenderer::collect_retired() {
+    std::vector<std::shared_ptr<const PadClip>> unused;
+    {
+        std::lock_guard<std::mutex> lock(kept_clips_mutex_);
+        auto in_use = [](const auto& clip) { return clip.use_count() > 1; };
+        const auto first = std::stable_partition(kept_clips_.begin(), kept_clips_.end(), in_use);
+        std::move(first, kept_clips_.end(), std::back_inserter(unused));
+        kept_clips_.erase(first, kept_clips_.end());
+    }
+    // A count of 1 is ours alone: nobody can take a new reference from it. The
+    // fence pairs with the audio thread's release of its own.
+    std::atomic_thread_fence(std::memory_order_acquire);
 }
 
 // ── Render ───────────────────────────────────────────────────────────────────

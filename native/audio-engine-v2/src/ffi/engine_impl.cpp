@@ -1014,6 +1014,7 @@ void EngineImpl::service_control_thread_tasks() {
         mixer_->sample_bank().collect_retired();
         mixer_->loop_renderer().collect_retired();
         mixer_->one_shot_renderer().collect_retired();
+        mixer_->collect_retired_pad_clips();
         const Frame target = mixer_->take_pending_scheduled_jump();
         if (target != Mixer::kNoJumpPending
             && bungee_voices_ && bungee_voices_->is_available()
@@ -1786,6 +1787,9 @@ bool EngineImpl::load_pad_clip_now(const std::string& pads_dir,
     pad_pads_dir_ = pads_dir;
     pad_loaded_pad_id_ = pad_id;
     pad_loaded_key_ = clamped_key;
+    // The previous key may still be waiting to be freed: do it before asking
+    // for as much memory again.
+    mixer_->collect_retired_pad_clips();
     // The slow part. Runs on the CALLER's thread (the Rust side deliberately
     // does NOT hold its engine lock here), so decoding a 15-min MP3 never stalls
     // playback or snapshots. The swap below is realtime-safe.

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -122,6 +123,12 @@ public:
     // restart the ambience from its attack.
     void set_clip(std::shared_ptr<const PadClip> clip) noexcept;
 
+    // Control thread: free the clips nothing plays any more. A key is up to
+    // ~230 MB and returning that to the system takes longer than a device
+    // buffer, so the audio thread only ever drops a reference (see kept_clips_)
+    // and the memory goes here.
+    void collect_retired();
+
     void render(float** output_channels,
                 int num_channels,
                 int num_frames,
@@ -168,6 +175,10 @@ private:
     std::atomic<std::shared_ptr<const PadClip>> clip_;
 #endif
     std::atomic<bool> clip_present_{false};
+    // One reference to every published clip, so that none of those the audio
+    // thread drops (end of a crossfade, a swap in silence) is the last one.
+    std::mutex kept_clips_mutex_;
+    std::vector<std::shared_ptr<const PadClip>> kept_clips_;
     // Read cursor into the active clip, in the clip's own frames (fractional:
     // the clip stays at its file's rate and render() steps through it at the
     // device rate). Only touched from the audio thread.

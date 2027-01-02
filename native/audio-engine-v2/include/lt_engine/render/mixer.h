@@ -184,6 +184,8 @@ public:
     void set_pad_transport_gate(bool open);
     void set_pad_volume(float volume);
     void set_pad_clip(std::shared_ptr<const PadClip> clip) noexcept;
+    /// Free, on the control thread, the pad clips that stopped sounding.
+    void collect_retired_pad_clips() { pad_.collect_retired(); }
     PadDiagnostics pad_diagnostics() const;
 
     // Banco de muestras de loops y one shots (plan drum-loops). Se carga y

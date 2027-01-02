@@ -1532,6 +1532,7 @@ Result<OfflineRenderReport> render_offline(const OfflineRenderRequest& request,
                         && (next.pad_id != loaded_id || next.key != loaded_key)) {
                         loaded_id = next.pad_id;
                         loaded_key = next.key;
+                        pad.collect_retired();
                         auto clip = load_pad_clip(automation.pads_dir, next.pad_id, next.key,
                                                   request.sample_rate);
                         if (clip && !clip->empty()) {
