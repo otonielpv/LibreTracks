@@ -534,6 +534,8 @@ The user publishes it when the stores approve: GitHub → Releases → the draft
 → "Publish release". That click is the go-live:
 
 - the in-app update modal starts offering the version;
+- `clean-tag-caches.yml` deletes the Actions caches of the tag, which no other
+  tag can read. To clean a tag that was never published, run it by hand.
 - `website-deploy.yml` fires on `release: published` and rebuilds the
   download page (it used to be the `notify-website` job at the end of
   `release.yml`).

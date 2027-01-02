@@ -1,0 +1,71 @@
+name: Clean tag caches
+
+# Deletes the Actions caches of a release tag once the release is published.
+#
+# A cache saved by a tag run can only be read by that same tag, so after
+# publishing it is dead weight: v1.20.0 left 6.4 GB out of a 10 GB quota, and
+# over the quota GitHub evicts the least recently used caches, which can be the
+# ones main and dev do use. Drafts are left alone, because moving the tag after
+# a fix runs the release again and reuses them.
+#
+# Largest first and capped: GitHub allows GITHUB_TOKEN about 1,000 requests an
+# hour, and sccache leaves thousands of tiny entries. What is left expires on
+# its own after 7 days without use.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag whose caches are deleted, e.g. v1.20.0"
+        type: string
+        required: true
+
+permissions:
+  actions: write
+
+jobs:
+  clean:
+    name: Delete the caches of the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Delete the largest caches of the tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          MAX_DELETIONS: "600"
+        run: |
+          set -euo pipefail
+          # Other releases (libmpv-*) mirror build dependencies.
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "'$TAG' is not an app release; nothing to clean."
+            exit 0
+          fi
+
+          list="$(mktemp)"
+          # endswith: the API has returned both refs/tags/v1.2.3 and
+          # refs/heads/refs/tags/v1.2.3 for a tag.
+          gh api --paginate \
+            "repos/$GH_REPO/actions/caches?per_page=100&sort=size_in_bytes&direction=desc" \
+            --jq '.actions_caches[] | select(.ref | endswith("refs/tags/" + env.TAG)) | [.id, .size_in_bytes] | @tsv' \
+            > "$list"
+          echo "$(wc -l < "$list") caches belong to $TAG"
+
+          deleted=0
+          failed=0
+          bytes=0
+          while IFS=$'\t' read -r id size; do
+            [ "$((deleted + failed))" -lt "$MAX_DELETIONS" ] || break
+            if gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" --silent < /dev/null; then
+              deleted=$((deleted + 1))
+              bytes=$((bytes + size))
+            else
+              failed=$((failed + 1))
+            fi
+            # GitHub's secondary limit is about 180 deletions a minute.
+            sleep 0.35
+          done < "$list"
+          echo "::notice::Deleted $deleted caches of $TAG ($((bytes / 1000000)) MB), $failed failed."
