@@ -97,6 +97,7 @@ target_include_directories(lt_engine_tests PRIVATE
 # bank, so a kind wired up without a recording fails the build rather than going
 # silent at runtime.
 target_compile_definitions(lt_engine_tests PRIVATE
+    LT_ENGINE_STATIC=1
     LT_ENGINE_RT_GUARD=1
     LT_ENGINE_TEST_HOOKS=1
     LT_ENGINE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"

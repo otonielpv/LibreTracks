@@ -3974,6 +3974,7 @@ function PadsWidget() {
         {PAD_KEY_LABELS.map((label, index) => { const present = keyPresent(index); return <button key={label} type="button" className={settings.padKey === index ? "is-active" : present ? "" : "is-missing"} disabled={!settings.padId || settings.padFollowSongKey || !present} aria-pressed={settings.padKey === index} title={present ? undefined : STRINGS.padKeyMissing} onClick={() => patch({ padKey: index })}>{label}</button>; })}
       </div>
       <SettingsRange label={STRINGS.volume} gain={settings.padVolume} onChange={(padVolume) => patch({ padVolume })} />
+      <PadFadeControl label={STRINGS.padCrossfade} seconds={settings.padCrossfadeSeconds} onChange={(padCrossfadeSeconds) => patch({ padCrossfadeSeconds })} />
       <PadFadeControl label={STRINGS.padFadeIn} seconds={settings.padFadeInSeconds} onChange={(padFadeInSeconds) => patch({ padFadeInSeconds })} />
       <PadFadeControl label={STRINGS.padFadeOut} seconds={settings.padFadeOutSeconds} onChange={(padFadeOutSeconds) => patch({ padFadeOutSeconds })} />
       {/* Off by default: pads are deliberately decoupled from the transport
@@ -3987,7 +3988,7 @@ function PadsWidget() {
   );
 }
 
-// Soft entrance/exit control for the remote pad widget: a checkbox arming the
+// Fade control (entrance, exit, key change) for the remote pad widget: a checkbox arming the
 // fade (default 2 s) plus a seconds slider. `seconds === 0` = no fade. Mirrors
 // the desktop PadFadeField; range 0.5–8 s.
 const PAD_FADE_DEFAULT_SECONDS = 2;

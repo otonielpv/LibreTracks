@@ -20,7 +20,9 @@ extern "C" {
 // Platform visibility
 // ---------------------------------------------------------------------------
 #if defined(_WIN32)
-#  if defined(LT_ENGINE_EXPORT)
+#  if defined(LT_ENGINE_STATIC)
+#    define LT_API  // linked statically (the C++ tests): nothing to import
+#  elif defined(LT_ENGINE_EXPORT)
 #    define LT_API __declspec(dllexport)
 #  else
 #    define LT_API __declspec(dllimport)

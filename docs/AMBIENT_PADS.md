@@ -93,12 +93,21 @@ GitHub and migrate to R2 later by editing `downloadUrl` in the manifest.
 
 - Only the **currently selected key** is normally decoded into RAM (~300 MB for
   15 min stereo) — decoding all 12 at once would be prohibitive. During a live
-  key/pack change the old and new clips coexist only for the 12 ms crossfade.
+  key/pack change the old and new clips coexist for the crossfade
+  (`padCrossfadeSeconds`, 2 s by default; 12 ms when set to 0).
 - Replacement audio is decoded off the playback thread while the old Pad keeps
   playing. Once ready, the new clip inherits the equivalent loop frame and both
   voices overlap with a constant-power crossfade; there is no fade-to-silence
   midpoint and the recorded attack is not replayed. A failed replacement leaves
   the current Pad audible.
+- `padFadeInSeconds` / `padFadeOutSeconds` only apply when the pad turns on or
+  off; they play no part in a key change. An automation cue with its own
+  fade-out uses that time as its crossfade.
+- A change that arrives mid-crossfade settles on the louder of the two voices
+  (60 ms at most) and crossfades from there: never more than two voices.
+- Following the song key through a medley crossfade, the pad changes centred on
+  the point where the two songs cross (`padKeyAt` in `soundingKeyStore.ts`),
+  not when the outgoing song ends.
 - The pad loops continuously while enabled, with a short (~20 ms) crossfade at
   the loop seam so the wrap is click-free.
 - The pad is mixed **after** the song master gain, alongside the metronome and

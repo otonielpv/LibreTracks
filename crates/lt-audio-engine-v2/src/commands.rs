@@ -234,9 +234,12 @@ pub enum EngineCommand {
         /// Soft-entrance duration in seconds; 0 keeps the near-instant default.
         #[serde(default)]
         fade_in_seconds: f32,
-        /// Soft-exit duration in seconds (disable / key swap); 0 = fast swap.
+        /// Soft-exit duration in seconds on disable; 0 = near-instant.
         #[serde(default)]
         fade_out_seconds: f32,
+        /// Seconds the old and new pad overlap on a key/pack change; 0 = fast swap.
+        #[serde(default)]
+        crossfade_seconds: f32,
         /// When true the pad follows the transport: silent while stopped/paused,
         /// audible again on play, without clearing `enabled`.
         #[serde(default)]

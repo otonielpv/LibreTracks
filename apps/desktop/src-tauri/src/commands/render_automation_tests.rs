@@ -269,6 +269,8 @@ fn click_guide_and_pad_changes_land_on_the_output_timeline() {
     assert!(plan.voice_guide[0].enabled);
     assert_eq!(plan.pad[0].key, 11);
     assert_eq!(plan.pad[0].fade_in_seconds, 3.0);
+    // No fade-out of its own: the key change takes the pad's general crossfade.
+    assert_eq!(plan.pad[0].crossfade_seconds, 2.0);
     assert_eq!(plan.pads_dir, "pads");
 }
 

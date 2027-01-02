@@ -210,6 +210,87 @@ TEST_CASE("key swap overlaps both pads without a silent gap") {
     CHECK(quietest > 0.35f);
 }
 
+TEST_CASE("configured crossfade overlaps both keys for its duration, never silent") {
+    PadRenderer pad;
+    PadConfig cfg;
+    cfg.enabled = true;
+    cfg.crossfade_seconds = 1.0f;
+    // The entrance/exit fades must play no part in a key change.
+    cfg.fade_in_seconds = 4.0f;
+    cfg.fade_out_seconds = 4.0f;
+    pad.set_config(cfg);
+    pad.set_clip(make_clip(200000, 0.5f, 0.0f, /*key=*/0));
+    render_block(pad, 2, 48000 * 5);
+
+    // Old key on the left, new key on the right: their powers tell who sounds.
+    pad.set_clip(make_clip(200000, 0.0f, 0.5f, /*key=*/7));
+    auto out = render_block(pad, 2, 48000);
+    CHECK(out[0][24000] == doctest::Approx(0.3536f).epsilon(0.01));
+    CHECK(out[1][24000] == doctest::Approx(0.3536f).epsilon(0.01));
+    float weakest = 1.0f;
+    for (std::size_t f = 0; f < out[0].size(); ++f)
+        weakest = std::min(weakest, out[0][f] * out[0][f] + out[1][f] * out[1][f]);
+    CHECK(weakest > 0.24f);  // 0.5^2 all the way through
+    auto after = render_block(pad, 2, 256);
+    CHECK(after[0].back() == doctest::Approx(0.0f));
+    CHECK(after[1].back() == doctest::Approx(0.5f));
+}
+
+TEST_CASE("a key change during a crossfade is click-free and ends on the last key") {
+    for (const int interrupt_at : {4800, 36000}) {  // before and after the midpoint
+        CAPTURE(interrupt_at);
+        PadRenderer pad;
+        PadConfig cfg;
+        cfg.enabled = true;
+        cfg.crossfade_seconds = 1.0f;
+        pad.set_config(cfg);
+        pad.set_clip(make_clip(200000, 0.8f, 0.8f, /*key=*/0));
+        render_block(pad, 2, 4096);
+
+        std::vector<float> heard;
+        auto play = [&](int frames) {
+            for (int done = 0; done < frames; done += 240) {
+                auto out = render_block(pad, 2, 240);
+                heard.insert(heard.end(), out[0].begin(), out[0].end());
+            }
+        };
+        pad.set_clip(make_clip(200000, -0.8f, -0.8f, /*key=*/2));
+        play(interrupt_at);
+        pad.set_clip(make_clip(200000, 0.3f, 0.3f, /*key=*/4));
+        play(48000 + 6000);
+
+        float worst = 0.0f;
+        for (std::size_t f = 1; f < heard.size(); ++f)
+            worst = std::max(worst, std::abs(heard[f] - heard[f - 1]));
+        CHECK(worst < 0.002f);
+        CHECK(heard.back() == doctest::Approx(0.3f));
+    }
+}
+
+TEST_CASE("a pad that comes back in another key never sounds the previous one") {
+    PadRenderer pad;
+    PadConfig cfg;
+    cfg.enabled = true;
+    cfg.crossfade_seconds = 2.0f;
+    pad.set_config(cfg);
+    pad.set_clip(make_clip(200000, 0.8f, 0.0f, /*key=*/0));
+    render_block(pad, 2, 4096);
+    cfg.enabled = false;
+    pad.set_config(cfg);
+    render_block(pad, 2, 4096);
+
+    // An automation cue: the new state first, the decoded clip a while later.
+    cfg.enabled = true;
+    cfg.key = 5;
+    pad.set_config(cfg);
+    auto waiting = render_block(pad, 2, 4096);
+    CHECK(*std::max_element(waiting[0].begin(), waiting[0].end()) == 0.0f);
+    pad.set_clip(make_clip(200000, 0.0f, 0.8f, /*key=*/5));
+    auto out = render_block(pad, 2, 4096);
+    CHECK(*std::max_element(out[0].begin(), out[0].end()) == 0.0f);
+    CHECK(out[1].back() == doctest::Approx(0.8f));
+}
+
 TEST_CASE("key swap preserves the playing position instead of replaying the attack") {
     PadRenderer pad;
     PadConfig cfg;

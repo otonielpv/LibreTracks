@@ -14,14 +14,20 @@
 #include <filesystem>
 #include <system_error>
 #include <string>
+#include <utility>
 
 namespace lt {
 
 namespace {
 
-// Pad changes should feel immediate during performance. Both clips overlap for
-// 12 ms, preserving the fast response without a silent midpoint.
+// Shortest swap: what a key change takes with the crossfade set to 0. Both
+// clips overlap for 12 ms, without a silent midpoint.
 constexpr double kPadSwapCrossfadeSeconds = 0.012;
+// A change that arrives during a long crossfade cannot wait for it, nor can the
+// two voices be dropped for a third: the louder one wins within this time (half
+// of it at most) and the new change crossfades from there.
+constexpr double kPadInterruptedSwapSeconds = 0.12;
+constexpr float kPadSilentGain = 0.000001f;
 constexpr double kPadGainRampSeconds = 0.005;
 
 void copy_text(std::array<char, 64>& dst, const std::string& text) noexcept {
@@ -191,6 +197,7 @@ void PadRenderer::set_config(const PadConfig& config) {
     set_volume(config.volume);
     set_fade_in_seconds(config.fade_in_seconds);
     set_fade_out_seconds(config.fade_out_seconds);
+    set_crossfade_seconds(config.crossfade_seconds);
     key_.store(std::clamp(config.key, 0, 11), std::memory_order_release);
     copy_text(pad_id_, config.pad_id);
 
@@ -248,12 +255,17 @@ void PadRenderer::set_fade_out_seconds(float seconds) {
     fade_out_seconds_.store(std::clamp(seconds, 0.0f, 30.0f), std::memory_order_release);
 }
 
+void PadRenderer::set_crossfade_seconds(float seconds) {
+    crossfade_seconds_.store(std::clamp(seconds, 0.0f, 30.0f), std::memory_order_release);
+}
+
 PadConfig PadRenderer::config() const {
     PadConfig config;
     config.enabled = enabled_.load(std::memory_order_acquire);
     config.volume = volume_.load(std::memory_order_acquire);
     config.fade_in_seconds = fade_in_seconds_.load(std::memory_order_acquire);
     config.fade_out_seconds = fade_out_seconds_.load(std::memory_order_acquire);
+    config.crossfade_seconds = crossfade_seconds_.load(std::memory_order_acquire);
     config.output_route = array_text(output_route_);
     config.key = key_.load(std::memory_order_acquire);
     config.pad_id = array_text(pad_id_);
@@ -323,7 +335,15 @@ void PadRenderer::render(float** output_channels,
         gain_step_ = static_cast<float>(current_output_gain_ / ramp_frames);
     }
 
-    if (!enabled && current_output_gain_ <= 0.000001f) {
+    const bool silent = current_output_gain_ <= kPadSilentGain;
+    if (silent && outgoing_clip_) {
+        // A swap caught by a fade-out: nobody hears the old key any more, so it
+        // must not come back when the pad does.
+        outgoing_clip_.reset();
+        outgoing_read_frame_ = 0.0;
+        crossfade_step_ = 0.0;
+    }
+    if (!enabled && silent) {
         copy_text(muted_reason_, "disabled");
         return;
     }
@@ -339,45 +359,58 @@ void PadRenderer::render(float** output_channels,
 
     // Detect a newly decoded key or pack.
     const std::uint64_t seq = clip_seq_.load(std::memory_order_acquire);
-    if (seq != applied_clip_seq_) {
+    const bool pending_usable = pending && !pending->empty();
+    if (seq != applied_clip_seq_ && pending_usable && outgoing_clip_) {
+        // Mid-crossfade: settle on the louder voice first (see
+        // kPadInterruptedSwapSeconds) and adopt the newest clip once it is alone.
+        if (crossfade_progress_ < 0.5) {
+            std::swap(active_clip_, outgoing_clip_);
+            std::swap(read_frame_, outgoing_read_frame_);
+            crossfade_progress_ = 1.0 - crossfade_progress_;
+        }
+        crossfade_step_ = std::max(
+            crossfade_step_, 1.0 / (sample_rate * kPadInterruptedSwapSeconds));
+    } else if (seq != applied_clip_seq_) {
         applied_clip_seq_ = seq;
-        if (pending && !pending->empty() && active_clip_) {
-            // Adopt now while retaining the old clip as the outgoing voice.
-            outgoing_clip_ = active_clip_;
-            outgoing_read_frame_ = read_frame_;
+        if (pending_usable) {
+            double start_frame = 0.0;
+            if (active_clip_) {
+                // Same point in time in the new clip, whose rate may differ.
+                const double pending_frames = static_cast<double>(
+                    pending->samples.size() / static_cast<std::size_t>(pending->channels));
+                const double old_rate = clip_rate(*active_clip_, sample_rate);
+                const double pending_rate = clip_rate(*pending, sample_rate);
+                if (pending_frames > 0.0)
+                    start_frame = std::fmod(read_frame_ * pending_rate / old_rate,
+                                            pending_frames);
+            }
+            double swap_seconds = kPadSwapCrossfadeSeconds;
+            if (active_clip_ && !silent) {
+                // Adopt now while retaining the old clip as the outgoing voice.
+                outgoing_clip_ = active_clip_;
+                outgoing_read_frame_ = read_frame_;
+                swap_seconds = std::max(
+                    swap_seconds,
+                    static_cast<double>(crossfade_seconds_.load(std::memory_order_acquire)));
+            }
+            // Coming from silence there is no outgoing voice: it only fades in.
             active_clip_ = pending;
-            const double pending_frames = static_cast<double>(
-                pending->samples.size() / static_cast<std::size_t>(pending->channels));
-            // Same point in time in the new clip, whose rate may differ.
-            const double outgoing_rate = clip_rate(*outgoing_clip_, sample_rate);
-            const double pending_rate = clip_rate(*pending, sample_rate);
-            read_frame_ = pending_frames > 0.0
-                ? std::fmod(outgoing_read_frame_ * pending_rate / outgoing_rate,
-                            pending_frames)
-                : 0.0;
-            // A configured soft exit stretches the swap so the outgoing pad
-            // leaves gently; otherwise keep the fast performance crossfade.
-            const double swap_seconds = fade_out_seconds > 0.0f
-                ? static_cast<double>(fade_out_seconds)
-                : kPadSwapCrossfadeSeconds;
-            crossfade_total_ = std::max(
-                1, static_cast<int>(sample_rate * swap_seconds));
-            crossfade_remaining_ = crossfade_total_;
-        } else if (pending && !pending->empty()) {
-            // First activation has no outgoing voice, so only fade it in.
-            active_clip_ = pending;
-            read_frame_ = 0.0;
-            outgoing_clip_.reset();
-            outgoing_read_frame_ = 0.0;
-            crossfade_total_ = std::max(
-                1, static_cast<int>(sample_rate * kPadSwapCrossfadeSeconds));
-            crossfade_remaining_ = crossfade_total_;
+            read_frame_ = start_frame;
+            crossfade_progress_ = 0.0;
+            crossfade_step_ = 1.0 / std::max(1.0, sample_rate * swap_seconds);
         }
     }
 
     const std::shared_ptr<const PadClip>& clip = active_clip_;
     if (!clip || clip->empty()) {
         copy_text(muted_reason_, "no_clip");
+        return;
+    }
+    if (silent && clip->key >= 0 && clip->key != key_.load(std::memory_order_acquire)) {
+        // Turned on in another key whose clip is still being decoded (an
+        // automation cue does this): wait for it instead of opening with the
+        // previous key and sliding to the right one.
+        copy_text(muted_reason_, "waiting_clip");
         return;
     }
 
@@ -413,7 +446,6 @@ void PadRenderer::render(float** output_channels,
     }
     copy_text(muted_reason_, "");
 
-    // Immutable playback data for each voice.
     // Immutable playback data for each voice. `step` is how many clip frames
     // one output frame advances: the clip stays at its file's rate.
     auto clip_params = [sample_rate](const std::shared_ptr<const PadClip>& c,
@@ -529,10 +561,8 @@ void PadRenderer::render(float** output_channels,
         // the outgoing and incoming voices.
         float incoming_mix = 1.0f;
         float outgoing_mix = 0.0f;
-        if (crossfade_remaining_ > 0) {
-            const float progress = 1.0f
-                - static_cast<float>(crossfade_remaining_)
-                    / static_cast<float>(std::max(1, crossfade_total_));
+        if (crossfade_step_ > 0.0) {
+            const float progress = static_cast<float>(crossfade_progress_);
             incoming_mix = std::sin(progress * kHalfPi);
             outgoing_mix = outgoing_clip_
                 ? std::cos(progress * kHalfPi)
@@ -574,9 +604,10 @@ void PadRenderer::render(float** output_channels,
                     (outgoing_read_frame_ - static_cast<double>(outgoing_total_frames));
         }
 
-        if (crossfade_remaining_ > 0) {
-            --crossfade_remaining_;
-            if (crossfade_remaining_ == 0) {
+        if (crossfade_step_ > 0.0) {
+            crossfade_progress_ += crossfade_step_;
+            if (crossfade_progress_ >= 1.0) {
+                crossfade_step_ = 0.0;
                 outgoing_clip_.reset();
                 outgoing_read_frame_ = 0.0;
             }

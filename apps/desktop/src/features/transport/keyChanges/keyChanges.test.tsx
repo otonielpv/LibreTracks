@@ -84,7 +84,7 @@ beforeEach(() => {
   setSongRegionKeyChanges.mockReset();
   setSongRegionKeyChanges.mockResolvedValue({} as TransportSnapshot);
   useSoundingKeyStore.setState(
-    { regionId: "", key: null, keyStartSeconds: null, upcoming: null, transpose: 0, pitchChangeId: null },
+    { regionId: "", key: null, keyStartSeconds: null, upcoming: null, transpose: 0, pitchChangeId: null, padKey: null },
     true,
   );
 });
@@ -298,5 +298,47 @@ describe("key labels", () => {
     const current = container.querySelector(".is-current");
     // The last D, not the first: a song back in an earlier key repeats it.
     expect(current?.textContent).toBe(" → D");
+  });
+});
+
+describe("pad key through a medley crossfade", () => {
+  // "a" (D) leaves between 190 and 200 while "b" (G) comes in.
+  const medley = (crossing?: number) =>
+    song([
+      region({ id: "a", startSeconds: 100, endSeconds: 200, keyChanges: [], flowsIntoNext: true }),
+      region({
+        id: "b",
+        startSeconds: 190,
+        endSeconds: 300,
+        key: "G",
+        keyChanges: [],
+        crossfadeSeconds: 10,
+        ...(crossing ? { crossfadeShape: { curve: "equalPower", crossing } } : {}),
+      }),
+    ]);
+  const padKey = (at: number, fade: number, crossing?: number) =>
+    soundingKeyAt(medley(crossing), at, fade).padKey;
+
+  it("centres the pad's fade on the point where the songs cross", () => {
+    expect(padKey(193.9, 2)).toBe("D");
+    expect(padKey(194, 2)).toBe("G");
+    // The song shown is still the outgoing one: only the pad gets ahead.
+    expect(soundingKeyAt(medley(), 194, 2)).toMatchObject({ regionId: "a", key: "D" });
+    expect(padKey(195.4, 2, 0.65)).toBe("D");
+    expect(padKey(195.5, 2, 0.65)).toBe("G");
+  });
+
+  it("never starts before the incoming song, however long the pad's fade", () => {
+    expect(padKey(189.9, 30)).toBe("D");
+    expect(padKey(190, 30)).toBe("G");
+  });
+
+  it("changes at the boundary when the songs do not overlap", () => {
+    const glued = song([
+      region({ id: "a", startSeconds: 100, endSeconds: 200, keyChanges: [] }),
+      region({ id: "b", startSeconds: 200, endSeconds: 300, key: "G", keyChanges: [] }),
+    ]);
+    expect(soundingKeyAt(glued, 199.9, 8).padKey).toBe("D");
+    expect(soundingKeyAt(glued, 200, 8).padKey).toBe("G");
   });
 });

@@ -38,6 +38,7 @@ use lt_audio_engine_v2::{
 use crate::audio::automation::{
     AutomationAction, AutomationDocument, AutomationJumpTarget, AutomationTransitionMode, SceneMode,
 };
+use crate::audio::engine::pad_cue_crossfade_seconds;
 use crate::infra::settings::AppSettings;
 
 /// Fade applied around an instant jump so the cut does not click (the live
@@ -493,6 +494,10 @@ impl<'a> Simulation<'a> {
                     volume: volume.clamp(0.0, 10.0) as f32,
                     fade_in_seconds: fade_in_seconds.unwrap_or(0.0).clamp(0.0, 30.0) as f32,
                     fade_out_seconds: fade_out_seconds.unwrap_or(0.0).clamp(0.0, 30.0) as f32,
+                    crossfade_seconds: pad_cue_crossfade_seconds(
+                        fade_out_seconds.unwrap_or(0.0),
+                        &self.settings,
+                    ) as f32,
                 });
             }
             AutomationAction::SetMetronome {

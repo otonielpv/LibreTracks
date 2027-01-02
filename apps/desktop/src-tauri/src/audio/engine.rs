@@ -55,6 +55,29 @@ fn metronome_engine_volume(settings_volume: f64) -> f32 {
     settings_volume.clamp(0.0, MAX_METRONOME_GAIN) as f32
 }
 
+/// The whole live pad state, as the engine takes it.
+fn pad_config_command(settings: &AppSettings) -> EngineCommand {
+    EngineCommand::SetPadConfig {
+        enabled: settings.pad_enabled,
+        volume: settings.pad_volume as f32,
+        route: settings.pad_output.clone(),
+        key: settings.pad_key,
+        pad_id: settings.pad_id.clone(),
+        fade_in_seconds: settings.pad_fade_in_seconds as f32,
+        fade_out_seconds: settings.pad_fade_out_seconds as f32,
+        crossfade_seconds: settings.pad_crossfade_seconds as f32,
+        stop_with_transport: settings.pad_stop_with_transport,
+    }
+}
+
+/// How long the pads overlap when an automation cue changes the key or pack.
+/// A cue's own fade-out has always been its swap time too, so a cue that sets
+/// one keeps it; the others use the pad's general crossfade.
+pub(crate) fn pad_cue_crossfade_seconds(cue_fade_out: f64, settings: &AppSettings) -> f64 {
+    let seconds = if cue_fade_out > 0.0 { cue_fade_out } else { settings.pad_crossfade_seconds };
+    seconds.clamp(0.0, 30.0)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioBackendKind {
@@ -2002,16 +2025,7 @@ impl AudioController {
     /// engine live, without reopening the device. Mirrors the metronome path.
     pub fn set_pad_config_realtime(&self, settings: &AppSettings) -> Result<(), DesktopError> {
         self.with_engine_state("set_pad_config_realtime", None, |engine, _state| {
-            engine.send_command(&EngineCommand::SetPadConfig {
-                enabled: settings.pad_enabled,
-                volume: settings.pad_volume as f32,
-                route: settings.pad_output.clone(),
-                key: settings.pad_key,
-                pad_id: settings.pad_id.clone(),
-                fade_in_seconds: settings.pad_fade_in_seconds as f32,
-                fade_out_seconds: settings.pad_fade_out_seconds as f32,
-                stop_with_transport: settings.pad_stop_with_transport,
-            })?;
+            engine.send_command(&pad_config_command(settings))?;
             Ok(())
         })
     }
@@ -2019,18 +2033,10 @@ impl AudioController {
     /// Update only the live pad gain while a fader is moving. The full pad
     /// settings are replaced and persisted once when the gesture commits.
     pub fn set_pad_volume_realtime(&self, volume: f64) -> Result<(), DesktopError> {
-        let settings = self.current_settings()?;
+        let mut settings = self.current_settings()?;
+        settings.pad_volume = volume.clamp(0.0, 10.0);
         self.with_engine_state("set_pad_volume_realtime", None, |engine, _state| {
-            engine.send_command(&EngineCommand::SetPadConfig {
-                enabled: settings.pad_enabled,
-                volume: volume.clamp(0.0, 10.0) as f32,
-                route: settings.pad_output.clone(),
-                key: settings.pad_key,
-                pad_id: settings.pad_id.clone(),
-                fade_in_seconds: settings.pad_fade_in_seconds as f32,
-                fade_out_seconds: settings.pad_fade_out_seconds as f32,
-                stop_with_transport: settings.pad_stop_with_transport,
-            })?;
+            engine.send_command(&pad_config_command(&settings))?;
             Ok(())
         })
     }
@@ -2069,7 +2075,11 @@ impl AudioController {
         // swell in gently regardless of the pad's default fade settings.
         settings.pad_fade_in_seconds = fade_in_seconds.clamp(0.0, 30.0);
         settings.pad_fade_out_seconds = fade_out_seconds.clamp(0.0, 30.0);
-        self.set_pad_config_realtime(&settings)?;
+        // Only the engine gets the cue's swap time: the user's general crossfade
+        // must not change because a cue went by.
+        let mut live = settings.clone();
+        live.pad_crossfade_seconds = pad_cue_crossfade_seconds(fade_out_seconds, &settings);
+        self.set_pad_config_realtime(&live)?;
         self.replace_settings(settings.clone())?;
         // The cue changed the pad behind the UI's back: without this the pad
         // sounds but the Pads button/popover still show the previous state.
@@ -2490,16 +2500,7 @@ impl AudioController {
             })?;
             // Ambient-pad config (the key clip is decoded separately via the
             // command layer, which knows the installed-pads path).
-            engine.send_command(&EngineCommand::SetPadConfig {
-                enabled: settings.pad_enabled,
-                volume: settings.pad_volume as f32,
-                route: settings.pad_output.clone(),
-                key: settings.pad_key,
-                pad_id: settings.pad_id.clone(),
-                fade_in_seconds: settings.pad_fade_in_seconds as f32,
-                fade_out_seconds: settings.pad_fade_out_seconds as f32,
-                stop_with_transport: settings.pad_stop_with_transport,
-            })?;
+            engine.send_command(&pad_config_command(&settings))?;
             // Loops de batería y one shots: configuración (los patrones y las
             // muestras los manda sync_rhythm, que conoce la biblioteca).
             engine.send_command(&rhythm_loop_config(&settings))?;

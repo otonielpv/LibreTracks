@@ -217,6 +217,7 @@
   "padFollowingSong": "за піснею",
   "padFadeIn": "Наростання",
   "padFadeOut": "Згасання",
+  "padCrossfade": "Кросфейд при зміні тональності",
   "padStopWithTransport": "Зупиняти разом із відтворенням",
   "songScope": "Які пісні",
   "scopeActive": "Активна",

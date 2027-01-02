@@ -10,6 +10,8 @@ type Options = {
   /** "El pad sigue la nota de la canción" está activo (y el pad encendido). */
   padFollowsKey: boolean;
   padKey: number;
+  /** Duración del fundido entre notas del pad (segundos). */
+  padCrossfadeSeconds: number;
   onPadKeyChange: (padKey: number) => void;
 };
 
@@ -27,13 +29,14 @@ export function useSoundingKeySync({
   positionRef,
   padFollowsKey,
   padKey,
+  padCrossfadeSeconds,
   onPadKeyChange,
 }: Options): void {
   useEffect(() => {
-    publishSoundingKey(song, positionRef.current ?? 0);
-  }, [song, positionRef]);
+    publishSoundingKey(song, positionRef.current ?? 0, padCrossfadeSeconds);
+  }, [song, positionRef, padCrossfadeSeconds]);
 
-  const key = useSoundingKeyStore((state) => state.key);
+  const key = useSoundingKeyStore((state) => state.padKey);
   useEffect(() => {
     if (!padFollowsKey) return;
     const tonic = parseSongKey(key)?.semitone;

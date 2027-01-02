@@ -3213,6 +3213,8 @@
     "fadeOut": "Згасання",
     "fadeInDuration": "Тривалість наростання",
     "fadeOutDuration": "Тривалість згасання",
+    "crossfade": "Кросфейд при зміні тональності",
+    "crossfadeDuration": "Тривалість кросфейду",
     "stopWithTransport": "Зупиняти разом із відтворенням",
     "output": "Вихід",
     "manage": "Керувати пакетами",

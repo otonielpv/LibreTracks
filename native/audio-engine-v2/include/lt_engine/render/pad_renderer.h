@@ -63,9 +63,12 @@ struct PadConfig {
     // the near-instant 5 ms default.
     float fade_in_seconds = 0.0f;
     // Soft-exit duration in seconds. When >0, disabling the pad ramps the level
-    // down over this time, and a key/pack swap crossfades over this time so the
-    // outgoing pad leaves gently instead of being replaced almost instantly.
+    // down over this time.
     float fade_out_seconds = 0.0f;
+    // How long the old and the new pad overlap on a key/pack change. 0 keeps
+    // the near-instant swap. Apart from the two fades above on purpose: those
+    // go through silence, this one never does.
+    float crossfade_seconds = 0.0f;
     // When true the pad follows the transport: it goes quiet (via the fade-out)
     // while playback is stopped/paused and comes back (via the fade-in) on play,
     // WITHOUT clearing `enabled` — the user's switch stays on. Default false:
@@ -110,6 +113,7 @@ public:
     void set_volume(float volume);
     void set_fade_in_seconds(float seconds);
     void set_fade_out_seconds(float seconds);
+    void set_crossfade_seconds(float seconds);
     PadConfig config() const;
 
     // Publish a freshly-decoded key clip (or nullptr to clear). The audio
@@ -138,6 +142,7 @@ private:
     std::atomic<float> volume_{1.0f};
     std::atomic<float> fade_in_seconds_{0.0f};
     std::atomic<float> fade_out_seconds_{0.0f};
+    std::atomic<float> crossfade_seconds_{0.0f};
     std::atomic<int>   key_{0};
     std::atomic<int>   route_mode_{static_cast<int>(RouteMode::Master)};
     std::atomic<int>   route_start_{0};
@@ -176,8 +181,10 @@ private:
     std::shared_ptr<const PadClip> active_clip_;
     std::shared_ptr<const PadClip> outgoing_clip_;
     double outgoing_read_frame_ = 0.0;
-    int crossfade_remaining_ = 0;
-    int crossfade_total_ = 0;
+    // Progress 0..1 of the swap in flight and how much it advances per sample;
+    // step 0 = no swap in flight.
+    double crossfade_progress_ = 1.0;
+    double crossfade_step_ = 0.0;
 
     float current_output_gain_ = 0.0f;
     // Linear per-sample step the output gain moves toward its target by. Captured

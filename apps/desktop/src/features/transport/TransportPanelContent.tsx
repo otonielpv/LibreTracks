@@ -3678,6 +3678,7 @@ export function TransportPanelContent() {
     positionRef: displayPositionSecondsRef,
     padFollowsKey: appSettings.padFollowSongKey && appSettings.padEnabled,
     padKey: appSettings.padKey,
+    padCrossfadeSeconds: appSettings.padCrossfadeSeconds,
     onPadKeyChange: followPadKey,
   });
 
@@ -4284,7 +4285,7 @@ export function TransportPanelContent() {
       activeSongRegionIdRef.current = nextSongRegionId;
       setActiveSongRegionId(nextSongRegionId);
     }
-    publishSoundingKey(songRef.current, clampedPosition);
+    publishSoundingKey(songRef.current, clampedPosition, appSettingsRef.current.padCrossfadeSeconds);
 
     if (transportReadoutTempoRef.current) {
       transportReadoutTempoRef.current.textContent = `${displayedTempo.toFixed(2)} BPM`;

@@ -237,6 +237,7 @@
   "padFollowingSong": "sigue la canción",
   "padFadeIn": "Entrada suave",
   "padFadeOut": "Salida suave",
+  "padCrossfade": "Fundido al cambiar de nota",
   "padStopWithTransport": "Detener con la reproducción",
   "songScope": "Ámbito de canción",
   "scopeActive": "Activa",

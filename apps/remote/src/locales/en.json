@@ -237,6 +237,7 @@
   "padFollowingSong": "following song",
   "padFadeIn": "Fade in",
   "padFadeOut": "Fade out",
+  "padCrossfade": "Crossfade between keys",
   "padStopWithTransport": "Stop with playback",
   "songScope": "Song scope",
   "scopeActive": "Active",

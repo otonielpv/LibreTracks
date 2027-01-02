@@ -3127,6 +3127,8 @@
     "fadeOut": "Fade out",
     "fadeInDuration": "Duração do fade in",
     "fadeOutDuration": "Duração do fade out",
+    "crossfade": "Crossfade ao mudar de tom",
+    "crossfadeDuration": "Duração do crossfade",
     "stopWithTransport": "Parar com a reprodução",
     "output": "Saída",
     "manage": "Gerenciar pacotes",

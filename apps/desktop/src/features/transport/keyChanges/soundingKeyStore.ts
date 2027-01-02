@@ -1,10 +1,12 @@
 import { create } from "zustand";
+import { shapeOf } from "../crossfade/crossfadeCurve";
 import {
   getSongRegionAtPosition,
   getSongTempoRegionAtPosition,
   regionKeySequence,
   regionNextKeyChange,
   regionTransposeAt,
+  type SongRegionSummary,
   type SongView,
   type SoundingKey,
 } from "@libretracks/shared/models";
@@ -33,6 +35,9 @@ export type SoundingKeyState = {
    * que rige), y ese cambio de tono (`null` si rige la de la canción). */
   transpose: number;
   pitchChangeId: string | null;
+  /** Nota que debe llevar el pad que sigue la canción. Es `key` salvo en el
+   * crossfade de un medley, donde se adelanta (ver `padKeyAt`). */
+  padKey: string | null;
 };
 
 /** Compases de antelación con los que se avisa de un cambio de nota. */
@@ -45,17 +50,60 @@ const EMPTY: SoundingKeyState = {
   upcoming: null,
   transpose: 0,
   pitchChangeId: null,
+  padKey: null,
 };
 
 export const useSoundingKeyStore = create<SoundingKeyState>(() => EMPTY);
+
+function regionSoundingKeyAt(
+  region: SongRegionSummary,
+  positionSeconds: number,
+): SoundingKey | null {
+  const sequence = regionKeySequence(region);
+  return (
+    sequence.filter((entry) => entry.startSeconds <= positionSeconds + 1e-6).at(-1) ??
+    sequence[0] ??
+    null
+  );
+}
+
+/**
+ * La nota del pad mientras `region` se funde con la siguiente del medley.
+ * Dentro del solape `region` sigue siendo la que se va, así que sin esto el pad
+ * aguantaría su nota hasta el final y chocaría con la canción que ya domina. Su
+ * propio fundido se centra en el punto donde se cruzan las dos canciones.
+ */
+function padKeyAt(
+  song: SongView,
+  region: SongRegionSummary,
+  positionSeconds: number,
+  padCrossfadeSeconds: number,
+): string | null {
+  const incoming = song.regions.find(
+    (other) =>
+      other.id !== region.id &&
+      (other.crossfadeSeconds ?? 0) > 0 &&
+      other.startSeconds > region.startSeconds &&
+      positionSeconds >= other.startSeconds,
+  );
+  if (incoming && positionSeconds < region.endSeconds) {
+    const crossing =
+      incoming.startSeconds + (incoming.crossfadeSeconds ?? 0) * shapeOf(incoming).crossing;
+    if (positionSeconds >= crossing - padCrossfadeSeconds / 2) {
+      return regionSoundingKeyAt(incoming, positionSeconds)?.key ?? null;
+    }
+  }
+  return regionSoundingKeyAt(region, positionSeconds)?.key ?? null;
+}
 
 /** Lo que debe enseñarse con el cabezal en `positionSeconds`. Puro. */
 export function soundingKeyAt(
   song: SongView | null | undefined,
   positionSeconds: number,
+  padCrossfadeSeconds = 0,
 ): SoundingKeyState {
   const region = getSongRegionAtPosition(song, positionSeconds);
-  if (!region) return EMPTY;
+  if (!song || !region) return EMPTY;
   const next = regionNextKeyChange(region, positionSeconds);
   let upcoming: SoundingKey | null = null;
   if (next) {
@@ -65,11 +113,7 @@ export function soundingKeyAt(
     const headsUpSeconds = (KEY_CHANGE_HEADS_UP_BARS * beatsPerBar * 60) / bpm;
     if (next.startSeconds - positionSeconds <= headsUpSeconds) upcoming = next;
   }
-  const sequence = regionKeySequence(region);
-  const sounding =
-    sequence.filter((entry) => entry.startSeconds <= positionSeconds + 1e-6).at(-1) ??
-    sequence[0] ??
-    null;
+  const sounding = regionSoundingKeyAt(region, positionSeconds);
   const ruling = [...(region.pitchChanges ?? [])]
     .filter(
       (change) =>
@@ -84,6 +128,7 @@ export function soundingKeyAt(
     upcoming,
     transpose: regionTransposeAt(region, positionSeconds),
     pitchChangeId: ruling?.id ?? null,
+    padKey: padKeyAt(song, region, positionSeconds, padCrossfadeSeconds),
   };
 }
 
@@ -95,7 +140,8 @@ function sameState(left: SoundingKeyState, right: SoundingKeyState): boolean {
     left.upcoming?.key === right.upcoming?.key &&
     left.upcoming?.startSeconds === right.upcoming?.startSeconds &&
     left.transpose === right.transpose &&
-    left.pitchChangeId === right.pitchChangeId
+    left.pitchChangeId === right.pitchChangeId &&
+    left.padKey === right.padKey
   );
 }
 
@@ -116,8 +162,9 @@ export function soundingPitchChangeIn(
 export function publishSoundingKey(
   song: SongView | null | undefined,
   positionSeconds: number,
+  padCrossfadeSeconds = 0,
 ): void {
-  const next = soundingKeyAt(song, positionSeconds);
+  const next = soundingKeyAt(song, positionSeconds, padCrossfadeSeconds);
   if (!sameState(useSoundingKeyStore.getState(), next)) {
     useSoundingKeyStore.setState(next, true);
   }

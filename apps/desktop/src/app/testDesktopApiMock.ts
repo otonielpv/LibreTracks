@@ -468,6 +468,7 @@ function buildInitialState(): DesktopApiMockState {
       padOutput: "master",
       padFadeInSeconds: 0,
       padFadeOutSeconds: 0,
+      padCrossfadeSeconds: 2,
       padFollowSongKey: false,
       padStopWithTransport: false,
       loopClockMode: "follow",

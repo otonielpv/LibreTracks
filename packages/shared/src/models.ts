@@ -1871,8 +1871,10 @@ export type AppSettings = {
   padOutput: string;
   /** Soft-entrance duration in seconds when the pad is enabled (0 = instant). */
   padFadeInSeconds: number;
-  /** Soft-exit duration in seconds on disable / key swap (0 = fast swap). */
+  /** Soft-exit duration in seconds on disable (0 = instant). */
   padFadeOutSeconds: number;
+  /** Seconds the old and new pad overlap on a key/pack change (0 = fast swap). */
+  padCrossfadeSeconds: number;
   /** Fundido entre canciones que propone el asistente de medley, en segundos (0 = ninguno). */
   defaultCrossfadeSeconds: number;
   /** Crossfade reducido para gama baja: `auto` (activo en móvil), `on` u `off`. */
@@ -2090,6 +2092,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultCrossfadeSeconds: 0,
   crossfadeShortMode: "auto",
   padFadeOutSeconds: 0,
+  padCrossfadeSeconds: 2,
   padFollowSongKey: false,
   padStopWithTransport: false,
   loopClockMode: "follow",
@@ -2442,6 +2445,9 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     padFadeOutSeconds: Number.isFinite(settings.padFadeOutSeconds)
       ? Math.min(30, Math.max(0, settings.padFadeOutSeconds))
       : DEFAULT_APP_SETTINGS.padFadeOutSeconds,
+    padCrossfadeSeconds: Number.isFinite(settings.padCrossfadeSeconds)
+      ? Math.min(30, Math.max(0, settings.padCrossfadeSeconds))
+      : DEFAULT_APP_SETTINGS.padCrossfadeSeconds,
     padFollowSongKey: Boolean(settings.padFollowSongKey),
     padStopWithTransport: Boolean(settings.padStopWithTransport),
     loopClockMode: settings.loopClockMode === "free" ? "free" : "follow",

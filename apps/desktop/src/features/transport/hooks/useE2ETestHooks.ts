@@ -470,6 +470,7 @@ export function useE2ETestHooks(
           padStopWithTransport: false,
           padFadeInSeconds: 0,
           padFadeOutSeconds: 0,
+          padCrossfadeSeconds: 0,
         };
         // load_pad_key decodes + swaps the key in; set_pad_config_realtime
         // enables it. Both mirror the production PadsPopover path.

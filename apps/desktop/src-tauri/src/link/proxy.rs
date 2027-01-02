@@ -170,6 +170,7 @@ impl RealtimeSettings {
                 pad_volume,
                 pad_fade_in_seconds,
                 pad_fade_out_seconds,
+                pad_crossfade_seconds,
                 pad_follow_song_key,
                 pad_stop_with_transport,
             ),
@@ -439,6 +440,7 @@ mod tests {
                     "padVolume": 0.8,
                     "padFadeInSeconds": 2.5,
                     "padFadeOutSeconds": 4.5,
+                    "padCrossfadeSeconds": 3.5,
                     "padFollowSongKey": true,
                     "padStopWithTransport": true
                 }),

@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import {
   calculatePopoverAnchor,
+  measureSafeAreaBottom,
   type PopoverAnchor,
 } from "./popoverPosition";
 import { useTranslation } from "react-i18next";
@@ -284,18 +285,28 @@ export function PadsControls({
   );
   const fadeInField = (
     <PadFadeField
-      kind="in"
+      label={t("pads.fadeIn", { defaultValue: "Entrada suave" })}
+      sliderLabel={t("pads.fadeInDuration", { defaultValue: "Duración de entrada" })}
       seconds={settings.padFadeInSeconds}
       onChange={(padFadeInSeconds) => onPadChange({ padFadeInSeconds })}
-      t={t}
     />
   );
   const fadeOutField = (
     <PadFadeField
-      kind="out"
+      label={t("pads.fadeOut", { defaultValue: "Salida suave" })}
+      sliderLabel={t("pads.fadeOutDuration", { defaultValue: "Duración de salida" })}
       seconds={settings.padFadeOutSeconds}
       onChange={(padFadeOutSeconds) => onPadChange({ padFadeOutSeconds })}
-      t={t}
+    />
+  );
+  // Apart from the two above: those go through silence, this one overlaps the
+  // old and the new pad.
+  const crossfadeField = (
+    <PadFadeField
+      label={t("pads.crossfade", { defaultValue: "Fundido al cambiar de nota" })}
+      sliderLabel={t("pads.crossfadeDuration", { defaultValue: "Duración del fundido" })}
+      seconds={settings.padCrossfadeSeconds}
+      onChange={(padCrossfadeSeconds) => onPadChange({ padCrossfadeSeconds })}
     />
   );
   const stopToggle = (
@@ -380,6 +391,7 @@ export function PadsControls({
             <section className="lt-pads-panel-group" aria-label={t("pads.volume", { defaultValue: "Volumen" })}>
               {volumeField}
               {outputField}
+              {crossfadeField}
               {fadeInField}
               {fadeOutField}
               {stopToggle}
@@ -391,6 +403,7 @@ export function PadsControls({
           {packField}
           {followToggle}
           {keyField}
+          {crossfadeField}
           {volumeField}
           {fadeInField}
           {fadeOutField}
@@ -420,6 +433,7 @@ function PadsPopoverImpl({
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [anchor, setAnchor] = useState<PopoverAnchor | null>(null);
+  const safeAreaBottomRef = useRef(0);
   const { catalog, loadingCatalog, refreshCatalog } = usePadsCatalog();
   const [managerOpen, setManagerOpen] = useState(false);
 
@@ -438,6 +452,7 @@ function PadsPopoverImpl({
         height,
         window.innerWidth,
         window.innerHeight,
+        safeAreaBottomRef.current,
       ),
     );
   }, [anchorRef]);
@@ -448,6 +463,8 @@ function PadsPopoverImpl({
 
   useEffect(() => {
     if (!open) return;
+    // Measured on open and on resize only, as in PopoverShell.
+    safeAreaBottomRef.current = measureSafeAreaBottom();
     updateAnchor();
     void refreshCatalog();
     const handlePointer = (event: MouseEvent) => {
@@ -483,15 +500,19 @@ function PadsPopoverImpl({
       if (event.key === "Escape") onClose();
     };
     const reposition = () => updateAnchor();
+    const handleResize = () => {
+      safeAreaBottomRef.current = measureSafeAreaBottom();
+      updateAnchor();
+    };
     window.addEventListener("mousedown", handlePointer);
     window.addEventListener("keydown", handleKey);
     window.addEventListener("scroll", reposition, true);
-    window.addEventListener("resize", reposition);
+    window.addEventListener("resize", handleResize);
     return () => {
       window.removeEventListener("mousedown", handlePointer);
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("scroll", reposition, true);
-      window.removeEventListener("resize", reposition);
+      window.removeEventListener("resize", handleResize);
     };
   }, [open, updateAnchor, refreshCatalog, anchorRef, onClose]);
 
@@ -557,7 +578,7 @@ function PadsPopoverImpl({
   );
 }
 
-// A soft entrance/exit control: a checkbox that arms the fade plus a slider for
+// A fade control (entrance, exit or key change): a checkbox that arms the fade plus a slider for
 // its duration. `seconds === 0` means "no fade" (the checkbox is off and the
 // slider hidden). Enabling defaults to a musical 2 s; the slider spans 0.5–8 s.
 const PAD_FADE_DEFAULT_SECONDS = 2;
@@ -565,25 +586,17 @@ const PAD_FADE_MIN_SECONDS = 0.5;
 const PAD_FADE_MAX_SECONDS = 8;
 
 function PadFadeField({
-  kind,
+  label,
+  sliderLabel,
   seconds,
   onChange,
-  t,
 }: {
-  kind: "in" | "out";
+  label: string;
+  sliderLabel: string;
   seconds: number;
   onChange: (seconds: number) => void;
-  t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   const enabled = seconds > 0;
-  const label =
-    kind === "in"
-      ? t("pads.fadeIn", { defaultValue: "Entrada suave" })
-      : t("pads.fadeOut", { defaultValue: "Salida suave" });
-  const sliderLabel =
-    kind === "in"
-      ? t("pads.fadeInDuration", { defaultValue: "Duración de entrada" })
-      : t("pads.fadeOutDuration", { defaultValue: "Duración de salida" });
   return (
     <div className="lt-pads-field lt-pads-fade-field">
       <label className="lt-pads-toggle lt-pads-fade-toggle">

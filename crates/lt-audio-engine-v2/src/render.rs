@@ -150,6 +150,8 @@ pub struct RenderPadChange {
     pub volume: f32,
     pub fade_in_seconds: f32,
     pub fade_out_seconds: f32,
+    /// Overlap of both pads when the change brings another key or pack.
+    pub crossfade_seconds: f32,
 }
 
 /// The song's automation flattened for an offline render: the segments its

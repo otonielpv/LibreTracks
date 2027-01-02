@@ -3138,6 +3138,8 @@
     "fadeOut": "Fade out",
     "fadeInDuration": "Fade-in duration",
     "fadeOutDuration": "Fade-out duration",
+    "crossfade": "Crossfade between keys",
+    "crossfadeDuration": "Crossfade duration",
     "stopWithTransport": "Stop with playback",
     "output": "Output",
     "manage": "Manage packs",

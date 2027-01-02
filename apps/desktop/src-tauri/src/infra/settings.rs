@@ -77,6 +77,11 @@ fn default_rhythm_volume() -> f64 {
     1.0
 }
 
+/// Long enough not to sound abrupt, short enough to follow the song.
+fn default_pad_crossfade_seconds() -> f64 {
+    2.0
+}
+
 fn default_pad_volume() -> f64 {
     1.0
 }
@@ -402,10 +407,13 @@ pub struct AppSettings {
     /// near-instant default entrance.
     #[serde(default)]
     pub pad_fade_in_seconds: f64,
-    /// Soft-exit duration in seconds when the pad is disabled or its key/pack
-    /// changes. 0 keeps the fast performance swap.
+    /// Soft-exit duration in seconds when the pad is disabled.
     #[serde(default)]
     pub pad_fade_out_seconds: f64,
+    /// Seconds the old and the new pad overlap when the key or the pack
+    /// changes. 0 swaps them almost instantly. Never goes through silence.
+    #[serde(default = "default_pad_crossfade_seconds")]
+    pub pad_crossfade_seconds: f64,
     /// Duración (s) que el asistente de medley propone para el fundido entre
     /// canciones (0 = ninguno). No se lee en ejecución: cada unión guarda la
     /// suya en los fundidos de sus canciones.
@@ -694,6 +702,7 @@ impl Default for AppSettings {
             pad_output: default_pad_route(),
             pad_fade_in_seconds: 0.0,
             pad_fade_out_seconds: 0.0,
+            pad_crossfade_seconds: default_pad_crossfade_seconds(),
             default_crossfade_seconds: 0.0,
             crossfade_short_mode: default_crossfade_short_mode(),
             pad_follow_song_key: false,
@@ -1118,6 +1127,7 @@ mod tests {
             pad_output: "out:3-4".into(),
             pad_fade_in_seconds: 2.5,
             pad_fade_out_seconds: 4.0,
+            pad_crossfade_seconds: 3.0,
             pad_follow_song_key: true,
             pad_stop_with_transport: true,
             ..AppSettings::default()

@@ -1753,6 +1753,8 @@ Result<OfflineRenderRequest> offline_render_request_from_json(const std::string&
                     change.config.volume = jp.value("volume", 1.0f);
                     change.config.fade_in_seconds = jp.value("fade_in_seconds", 0.0f);
                     change.config.fade_out_seconds = jp.value("fade_out_seconds", 0.0f);
+                    change.config.crossfade_seconds =
+                        jp.value("crossfade_seconds", change.config.fade_out_seconds);
                     automation.pad.push_back(std::move(change));
                 }
             automation.pads_dir = a.value("pads_dir", std::string());

@@ -3209,6 +3209,8 @@
     "fadeOut": "Salida suave",
     "fadeInDuration": "Duración de entrada",
     "fadeOutDuration": "Duración de salida",
+    "crossfade": "Fundido al cambiar de nota",
+    "crossfadeDuration": "Duración del fundido",
     "stopWithTransport": "Detener con la reproducción",
     "output": "Salida",
     "manage": "Gestionar packs",
