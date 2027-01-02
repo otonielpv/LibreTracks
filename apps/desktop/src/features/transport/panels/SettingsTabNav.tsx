@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import type { SettingsTab, SettingsTabGroup } from "../types";
 
 export type SettingsTabItem = {
@@ -110,6 +111,7 @@ export function SettingsTabNav({ tabs, activeTab, onTabChange }: Props) {
   };
 
   return (
+    <>
     <div
       ref={listRef}
       className="lt-settings-tablist"
@@ -163,5 +165,7 @@ export function SettingsTabNav({ tabs, activeTab, onTabChange }: Props) {
         );
       })}
     </div>
+    <ScrollHint />
+    </>
   );
 }

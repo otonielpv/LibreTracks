@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { formatTransportError } from "../errors/formatTransportError";
 import { useDismissOnBack } from "../mobile/backNavigation";
 import { ArrangementSelect } from "./ArrangementSelect";
@@ -139,6 +140,7 @@ function Sheet({
         </div>
         {children}
       </section>
+      <ScrollHint />
     </div>
   );
 }

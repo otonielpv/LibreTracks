@@ -1,4 +1,5 @@
 import { Fragment, memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { NetworkControls } from "../../network/NetworkControls";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import { useTranslation } from "react-i18next";
@@ -388,6 +389,7 @@ function SetlistMixerComponent({
           </button>
         ) : null}
       </div>
+      <ScrollHint />
       <div className="lt-setlist-mixer-body">
       {!hintDismissed && tab === "tracks" && layout !== "short" ? (
         <p className="lt-setlist-mixer-hint" role="note">

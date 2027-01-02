@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import {
   markerCategory,
@@ -424,6 +425,7 @@ function SongScrubViewComponent({
           +
         </button>
       </div>
+      <ScrollHint />
     </div>
   );
 }

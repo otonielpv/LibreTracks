@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import { ScrollHint } from "../../shared/scrollHint/ScrollHint";
 import { useSongStore } from "../transport/songStore";
 import { nextUnseenTour, toursForContext } from "./tourModel";
 import { currentTourPlatform, useTourStore } from "./tourStore";
@@ -132,6 +133,7 @@ export function TourLauncherButton() {
   const menu =
     isMenuOpen && !onlyTour
       ? createPortal(
+          <>
           <div
             ref={menuRef}
             className="lt-tour-menu"
@@ -190,7 +192,9 @@ export function TourLauncherButton() {
                 <small>{t("tutorial.resetProgressHint")}</small>
               </button>
             ) : null}
-          </div>,
+          </div>
+          <ScrollHint />
+          </>,
           document.body,
         )
       : null;

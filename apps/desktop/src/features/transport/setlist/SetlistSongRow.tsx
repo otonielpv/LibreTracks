@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import type { AppSettings } from "@libretracks/shared/models";
 
@@ -208,6 +209,7 @@ function SetlistSongRowComponent({
   const isVertical = false;
 
   return (
+    <>
     <div
       ref={listRef}
       className={`lt-setlist-songs is-${layout}${isVertical ? " is-vertical" : " is-horizontal"}${dragPreview?.isPackage ? " is-package-drag" : ""}${editing ? " is-editing" : ""}`}
@@ -362,6 +364,8 @@ function SetlistSongRowComponent({
         />
       ) : null}
     </div>
+    <ScrollHint />
+    </>
   );
 }
 

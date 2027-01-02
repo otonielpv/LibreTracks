@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import {
   calculatePopoverAnchor,
   measureSafeAreaBottom,
@@ -528,6 +529,7 @@ function PadsPopoverImpl({
   // The popover panel (only rendered while open + anchored). The manager modal
   // below renders regardless, since opening it closes the popover.
   const body = open && anchor ? (
+    <>
     <div
       ref={panelRef}
       className="lt-pads-popover"
@@ -561,6 +563,8 @@ function PadsPopoverImpl({
         onOpenManager={openManager}
       />
     </div>
+    <ScrollHint />
+    </>
   ) : null;
 
   return createPortal(

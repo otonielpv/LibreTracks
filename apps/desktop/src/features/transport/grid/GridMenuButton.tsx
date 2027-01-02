@@ -7,6 +7,7 @@ import {
   type GridSetting,
 } from "@libretracks/shared/gridMode";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useGridSettingStore } from "./gridSettingStore";
 
 /** Texto corto del ajuste: «1/16», «Estrecha»… (+ «T» en tresillos). */
@@ -58,6 +59,7 @@ export function GridMenuButton() {
   const isFixed = (value: string) => setting.mode === "fixed" && setting.value === value;
 
   const panel = open ? (
+    <>
     <div
       ref={panelRef}
       className="lt-control-popover-panel lt-grid-menu-panel"
@@ -117,6 +119,8 @@ export function GridMenuButton() {
         </div>
       </div>
     </div>
+    <ScrollHint />
+    </>
   ) : null;
   const renderPanelInDocument = open && document.documentElement.classList.contains("lt-mobile");
 

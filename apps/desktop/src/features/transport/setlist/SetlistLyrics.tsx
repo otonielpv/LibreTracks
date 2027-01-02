@@ -2,6 +2,7 @@ import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { SongRegionSummary } from "@libretracks/shared/models";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { LiveChartPanel } from "../charts/LiveChartPanel";
 import type { ChartSongsControls } from "../charts/ChartFullscreenDock";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
@@ -85,9 +86,12 @@ export function SetlistLyricsPane({
       {/* With the waveform beside the lyrics the buttons ride in its dock (a
           rail here cost the waveform width); with the console, at the far right. */}
       {side !== "song" ? (
-        <div className="lt-setlist-view-rail" role="toolbar" aria-label={t("setlistView.pane.rail")}>
-          {buttons}
-        </div>
+        <>
+          <div className="lt-setlist-view-rail" role="toolbar" aria-label={t("setlistView.pane.rail")}>
+            {buttons}
+          </div>
+          <ScrollHint />
+        </>
       ) : null}
     </div>
   );

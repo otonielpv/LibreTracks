@@ -12751,6 +12751,39 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
   padding-block: clamp(0.3rem, 1.6vh, 0.7rem);
 }
 
+/* Teléfono en horizontal: «siguiente canción» quedaba fuera de la pantalla (con
+   notch faltaban 84 px). Sale de los huecos, no de los botones: así la
+   barra entera cabe desde 844 px de ancho con notch. Por debajo se desliza, con
+   su flecha (ScrollHint). Los grupos con flecha conservan algo más de aire. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .lt-mobile .lt-topbar .lt-transport {
+    column-gap: 0.2rem;
+  }
+
+  .lt-mobile .lt-topbar .lt-navigation-toggle {
+    flex-basis: 2.25rem;
+    width: 2.25rem;
+  }
+
+  .lt-mobile .lt-topbar .lt-topbar-history {
+    padding-inline: 0.1rem;
+    gap: 0;
+  }
+
+  .lt-mobile .lt-topbar .lt-transport-buttons {
+    gap: 0.05rem;
+    padding-inline: 0.1rem;
+  }
+
+  .lt-mobile .lt-topbar .lt-transport-buttons .lt-topbar-split {
+    margin-left: 0.15rem;
+  }
+
+  .lt-mobile .lt-topbar .lt-resource-meter-trigger {
+    padding-inline: 0.15rem;
+  }
+}
+
 /* Landing content fits its viewport and owns its scrolling. auto-fit changes
    between one and two catalog columns from actual card width, including safe
    area insets, split-screen windows and tablet multitasking. */

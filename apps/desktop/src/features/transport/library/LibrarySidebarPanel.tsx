@@ -1,3 +1,4 @@
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { VideoLibrarySection } from "../video/VideoLibrarySection";
 import { useVideoStore } from "../video/videoStore";
 import {
@@ -888,6 +889,7 @@ export function LibrarySidebarPanel({
         )}
 
         {contextMenu ? (
+          <>
           <div
             // En móvil el menú NO se ancla al dedo: anclado, cualquier pulsación
             // en la mitad inferior del panel -y la barra de selección está
@@ -921,6 +923,8 @@ export function LibrarySidebarPanel({
               </button>
             ))}
           </div>
+          <ScrollHint />
+          </>
         ) : null}
       </div>
 

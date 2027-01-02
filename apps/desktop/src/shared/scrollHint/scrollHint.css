@@ -1,0 +1,103 @@
+/* Fade and arrow over the edges of a bar that scrolls (ScrollHint.tsx). Out
+   of the flow and see-through to touches, except for the arrow itself. */
+.lt-scroll-hint {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.lt-scroll-hint-edge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+.lt-scroll-hint.has-start .lt-scroll-hint-edge.is-start,
+.lt-scroll-hint.has-end .lt-scroll-hint-edge.is-end {
+  visibility: visible;
+  opacity: 1;
+}
+
+.lt-scroll-hint[data-axis="x"] .lt-scroll-hint-edge {
+  top: 0;
+  bottom: 0;
+  width: 2.5rem;
+}
+
+.lt-scroll-hint[data-axis="x"] .is-start {
+  left: 0;
+  justify-content: flex-start;
+  background: linear-gradient(to left, var(--lt-scroll-hint-clear), var(--lt-scroll-hint-bg) 62%);
+}
+
+.lt-scroll-hint[data-axis="x"] .is-end {
+  right: 0;
+  justify-content: flex-end;
+  background: linear-gradient(to right, var(--lt-scroll-hint-clear), var(--lt-scroll-hint-bg) 62%);
+}
+
+.lt-scroll-hint[data-axis="y"] .lt-scroll-hint-edge {
+  right: 0;
+  left: 0;
+  height: 2.5rem;
+}
+
+.lt-scroll-hint[data-axis="y"] .is-start {
+  top: 0;
+  align-items: flex-start;
+  background: linear-gradient(to top, var(--lt-scroll-hint-clear), var(--lt-scroll-hint-bg) 62%);
+}
+
+.lt-scroll-hint[data-axis="y"] .is-end {
+  bottom: 0;
+  align-items: flex-end;
+  background: linear-gradient(to bottom, var(--lt-scroll-hint-clear), var(--lt-scroll-hint-bg) 62%);
+}
+
+.lt-scroll-hint .lt-scroll-hint-edge button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--lt-accent);
+  touch-action: none;
+}
+
+.lt-scroll-hint.has-start .is-start button,
+.lt-scroll-hint.has-end .is-end button {
+  pointer-events: auto;
+}
+
+.lt-scroll-hint[data-axis="y"] .lt-scroll-hint-edge button {
+  width: 3rem;
+  height: 1.5rem;
+}
+
+.lt-scroll-hint .material-symbols-outlined {
+  font-size: 1.35rem;
+}
+
+.lt-scroll-hint[data-axis="x"] .is-start .material-symbols-outlined {
+  transform: rotate(180deg);
+}
+
+.lt-scroll-hint[data-axis="y"] .is-start .material-symbols-outlined {
+  transform: rotate(-90deg);
+}
+
+.lt-scroll-hint[data-axis="y"] .is-end .material-symbols-outlined {
+  transform: rotate(90deg);
+}

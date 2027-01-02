@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { isMobileApp } from "../desktopApi";
 import { useViewportClampedMenu } from "../hooks/useViewportClampedMenu";
 import { startsMenuGroup } from "../menus/menuSections";
@@ -204,6 +205,7 @@ export function TimelineContextMenus({
         </Fragment>
       ))}
     </div>
+    <ScrollHint />
     {flyout && flyoutAction?.submenu ? (
       <ContextSubmenuFlyout
         actions={flyoutAction.submenu}

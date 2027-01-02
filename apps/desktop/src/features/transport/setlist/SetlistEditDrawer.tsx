@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
@@ -160,6 +161,7 @@ function SetlistEditDrawerComponent({ layout, songName, modes }: SetlistEditDraw
           );
         })}
       </div>
+      <ScrollHint />
       <div
         id={panelId}
         className={`lt-setlist-drawer-body${active?.mode === "sections" ? " is-sections-mode" : ""}`}

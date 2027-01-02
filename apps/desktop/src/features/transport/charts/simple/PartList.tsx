@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { MarkerKind } from "@libretracks/shared/models";
 import type { ChartPartEntry } from "@libretracks/shared/charts/chartParts";
 
+import { ScrollHint } from "../../../../shared/scrollHint/ScrollHint";
 import { roundBars } from "../markerBars";
 import "../markerBars.css";
 
@@ -60,6 +61,7 @@ export function PartList({ entries, selectedKey, passes = {}, bars = {}, onSelec
           </li>
         ))}
       </ul>
+      <ScrollHint />
       {onAdd ? (
         <div className="lt-simple-lyrics-quick">
           <p>{t("simpleLyrics.noMarkers")}</p>

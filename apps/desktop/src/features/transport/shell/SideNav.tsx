@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { TourLauncherButton } from "../../tutorial/TourLauncherButton";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
@@ -53,6 +54,7 @@ export function SideNav({
   if (collapsed) return null;
 
   return (
+    <>
     <aside
       className="lt-side-nav"
       aria-label={t("transport.shell.navigation")}
@@ -164,5 +166,7 @@ export function SideNav({
       </button>
       <TourLauncherButton />
     </aside>
+    <ScrollHint />
+    </>
   );
 }

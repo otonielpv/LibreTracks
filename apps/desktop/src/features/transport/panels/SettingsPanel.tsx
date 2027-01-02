@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useSettingsSearch } from "./useSettingsSearch";
 import { TOUR_TARGETS } from "../../tutorial/tourTargets";
 import type { AppSettings, AudioDeviceDescriptor, MidiBinding } from "@libretracks/shared/models";
@@ -17,6 +18,7 @@ import { normalizeEnabledOutputChannelsForOutputCount } from "../helpers";
 import { AudioDriverPanelField } from "./AudioDriverPanelField";
 import { BlockedAudioDriversField } from "./BlockedAudioDriversField";
 import { PlaybackSettingsFields } from "./PlaybackSettingsFields";
+import { SettingsSearchInput } from "./SettingsSearchInput";
 import { SettingsTabSection } from "./SettingsTabSection";
 import { SettingsTabNav, settingsGroupLabel, type SettingsTabItem } from "./SettingsTabNav";
 import { GeneralSettingsTab } from "./GeneralSettingsTab";
@@ -297,20 +299,7 @@ export function SettingsPanel({
             />
 
             <div className="lt-settings-tab-panels" ref={panelsRef}>
-              <input
-                type="search"
-                className="lt-settings-search"
-                value={searchQuery}
-                placeholder={t("transport.settingsModal.search", { defaultValue: "Buscar en ajustes…" })}
-                aria-label={t("transport.settingsModal.search", { defaultValue: "Buscar en ajustes…" })}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && searchQuery) {
-                    event.stopPropagation();
-                    setSearchQuery("");
-                  }
-                }}
-              />
+              <SettingsSearchInput query={searchQuery} onChange={setSearchQuery} />
               {isShown("audio") ? (
                 <section
                   className="lt-settings-tab-panel"
@@ -791,6 +780,7 @@ export function SettingsPanel({
                 />
               ) : null}
             </div>
+            <ScrollHint />
           </div>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { RhythmDock } from "../rhythm/RhythmDock";
 import { useRhythmStore } from "../rhythm/rhythmStore";
 import { SongCover } from "../songs/SongCoverImage";
@@ -143,6 +144,7 @@ function SettingCard({
             </MidiMappable>
           ))}
         </span>
+        <ScrollHint />
       </span>
       {typeof bars === "number" && onBarsChange ? (
         <NumberInput
@@ -477,6 +479,7 @@ function LivePerformanceViewComponent({
             </Fragment>
           ))}
         </nav>
+        <ScrollHint />
         {FEATURE_FLAGS.lyrics ? (
         <div className="lt-live-header-tools lt-bottom-controls">
           <button

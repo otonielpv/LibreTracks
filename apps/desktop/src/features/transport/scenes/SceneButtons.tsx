@@ -3,6 +3,7 @@ import { create } from "zustand";
 
 import type { MixSceneMode, MixSceneSummary } from "@libretracks/shared/models";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import { MidiMappable } from "../midi/MidiMappable";
 import { useTransportStore } from "../store";
@@ -52,6 +53,7 @@ export function SceneButtons({ className, disabled = false }: SceneButtonsProps)
   }
 
   return (
+    <>
     <div
       className={`lt-scene-buttons${className ? ` ${className}` : ""}`}
       role="group"
@@ -80,5 +82,7 @@ export function SceneButtons({ className, disabled = false }: SceneButtonsProps)
         );
       })}
     </div>
+    <ScrollHint />
+    </>
   );
 }

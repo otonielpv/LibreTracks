@@ -1,3 +1,4 @@
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { TopMenuSubmenu } from "./TopMenuSubmenu";
 import { useTimelineUIStore } from "../uiStore";
 import { VideoOutputBadge } from "../video/VideoOutputBadge";
@@ -960,6 +961,7 @@ export function TimelineTopbar({
             </button>
             </MidiMappable>
           </div>
+          <ScrollHint />
 
           </NetworkControls>
           <div className="lt-transport-readout">

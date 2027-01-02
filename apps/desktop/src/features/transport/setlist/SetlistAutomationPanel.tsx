@@ -2,6 +2,7 @@ import { memo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { SongRegionSummary, SongView, WaveformSummaryDto } from "@libretracks/shared/models";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { formatMusicalPosition } from "../helpers";
 import type { ShortcutActionId } from "../keyboard/actions";
 import type { TimelineMenus } from "../menus/timelineMenus";
@@ -104,6 +105,7 @@ function SetlistAutomationPanelComponent({
           </button>
         )}
       </div>
+      <ScrollHint />
       <SongScrubView
         song={song}
         region={region}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useDismissOnBack } from "../mobile/backNavigation";
 import {
   calculatePopoverAnchor,
@@ -113,6 +114,7 @@ export function PopoverShell({
   if (!open || !anchor) return null;
 
   return createPortal(
+    <>
     <div
       ref={panelRef}
       className={className}
@@ -128,7 +130,9 @@ export function PopoverShell({
       onClick={(event) => event.stopPropagation()}
     >
       {children}
-    </div>,
+    </div>
+    <ScrollHint />
+    </>,
     document.body,
   );
 }

@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { GridMenuButton } from "../grid/GridMenuButton";
 
 import {
@@ -217,6 +218,7 @@ export function ControlGroup({
   // Android's Back closed the whole app with one of these panels open.
   useDismissOnBack(onToggleOpen, open);
   const panel = open ? (
+    <>
     <div className="lt-control-popover-panel" data-lt-control-popover-panel>
       <div className="lt-control-popover-header">
         <span>{title}</span>
@@ -229,6 +231,8 @@ export function ControlGroup({
         ) : null}
       </div>
     </div>
+    <ScrollHint />
+    </>
   ) : null;
   const renderPanelInDocument =
     open && document.documentElement.classList.contains("lt-mobile");
@@ -351,7 +355,7 @@ export function TimelineToolbar({
       if (event.target instanceof Node && root.contains(event.target)) return;
       if (
         event.target instanceof Element &&
-        event.target.closest("[data-lt-control-popover-panel]")
+        event.target.closest("[data-lt-control-popover-panel], .lt-scroll-hint")
       ) {
         return;
       }
@@ -1191,6 +1195,7 @@ export function TimelineToolbar({
           </span>
         </div>
       </div>
+      <ScrollHint />
     </div>
   );
 }

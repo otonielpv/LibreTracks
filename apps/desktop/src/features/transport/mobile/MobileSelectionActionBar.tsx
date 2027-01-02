@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { isMobileApp, type SongView } from "../desktopApi";
 import {
   MultiTrackMixControls,
@@ -317,6 +318,7 @@ export function MobileSelectionActionBar({
         </span>
       </button>
     </div>
+    <ScrollHint />
     </>
   );
 }

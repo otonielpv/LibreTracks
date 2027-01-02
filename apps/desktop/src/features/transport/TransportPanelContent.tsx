@@ -12,6 +12,7 @@ import { flushSync } from "react-dom";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useTranslation } from "react-i18next";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
+import { ScrollHint } from "../../shared/scrollHint/ScrollHint";
 import { confirmDialog, promptDialog } from "../../shared/dialog/dialogService";
 import {
   buildSongTempoRegions,
@@ -553,6 +554,7 @@ function TimelineColorPopover({
   const normalizedColor = normalizeTimelineColorInput(draftColor) ?? "#3CDDC7";
 
   return (
+    <>
     <div
       ref={popoverRef}
       className="lt-color-popover"
@@ -656,6 +658,8 @@ function TimelineColorPopover({
         </button>
       </div>
     </div>
+    <ScrollHint />
+    </>
   );
 }
 
@@ -6811,6 +6815,7 @@ export function TransportPanelContent() {
                 <BatchSongAnalysisMenuItem disabled={!song} onSelected={() => setIsMobileFileActionsOpen(false)} />
                 <MixScenesMenuItem disabled={!song} onSelected={() => setIsMobileFileActionsOpen(false)} />
               </div>
+              <ScrollHint />
             </div>
           ) : null}
 

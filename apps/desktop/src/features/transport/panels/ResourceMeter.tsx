@@ -6,6 +6,7 @@ import {
   type SystemResourceSnapshot,
 } from "@libretracks/shared/desktopApi";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useSystemResources } from "../hooks/useSystemResources";
 import { useDismissOnBack } from "../mobile/backNavigation";
 import { readUiActivityRates, type UiActivityRates } from "../perf/uiActivity";
@@ -278,6 +279,7 @@ function MobileResourceMeter({
       </button>
 
       {open ? (
+        <>
         <div className="lt-resource-meter-panel" role="dialog">
           <div className="lt-resource-meter-panel-header">
             {t("resourceMeter.panelTitle")}
@@ -332,6 +334,8 @@ function MobileResourceMeter({
             {t("resourceMeter.mobileHint")}
           </p>
         </div>
+        <ScrollHint />
+        </>
       ) : null}
     </div>
   );

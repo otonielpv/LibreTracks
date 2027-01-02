@@ -2,6 +2,7 @@ import { memo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { MidiClipSummary, SongRegionSummary, SongView, TrackSummary, WaveformSummaryDto } from "@libretracks/shared/models";
 
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { openApplyCues } from "../cues/applyCuesStore";
 import { formatMusicalPosition } from "../helpers";
 import type { ShortcutActionId } from "../keyboard/actions";
@@ -173,6 +174,7 @@ function SetlistMidiPanelComponent({
           {addTrackButton}
           {applyCuesButton}
         </div>
+        <ScrollHint />
         <SongScrubView
           song={song}
           region={region}

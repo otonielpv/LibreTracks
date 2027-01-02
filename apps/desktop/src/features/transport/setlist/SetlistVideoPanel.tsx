@@ -1,3 +1,4 @@
+import { ScrollHint } from "../../../shared/scrollHint/ScrollHint";
 import { useNetworkPermissions } from "../../network/useNetworkPermissions";
 import {
   memo,
@@ -377,6 +378,7 @@ function SetlistVideoPanelComponent({
           </button>
         ) : null}
       </div>
+      <ScrollHint />
       <SongScrubView
         song={song}
         region={region}
