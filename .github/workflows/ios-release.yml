@@ -298,8 +298,11 @@ jobs:
               --export-method app-store-connect \
               --config "$config_override"
           )
-          # Not an error: the IPA is just as good, it only took longer.
-          if [ ! -f apps/desktop/src-tauri/gen/apple/.rust-lib-reused ]; then
+          # What each xcodebuild pass did with the Rust library. Compiling twice
+          # is not an error: the IPA is just as good, it only took longer.
+          rust_log="apps/desktop/src-tauri/gen/apple/.rust-lib.log"
+          cat "$rust_log" || true
+          if ! grep -qx reused "$rust_log"; then
             echo "::warning::The archive compiled the Rust code again; scripts/ios-reuse-rust-lib.rb had no effect."
           fi
 

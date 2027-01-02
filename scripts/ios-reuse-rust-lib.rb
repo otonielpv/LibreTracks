@@ -8,16 +8,18 @@
 # about as long as compiling libretracks-desktop did in the first one, for a
 # libapp.a made from the same sources.
 #
-# The wrapped phase leaves a stamp after a successful compile, and the archive
-# (ACTION=install) reuses gen/apple/Externals/<arch>/<configuration>/libapp.a
-# when that stamp belongs to this same run of the workflow. Anything else
-# (no stamp, another run, a missing library) compiles as always. Outside GitHub
-# Actions there is no run id and nothing is ever reused: archiving from Xcode
-# after editing the code must not ship the old library.
+# The wrapped phase leaves a stamp after a successful compile, and the next pass
+# of the same run reuses gen/apple/Externals/<arch>/<configuration>/libapp.a.
+# No stamp, another SDK or a missing library compile as always.
 #
-# xcodebuild hides the output of a phase that succeeds in the archive, so the
-# reuse also leaves `.rust-lib-reused` next to the stamp for the workflow to
-# check.
+# The run id is written into the phase here instead of being read by it: Tauri
+# starts xcodebuild with a reduced environment, and the GITHUB_* variables do
+# not seem to reach the phase (the first version read them and never reused
+# anything). Outside GitHub Actions this script changes nothing: archiving from
+# Xcode after editing the code must not ship the old library.
+#
+# xcodebuild hides the output of a phase that succeeds in the archive, so every
+# pass writes what it did to `.rust-lib.log` for the workflow to print.
 #
 # Run after `tauri ios init` and before `tauri ios build`. Idempotent.
 #
@@ -32,22 +34,27 @@ PROLOGUE = <<~SH
   #{MARKER}
   set -e
   lt_stamp="${SRCROOT}/.rust-lib-built"
-  lt_build="${GITHUB_RUN_ID:-}-${GITHUB_RUN_ATTEMPT:-}-${PLATFORM_NAME}-${CONFIGURATION}-${ARCHS}"
-  if [ -n "${GITHUB_RUN_ID:-}" ] && [ "${ACTION}" = "install" ] \\
-    && [ "$(cat "$lt_stamp" 2>/dev/null)" = "$lt_build" ] \\
-    && [ -s "${SRCROOT}/Externals/${ARCHS}/${CONFIGURATION}/libapp.a" ]; then
-    echo "Reusing the libapp.a compiled earlier in this run"
-    touch "${SRCROOT}/.rust-lib-reused"
+  lt_log="${SRCROOT}/.rust-lib.log"
+  lt_lib="${SRCROOT}/Externals/${ARCHS}/${CONFIGURATION}/libapp.a"
+  lt_build="#{ENV['GITHUB_RUN_ID']}-${PLATFORM_NAME}-${CONFIGURATION}-${ARCHS}"
+  lt_found="$(cat "$lt_stamp" 2>/dev/null || true)"
+  echo "ACTION=${ACTION} build=$lt_build stamp=$lt_found lib=$([ -s "$lt_lib" ] && echo yes || echo no)" >> "$lt_log"
+  if [ "$lt_found" = "$lt_build" ] && [ -s "$lt_lib" ]; then
+    echo "reused" >> "$lt_log"
     exit 0
   fi
   rm -f "$lt_stamp"
 SH
 
 EPILOGUE = <<~SH
-  if [ -n "${GITHUB_RUN_ID:-}" ]; then
-    printf '%s' "$lt_build" > "$lt_stamp"
-  fi
+  printf '%s' "$lt_build" > "$lt_stamp"
+  echo "compiled" >> "$lt_log"
 SH
+
+if ENV['GITHUB_RUN_ID'].to_s.empty?
+  puts 'Not running in GitHub Actions: the Rust phase stays as generated'
+  exit
+end
 
 project_path = ARGV[0]
 abort 'usage: ios-reuse-rust-lib.rb <App.xcodeproj>' if project_path.nil?
