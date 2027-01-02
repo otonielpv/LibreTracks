@@ -1,6 +1,24 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { calculatePopoverAnchor } from "./popoverPosition";
+
+/** The rule of a class in a stylesheet. */
+function rule(path: string, selector: string): string {
+  const css = readFileSync(resolve(__dirname, path), "utf8").replace(/\r\n/g, "\n");
+  const start = css.indexOf(`\n${selector} {`);
+  expect(start).toBeGreaterThan(-1);
+  return css.slice(start, css.indexOf("\n}", start));
+}
+
+describe("the height JS gives a floating panel", () => {
+  it("covers its padding and border, so it ends where it was told to", () => {
+    for (const selector of [".lt-pads-popover", ".lt-context-menu"]) {
+      expect(rule("../../../shared/styles.css", selector)).toContain("box-sizing: border-box");
+    }
+  });
+});
 
 describe("calculatePopoverAnchor", () => {
   it("opens below controls near the top bar", () => {

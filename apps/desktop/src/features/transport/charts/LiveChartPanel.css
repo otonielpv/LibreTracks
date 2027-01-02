@@ -888,7 +888,7 @@
 
 .lt-pads-popover.lt-lyrics-follow-panel {
   z-index: 95;
-  width: 22rem;
+  width: calc(23.5rem + 2px);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;

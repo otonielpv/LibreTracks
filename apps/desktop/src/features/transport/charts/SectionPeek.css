@@ -95,7 +95,7 @@
 
 /* Lyrics style (fonts for lyrics and chords, chord colour). */
 .lt-pads-popover.lt-chart-style-panel {
-  width: 24rem;
+  width: calc(25.5rem + 2px);
 }
 
 .lt-chart-style-fonts {

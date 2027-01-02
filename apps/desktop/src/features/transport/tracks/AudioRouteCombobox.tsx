@@ -10,6 +10,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { measureSafeAreaBottom } from "../panels/popoverPosition";
+
 import { useDismissOnBack } from "../mobile/backNavigation";
 
 type RouteOption = { value: string; label: string };
@@ -69,13 +71,15 @@ function AudioRouteComboboxImpl({ value, options, ariaLabel, onChange, size = "d
   // telefono apaisado lo esta siempre— la lista se pintaba fuera de la pantalla
   // y sus opciones quedaban inalcanzables. Se abre hacia el lado donde quepa y
   // se recorta al viewport.
+  const safeAreaBottomRef = useRef(0);
   const updateAnchor = useCallback(() => {
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
     const margin = 4;
     const listHeight = listRef.current?.offsetHeight ?? 0;
     const listWidth = listRef.current?.offsetWidth ?? rect.width;
-    const spaceBelow = window.innerHeight - rect.bottom - 2 - margin;
+    const spaceBelow =
+      window.innerHeight - safeAreaBottomRef.current - rect.bottom - 2 - margin;
     const spaceAbove = rect.top - 2 - margin;
     const openUpwards =
       listHeight > 0 && listHeight > spaceBelow && spaceAbove > spaceBelow;
@@ -106,6 +110,7 @@ function AudioRouteComboboxImpl({ value, options, ariaLabel, onChange, size = "d
   // when the page scrolls or resizes.
   useEffect(() => {
     if (!open) return;
+    safeAreaBottomRef.current = measureSafeAreaBottom();
     updateAnchor();
     // `pointerdown`, no `mousedown`: en iOS el raton de compatibilidad llega
     // DESPUES de levantar el dedo, asi que el menu seguia abierto durante todo

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 
 import { getUiZoom } from "../../../shared/uiZoom";
+import { measureSafeAreaBottom } from "../panels/popoverPosition";
 
 export type ClampedMenuPosition = {
   left: number;
@@ -46,7 +47,7 @@ export function useViewportClampedMenu(
     const margin = 8;
     const rect = element.getBoundingClientRect();
     const viewportW = window.innerWidth;
-    const viewportH = window.innerHeight;
+    const viewportH = window.innerHeight - measureSafeAreaBottom();
     const anchorViewportX = anchorX * zoom;
     const anchorViewportY = anchorY * zoom;
 

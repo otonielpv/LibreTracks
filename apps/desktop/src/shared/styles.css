@@ -8106,7 +8106,9 @@ body.lt-daw-song-reordering .lt-region-hotspot .lt-region-hotspot-name {
 .lt-context-menu {
   position: fixed;
   z-index: 50;
-  min-width: 12rem;
+  /* So the max-height that keeps it on screen covers its padding too. */
+  box-sizing: border-box;
+  min-width: calc(12.9rem + 2px);
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -11408,7 +11410,10 @@ html[data-lt-light="1"] .lt-compact-clip-entry.is-coloured::before {
 /* ── Ambient pads popover ─────────────────────────────────────────────── */
 .lt-pads-popover {
   z-index: 70;
-  width: 300px;
+  /* The max-height JS gives is the whole panel's. Counting only the content,
+     padding and border (26px) pushed it down over the iPhone's home bar. */
+  box-sizing: border-box;
+  width: 326px;
   max-width: calc(100vw - 24px);
   /* JS supplies a tighter per-anchor max-height. This remains the safe
      fallback for the first layout and for older callers. */
