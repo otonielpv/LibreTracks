@@ -156,3 +156,48 @@ fn edits_reach_the_lyrics_worker_only_while_lyrics_are_on() {
         Ok(libretracks_lyrics::worker::WorkerInput::Song(_))
     ));
 }
+
+/// From a user's video: paused, Play on the remote, and the projected lyrics
+/// stayed on the first slide. Only the desktop's Play command woke the thread
+/// that sends the slide changes; `session.play` is what every other way in
+/// (remote, MIDI controller, link, redundancy) calls.
+#[test]
+fn play_from_outside_the_desktop_wakes_the_parked_lyrics_thread() {
+    use libretracks_core::lyrics_schedule::LyricsEvent;
+    use libretracks_lyrics::worker::WorkerInput;
+    use std::time::{Duration, Instant};
+
+    let state = super::DesktopState::default();
+    let (sender, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    {
+        let mut guard = state.session.lock().unwrap();
+        let loaded = session();
+        guard.song_dir = loaded.song_dir.clone();
+        guard.song_file_path = loaded.song_file_path.clone();
+        guard
+            .engine
+            .load_song(loaded.engine.song().unwrap().clone())
+            .expect("load song");
+        // The chorus is at 4 s with a one-beat lead (0.5 s): due at 3.5 s.
+        guard.engine.seek(3.2).expect("seek");
+        guard.lyrics.sender = Some(sender);
+    }
+    state.start_midi_runtime();
+    // Nothing plays: let the thread park.
+    std::thread::sleep(Duration::from_millis(100));
+
+    state.session.lock().unwrap().play(&state.audio).expect("play");
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut section = false;
+    while !section && Instant::now() < deadline {
+        match inbox.try_recv() {
+            Ok(WorkerInput::Event(LyricsEvent::Section { marker_id, .. })) => {
+                section = marker_id == "chorus";
+            }
+            Ok(_) => {}
+            Err(_) => std::thread::sleep(Duration::from_millis(10)),
+        }
+    }
+    assert!(section, "the chorus was never sent: the thread stayed parked");
+}
