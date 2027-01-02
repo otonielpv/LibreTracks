@@ -2039,21 +2039,6 @@ describe("user guide screenshots", function () {
       await browser.pause(700);
     }
     if (await rectOf(".lt-level-songs-modal")) throw new Error("level songs modal did not close");
-
-    // «Entre canciones» next to VAMP in the Live View.
-    const viewBtn = (n: number) => `${tour("view-mode-switcher")} button:nth-of-type(${n})`;
-    await (await $(viewBtn(3))).click();
-    await browser.pause(2500);
-    await annotatedShot(
-      "live-vamp-between-songs",
-      [
-        { selector: ".lt-song-gap-vamp", n: 1, pad: 3 },
-        { selector: ".lt-live-vamp", n: 2, pad: 3 },
-      ],
-      { crop: { selector: ".lt-live-settings", margin: 12 } },
-    );
-    await (await $(viewBtn(1))).click();
-    await browser.pause(1200);
   });
 
   it("novedades 1.15: lyrics, song analysis, key changes, tempo and markers", async () => {

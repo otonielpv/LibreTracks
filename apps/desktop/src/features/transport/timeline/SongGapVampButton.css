@@ -1,0 +1,36 @@
+/* Amber, not the accent: it must not read as the section vamp. */
+.lt-transport-buttons button.lt-song-gap-button.is-on {
+  color: rgb(var(--lt-c-f4c95d, 244 201 93));
+  box-shadow: inset 0 0 0 1px rgb(var(--lt-t-f4c95d, 244 201 93) / 0.55);
+}
+
+.lt-transport-buttons button.lt-song-gap-button.is-holding {
+  color: rgb(23 26 25);
+  background: rgb(244 201 93);
+  animation: lt-song-gap-button-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes lt-song-gap-button-pulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lt-transport-buttons button.lt-song-gap-button.is-holding {
+    animation: none;
+  }
+}
+
+/* Phones: room for this button without pushing Rhythm out of the strip. Rhythm
+   kept the width of a label that is hidden there, and the plain buttons already
+   have air of their own around the icon. */
+.lt-mobile .lt-transport-buttons button.lt-rhythm-button {
+  width: 2rem;
+  min-width: 2rem;
+  padding-inline: 0.25rem;
+}
+
+.lt-mobile .lt-transport-buttons > button + button {
+  margin-left: -0.2rem;
+}

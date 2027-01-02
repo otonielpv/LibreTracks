@@ -6577,6 +6577,8 @@ export function TransportPanelContent() {
               setStatus(t("transport.status.playbackPaused"));
             })
           }
+          vampBetweenSongs={appSettings.vampBetweenSongs}
+          onVampBetweenSongsChange={handleVampBetweenSongsChange}
           metronomeEnabled={appSettings.metronomeEnabled}
           onToggleMetronome={() =>
             handleMetronomeEnabledChange(!appSettings.metronomeEnabled)

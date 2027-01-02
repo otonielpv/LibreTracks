@@ -32,6 +32,7 @@ import { LyricsStatusPill } from "../../lyrics/LyricsStatusPill";
 import { useTransportGuard } from "../../redundancy/useTransportGuard";
 import { requestAppClose } from "../../appClose/appCloseService";
 import { FadeStopButton } from "./FadeStopButton";
+import { SongGapVampButton } from "./SongGapVampButton";
 import { DeviceStatusSlot } from "./DeviceStatusSlot";
 import { openLevelSongs } from "../levelSongs/levelSongsStore";
 import { openCollectFiles } from "../collectFiles/collectFilesStore";
@@ -87,6 +88,8 @@ type TimelineTopbarProps = {
   runShortcutAction: (action: "edit.undo" | "edit.redo") => void;
   onPlayTransport: () => void;
   onPauseTransport: () => void;
+  vampBetweenSongs?: boolean;
+  onVampBetweenSongsChange?: (enabled: boolean) => void;
   onNextSong: () => void;
   onPreviousSong: () => void;
   metronomeEnabled: boolean;
@@ -151,6 +154,8 @@ export function TimelineTopbar({
   runShortcutAction,
   onPlayTransport,
   onPauseTransport,
+  vampBetweenSongs = false,
+  onVampBetweenSongsChange,
   onNextSong,
   onPreviousSong,
   metronomeEnabled,
@@ -792,6 +797,9 @@ export function TimelineTopbar({
               <span className="material-symbols-outlined">pause</span>
             </button>
             </MidiMappable>
+            {onVampBetweenSongsChange ? (
+              <SongGapVampButton enabled={vampBetweenSongs} onChange={onVampBetweenSongsChange} />
+            ) : null}
             <NetworkControls permission="edit">
             <div className="lt-topbar-split" data-lt-tour={TOUR_TARGETS.topbarMetronome}>
               <MidiMappable target="action:toggle_metronome">

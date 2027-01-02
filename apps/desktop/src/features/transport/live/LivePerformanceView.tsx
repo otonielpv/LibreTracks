@@ -36,7 +36,6 @@ import {
 } from "./useLiveProgressBars";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import { LiveChartPanel } from "../charts/LiveChartPanel";
-import { SongGapVampToggle } from "./SongGapVampToggle";
 import { SoundingKeyLabel } from "../keyChanges/SoundingKeyLabel";
 import { SongReorderHandle } from "../songs/SongReorderHandle";
 import {
@@ -187,8 +186,6 @@ function LivePerformanceViewComponent({
   onSongJumpBarsChange,
   onSongTransitionModeChange,
   onVampModeChange,
-  vampBetweenSongs = false,
-  onVampBetweenSongsChange,
   onVampBarsChange,
 }: LivePerformanceViewProps) {
   const permissions = useNetworkPermissions();
@@ -552,19 +549,11 @@ function LivePerformanceViewComponent({
           bars={settings.vampMode === "bars" ? settings.vampBars : undefined}
           onBarsChange={onVampBarsChange}
           action={(
-            <span className="lt-live-vamp-actions">
-              {onVampBetweenSongsChange ? (
-                <SongGapVampToggle
-                  enabled={vampBetweenSongs}
-                  onChange={onVampBetweenSongsChange}
-                />
-              ) : null}
-              <MidiMappable target="action:toggle_vamp" label="VAMP">
-              <button type="button" className={`lt-live-vamp${isVampActive ? " is-active" : ""}`} aria-pressed={isVampActive} onClick={(event) => { event.preventDefault(); onToggleVamp(); }}>
-                VAMP
-              </button>
-              </MidiMappable>
-            </span>
+            <MidiMappable target="action:toggle_vamp" label="VAMP">
+            <button type="button" className={`lt-live-vamp${isVampActive ? " is-active" : ""}`} aria-pressed={isVampActive} onClick={(event) => { event.preventDefault(); onToggleVamp(); }}>
+              VAMP
+            </button>
+            </MidiMappable>
           )}
         />
       </section>

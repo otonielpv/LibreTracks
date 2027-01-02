@@ -206,13 +206,6 @@
   font: 750 9px/1 "Space Grotesk", sans-serif;
 }
 
-.lt-live-vamp-actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .lt-live-vamp.is-active {
   border-color: rgb(var(--lt-accent-rgb) / 0.4);
   color: rgb(var(--lt-c-62f2dc, 98 242 220));
