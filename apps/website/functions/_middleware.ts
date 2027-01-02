@@ -1,7 +1,10 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import { localeHomeRedirect } from "./_language";
+
 /**
- * Keeps one canonical host for the site.
+ * Keeps one canonical host for the site, and sends first visits to `/` to the
+ * home page in the visitor's language (see `_language.ts`).
  *
  * The project is served on several hostnames at once: the custom domain, the
  * `www` alias, and the `*.pages.dev` deployment that Cloudflare always attaches
@@ -41,6 +44,15 @@ export const onRequest: PagesFunction = async (context) => {
     url.hostname = CANONICAL_HOST;
     url.port = "";
     return Response.redirect(url.toString(), 301);
+  }
+
+  // Temporary and uncacheable: the answer depends on who is asking.
+  const localeHome = localeHomeRedirect(context.request);
+  if (localeHome) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: localeHome, "Cache-Control": "no-store", Vary: "Accept-Language" },
+    });
   }
 
   const response = await context.next();
