@@ -196,6 +196,7 @@ import {
 import { RenderSongModal } from "./render/RenderSongModal";
 import { openRenderSong } from "./render/renderStore";
 import { LevelSongsModal } from "./levelSongs/LevelSongsModal";
+import { CustomCuesModal } from "./voiceGuide/CustomCuesModal";
 import { CollectFilesModal } from "./collectFiles/CollectFilesModal";
 import { SongAnalysisModals } from "./songAnalysis/SongAnalysisModals";
 import { LevelSongsMenuItem } from "./levelSongs/LevelSongsMenuItem";
@@ -7818,6 +7819,7 @@ export function TransportPanelContent() {
 
             <RenderSongModal />
             <LevelSongsModal onApplied={applyPlaybackSnapshot} />
+            <CustomCuesModal />
             <CollectFilesModal onCollected={handleFilesCollected} />
             {FEATURE_FLAGS.songAnalysis ? (
               <SongAnalysisModals onApplied={applyPlaybackSnapshot} />

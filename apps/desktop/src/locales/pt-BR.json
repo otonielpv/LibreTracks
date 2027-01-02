@@ -2421,15 +2421,22 @@
     "customCues": {
       "group": "Anúncios personalizados",
       "count": "Anúncios personalizados: {{count}}",
-      "hint": "Coloque um WAV na pasta e ele aparece como uma instrução com o nome do arquivo (build_up.wav → “Build up”).",
+      "hint": "Cada WAV da pasta é um anúncio com o nome do arquivo.",
       "openFolder": "Abrir pasta de anúncios",
-      "refresh": "Atualizar lista",
-      "empty": "Ainda não há anúncios: coloque um WAV na pasta",
+      "empty": "Ainda não há anúncios: adicione um áudio.",
       "addAudio": "Adicionar áudios…",
-      "hintMobile": "Adicione um áudio e ele aparece como uma instrução com o nome do arquivo (build_up.wav → “Build up”).",
-      "emptyMobile": "Ainda não há anúncios",
       "delete": "Excluir o anúncio “{{name}}”",
-      "deleteConfirm": "Excluir o anúncio “{{name}}”? O áudio é apagado deste dispositivo."
+      "deleteConfirm": "Excluir o anúncio “{{name}}”? O áudio é apagado deste dispositivo.",
+      "manage": "Gerenciar…",
+      "pickTitle": "Escolher anúncio",
+      "search": "Buscar anúncio…",
+      "recent": "Recentes",
+      "all": "Todos",
+      "noMatch": "Nenhum anúncio com esse nome.",
+      "listen": "Ouvir “{{name}}”",
+      "stop": "Parar “{{name}}”",
+      "rename": "Renomear “{{name}}”",
+      "renamePrompt": "Nome do anúncio"
     },
     "medley": {
       "menuCreate": "Criar medley…",

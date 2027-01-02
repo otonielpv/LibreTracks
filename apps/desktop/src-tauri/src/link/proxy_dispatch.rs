@@ -430,6 +430,8 @@ pub const REFERENCE_ALLOWED: &[&str] = &[
     "open_custom_cues_folder",
     "import_custom_voice_cues",
     "delete_custom_voice_cue",
+    "preview_custom_voice_cue",
+    "rename_custom_voice_cue",
     "open_demo_session",
     "open_project_from_dialog",
     "pair_bluetooth_midi",

@@ -134,6 +134,9 @@ struct CmdSetVoiceGuideConfig {
     bool jumps_only = false; // solo anuncia saltos y silencia las pistas Guide
 };
 
+// Play one recording through the voice guide's output. Empty path = stop.
+struct CmdPreviewVoiceCue { std::string path; };
+
 struct CmdLoadVoiceGuideBank {
     std::string voices_dir;
     std::string lang;
@@ -549,7 +552,7 @@ using EngineCommand = std::variant<
     CmdSetMetronomeEnabled, CmdSetMetronomeVolume, CmdSetMetronomeOutputRoute,
     CmdSetRenderThreads,
     CmdSetMetronomeConfig,
-    CmdSetVoiceGuideConfig, CmdLoadVoiceGuideBank,
+    CmdSetVoiceGuideConfig, CmdLoadVoiceGuideBank, CmdPreviewVoiceCue,
     CmdSetPadConfig, CmdLoadPadClip,
     CmdSetBusOutputs,
     CmdSetPauseAtSongEnd, CmdSetSongGapVamp, CmdSetCrossfadeShort, CmdEndSongGapVamp,

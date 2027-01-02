@@ -1436,6 +1436,8 @@ export const testDesktopApiMock = {
   openCustomCuesFolder: async () => "/tmp/custom-cues",
   importCustomVoiceCues: async () => undefined,
   deleteCustomVoiceCue: async () => undefined,
+  renameCustomVoiceCue: async () => undefined,
+  previewCustomVoiceCue: async () => 1,
   insertSongSpeedPoint: async (startSeconds: number, bpm?: number) => {
     // Simplificado: un punto de velocidad nuevo con el tempo pedido.
     replaceSong({

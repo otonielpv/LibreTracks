@@ -2428,15 +2428,22 @@
     "customCues": {
       "group": "Custom announcements",
       "count": "Custom announcements: {{count}}",
-      "hint": "Put a WAV in the folder and it shows up as an instruction named after the file (build_up.wav → “Build up”).",
+      "hint": "Every WAV in the folder is an announcement named after its file.",
       "openFolder": "Open announcements folder",
-      "refresh": "Refresh list",
-      "empty": "No announcements yet: put a WAV in the folder",
+      "empty": "No announcements yet: add some audio.",
       "addAudio": "Add audio…",
-      "hintMobile": "Add an audio file and it shows up as an instruction named after the file (build_up.wav → “Build up”).",
-      "emptyMobile": "No announcements yet",
       "delete": "Delete announcement “{{name}}”",
-      "deleteConfirm": "Delete the announcement “{{name}}”? Its audio is deleted from this device."
+      "deleteConfirm": "Delete the announcement “{{name}}”? Its audio is deleted from this device.",
+      "manage": "Manage…",
+      "pickTitle": "Choose an announcement",
+      "search": "Search announcements…",
+      "recent": "Recent",
+      "all": "All",
+      "noMatch": "No announcement with that name.",
+      "listen": "Listen to “{{name}}”",
+      "stop": "Stop “{{name}}”",
+      "rename": "Rename “{{name}}”",
+      "renamePrompt": "Announcement name"
     },
     "medley": {
       "menuCreate": "Create medley…",

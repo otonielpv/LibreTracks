@@ -12,12 +12,45 @@
 //! Con el mismo nombre en las dos, gana la del usuario. Una marca guarda solo
 //! el nombre (`Marker::cue_name`); el motor recibe la lista de archivos.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::model::MarkerKind;
 
 /// Nombre de la carpeta del usuario dentro de los datos de la app.
 pub const CUSTOM_CUES_DIR_NAME: &str = "custom-cues";
+
+/// Nombres puestos a mano, en la carpeta del usuario: `{ archivo: nombre }`.
+/// Renombrar un anuncio cambia esto y no el archivo, porque las marcas de
+/// todas las sesiones lo buscan por el nombre del archivo.
+const LABELS_FILE: &str = "labels.json";
+
+fn read_labels(user_dir: &Path) -> BTreeMap<String, String> {
+    std::fs::read(user_dir.join(LABELS_FILE))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+/// Cambia cómo se enseña un anuncio de la carpeta del usuario. Un nombre vacío
+/// (o el que ya sale del archivo) quita el cambio.
+pub fn set_custom_cue_label(user_dir: &Path, name: &str, label: &str) -> std::io::Result<()> {
+    let mut labels = read_labels(user_dir);
+    let label = label.trim();
+    let changed = if label.is_empty() || label == custom_cue_label(name) {
+        labels.remove(name).is_some()
+    } else {
+        labels.insert(name.to_string(), label.to_string()).as_deref() != Some(label)
+    };
+    if !changed {
+        return Ok(());
+    }
+    // Escribir aparte y renombrar: un corte a medias no deja el archivo roto.
+    let target = user_dir.join(LABELS_FILE);
+    let partial = user_dir.join(format!("{LABELS_FILE}.tmp"));
+    std::fs::write(&partial, serde_json::to_vec_pretty(&labels)?)?;
+    std::fs::rename(&partial, &target)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomCueFile {
@@ -97,6 +130,12 @@ pub fn scan_custom_cues(
     let mut cues = Vec::new();
     if let Some(dir) = user_dir {
         scan_dir(dir, false, &mut cues);
+        let labels = read_labels(dir);
+        for cue in &mut cues {
+            if let Some(label) = labels.get(&cue.name) {
+                cue.label = label.clone();
+            }
+        }
     }
     if let Some(voices) = voices_dir {
         if !lang.trim().is_empty() {
@@ -153,6 +192,17 @@ mod tests {
         // Con el mismo nombre gana la carpeta del usuario.
         assert!(cues[1].path.starts_with(&user));
         assert_eq!(cues[0].label, "Subir intensidad fuerte");
+
+        // Renombrar cambia cómo se enseña, nunca el nombre que busca la marca.
+        set_custom_cue_label(&user, "Todos_arriba", "  Brazos arriba ").unwrap();
+        let renamed = |label: &str| {
+            scan_custom_cues(Some(&user), None, "")
+                .iter()
+                .any(|cue| cue.name == "Todos_arriba" && cue.label == label)
+        };
+        assert!(renamed("Brazos arriba"));
+        set_custom_cue_label(&user, "Todos_arriba", "").unwrap();
+        assert!(renamed("Todos arriba"));
 
         // Sin carpetas, ninguno.
         assert!(scan_custom_cues(None, None, "es").is_empty());

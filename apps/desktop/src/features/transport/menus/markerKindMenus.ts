@@ -1,9 +1,10 @@
 import { confirmDialog } from "../../../shared/dialog/dialogService";
-import type { MarkerKind, SectionMarkerSummary } from "../desktopApi";
+import type { MarkerCategory, MarkerKind, SectionMarkerSummary, TransportSnapshot } from "../desktopApi";
 import { createSectionMarker, setSectionMarkerKind, updateSectionMarker } from "../desktopApi";
 import {
   availableCueKinds,
   availableSectionKinds,
+  markerCategory,
   markerKindCategory,
   markerKindColor,
   markerKindLabel,
@@ -13,8 +14,7 @@ import {
 import { formatClock } from "../helpers";
 import { laneFor, sectionMarkerAt } from "./sectionCollision";
 import { useCustomCuesStore } from "../voiceGuide/customCuesStore";
-import { addCustomCues } from "../voiceGuide/customCueFiles";
-import { isMobileApp } from "../desktopApi";
+import { pickCustomCue } from "../voiceGuide/customCueWindowStore";
 import type { CustomVoiceCue } from "@libretracks/shared/models";
 import type { ContextMenuAction } from "../types";
 import type { TimelineMenuDeps } from "./timelineMenus";
@@ -36,28 +36,47 @@ export function createMarkerKindMenus(
   getDeps: () => TimelineMenuDeps,
   bumpContextMenuPosition: () => { x: number; y: number },
 ) {
+  /** Un anuncio personalizado en una marca que ya existe: el tipo, el WAV que
+   * dice, su nombre y la fila. En la de secciones se anuncia con su cuenta,
+   * como un verso; en la de avisos, suelto. */
+  function applyCustomCue(
+    section: SectionMarkerSummary,
+    lane: MarkerCategory,
+    customCue: CustomVoiceCue,
+  ) {
+    const d = getDeps();
+    void d.runAction(async () => {
+      const freeLane = await laneWithRoom(lane, section.startSeconds, section.id);
+      if (!freeLane) return;
+      await setSectionMarkerKind(section.id, "custom_cue", null, customCue.name);
+      const nextSnapshot = await updateSectionMarker(
+        section.id,
+        customCue.label,
+        section.startSeconds,
+        freeLane,
+      );
+      d.applyPlaybackSnapshot(nextSnapshot);
+      d.setStatus(
+        d.t("transport.status.markerKindSet", { name: section.name, kind: customCue.label }),
+      );
+    });
+  }
+
+  /** Two sections cannot share a spot: offers the cue lane instead. `null` =
+   * the user would rather leave things as they were. */
+  async function laneWithRoom(lane: MarkerCategory, seconds: number, exceptId?: string) {
+    const d = getDeps();
+    if (lane === "cue" || !sectionMarkerAt(d.songRef.current, seconds, exceptId)) return lane;
+    return (await confirmDialog(d.t("transport.markerCollision.askCue"))) ? "cue" : null;
+  }
+
   function applyMarkerKind(
     section: SectionMarkerSummary,
     kind: MarkerKind,
     variant: number | null,
-    customCue: CustomVoiceCue | null = null,
   ) {
     const d = getDeps();
     const { t } = d;
-    if (customCue) {
-      // Un anuncio personalizado: el tipo, el WAV que dice y su nombre.
-      void d.runAction(async () => {
-        await setSectionMarkerKind(section.id, "custom_cue", null, customCue.name);
-        const nextSnapshot = await updateSectionMarker(
-          section.id,
-          customCue.label,
-          section.startSeconds,
-        );
-        d.applyPlaybackSnapshot(nextSnapshot);
-        d.setStatus(t("transport.status.markerKindSet", { name: section.name, kind: customCue.label }));
-      });
-      return;
-    }
     void d.runAction(async () => {
       // Turning it into a section where another section already sits: two
       // sections cannot share a spot, so offer the cue lane.
@@ -85,30 +104,42 @@ export function createMarkerKindMenus(
     });
   }
 
+  function createCustomCueMarker(
+    positionSeconds: number,
+    lane: MarkerCategory,
+    customCue: CustomVoiceCue,
+  ) {
+    void getDeps().runAction(async () => {
+      const freeLane = await laneWithRoom(lane, positionSeconds);
+      if (!freeLane) return;
+      showCreatedMarker(
+        await createSectionMarker(positionSeconds, {
+          kind: "custom_cue",
+          name: customCue.label,
+          cueName: customCue.name,
+          categoryOverride: freeLane,
+        }),
+        positionSeconds,
+      );
+    });
+  }
+
+  function showCreatedMarker(snapshot: TransportSnapshot, positionSeconds: number) {
+    const d = getDeps();
+    d.applyPlaybackSnapshot(snapshot);
+    d.clearSelection();
+    d.setSelectedRegionId(null);
+    d.setSelectedTimelineRange(null);
+    d.setStatus(d.t("transport.status.markerCreatedAt", { time: formatClock(positionSeconds) }));
+  }
+
   // Create a new marker already typed and named after its kind. A null kind
   // creates an untyped (Custom) marker with the backend's generic name.
   function createTypedMarker(
     positionSeconds: number,
     kind: MarkerKind | null,
     variant: number | null,
-    customCue: CustomVoiceCue | null = null,
   ) {
-    if (customCue) {
-      const d = getDeps();
-      void d.runAction(async () => {
-        const nextSnapshot = await createSectionMarker(positionSeconds, {
-          kind: "custom_cue",
-          name: customCue.label,
-          cueName: customCue.name,
-        });
-        d.applyPlaybackSnapshot(nextSnapshot);
-        d.clearSelection();
-        d.setSelectedRegionId(null);
-        d.setSelectedTimelineRange(null);
-        d.setStatus(d.t("transport.status.markerCreatedAt", { time: formatClock(positionSeconds) }));
-      });
-      return;
-    }
     const d = getDeps();
     const { t } = d;
     void d.runAction(async () => {
@@ -129,64 +160,25 @@ export function createMarkerKindMenus(
         name,
         categoryOverride: asCue ? "cue" : null,
       });
-      d.applyPlaybackSnapshot(nextSnapshot);
-      d.clearSelection();
-      d.setSelectedRegionId(null);
-      d.setSelectedTimelineRange(null);
-      d.setStatus(
-        t("transport.status.markerCreatedAt", {
-          time: formatClock(positionSeconds),
-        }),
-      );
+      showCreatedMarker(nextSnapshot, positionSeconds);
     });
   }
 
-  /** La lista de anuncios personalizados como menú: cada WAV de la carpeta,
-   * más abrir la carpeta y actualizar. `onPick` aplica o crea la marca. */
-  function openCustomCueList(
+  /** La entrada que abre la ventana de anuncios: con búsqueda, porque un menú
+   * con decenas de audios no se puede usar. */
+  function customCueEntry(
     onPick: (cue: CustomVoiceCue) => void,
-    currentName: string | null = null,
-  ) {
-    const d = getDeps();
-    const { t } = d;
-    const store = useCustomCuesStore.getState();
-    const next = bumpContextMenuPosition();
-    const actions: ContextMenuAction[] = store.cues.map((cue) => ({
-      label: `${cue.label}${cue.name === currentName ? " ✓" : ""}`,
-      swatch: markerKindColor("custom_cue"),
-      onSelect: () => onPick(cue),
-    }));
-    if (actions.length === 0) {
-      actions.push({ label: t(isMobileApp ? "transport.customCues.emptyMobile" : "transport.customCues.empty"), disabled: true, onSelect: () => undefined });
-    }
-    actions.push(
-      {
-        label: t(isMobileApp ? "transport.customCues.addAudio" : "transport.customCues.openFolder"),
-        section: t("transport.customCues.group"),
-        onSelect: () =>
-          void (isMobileApp
-            ? addCustomCues().then(() => openCustomCueList(onPick, currentName))
-            : store.openFolder()),
-      },
-      {
-        label: t("transport.customCues.refresh"),
-        section: t("transport.customCues.group"),
-        onSelect: () =>
-          void store.refresh().then(() => openCustomCueList(onPick, currentName)),
-      },
-    );
-    d.setContextMenu({ x: next.x, y: next.y, title: t("transport.customCues.group"), actions });
-  }
-
-  function customCueGroupEntry(onOpen: () => void): ContextMenuAction {
-    const d = getDeps();
+    current: { name: string | null } | null = null,
+  ): ContextMenuAction {
     // Mientras se abre el menú, la lista se pone al día en segundo plano.
     void useCustomCuesStore.getState().refresh();
     const count = useCustomCuesStore.getState().cues.length;
     return {
-      label: `${d.t("transport.customCues.group")}${count ? ` (${count})` : ""} ▸`,
+      label: `${getDeps().t("transport.customCues.group")}${count ? ` (${count})` : ""}…${
+        current ? " ✓" : ""
+      }`,
       swatch: markerKindColor("custom_cue"),
-      onSelect: onOpen,
+      onSelect: () => pickCustomCue(onPick, current?.name ?? null),
     };
   }
 
@@ -226,17 +218,10 @@ export function createMarkerKindMenus(
     positionSeconds: number,
     kinds: readonly MarkerKind[],
     title: string,
-    withCustomCues = false,
+    lane: MarkerCategory,
   ) {
     const d = getDeps();
     const next = bumpContextMenuPosition();
-    const customEntry = withCustomCues
-      ? [
-          customCueGroupEntry(() =>
-            openCustomCueList((cue) => createTypedMarker(positionSeconds, null, null, cue)),
-          ),
-        ]
-      : [];
     d.setContextMenu({
       x: next.x,
       y: next.y,
@@ -251,7 +236,7 @@ export function createMarkerKindMenus(
               ? openCreateMarkerVariantMenu(positionSeconds, kind)
               : createTypedMarker(positionSeconds, kind, null),
         };
-      }), ...customEntry],
+      }), customCueEntry((cue) => createCustomCueMarker(positionSeconds, lane, cue))],
     });
   }
 
@@ -272,6 +257,7 @@ export function createMarkerKindMenus(
               positionSeconds,
               availableSectionKinds().filter((kind) => kind !== "custom"),
               t("transport.menu.markerKindSectionsGroup"),
+              "section",
             ),
         },
         {
@@ -281,12 +267,10 @@ export function createMarkerKindMenus(
               positionSeconds,
               availableCueKinds(d.appSettings.voiceGuideLanguage),
               t("transport.menu.markerKindCuesGroup"),
-              true,
+              "cue",
             ),
         },
-        customCueGroupEntry(() =>
-          openCustomCueList((cue) => createTypedMarker(positionSeconds, null, null, cue)),
-        ),
+        customCueEntry((cue) => createCustomCueMarker(positionSeconds, "cue", cue)),
         {
           label: markerKindLabel("custom", t),
           swatch: markerKindColor("custom"),
@@ -305,6 +289,7 @@ export function createMarkerKindMenus(
       positionSeconds,
       availableSectionKinds().filter((kind) => kind !== "custom"),
       d.t("transport.menu.markerKindSectionsGroup"),
+      "section",
     );
   }
 
@@ -314,7 +299,7 @@ export function createMarkerKindMenus(
       positionSeconds,
       availableCueKinds(d.appSettings.voiceGuideLanguage),
       d.t("transport.menu.markerKindCuesGroup"),
-      true,
+      "cue",
     );
   }
 
@@ -356,6 +341,7 @@ export function createMarkerKindMenus(
     section: SectionMarkerSummary,
     kinds: readonly MarkerKind[],
     title: string,
+    lane: MarkerCategory,
   ) {
     const d = getDeps();
     const currentKind = section.kind ?? "custom";
@@ -364,7 +350,7 @@ export function createMarkerKindMenus(
       x: next.x,
       y: next.y,
       title,
-      actions: kinds.map((kind) => {
+      actions: [...kinds.map((kind) => {
         const hasVariants = markerKindVariants(kind).length > 0;
         return {
           label: `${markerKindLabel(kind, d.t)}${hasVariants ? " ▸" : ""}${
@@ -376,7 +362,12 @@ export function createMarkerKindMenus(
               ? openMarkerVariantMenu(section, kind)
               : applyMarkerKind(section, kind, null),
         };
-      }),
+      }), customCueEntry(
+        (cue) => applyCustomCue(section, lane, cue),
+        currentKind === "custom_cue" && markerCategory(section) === lane
+          ? { name: section.cueName ?? null }
+          : null,
+      )],
     });
   }
 
@@ -384,7 +375,10 @@ export function createMarkerKindMenus(
     const d = getDeps();
     const { t } = d;
     const currentKind = section.kind ?? "custom";
-    const currentIsCue = markerKindCategory(currentKind) === "cue";
+    // An announcement lives in either list: its lane says which.
+    const currentIsCue =
+      (currentKind === "custom_cue" ? markerCategory(section) : markerKindCategory(currentKind)) ===
+      "cue";
     const next = bumpContextMenuPosition();
     // Top level splits the long vocabulary into Sections vs Cues (Playback-style
     // "dynamic cues"), each opening its own list. A ✓ marks which group the
@@ -403,25 +397,19 @@ export function createMarkerKindMenus(
               section,
               availableSectionKinds(),
               t("transport.menu.markerKindSectionsGroup"),
+              "section",
             ),
         },
         {
-          label: `${t("transport.menu.markerKindCuesGroup")} ▸${
-            currentIsCue && currentKind !== "custom_cue" ? " ✓" : ""
-          }`,
+          label: `${t("transport.menu.markerKindCuesGroup")} ▸${currentIsCue ? " ✓" : ""}`,
           onSelect: () =>
             openMarkerKindList(
               section,
               availableCueKinds(d.appSettings.voiceGuideLanguage),
               t("transport.menu.markerKindCuesGroup"),
+              "cue",
             ),
         },
-        customCueGroupEntry(() =>
-          openCustomCueList(
-            (cue) => applyMarkerKind(section, "custom_cue", null, cue),
-            currentKind === "custom_cue" ? (section.cueName ?? null) : null,
-          ),
-        ),
       ],
     });
   }

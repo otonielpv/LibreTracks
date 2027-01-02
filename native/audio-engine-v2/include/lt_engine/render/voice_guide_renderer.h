@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -72,7 +73,14 @@ struct VoiceGuideClipBank {
     // El clip que dice una marca de cue: el personalizado por su nombre o el
     // de su tipo. Es lo que deben preguntar quienes disparan cues.
     const VoiceGuideClip* cue_for_marker(const Marker& marker) const noexcept;
+    // The same for a marker in the section row: a custom announcement says its
+    // own recording there too, with the count-in after it.
+    const VoiceGuideClip* section_for_marker(const Marker& marker) const noexcept;
 };
+
+// Decode one recording the way the bank does (mono, silence trimmed), for the
+// preview. Empty when the file cannot be read.
+std::vector<float> load_voice_guide_clip(const std::string& path, int target_sample_rate);
 
 // Decode a language's voice bank from disk into memory. Expects the asset tree
 //   <voices_dir>/<lang>/sections/<kind>.wav   (intro, verse, chorus, ...)
@@ -192,6 +200,11 @@ public:
     // bank is released once no render() is mid-read.
     void set_clip_bank(std::shared_ptr<const VoiceGuideClipBank> bank) noexcept;
 
+    // Control thread: free the banks nothing plays any more. A bank is many MB
+    // and grows with the custom announcements; the audio thread only ever
+    // drops a reference (same as PadRenderer::collect_retired).
+    void collect_retired();
+
     void render(float** output_channels,
                 int num_channels,
                 int num_frames,
@@ -282,6 +295,8 @@ private:
     std::atomic<std::shared_ptr<const VoiceGuideClipBank>> bank_;
 #endif
     std::atomic<bool> bank_present_{false};
+    std::mutex kept_banks_mutex_;
+    std::vector<std::shared_ptr<const VoiceGuideClipBank>> kept_banks_;
 
     Frame last_render_end_ = -1;
     // The beat frame at which we last started the section clip and each count,

@@ -2491,15 +2491,22 @@
     "customCues": {
       "group": "Anuncios personalizados",
       "count": "Anuncios personalizados: {{count}}",
-      "hint": "Mete un WAV en la carpeta y aparece como instrucción con su nombre (subir_intensidad.wav → «Subir intensidad»).",
+      "hint": "Cada WAV de la carpeta es un anuncio con el nombre de su archivo.",
       "openFolder": "Abrir carpeta de anuncios",
-      "refresh": "Actualizar lista",
-      "empty": "No hay anuncios: mete un WAV en la carpeta",
+      "empty": "Aún no hay anuncios: añade un audio.",
       "addAudio": "Añadir audios…",
-      "hintMobile": "Añade un audio y aparece como instrucción con su nombre (subir_intensidad.wav → «Subir intensidad»).",
-      "emptyMobile": "No hay anuncios",
       "delete": "Eliminar el anuncio «{{name}}»",
-      "deleteConfirm": "¿Eliminar el anuncio «{{name}}»? Se borra su audio de este dispositivo."
+      "deleteConfirm": "¿Eliminar el anuncio «{{name}}»? Se borra su audio de este dispositivo.",
+      "manage": "Gestionar…",
+      "pickTitle": "Elegir anuncio",
+      "search": "Buscar anuncio…",
+      "recent": "Recientes",
+      "all": "Todos",
+      "noMatch": "Ningún anuncio con ese nombre.",
+      "listen": "Escuchar «{{name}}»",
+      "stop": "Parar «{{name}}»",
+      "rename": "Renombrar «{{name}}»",
+      "renamePrompt": "Nombre del anuncio"
     },
     "medley": {
       "menuCreate": "Crear medley…",

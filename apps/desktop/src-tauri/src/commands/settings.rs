@@ -306,8 +306,8 @@ pub struct CustomVoiceCueSummary {
 }
 
 /// Los anuncios personalizados (carpeta del usuario y WAV desconocidos de la
-/// carpeta de cues del idioma). Recarga además el banco de la voz guía, para
-/// que un WAV recién metido suene sin reiniciar.
+/// carpeta de cues del idioma). Si los archivos han cambiado recarga además el
+/// banco de la voz guía, para que un WAV recién metido suene sin reiniciar.
 #[tauri::command(async)]
 pub fn list_custom_voice_cues(
     app: AppHandle,
@@ -365,6 +365,18 @@ fn custom_cue_file_stem(file_name: &str) -> Option<String> {
     (!stem.is_empty()).then(|| stem.to_string())
 }
 
+/// Un nombre libre en la carpeta: el de otro anuncio nunca se pisa, porque
+/// puede ser la única copia de su grabación («intro» → «intro 2»).
+fn free_cue_path(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
+    (1..)
+        .map(|n| match n {
+            1 => dir.join(format!("{stem}.wav")),
+            n => dir.join(format!("{stem} {n}.wav")),
+        })
+        .find(|path| !path.exists())
+        .expect("an unused number")
+}
+
 fn import_custom_cue_files(
     dir: &std::path::Path,
     files: &[super::project::PickedImportFile],
@@ -374,15 +386,15 @@ fn import_custom_cue_files(
             .ok_or_else(|| format!("invalid file name: {}", file.name))?;
         super::pads::write_audio_as_wav(
             std::path::Path::new(&file.path),
-            &dir.join(format!("{stem}.wav")),
+            &free_cue_path(dir, &stem),
         )?;
     }
     Ok(())
 }
 
-/// Móvil: copia los audios elegidos con [`pick_files_for_import`] a la carpeta
-/// de anuncios. Ahí no hay explorador que abrir sobre los datos de la app. Lo
-/// que no es WAV (una nota de voz en M4A, un MP3) se convierte.
+/// Copia los audios elegidos a la carpeta de anuncios (en móvil, los de
+/// [`pick_files_for_import`]). Lo que no es WAV (una nota de voz en M4A, un
+/// MP3) se convierte.
 ///
 /// [`pick_files_for_import`]: super::project::pick_files_for_import
 #[tauri::command(async)]
@@ -401,10 +413,59 @@ fn delete_custom_cue_file(dir: &std::path::Path, name: &str) -> Result<(), Strin
         .into_iter()
         .find(|cue| cue.name == name)
         .ok_or_else(|| format!("no custom cue named {name}"))?;
-    std::fs::remove_file(&cue.path).map_err(|error| error.to_string())
+    std::fs::remove_file(&cue.path).map_err(|error| error.to_string())?;
+    // Otro audio que llegue con ese nombre no hereda el que se le puso a este.
+    libretracks_core::custom_cues::set_custom_cue_label(dir, name, "")
+        .map_err(|error| error.to_string())
 }
 
-/// Móvil: borra un anuncio de la carpeta del usuario.
+/// Cambia el nombre con el que se enseña un anuncio del usuario. El archivo se
+/// queda como está: las marcas lo buscan por él.
+#[tauri::command(async)]
+pub fn rename_custom_voice_cue(app: AppHandle, name: String, label: String) -> Result<(), String> {
+    let dir = custom_cues_dir(&app).ok_or("no custom cues folder")?;
+    libretracks_core::custom_cues::set_custom_cue_label(&dir, &name, &label)
+        .map_err(|error| error.to_string())
+}
+
+/// Hace sonar un anuncio por la salida de la voz guía, con o sin reproducción;
+/// sin nombre, lo para. Devuelve cuántos segundos dura.
+#[tauri::command(async)]
+pub fn preview_custom_voice_cue(
+    app: AppHandle,
+    name: Option<String>,
+    settings_store: State<'_, AppSettingsStore>,
+    state: State<'_, DesktopState>,
+) -> Result<f64, String> {
+    let path = match name {
+        None => None,
+        Some(name) => {
+            let settings = settings_store.current().map_err(|error| error.to_string())?;
+            let bank = super::languages::VoiceBanks::for_app(&app)
+                .resolve(&settings.voice_guide_language);
+            let (voices_dir, lang) = bank.unwrap_or_default();
+            let cue = libretracks_core::custom_cues::scan_custom_cues(
+                custom_cues_dir(&app).as_deref(),
+                (!voices_dir.is_empty()).then(|| std::path::Path::new(&voices_dir)),
+                &lang,
+            )
+            .into_iter()
+            .find(|cue| cue.name == name)
+            .ok_or_else(|| format!("no custom cue named {name}"))?;
+            Some(cue.path)
+        }
+    };
+    state
+        .audio
+        .preview_voice_cue(path.as_deref())
+        .map_err(|error| error.to_string())?;
+    let seconds = path
+        .and_then(|path| hound::WavReader::open(path).ok())
+        .map(|wav| f64::from(wav.duration()) / f64::from(wav.spec().sample_rate.max(1)));
+    Ok(seconds.unwrap_or(0.0))
+}
+
+/// Borra un anuncio de la carpeta del usuario.
 #[tauri::command(async)]
 pub fn delete_custom_voice_cue(app: AppHandle, name: String) -> Result<(), String> {
     let dir = custom_cues_dir(&app).ok_or("no custom cues folder")?;
@@ -459,6 +520,12 @@ mod custom_cue_import_tests {
         std::fs::write(&not_audio, b"hola").unwrap();
         assert!(import_custom_cue_files(&dir, &[file("nota.wav", &not_audio)]).is_err());
 
+        // Otro audio con el mismo nombre no pisa al primero.
+        let original = std::fs::read(dir.join("todos_arriba.wav")).unwrap();
+        import_custom_cue_files(&dir, &[file("todos_arriba.wav", &picked)]).unwrap();
+        assert_eq!(std::fs::read(dir.join("todos_arriba.wav")).unwrap(), original);
+        delete_custom_cue_file(&dir, "todos_arriba 2").unwrap();
+
         let names = || -> Vec<String> {
             libretracks_core::custom_cues::scan_custom_cues(Some(&dir), None, "")
                 .into_iter()
@@ -469,6 +536,14 @@ mod custom_cue_import_tests {
         assert!(delete_custom_cue_file(&dir, "../0").is_err());
         delete_custom_cue_file(&dir, "todos_arriba").unwrap();
         assert!(names().is_empty());
+
+        // El nombre puesto a mano se va con el archivo.
+        import_custom_cue_files(&dir, &[file("ya.wav", &picked)]).unwrap();
+        libretracks_core::custom_cues::set_custom_cue_label(&dir, "ya", "Ahora").unwrap();
+        delete_custom_cue_file(&dir, "ya").unwrap();
+        import_custom_cue_files(&dir, &[file("ya.wav", &picked)]).unwrap();
+        let cues = libretracks_core::custom_cues::scan_custom_cues(Some(&dir), None, "");
+        assert_eq!(cues[0].label, "Ya");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

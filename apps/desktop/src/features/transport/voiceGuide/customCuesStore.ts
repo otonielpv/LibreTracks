@@ -6,10 +6,10 @@ import { listCustomVoiceCues, openCustomCuesFolder } from "../desktopApi";
 /**
  * Los anuncios personalizados de la voz guía: cada WAV de la carpeta de cues
  * es una instrucción con el nombre del archivo. Los menús de tipo de marca
- * leen la lista de aquí (son síncronos); se refresca al abrir la voz guía, al
- * pulsar «Actualizar» y en segundo plano cada vez que se abre un menú de tipos.
- * Refrescar también recarga el banco de la voz guía, así que un WAV recién
- * metido suena sin reiniciar.
+ * leen la lista de aquí (son síncronos); se refresca al abrir la voz guía o la
+ * ventana de anuncios y en segundo plano cada vez que se abre un menú de tipos.
+ * Refrescar también pone al día el banco de la voz guía si los archivos han
+ * cambiado, así que un WAV recién metido suena sin reiniciar.
  */
 type CustomCuesState = {
   cues: CustomVoiceCue[];

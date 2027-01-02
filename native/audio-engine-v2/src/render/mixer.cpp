@@ -1766,6 +1766,8 @@ void Mixer::render(float** output_channels,
                           session.get(), loop_spans_.data(), loop_span_count_, sample_bank_,
                           &loop_, render_output_channels_.data(), render_output_channel_count_);
     }
+    cue_preview_.render(output_channels, num_channels, num_frames, clock_->sample_rate(),
+                        render_output_channels_.data(), render_output_channel_count_);
 
     phase_mark(phase_t, phase_tracks_us_);  // track render loop (+ jump split)
 
@@ -2784,6 +2786,8 @@ MetronomeDiagnostics Mixer::metronome_diagnostics() const {
 
 void Mixer::set_voice_guide_config(const VoiceGuideConfig& config) {
     voice_guide_.set_config(config);
+    cue_preview_.set_output(config.output_route.empty() ? "monitor" : config.output_route,
+                            config.volume * VoiceGuideRenderer::kClipGain);
 }
 
 void Mixer::set_voice_guide_enabled(bool enabled) {

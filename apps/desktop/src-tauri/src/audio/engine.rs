@@ -418,6 +418,9 @@ struct ControllerState {
     /// Installed-pads base directory learned from the normal/manual load path.
     /// Automation reuses it so pack/key changes follow the exact same decoder.
     pads_dir: Option<String>,
+    /// The recordings the engine's voice bank was decoded from (see
+    /// `voice_bank_key`); `None` until one loads.
+    voice_bank: Option<u64>,
     /// When the device watchdog last finished a RecoverOutputDevice attempt.
     /// Rate-limits retries while the engine is on the fallback clock. Measured
     /// from attempt COMPLETION (opens can take seconds on DirectSound), so a
@@ -446,6 +449,7 @@ impl ControllerState {
             prerender_sent: Default::default(),
             prerender_signature: String::new(),
             pads_dir: None,
+            voice_bank: None,
             last_device_recovery_attempt: None,
         }
     }
@@ -1923,6 +1927,10 @@ impl AudioController {
     /// Decode and install the voice-guide clip bank for a language. `voices_dir`
     /// is the bundled resources path (resolved by the command layer from the
     /// Tauri app handle). Decoding happens on the engine command thread.
+    ///
+    /// Decoding takes a while and grows with the user's announcements, so it
+    /// is skipped when the engine already has these same files. Callers just
+    /// ask for the bank they need.
     pub fn load_voice_guide_bank(&self, voices_dir: &str, lang: &str) -> Result<(), DesktopError> {
         // Los anuncios personalizados se recorren en cada carga: un WAV nuevo
         // en la carpeta se oye en cuanto se recarga el banco.
@@ -1930,12 +1938,32 @@ impl AudioController {
             slot.as_ref().and_then(crate::commands::settings::custom_cues_dir)
         });
         let custom_cues = engine_custom_cue_sources(user_dir.as_deref(), Some(voices_dir), lang);
-        self.with_engine_state("load_voice_guide_bank", None, |engine, _state| {
+        let key = voice_bank_key(voices_dir, lang, &custom_cues);
+        self.with_engine_state("load_voice_guide_bank", None, |engine, state| {
+            if state.voice_bank == Some(key) {
+                return Ok(());
+            }
+            state.voice_bank = None;
             engine.send_command(&EngineCommand::LoadVoiceGuideBank {
                 voices_dir: voices_dir.to_string(),
                 lang: lang.to_string(),
                 custom_cues: custom_cues.clone(),
             })?;
+            state.voice_bank = Some(key);
+            Ok(())
+        })
+    }
+
+    /// Play one recording through the voice guide's output; `None` stops it.
+    pub fn preview_voice_cue(&self, path: Option<&std::path::Path>) -> Result<(), DesktopError> {
+        self.with_engine_state("preview_voice_cue", None, |engine, _state| {
+            engine.send_command(&EngineCommand::PreviewVoiceCue {
+                path: path.map(|path| path.to_string_lossy().into_owned()).unwrap_or_default(),
+            })?;
+            // The stream may be suspended while idle: wake it, as Play does.
+            if path.is_some() {
+                engine.send_command(&EngineCommand::SetOutputSuspended { suspended: false })?;
+            }
             Ok(())
         })
     }
@@ -4597,6 +4625,40 @@ pub(crate) fn engine_custom_cue_sources(
     .collect()
 }
 
+/// Identifies the recordings a voice bank is decoded from: the language's own
+/// and the custom announcements, each with its size and date.
+fn voice_bank_key(
+    voices_dir: &str,
+    lang: &str,
+    custom_cues: &[lt_audio_engine_v2::CustomCueSource],
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let mut add = |path: &std::path::Path| {
+        path.hash(&mut hasher);
+        if let Ok(meta) = std::fs::metadata(path) {
+            meta.len().hash(&mut hasher);
+            meta.modified().ok().hash(&mut hasher);
+        }
+    };
+    let lang_dir = std::path::Path::new(voices_dir).join(lang);
+    add(&lang_dir);
+    for folder in ["sections", "cues", "counts"] {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(lang_dir.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .collect();
+        files.sort();
+        files.iter().for_each(|file| add(file));
+    }
+    for cue in custom_cues {
+        add(std::path::Path::new(&cue.path));
+    }
+    hasher.finish()
+}
+
 fn seconds_to_frames(frame_rate: f64, seconds: f64) -> i64 {
     (seconds.max(0.0) * frame_rate).round() as i64
 }
@@ -4605,6 +4667,31 @@ fn seconds_to_frames(frame_rate: f64, seconds: f64) -> i64 {
 mod tests {
     use super::*;
     use libretracks_core::{Clip, Song, Track, TrackKind};
+
+    #[test]
+    fn the_voice_bank_key_changes_only_with_its_files() {
+        let root = tempfile::tempdir().expect("temp dir");
+        let voices = root.path().join("voices");
+        std::fs::create_dir_all(voices.join("es/sections")).unwrap();
+        std::fs::write(voices.join("es/sections/verse.wav"), b"RIFF").unwrap();
+        let cue = root.path().join("mine.wav");
+        std::fs::write(&cue, b"RIFF").unwrap();
+        let cues = [lt_audio_engine_v2::CustomCueSource {
+            name: "mine".into(),
+            path: cue.to_string_lossy().into_owned(),
+        }];
+        let key = || voice_bank_key(voices.to_str().unwrap(), "es", &cues);
+
+        let first = key();
+        assert_eq!(first, key());
+        assert_ne!(first, voice_bank_key(voices.to_str().unwrap(), "en", &cues));
+        assert_ne!(first, voice_bank_key(voices.to_str().unwrap(), "es", &[]));
+        std::fs::write(&cue, b"RIFF, longer").unwrap();
+        let replaced = key();
+        assert_ne!(first, replaced);
+        std::fs::write(voices.join("es/sections/chorus.wav"), b"RIFF").unwrap();
+        assert_ne!(replaced, key());
+    }
 
     // A song added by upsert, then a device at another sample rate: the engine
     // re-bakes from the last LoadSession and loses it, so the next command

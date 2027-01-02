@@ -337,6 +337,12 @@ EngineCommand command_from_json(const std::string& raw) {
         return c;
     }
 
+    if (type == "PreviewVoiceCue") {
+        CmdPreviewVoiceCue c;
+        c.path = j.value("path", std::string{});
+        return c;
+    }
+
     if (type == "LoadVoiceGuideBank") {
         CmdLoadVoiceGuideBank c;
         c.voices_dir = j.value("voices_dir", std::string{});
@@ -901,6 +907,10 @@ std::string command_to_json(const EngineCommand& cmd) {
             j["count_in_enabled"] = c.count_in_enabled;
             j["count_style"] = c.count_style;
             j["jumps_only"] = c.jumps_only;
+        }
+        else if constexpr (std::is_same_v<T, CmdPreviewVoiceCue>) {
+            j["type"] = "PreviewVoiceCue";
+            j["path"] = c.path;
         }
         else if constexpr (std::is_same_v<T, CmdLoadVoiceGuideBank>) {
             j["type"] = "LoadVoiceGuideBank";

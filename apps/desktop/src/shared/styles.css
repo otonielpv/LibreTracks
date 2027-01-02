@@ -16159,12 +16159,14 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   top: 10px;
 }
 
-/* Anuncios personalizados en el panel de la voz guía (voiceGuide/customCuesStore). */
+/* Anuncios personalizados: el panel de la voz guía y su ventana
+   (voiceGuide/CustomCuesModal). */
 .lt-voice-guide-custom-cues {
   flex-wrap: wrap;
   gap: 6px;
 }
 
+/* También el aviso de idioma (languages/VoiceLanguageHint). */
 .lt-voice-guide-custom-cues-hint {
   flex-basis: 100%;
   font-size: 11px;
@@ -16176,27 +16178,69 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   gap: 6px;
 }
 
-.lt-voice-guide-custom-cues-list {
-  flex-basis: 100%;
+/* Alto fijo: al buscar, la ventana no encoge bajo el dedo. */
+.lt-custom-cues-modal {
+  width: min(34rem, 100%);
+  height: min(38rem, calc(100dvh - 3rem));
+  overflow: hidden;
+}
+
+.lt-custom-cues-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.lt-custom-cues-bar input {
+  min-width: 0;
+}
+
+.lt-custom-cues-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lt-custom-cues-scroll h3 {
+  margin: 10px 0 2px;
+  font: 700 11px/1.4 "Space Grotesk", sans-serif;
+  opacity: 0.7;
+}
+
+.lt-custom-cues-scroll ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.lt-voice-guide-custom-cues-list li {
+.lt-custom-cues-scroll li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
+  border-bottom: 1px solid rgb(var(--lt-c-ffffff, 255 255 255) / 0.06);
 }
 
-.lt-voice-guide-custom-cues-list li > span {
+.lt-custom-cues-scroll li.is-current {
+  background: rgb(var(--lt-accent-rgb) / 0.14);
+}
+
+.lt-custom-cues-name {
+  flex: 1;
   min-width: 0;
+  padding: 10px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 14px/1.35 "Space Grotesk", sans-serif;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 
-.lt-voice-guide-custom-cues-list button {
+button.lt-custom-cues-name {
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.lt-custom-cues-icon {
   flex: none;
   display: grid;
   place-items: center;
@@ -16207,6 +16251,61 @@ html.lt-mobile .lt-setlist-mixer.is-short > .lt-setlist-mixer-header > .lt-setli
   background: none;
   color: inherit;
   cursor: pointer;
+}
+
+.lt-custom-cues-icon .material-symbols-outlined {
+  font-size: 20px;
+}
+
+@media (hover: hover) {
+  button.lt-custom-cues-name:hover,
+  .lt-custom-cues-icon:hover {
+    color: var(--lt-accent);
+  }
+}
+
+.lt-custom-cues-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.lt-custom-cues-footer > span {
+  opacity: 0.7;
+}
+
+.lt-custom-cues-bar .lt-pads-manage-btn,
+.lt-custom-cues-footer .lt-pads-manage-btn {
+  flex: none;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+/* 16 px: con menos, iOS amplía la página al tocar el campo. */
+.lt-mobile .lt-custom-cues-bar input {
+  font-size: 16px;
+}
+
+/* Teléfono en horizontal: la cabecera se encoge para dejar sitio a la lista. */
+@media (max-height: 480px) {
+  .lt-custom-cues-modal {
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+  }
+
+  .lt-custom-cues-modal .lt-settings-modal-header {
+    align-items: center;
+  }
+
+  .lt-custom-cues-modal .lt-settings-modal-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
 }
 
 /* «Datos de la canción» (songInfo/SongInfoPrompt). */

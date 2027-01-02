@@ -225,6 +225,11 @@ const VoiceGuideClip* VoiceGuideClipBank::cue_for_marker(const Marker& marker) c
     return cue_for(marker.kind, marker.variant);
 }
 
+const VoiceGuideClip* VoiceGuideClipBank::section_for_marker(const Marker& marker) const noexcept {
+    if (marker.kind == MarkerKind::CustomCue) return custom_cue_for(marker.custom_cue);
+    return section_for(marker.kind, marker.variant);
+}
+
 const VoiceGuideClip* VoiceGuideClipBank::cue_for(MarkerKind kind, int variant) const noexcept {
     const int idx = static_cast<int>(kind);
     if (idx < 0 || idx >= kKindCount) return nullptr;
@@ -430,6 +435,11 @@ const char* cue_filename(int kind_index) noexcept {
 }
 
 } // namespace
+
+std::vector<float> load_voice_guide_clip(const std::string& path, int target_sample_rate) {
+    if (path.empty() || target_sample_rate <= 0) return {};
+    return decode_mono(path, target_sample_rate);
+}
 
 std::shared_ptr<VoiceGuideClipBank> load_voice_guide_bank(
     const std::string& voices_dir, const std::string& lang, int target_sample_rate,
@@ -649,12 +659,30 @@ bool VoiceGuideRenderer::ducks_guide_tracks(const Session* session,
 }
 
 void VoiceGuideRenderer::set_clip_bank(std::shared_ptr<const VoiceGuideClipBank> bank) noexcept {
+    if (bank) {
+        std::lock_guard<std::mutex> lock(kept_banks_mutex_);
+        kept_banks_.push_back(bank);
+    }
     bank_present_.store(bank != nullptr, std::memory_order_release);
 #if !defined(_MSC_VER)
     std::atomic_store_explicit(&bank_, std::move(bank), std::memory_order_release);
 #else
     bank_.store(std::move(bank), std::memory_order_release);
 #endif
+}
+
+void VoiceGuideRenderer::collect_retired() {
+    std::vector<std::shared_ptr<const VoiceGuideClipBank>> unused;
+    {
+        std::lock_guard<std::mutex> lock(kept_banks_mutex_);
+        auto in_use = [](const auto& bank) { return bank.use_count() > 1; };
+        const auto first = std::stable_partition(kept_banks_.begin(), kept_banks_.end(), in_use);
+        std::move(first, kept_banks_.end(), std::back_inserter(unused));
+        kept_banks_.erase(first, kept_banks_.end());
+    }
+    // A count of 1 is ours alone: nobody can take a new reference from it. The
+    // fence pairs with the audio thread's release of its own.
+    std::atomic_thread_fence(std::memory_order_acquire);
 }
 
 // ── Voice pool ───────────────────────────────────────────────────────────────
@@ -924,7 +952,7 @@ void VoiceGuideRenderer::render(float** output_channels,
                 // guard keys off the absolute frame, so distinct targets that
                 // happen to share this block fire on their own frames.
                 auto announce_target =
-                    [&](Frame target_frame, MarkerKind kind, int variant,
+                    [&](Frame target_frame, const VoiceGuideClip* section,
                         Frame cue_anchor_frame, bool is_jump) {
                         if (target_frame <= abs_frame) return;
 
@@ -993,7 +1021,6 @@ void VoiceGuideRenderer::render(float** output_channels,
                         // (abs_frame is monotonic), so no scalar guard is needed to
                         // fire-once. We still record the latest chained marker frame
                         // for the loose-cue path's belt-and-suspenders dedup.
-                        const VoiceGuideClip* section = bank->section_for(kind, variant);
                         Frame announcement_frames = section
                             ? static_cast<Frame>(section->samples.size()) : 0;
                         for (int index = 0; index < chained_count; ++index)
@@ -1134,14 +1161,26 @@ void VoiceGuideRenderer::render(float** output_channels,
                     const Frame jump_dest = jump_target.destination_frame > 0
                         ? jump_target.destination_frame
                         : jump_frame;
-                    announce_target(jump_frame, jump_target.kind, jump_target.variant,
-                                    jump_dest, /*is_jump=*/true);
+                    const VoiceGuideClip* section =
+                        bank->section_for(jump_target.kind, jump_target.variant);
+                    // A custom announcement is found by the marker's file
+                    // name, which the jump does not carry.
+                    if (jump_target.kind == MarkerKind::CustomCue) {
+                        for (const auto& dest : song->markers) {
+                            if (dest.frame != jump_dest || dest.is_cue()
+                                || dest.kind != MarkerKind::CustomCue)
+                                continue;
+                            section = bank->section_for_marker(dest);
+                            break;
+                        }
+                    }
+                    announce_target(jump_frame, section, jump_dest, /*is_jump=*/true);
                 }
                 // `marker_unreachable` (above) gates out the section that sits
                 // past the jump — announcing it is the vamp bug.
                 if (!jumps_only && marker && marker_frame > abs_frame
                     && marker_frame != jump_frame && !marker_unreachable) {
-                    announce_target(marker_frame, marker->kind, marker->variant,
+                    announce_target(marker_frame, bank->section_for_marker(*marker),
                                     marker_frame, /*is_jump=*/false);
                 }
 

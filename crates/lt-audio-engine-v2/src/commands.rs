@@ -178,6 +178,11 @@ pub enum EngineCommand {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         custom_cues: Vec<CustomCueSource>,
     },
+    /// Play one recording through the voice guide's output, with or without
+    /// the transport. An empty path stops it.
+    PreviewVoiceCue {
+        path: String,
+    },
 
     /// Pause the transport by itself on the exact frame where a song (region)
     /// ends instead of rolling into the next one. Off by default. A jump due on

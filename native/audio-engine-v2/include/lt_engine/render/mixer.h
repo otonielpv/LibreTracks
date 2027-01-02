@@ -11,6 +11,7 @@
 #include <lt_engine/render/pad_renderer.h>
 #include <lt_engine/render/sample_bank.h>
 #include <lt_engine/render/loop_renderer.h>
+#include <lt_engine/render/cue_preview.h>
 #include <lt_engine/render/one_shot_renderer.h>
 #include <lt_engine/render/render_thread_pool.h>
 #include <lt_engine/render/rt_publisher.h>
@@ -177,7 +178,10 @@ public:
     void set_voice_guide_config(const VoiceGuideConfig& config);
     void set_voice_guide_enabled(bool enabled);
     void set_voice_guide_clip_bank(std::shared_ptr<const VoiceGuideClipBank> bank) noexcept;
+    /// Free, on the control thread, the voice banks that stopped sounding.
+    void collect_retired_voice_banks() { voice_guide_.collect_retired(); }
     VoiceGuideDiagnostics voice_guide_diagnostics() const;
+    CuePreviewPlayer& cue_preview() noexcept { return cue_preview_; }
 
     void set_pad_config(const PadConfig& config);
     void set_pad_enabled(bool enabled);
@@ -673,6 +677,7 @@ private:
     FadeProcessor fade_;
     MetronomeRenderer metronome_;
     VoiceGuideRenderer voice_guide_;
+    CuePreviewPlayer cue_preview_;
     PadRenderer pad_;
     SampleBank sample_bank_;
     LoopRenderer loop_;

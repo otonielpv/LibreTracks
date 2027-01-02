@@ -24,6 +24,7 @@ vi.mock("../desktopApi", async (original) => ({
 }));
 
 const { createMarkerKindMenus } = await import("./markerKindMenus");
+const { useCustomCueWindowStore } = await import("../voiceGuide/customCueWindowStore");
 
 const marker = (id: string, startSeconds: number, kind: string, categoryOverride?: string) =>
   ({ id, name: id, startSeconds, kind, variant: null, categoryOverride: categoryOverride ?? null }) as never;
@@ -67,6 +68,71 @@ describe("cue menus", () => {
     openMarkerKindMenu(song.sectionMarkers[1]);
     actions[1].onSelect();
     expect(actions[0].label).toBe("transport.markerKind.count ▸");
+  });
+});
+
+describe("custom announcements", () => {
+  const mine = { name: "todos_arriba", label: "Todos arriba" };
+  type Action = { label: string; onSelect: () => void };
+  /** Opens the list reached by `path` and picks the announcement in its window. */
+  async function pickThrough(open: (m: ReturnType<typeof menus>) => void, group?: number) {
+    const created = menus();
+    let actions: Action[] = [];
+    (created.deps.setContextMenu as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (menu: { actions: Action[] }) => (actions = menu.actions),
+    );
+    open(created);
+    if (group !== undefined) actions[group].onSelect();
+    const entry = actions.find((action) => action.label.startsWith("transport.customCues.group"));
+    entry?.onSelect();
+    useCustomCueWindowStore.getState().pick?.onPick(mine);
+    await settle();
+    return entry?.label;
+  }
+
+  it("in the sections list it creates a section, which is announced with its count", async () => {
+    await pickThrough((m) => m.openCreateSectionKindMenu(30));
+    expect(createSectionMarker).toHaveBeenCalledWith(30, {
+      kind: "custom_cue",
+      name: "Todos arriba",
+      cueName: "todos_arriba",
+      categoryOverride: "section",
+    });
+  });
+
+  it("in the cues list it creates a cue", async () => {
+    await pickThrough((m) => m.openCreateCueKindMenu(30));
+    expect(createSectionMarker).toHaveBeenCalledWith(
+      30,
+      expect.objectContaining({ kind: "custom_cue", categoryOverride: "cue" }),
+    );
+  });
+
+  it("on top of another section it asks, like any section", async () => {
+    confirmDialog.mockResolvedValue(true);
+    await pickThrough((m) => m.openCreateSectionKindMenu(10));
+    expect(createSectionMarker).toHaveBeenCalledWith(
+      10,
+      expect.objectContaining({ categoryOverride: "cue" }),
+    );
+    createSectionMarker.mockClear();
+    confirmDialog.mockResolvedValue(false);
+    await pickThrough((m) => m.openCreateSectionKindMenu(10));
+    expect(createSectionMarker).not.toHaveBeenCalled();
+  });
+
+  it("retyping a marker puts it in the row of the list it came from", async () => {
+    await pickThrough((m) => m.openMarkerKindMenu(song.sectionMarkers[0]), 0);
+    expect(setSectionMarkerKind).toHaveBeenCalledWith("verse", "custom_cue", null, "todos_arriba");
+    expect(updateSectionMarker).toHaveBeenCalledWith("verse", "Todos arriba", 10, "section");
+    await pickThrough((m) => m.openMarkerKindMenu(song.sectionMarkers[0]), 1);
+    expect(updateSectionMarker).toHaveBeenLastCalledWith("verse", "Todos arriba", 10, "cue");
+  });
+
+  it("the tick is only in the list where the marker is", async () => {
+    const current = marker("mine", 40, "custom_cue", "section");
+    expect(await pickThrough((m) => m.openMarkerKindMenu(current), 0)).toMatch(/✓$/);
+    expect(await pickThrough((m) => m.openMarkerKindMenu(current), 1)).not.toMatch(/✓/);
   });
 });
 

@@ -1015,6 +1015,8 @@ void EngineImpl::service_control_thread_tasks() {
         mixer_->loop_renderer().collect_retired();
         mixer_->one_shot_renderer().collect_retired();
         mixer_->collect_retired_pad_clips();
+        mixer_->collect_retired_voice_banks();
+        mixer_->cue_preview().collect_retired();
         const Frame target = mixer_->take_pending_scheduled_jump();
         if (target != Mixer::kNoJumpPending
             && bungee_voices_ && bungee_voices_->is_available()
@@ -1309,7 +1311,9 @@ std::string EngineImpl::build_snapshot(bool include_sources) const {
         snap.loops.row_count = loop.row_count();
         const OneShotRenderer& one_shots = mixer_->one_shot_renderer();
         snap.loops.one_shot_mask = one_shots.playing_mask();
-        snap.loops.one_shot_wants_audio = one_shots.wants_audio();
+        // The announcement preview keeps the stream awake the same way.
+        snap.loops.one_shot_wants_audio =
+            one_shots.wants_audio() || mixer_->cue_preview().wants_audio();
         snap.loops.one_shot_dropped = one_shots.dropped_triggers();
         snap.mixer_scheduled_jump_executed_count =
             mixer_->scheduled_jump_executed_count();
@@ -2484,6 +2488,15 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
             auto bank = load_voice_guide_bank(c.voices_dir, c.lang, rate, c.custom_cues);
             if (mixer_) mixer_->set_voice_guide_clip_bank(std::move(bank));
             return Result<void>::ok();
+        }
+        else if constexpr (std::is_same_v<T, CmdPreviewVoiceCue>) {
+            if (!mixer_) return Result<void>::ok();
+            const int rate = clock_ && clock_->sample_rate() > 0 ? clock_->sample_rate() : 48000;
+            auto clip = load_voice_guide_clip(c.path, rate);
+            const bool failed = clip.empty() && !c.path.empty();
+            mixer_->cue_preview().play(std::move(clip));
+            return failed ? Result<void>::err("could not read the announcement")
+                          : Result<void>::ok();
         }
         else if constexpr (std::is_same_v<T, CmdSetPadConfig>) {
             pad_config_.enabled = c.enabled;
@@ -4338,7 +4351,8 @@ Result<void> EngineImpl::dispatch_command(const EngineCommand& cmd) {
                 && (clock_->position().state == TransportState::Playing
                     || pad_config_.enabled
                     || (mixer_ && (mixer_->loop_renderer().wants_audio()
-                                   || mixer_->one_shot_renderer().wants_audio())))) {
+                                   || mixer_->one_shot_renderer().wants_audio()
+                                   || mixer_->cue_preview().wants_audio())))) {
                 return Result<void>::ok();
             }
             auto r = c.suspended ? device_manager_->stop() : device_manager_->start();
