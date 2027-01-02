@@ -11,7 +11,7 @@ use libretracks_audio::PlaybackState;
 use libretracks_core::lead_plan::LeadPlanner;
 use libretracks_core::lead_time::{LeadGrid, LeadTime};
 use libretracks_core::lyrics_schedule::{
-    collect_lyrics_events, land_lyrics, lyrics_items, LyricsScheduleState,
+    collect_lyrics_events, land_lyrics, lyrics_items, LyricsEvent, LyricsScheduleState,
 };
 use libretracks_lyrics::gate::{role_from_transport, should_send_lyrics};
 use libretracks_lyrics::worker::WorkerInput;
@@ -35,6 +35,10 @@ pub(crate) struct LyricsRuntime {
     /// Written by the worker; read here with `try_lock` only.
     pub(crate) slide_counts: Arc<Mutex<HashMap<String, u32>>>,
     counts_cache: HashMap<String, u32>,
+    /// The worker was just (re)configured while playing and knows nothing of
+    /// what is on screen: land where the playhead is as soon as the slide
+    /// counts of that section are known.
+    catch_up: bool,
 }
 
 impl Default for LyricsRuntime {
@@ -48,6 +52,7 @@ impl Default for LyricsRuntime {
             schedule: LyricsScheduleState::default(),
             slide_counts: Arc::default(),
             counts_cache: HashMap::new(),
+            catch_up: false,
         }
     }
 }
@@ -67,6 +72,7 @@ impl LyricsRuntime {
     pub(crate) fn reset(&mut self) {
         self.planner.reset();
         self.schedule.reset();
+        self.catch_up = false;
     }
 }
 
@@ -109,6 +115,9 @@ impl DesktopSession {
         if !self.lyrics_should_tick() {
             return;
         }
+        if self.lyrics.catch_up && self.catch_up_lyrics() {
+            return;
+        }
         let now = self.current_position();
         let previous = self.lyrics.cursor;
         if now < previous {
@@ -144,8 +153,62 @@ impl DesktopSession {
             return;
         }
         for event in events {
+            if matches!(event, LyricsEvent::Section { .. }) {
+                // Up to date by itself; landing now would go back.
+                self.lyrics.catch_up = false;
+            }
             self.lyrics.push(WorkerInput::Event(event));
         }
+    }
+
+    /// The lyrics were turned on, or their settings saved: everything the
+    /// worker knew is gone, and it drops the slide changes of a section it
+    /// never showed. While playing, ask it to read the current song first and
+    /// land there when it has (`catch_up_lyrics`).
+    pub(crate) fn lyrics_configured(&mut self) {
+        self.lyrics.reset();
+        self.lyrics.counts_cache.clear();
+        if !self.lyrics_should_tick() {
+            return;
+        }
+        self.lyrics.catch_up = true;
+        let now = self.current_position();
+        let region_id = self.engine.song().and_then(|song| {
+            song.regions
+                .iter()
+                .find(|region| now >= region.start_seconds && now < region.end_seconds)
+                .map(|region| region.id.clone())
+        });
+        if let Some(region_id) = region_id {
+            self.lyrics.push(WorkerInput::Resolve(region_id));
+        }
+    }
+
+    /// Land on the current slide if it can be told by now. Without the slide
+    /// counts the landing would show the section's first slide instead.
+    fn catch_up_lyrics(&mut self) -> bool {
+        if !self.lyrics_may_send() {
+            return false;
+        }
+        self.refresh_slide_counts();
+        let now = self.current_position();
+        let Some(song) = self.engine.song() else {
+            return false;
+        };
+        let grid = LeadGrid::new(song);
+        let items = lyrics_items(song, &grid, &self.lyrics.lead, Some(&self.lyrics.counts_cache));
+        let ready = match land_lyrics(song, &items, now) {
+            Some(LyricsEvent::Land {
+                marker_id: Some(marker_id),
+                ..
+            }) => self.lyrics.counts_cache.contains_key(&marker_id),
+            _ => true,
+        };
+        if ready {
+            self.lyrics.catch_up = false;
+            self.land_lyrics(now);
+        }
+        ready
     }
 
     /// The playhead landed (Play, seek, jump, vamp wrap): re-anchor and send
@@ -192,8 +255,7 @@ impl DesktopSession {
         }
     }
 
-    /// Re-send what should be showing (resuming after "Pause sending", or a
-    /// backup taking over).
+    /// Re-send what should be showing (a backup taking over).
     pub(crate) fn lyrics_take_over(&mut self) {
         let position = self.current_position();
         self.land_lyrics(position);

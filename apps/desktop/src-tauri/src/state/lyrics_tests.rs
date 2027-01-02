@@ -201,3 +201,42 @@ fn play_from_outside_the_desktop_wakes_the_parked_lyrics_thread() {
     }
     assert!(section, "the chorus was never sent: the thread stayed parked");
 }
+
+/// Lyrics turned on (or their settings saved) in the middle of a section: the
+/// worker starts from nothing and drops the slide changes of a section it
+/// never showed, so nothing moved until the next one.
+#[test]
+fn turning_lyrics_on_mid_section_lands_on_the_current_slide() {
+    use libretracks_core::lyrics_schedule::LyricsEvent;
+    use libretracks_lyrics::worker::WorkerInput;
+
+    let mut session = session();
+    let audio = AudioController::default();
+    // The chorus runs from 4 s to 20 s; with 4 slides, 13 s is not the first.
+    session.engine.seek(13.0).expect("seek");
+    session.play(&audio).expect("play");
+    let (sender, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    session.lyrics.sender = Some(sender);
+    session.lyrics_configured();
+    assert!(matches!(inbox.try_recv(), Ok(WorkerInput::Resolve(region)) if region == "r1"));
+
+    session.advance_lyrics();
+    assert!(inbox.try_recv().is_err(), "the slide is not known yet");
+
+    session
+        .lyrics
+        .slide_counts
+        .lock()
+        .unwrap()
+        .insert("chorus".into(), 4);
+    session.advance_lyrics();
+    match inbox.try_recv() {
+        Ok(WorkerInput::Event(LyricsEvent::Land { marker_id, k_passed, .. })) => {
+            assert_eq!(marker_id.as_deref(), Some("chorus"));
+            assert!(k_passed > 0, "landed on the first slide, not the current one");
+        }
+        other => panic!("expected a landing, got {other:?}"),
+    }
+    session.advance_lyrics();
+    assert!(inbox.try_recv().is_err(), "it lands once");
+}

@@ -173,10 +173,14 @@ impl LyricsService {
             session.lyrics.lead = config.lead;
             session.lyrics.paused = config.paused;
             session.lyrics.slide_counts = Arc::clone(&self.slide_counts);
-            session.lyrics.reset();
+            // The old counts may be another program's.
+            if let Ok(mut counts) = self.slide_counts.lock() {
+                counts.clear();
+            }
             if let Some(song) = session.engine.song() {
                 let _ = self.sender.send(WorkerInput::Song(Arc::new(song.clone())));
             }
+            session.lyrics_configured();
             // Turned on while playing: the thread may be parked.
             session.wake_playback_runtimes();
         }

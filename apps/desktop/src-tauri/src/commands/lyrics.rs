@@ -63,29 +63,16 @@ pub fn lyrics_save_config(
             save_token(&app, software, token)?;
         }
     }
-    let resumed = {
+    {
         let mut slot = service
             .config
             .lock()
             .map_err(|_| "lyrics config poisoned".to_string())?;
-        let resumed = slot.paused && !config.paused;
         *slot = config;
         config::save(&app, &slot);
-        resumed
-    };
+    }
     service.apply(&app);
-    if resumed {
-        take_over(&app);
-    }
     Ok(config_view(&app, &service))
-}
-
-fn take_over(app: &AppHandle) {
-    let state = app.state::<DesktopState>();
-    let locked = state.session.lock();
-    if let Ok(mut session) = locked {
-        session.lyrics_take_over();
-    }
 }
 
 /// «Probar conexión» con lo que hay en el formulario, sin guardarlo.
@@ -433,9 +420,6 @@ pub fn lyrics_set_paused(
         config::save(&app, &slot);
     }
     service.apply(&app);
-    if !paused {
-        take_over(&app);
-    }
     Ok(())
 }
 

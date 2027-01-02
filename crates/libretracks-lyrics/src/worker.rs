@@ -58,6 +58,9 @@ pub enum WorkerInput {
     /// The session changed (load, edit): plans of changed songs go stale.
     Song(Arc<Song>),
     Event(LyricsEvent),
+    /// Read this song's presentation now, ahead of the others: it is the one
+    /// playing.
+    Resolve(String),
     /// Landed outside every song with lyrics.
     Outside,
     /// The transport stopped.
@@ -369,6 +372,11 @@ impl LyricsWorker {
                 self.catalog = None;
                 self.plans.clear();
                 self.retry_after = None;
+            }
+            WorkerInput::Resolve(region_id) => {
+                if self.sending() {
+                    let _ = self.ensure_plan(&region_id).await;
+                }
             }
             WorkerInput::Event(event) => {
                 if self.sending() {
