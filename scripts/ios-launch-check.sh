@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Proves the simulator build starts and stays up on iOS 27, on an iPhone and an
-# iPad: fresh launch, back from the background, a link while it runs and a link
-# that launches it. Leaves screenshots, the app log and crash reports behind.
+# iPad: fresh launch and back from the background. Leaves screenshots, the app
+# log and crash reports behind. Links are not covered: iOS asks "Open in
+# LibreTracks?" first and simctl cannot tap the answer.
 #
 # Why: built with the iOS 27 SDK, UIKit traps at launch on an app without the
 # scene lifecycle, and nothing in the build or in App Store Connect's
@@ -23,7 +24,11 @@ failed=0
 check() { # udid, label
   sleep "${3:-10}"
   xcrun simctl io "$1" screenshot "$out/$2.png" >/dev/null 2>&1 || true
-  if xcrun simctl spawn "$1" launchctl list | grep -q "UIKitApplication:$bundle"; then
+  # Read the whole list first: with pipefail, `grep -q` closing the pipe early
+  # kills launchctl with SIGPIPE and a running app looks dead.
+  local running
+  running="$(xcrun simctl spawn "$1" launchctl list || true)"
+  if grep -q "UIKitApplication:$bundle" <<<"$running"; then
     echo "  ok: $2"
   else
     echo "::error::The app is not running after: $2"
@@ -52,14 +57,6 @@ for family in iPhone iPad; do
   sleep 5
   xcrun simctl launch "$udid" "$bundle" >/dev/null
   check "$udid" "$family-2-back-from-background"
-
-  xcrun simctl openurl "$udid" "libretracks://join?host=127.0.0.1:3030&name=Check" || true
-  check "$udid" "$family-3-link-while-running"
-
-  xcrun simctl terminate "$udid" "$bundle" || true
-  sleep 2
-  xcrun simctl openurl "$udid" "libretracks://join?host=127.0.0.1:3030&name=Check" || true
-  check "$udid" "$family-4-link-launches-it" 25
 
   xcrun simctl spawn "$udid" log show --last 4m --style compact \
     --predicate "processImagePath CONTAINS \"$(basename "$app")\"" \
